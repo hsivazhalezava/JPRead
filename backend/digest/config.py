@@ -1,0 +1,254 @@
+"""Settings from config.yaml, overridden by environment variables.
+
+LLM keys are checked only when an LLM is about to be used (`Settings.require_llm`), so
+commands such as `digest import` work without any keys.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from dotenv import load_dotenv
+
+Provider = Literal["gemini"]
+Role = Literal["main", "lite"]
+Mode = Literal["normal", "dev"]
+Level = Literal["N5", "N4", "N3", "N2", "N1"]
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+PROVIDER_MODEL_PREFIX: dict[str, str] = {"gemini": "gemini-"}
+PROVIDER_KEY_ENV: dict[str, str] = {"gemini": "GEMINI_API_KEY"}
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class ModelTarget:
+    provider: Provider
+    model: str
+
+
+@dataclass(frozen=True)
+class ModelLimits:
+    rpd: int
+    rpm: int | None = None
+
+
+@dataclass(frozen=True)
+class Settings:
+    mode: Mode
+    roles: dict[Role, ModelTarget]  # as configured, before dev mode is applied
+    limits: dict[str, ModelLimits]
+    max_output_tokens: dict[Role, int]
+    max_repairs_per_run: int
+    default_level: Level
+    stretch_words: int
+    hard_words: int
+    max_unlisted_share: float
+    full_length_chars: int
+    part_chars: int
+    max_drafts: int
+    curator_candidates: int
+    wikinews_dump_date: str
+    user_agent: str
+    data_dir: Path
+    prompts_dir: Path
+    api_keys: dict[str, str] = field(default_factory=dict)
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str | None = None
+
+    @property
+    def db_path(self) -> Path:
+        """Path of the app database.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "digest.sqlite"
+
+    @property
+    def checkpoint_path(self) -> Path:
+        """Path of the LangGraph checkpoint database.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "checkpoints.sqlite"
+
+    @property
+    def downloads_dir(self) -> Path:
+        """Directory for downloaded dumps and word lists.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "downloads"
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        """Whether tracing is configured.
+
+        Returns:
+            True if both Langfuse keys are set.
+        """
+        return bool(self.langfuse_public_key and self.langfuse_secret_key)
+
+    def target(self, role: Role) -> ModelTarget:
+        """Model used for a role. In dev mode both roles use the lite model.
+
+        Args:
+            role: "main" or "lite".
+
+        Returns:
+            The provider and model to call.
+        """
+        if self.mode == "dev":
+            return self.roles["lite"]
+        return self.roles[role]
+
+    def limit_for(self, model: str) -> ModelLimits:
+        """Request limits configured for a model.
+
+        Args:
+            model: Model id.
+
+        Returns:
+            The daily and per-minute limits.
+
+        Raises:
+            ConfigError: If the model has no configured limit.
+        """
+        try:
+            return self.limits[model]
+        except KeyError:
+            raise ConfigError(
+                f"No daily request limit configured for model {model!r}. "
+                f"Add it under llm.limits in config.yaml or to MAX_DAILY_REQUESTS."
+            ) from None
+
+    def require_llm(self) -> None:
+        """Fail early if a role's model, provider, key or limit is wrong.
+
+        Raises:
+            ConfigError: On the first problem found.
+        """
+        for role in ("main", "lite"):
+            t = self.target(role)
+            prefix = PROVIDER_MODEL_PREFIX.get(t.provider)
+            if prefix is None:
+                raise ConfigError(f"Unknown provider {t.provider!r} for role {role}.")
+            if not t.model.startswith(prefix):
+                raise ConfigError(
+                    f"Model {t.model!r} does not belong to provider {t.provider!r} (role {role})."
+                )
+            if not self.api_keys.get(t.provider):
+                raise ConfigError(
+                    f"Role {role} uses {t.provider}, but {PROVIDER_KEY_ENV[t.provider]} is not set."
+                )
+            self.limit_for(t.model)
+
+
+def _env(name: str, env: dict[str, str]) -> str | None:
+    value = env.get(name)
+    return value.strip() if value and value.strip() else None
+
+
+def load_settings(
+    config_path: Path | None = None,
+    env: dict[str, str] | None = None,
+    load_env_file: bool = True,
+) -> Settings:
+    """Read config.yaml and apply environment overrides.
+
+    Args:
+        config_path: Config file. Defaults to DIGEST_CONFIG, then the repo's config.yaml.
+        env: Environment to read instead of os.environ.
+        load_env_file: Load the repo's .env first. Ignored when env is given.
+
+    Returns:
+        The settings.
+
+    Raises:
+        ConfigError: If a role has no model, or LLM_MODE or MAX_DAILY_REQUESTS is invalid.
+    """
+    if load_env_file and env is None:
+        load_dotenv(REPO_ROOT / ".env", override=False)
+    env = dict(os.environ) if env is None else env
+
+    path = config_path or Path(_env("DIGEST_CONFIG", env) or REPO_ROOT / "config.yaml")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    llm = raw.get("llm", {})
+    lesson = raw.get("lesson", {})
+
+    roles: dict[Role, ModelTarget] = {}
+    for role in ("main", "lite"):
+        cfg = llm.get(role, {})
+        upper = role.upper()
+        provider = _env(f"LLM_{upper}_PROVIDER", env) or cfg.get("provider", "gemini")
+        model = _env(f"LLM_{upper}", env) or cfg.get("model")
+        if not model:
+            raise ConfigError(f"No model configured for role {role}.")
+        roles[role] = ModelTarget(provider=provider, model=model)
+
+    mode = _env("LLM_MODE", env) or llm.get("mode", "normal")
+    if mode not in ("normal", "dev"):
+        raise ConfigError(f"LLM_MODE must be 'normal' or 'dev', not {mode!r}.")
+
+    limits = {
+        model: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
+        for model, v in (llm.get("limits") or {}).items()
+    }
+    override = _env("MAX_DAILY_REQUESTS", env)
+    if override:
+        try:
+            parsed = json.loads(override)
+        except json.JSONDecodeError as e:
+            raise ConfigError(f"MAX_DAILY_REQUESTS is not valid JSON: {e}") from None
+        if not isinstance(parsed, dict):
+            raise ConfigError("MAX_DAILY_REQUESTS must be a JSON object of model id to number.")
+        for model, rpd in parsed.items():
+            rpm = limits[model].rpm if model in limits else None
+            try:
+                limits[model] = ModelLimits(rpd=int(rpd), rpm=rpm)
+            except TypeError, ValueError:
+                raise ConfigError(
+                    f"MAX_DAILY_REQUESTS for {model} must be a number, not {rpd!r}."
+                ) from None
+
+    data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
+
+    return Settings(
+        mode=mode,
+        roles=roles,
+        limits=limits,
+        max_output_tokens={
+            "main": int(llm.get("max_output_tokens", {}).get("main", 8192)),
+            "lite": int(llm.get("max_output_tokens", {}).get("lite", 4096)),
+        },
+        max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
+        default_level=lesson.get("default_level", "N3"),
+        stretch_words=int(lesson.get("stretch_words", 10)),
+        hard_words=int(lesson.get("hard_words", 3)),
+        max_unlisted_share=float(lesson.get("max_unlisted_share", 0.10)),
+        full_length_chars=int(lesson.get("full_length_chars", 600)),
+        part_chars=int(lesson.get("part_chars", 1200)),
+        max_drafts=int(lesson.get("max_drafts", 3)),
+        curator_candidates=int(lesson.get("curator_candidates", 8)),
+        wikinews_dump_date=str(raw.get("sources", {}).get("wikinews", {}).get("dump_date")),
+        user_agent=raw.get("user_agent", "JPReader/0.1"),
+        data_dir=data_dir,
+        prompts_dir=REPO_ROOT / "prompts",
+        api_keys={p: v for p in PROVIDER_KEY_ENV if (v := _env(PROVIDER_KEY_ENV[p], env))},
+        langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY", env),
+        langfuse_secret_key=_env("LANGFUSE_SECRET_KEY", env),
+        langfuse_base_url=_env("LANGFUSE_BASE_URL", env) or _env("LANGFUSE_HOST", env),
+    )

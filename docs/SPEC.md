@@ -1,0 +1,461 @@
+# Japanese Daily Digest: build spec
+
+A local app that prepares one Japanese lesson a day from openly licensed text. It adapts the text to the learner's JLPT level, adds audio, and trains listening, reading and translation.
+
+This is also a public portfolio repo. The multi-agent workflow, tracing and evaluation must be easy to understand from the README.
+
+## 1. Decisions already made
+
+| Topic | Decision |
+|---|---|
+| User | One learner, between N4 and N3, aiming for N2. No accounts or login. |
+| Where it runs | Locally, with Docker Compose. No hosted version. |
+| Sources in v1 | Japanese Wikinews, SCP Foundation Japan (Tales), Tadoku |
+| Source after v1 | Japanese Wikivoyage |
+| LLM | Gemini API free tier by default: Gemini 3.8 Flash for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. No other provider (D12). |
+| Orchestration | LangGraph (Python) |
+| Tracing and evaluation | Langfuse, self-hosted in Docker Compose (optional profile `langfuse`, UI on `127.0.0.1:3100`), or Langfuse Cloud free tier by changing `LANGFUSE_BASE_URL` (D11). The app must also run with no Langfuse keys. |
+| Speech | VOICEVOX Engine, CPU Docker image |
+| Backend | Python 3.15, managed with uv. FastAPI, Pydantic, SQLite (D9) |
+| Frontend | React, TypeScript, Vite |
+
+Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud deployment, arbitrary web scraping.
+
+**Instructions for the implementer**
+- Work one milestone at a time (section 13). Stop after each one and show the acceptance criteria passing.
+- Check current official docs for LangGraph, Langfuse, the Gemini integration, and VOICEVOX before coding against them. Do not rely on remembered APIs.
+- Items marked **VERIFY** are assumptions. Check them before building on them, and record the result in `docs/decisions.md`.
+
+## 2. Daily experience
+
+1. The learner opens the app. Today's lesson is ready, or is generated with visible progress.
+2. **Listen:** text hidden, play all or sentence by sentence, speed 0.75x / 1x / 1.25x.
+3. **Read:** text shown, furigana on/off, tap a word for reading and meaning, current sentence highlighted.
+4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they submit or press "Reveal".
+5. **Coach feedback:** the coach comments on meaning, not exact wording.
+6. **Words:** add unknown words to your word list, and export it as CSV for Anki or another memorisation app.
+7. **Rate (optional):** "too easy", "right" or "too hard". The screen says this is data for development (evaluation and quality), and that it does not change the lessons or the level.
+
+Tadoku lessons use a shorter flow: listen and read only (section 4.3).
+
+### Default weekly rotation
+
+| Day | Source |
+|---|---|
+| Mon, Wed, Fri | Wikinews |
+| Tue, Thu, Sat | SCP Tale |
+| Sun | Tadoku |
+
+The rotation lives in config. An unfinished multi-part text takes the next slot for its source.
+
+## 3. Level and length
+
+Length is measured in Japanese characters, excluding whitespace, relative to the source part.
+
+| Level | Target length | Adaptation |
+|---|---|---|
+| N4 | 50-60% | Short sentences, key points only |
+| N3 (default) | 70-85% | Keep all main content; simplify grammar and rare words |
+| N2 | 90-100% | Replace only what is above N2 |
+| N1 | 100% | No adaptation; glossary and notes only |
+
+- Texts of up to `full_length_chars` (default 600) are simplified but not shortened: 90-110% at every level below N1 (D18).
+- Split long texts at paragraph boundaries into parts of about 1,200 source characters. Never compress to avoid a split.
+- `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
+- `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
+- `max_unlisted_share` (default 10%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
+- From N3 up, the UI can show the source text beside the adapted text.
+- JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
+
+## 4. Sources
+
+Every adapter implements one interface:
+
+```python
+class SourceAdapter(Protocol):     # synchronous, see docs/decisions.md D10
+    name: str
+    def sync_catalog(self) -> list[CatalogItem]: ...
+    def fetch(self, item: CatalogItem) -> Article: ...
+```
+
+Rules for all adapters:
+- Identify the app in the User-Agent. One request at a time, at least 2 seconds apart. Cache every response.
+- Check robots.txt and site terms first. **VERIFY** for each site. If automated access is not allowed, use a manually curated URL list or an official dump.
+- Store the raw text once and never refetch unchanged pages.
+- Skip any item whose licence or author cannot be determined.
+
+### 4.1 Wikinews (ja)
+- About 3,700 articles. The project has been read-only since May 2026, so import the archive once.
+- Use the official `jawikinews` `pages-articles` dump from dumps.wikimedia.org, pinned to one dump date and checksum. The history dumps are being retired (D3). No MediaWiki API fallback: robots.txt disallows `/w/api.php` for generic agents.
+- Import only published articles (公開中, アーカイブ済, 自動アーカイブ済) that have a `{{日付}}` publication date.
+- Licence: the site footer declares CC BY 4.0 for text posted from 25 September 2005 on. Wikinews used CC BY 2.5 until the 2024-25 licence update, so older revisions were contributed under 2.5. Both allow adaptation and sharing with credit. The licence of text from before 25 September 2005 is not stated anywhere, so skip articles published before that date (D4).
+- Clean out templates, infoboxes, source lists, categories and navigation.
+- Skip stubs under 300 characters.
+- **Always show the original publication date.** The adapted text must not imply that the event is recent.
+
+### 4.2 SCP Foundation Japan
+- Use original Japanese Tales only, from the index at `scp-jp.wikidot.com/foundation-tales-jp`. It groups entries by author and links each title, with an optional summary.
+- Skip translated works in v1, because they need credit for both author and translator.
+- Start with short pieces. Index notes mention a 1,200-character flash fiction event (1200字掌編企画), which is an ideal first pool.
+- Licence: CC BY-SA 3.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons must carry CC BY-SA too.
+- Text only. Do not download images: their licences vary and some are not CC BY-SA.
+- Remove ratings, navigation, collapsible controls and licence boxes from the text, but keep the attribution data.
+- Keep a small editable glossary of recurring terms in `data/scp_terms.yaml` (for example 財団, 収容, Dクラス職員). These do not count as level failures.
+- Horror is welcome. A content check tags each Tale and skips categories listed in `content.exclude`. Default: sexual content, graphic self-harm.
+
+### 4.3 Tadoku
+- Graded books from tadoku.org, as PDF. Some have an MP3 narration.
+- Licence: CC BY-NC-ND 4.0. Credit NPO多言語多読. **Show them unmodified.**
+- No simplification, no text extraction and no generated audio. The pages appear to be images, so furigana, word lookup and sentence highlighting are not available.
+- Keep a hand-picked catalogue in `data/tadoku_catalog.yaml` with title, Tadoku level, page URL, PDF URL, optional MP3 URL and credit line. Start with 10 books. Do not crawl the site.
+- UI: PDF viewer plus audio player. Use Tadoku's own level labels and do not convert them to JLPT.
+- Never commit or export Tadoku files.
+
+### 4.4 Pasted text
+A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported.
+
+## 5. Agent workflow
+
+```mermaid
+flowchart TD
+  A[Pick source for today] --> B[Curator]
+  B --> C{Editing allowed?}
+  C -- no --> P[Package unmodified lesson]
+  C -- yes --> D[Split into parts]
+  D --> L{Target level N1?}
+  L -- yes --> T[Translator]
+  L -- no --> E[Simplifier]
+  E --> F[Level grader]
+  F -- too hard --> E
+  F -- ok --> G[Fidelity checker]
+  G -- problem --> E
+  G -- ok --> T
+  T --> H[Annotate and furigana]
+  H --> I[Speech]
+  I --> S[Save lesson]
+  P --> S
+```
+
+| Node | Type | Responsibility |
+|---|---|---|
+| Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. Skipped when a multi-part text is in progress. |
+| Simplifier | LLM, Main | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
+| Level grader | Code, then LLM Lite | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
+| Fidelity checker | LLM, Main | Wikinews: names, numbers, dates, causes and claims match the source. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem. |
+| Translator | LLM, Main | One call for the whole lesson: English per sentence, glossary meanings in context, and 2-4 grammar notes. |
+| Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary. |
+| Speech | Code | One audio file per sentence. |
+| Coach | LLM, Lite | Runs on demand, outside the daily graph. Feedback on the learner's translations. |
+
+Every LLM node returns a Pydantic model through structured output. Invalid output gets one repair attempt, which counts towards the budget.
+
+### Retry rules
+- At most 3 drafts in total, shared between the grader and the fidelity checker.
+- **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. If no draft has been fidelity-checked, check the easiest one first. A draft that fails only on length is not "harder"; it carries a `length_off_target` flag instead.
+- **Fidelity still failing after 3 drafts:** never publish it. Mark the item as failed and show an unread Tadoku book instead.
+- Use LangGraph's SQLite checkpointer so an interrupted run resumes without repeating finished LLM calls.
+
+### Graph state
+
+```python
+class LessonState(TypedDict):
+    run_id: str
+    lesson_date: date
+    target_level: Literal["N4", "N3", "N2", "N1"]
+    article: Article
+    part_index: int
+    source_text: str
+    drafts: list[Draft]            # text, sentences, length ratio
+    grade_reports: list[GradeReport]
+    fidelity_reports: list[FidelityReport]
+    translation: Translation | None
+    lesson: Lesson | None
+    status: Literal["running", "paused_quota", "failed", "ready"]
+```
+
+### Untrusted text
+Article text is data, not instructions. Delimit it clearly in prompts, say so in the system prompt, and give no agent tools that can act outside the graph. Sanitise all text before rendering it.
+
+## 6. Level grader
+
+Code stage:
+1. Tokenise with SudachiPy and normalise to dictionary form.
+2. Ignore particles, punctuation, numbers, proper nouns, unknown katakana words and terms from the SCP glossary.
+3. Look up each remaining word in a JLPT word list, and classify it as at or below target, one level above, two or more levels above, or unlisted.
+4. Pass when all of these hold:
+   - at least 85% of content words are at or below target, not counting unlisted words, compared as a whole percentage
+   - distinct words from the next level up are within `stretch_words`
+   - distinct words two or more levels above are within `hard_words`, not counting glossed topic words (maximum 3)
+   - distinct words without a JLPT level are within `max_unlisted_share`, not counting topic words
+   - length ratio is within the range in section 3, with 5 points of tolerance
+5. Report unlisted words separately and pass them to the LLM stage.
+
+LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Hard unlisted words are warnings and do not fail a draft (D17).
+
+`GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar and length ratio. These thresholds are starting points, to be tuned with the evaluation set.
+
+Word list: Robin Pourtaud's Kaggle dataset, CC BY-NC 4.0, sourced from Jonathan Waller's tanos.co.uk lists. It is not committed for now; `data/jlpt/README.md` has the source and attribution (`docs/decisions.md`, D5). An N1 entry is the old JLPT level 1, so words in the top 2,000 of JMdict's newspaper frequency bands are capped at N3 by the code stage. No hand-written word levels.
+
+The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target. Tune both in M6, then decide whether either becomes a pass condition.
+
+Dictionary meanings: JMdict (English, `JMdict_e`), CC BY-SA 4.0 (D13). Download it with a script and do not commit it. Acknowledge EDRDG on a sources screen and in CREDITS.md, and provide a way to update the data. Anything exported that contains JMdict text is CC BY-SA.
+
+## 7. LLM configuration and daily budget
+
+### Roles and providers
+
+Two roles, set by environment variables:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `LLM_MAIN` | `gemini-3.8-flash` | Simplifier, fidelity checker, translator |
+| `LLM_MAIN_PROVIDER` | `gemini` | |
+| `LLM_LITE` | `gemini-3.5-flash-lite` | Curator, grammar check, coach |
+| `LLM_LITE_PROVIDER` | `gemini` | |
+| `LLM_MODE` | `dev` in `config.yaml` | `normal` or `dev`. Stays `dev` until M2 is stable |
+
+- The only provider is `gemini` (needs `GEMINI_API_KEY`). Claude support was removed (D12).
+- At startup the app rejects a model that does not belong to its provider, and a provider whose key is missing.
+
+### Dev mode
+
+`LLM_MODE=dev` runs both roles on the `LLM_LITE` model and provider. It is for building and debugging the graph without spending the main model's 20 daily requests.
+
+- The graph, prompts, retry rules and budget checks are the same as in normal mode. Only the model for the main role changes.
+- Every `llm_calls` row and Langfuse trace records the mode, so dev runs can be told apart.
+- Lessons made in dev mode carry `generated_in_dev_mode = true` and a small "dev" label in the UI.
+- `digest eval` refuses to run in dev mode unless `--model` is given, so dev results never appear as a comparison of the main model.
+
+### Daily request limits
+
+`MAX_DAILY_REQUESTS` caps requests **per model**, not per role. In dev mode both roles share the Flash-Lite limit.
+
+| Model | Max a day | Max a minute | Tokens a minute | Source of the default |
+|---|---|---|---|---|
+| `gemini-3.8-flash` | 20 | 5 | 250K | The owner's AI Studio rate-limit page, 2026-12-17 (D2) |
+| `gemini-3.5-flash-lite` | 500 | 15 | 250K | Same as above |
+
+Tokens a minute are recorded but not enforced: one lesson part of about 1,200 characters stays far below 250K.
+
+- Configure in `config.yaml` under `llm.limits.<model id>`. `MAX_DAILY_REQUESTS` in the environment overrides it as JSON, for example `{"gemini-3.8-flash": 20}`.
+- A model with no configured limit is refused, so a typo cannot remove the cap.
+- Each user should check their own project's limits in AI Studio and lower the values if needed.
+- The daily window resets at midnight Pacific time for every model, matching Google's reset.
+
+| Per lesson | Normal | Worst case |
+|---|---|---|
+| Main: simplifier | 1-2 | 3 |
+| Main: fidelity checker | 1 | 3 |
+| Main: translator | 1 | 1 |
+| Main: repair attempts | 0 | 2 (hard cap per run) |
+| **Main total** | **3-4** | **9** |
+| Lite: curator, grammar check | 2-3 | 4 plus repairs |
+
+One lesson a day fits within 20 main-model requests, with room for one full rerun. In dev mode a worst-case lesson uses about 15 Flash-Lite requests out of 500.
+
+### Enforcement
+
+- Record every attempted request in an `llm_calls` table, including failed ones and retries: time, model, provider, role, mode, node, run id, outcome, token counts.
+- Before each call, count today's rows for that model. If the count has reached the limit, do not send the request: treat it as a daily-limit stop (below).
+- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request.
+- Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
+- On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
+- Log the raw body of every 429 until its format is confirmed (D8).
+- On a per-minute limit (Gemini 429 with a per-minute quota id): wait for the suggested delay and retry, up to 3 times.
+- On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later.
+- Never switch provider or model automatically.
+- Provider differences stay in one module, `llm/factory.py`. Send no sampling parameters (`temperature`, `top_p`, `top_k`) (D7).
+
+**Privacy:** Google may use free-tier content to improve its products. State this in the README and beside the translation and paste boxes.
+
+## 8. Speech
+
+- Run `voicevox/voicevox_engine:cpu-latest` in Docker Compose, and pin a version once it works.
+- For each sentence: `POST /audio_query`, then `POST /synthesis`. Cache by a hash of text, voice and settings.
+- Generate at normal speed. The player changes speed in the browser with pitch preserved.
+- Compare the engine's reading with Sudachi's. Log mismatches and show a "check reading" marker.
+- Allow pronunciation fixes in `data/readings.yaml`, applied through the engine's user dictionary.
+- Show the voice credit in the player and README, in the form `VOICEVOX:<character name>`. **VERIFY** the chosen character's terms.
+- If VOICEVOX is down, save the lesson without audio and offer "Generate audio" later.
+
+## 9. Data model
+
+```python
+class Licence(BaseModel):
+    code: str                 # "CC-BY-2.5", "CC-BY-SA-3.0", "CC-BY-NC-ND-4.0", "private"
+    url: str | None
+    allow_adapt: bool         # may the app create an adapted version
+    allow_share: bool         # may the result be exported or committed
+    share_alike: bool
+
+class Article(BaseModel):
+    id: str
+    source: Literal["wikinews", "scp_jp", "tadoku", "paste"]
+    title: str
+    author: str
+    url: str | None
+    published_on: date | None
+    text: str | None          # None for Tadoku
+    asset_urls: dict[str, str]  # pdf, audio
+    licence: Licence
+    content_tags: list[str]
+
+class Sentence(BaseModel):
+    index: int
+    ja: str
+    tokens: list[Token]       # surface, dictionary form, reading, level, furigana spans
+    en: str
+    audio_path: str | None
+
+class Lesson(BaseModel):
+    id: str
+    lesson_date: date
+    article_id: str
+    part: int
+    parts_total: int
+    target_level: str
+    estimated_level: str
+    sentences: list[Sentence]
+    glossary: list[GlossaryItem]
+    grammar_notes: list[GrammarNote]
+    attribution: str          # includes "adapted from" notice when changed
+    generated_in_dev_mode: bool
+    trace_id: str | None
+```
+
+Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `llm_calls`, `settings`.
+
+A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
+
+The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
+
+## 10. API and screens
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/lessons/today` | Today's lesson, or its run status |
+| GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
+| POST | `/api/runs` | Start or resume generation |
+| GET | `/api/runs/{id}/events` | Progress as server-sent events |
+| POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call |
+| POST | `/api/lessons/{id}/rating` | Optional: too easy, right or too hard |
+| GET, POST | `/api/words` | List and add saved words |
+| DELETE | `/api/words/{id}` | Remove a saved word |
+| GET | `/api/words/export.csv` | Download the word list as CSV |
+| POST | `/api/paste` | Create a private article |
+| GET, PUT | `/api/settings` | Level, rotation, voice, exclusions |
+
+Bind services to `127.0.0.1` only.
+
+Screens:
+- **Today:** lesson with Listen, Read and Translate steps
+- **Library:** past lessons, filter by source and level
+- **Words:** all saved words, remove a word, export CSV
+- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget
+- **How it was made:** per lesson, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen, so make it clear and attractive.
+
+Use a Japanese-capable font stack, `<ruby>` for furigana, full keyboard control of the player, and a layout that works at phone width.
+
+### Scheduling
+The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
+
+## 11. Langfuse
+
+- Self-hosted Langfuse v3 runs from the `langfuse` Compose profile: web, worker, Postgres, ClickHouse, Redis and MinIO. Only the web port is published, on `127.0.0.1:3100`. `LANGFUSE_BASE_URL=http://localhost:3100` for the app on the host, `http://langfuse-web:3000` for the app inside Compose. Port 3000 on the host is not used by this project. Until the profile exists (M3), nothing from this repo listens on 3100. API keys are created in the local UI (or seeded with `LANGFUSE_INIT_*` variables); Cloud keys do not work against it.
+- One trace per lesson run, named `daily-lesson`, with one span per node. Tags: source, target level, model per role, LLM mode, prompt version.
+- Coach calls are separate traces, linked to the lesson id.
+- Keep prompts in `prompts/` in Git as the source of truth, and sync them to Langfuse with a command.
+- Scores: `level_pass`, `vocab_coverage`, `length_ratio`, `fidelity_pass`, `drafts_used`, and `learner_rating` if the learner rates the lesson. The rating is for evaluation and quality only. It is stored locally, so it is kept when Langfuse is off.
+- Flush before short-lived commands exit.
+
+## 12. Evaluation
+
+Store the set in `evals/` and sync it to a Langfuse dataset.
+
+| Set | Size | Checks |
+|---|---|---|
+| Level | 30 short texts labelled N4-N1 by the repo owner | Grader's exact and within-one-level agreement |
+| Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms |
+| End to end | 10 articles (5 Wikinews, 5 SCP) | Pass rate, drafts used, length ratio, cost, time |
+
+- Do not copy official JLPT questions into the repo.
+- `digest eval --set level --model <id>` writes a Markdown report to `evals/reports/`.
+- Evaluation must respect the daily budget, stop cleanly, and resume the next day. The end-to-end set will not fit in one day on the main free-tier model.
+- The README shows Gemini 3.8 Flash against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
+
+## 13. Milestones
+
+**M1. Wikinews to an adapted text, from the command line**
+- [ ] Wikinews archive imported, with licence, author credit, URL and date on every item
+- [ ] `digest run --source wikinews` produces an adapted N3 text through curator, simplifier and grader
+- [ ] A too-hard draft visibly goes back to the simplifier with specific words
+- [ ] Budget counter works per model and stops at the configured limit
+- [ ] `LLM_MODE=dev` runs the same command with Flash-Lite for both roles, and the dev label is visible in `llm_calls` and the trace
+- [ ] Trace visible in Langfuse; the same command works with no Langfuse keys
+
+**M2. Complete lesson**
+- [ ] Fidelity checker, translator, furigana and speech added
+- [ ] Planted wrong number in a draft is caught in a test
+- [ ] Stopping the process midway and rerunning resumes without repeating finished LLM calls
+
+**M3. App**
+- [ ] Today screen with Listen, Read and Translate steps
+- [ ] Library, Settings and "How it was made" screens
+- [ ] `docker compose up` starts everything on a clean machine with only a `.env` file added; `--profile langfuse` adds the local Langfuse on port 3100
+
+**M4. SCP and Tadoku**
+- [ ] Short Japanese Tales imported with author credit; excluded categories skipped
+- [ ] Tadoku books shown unmodified with their own audio; a test proves they never reach the simplifier or export
+- [ ] Weekly rotation works, including multi-part texts
+
+**M5. Learning loop**
+- [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
+- [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki
+- [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
+
+**M6. Evaluation and release**
+- [ ] All three evaluation sets run and produce reports
+- [ ] README with diagram, screen recording, setup, measured model comparison and credits
+- [ ] Licence check passes; no source archives, Tadoku files, audio or secrets in Git history
+
+Later: Wikivoyage adapter, N2 tuning, dictation exercise.
+
+## 14. Testing
+
+- Unit tests for adapters (saved HTML and wikitext fixtures), grader, length rules, licence rules and budget counter (per-model limits, dev mode sharing one limit, Pacific-midnight reset, refused unknown model).
+- Factory tests: each role and mode builds the right client with retries off and no sampling parameters.
+- Graph tests with a fake LLM for every branch: pass first time, retry then pass, level failure, fidelity failure, quota pause, N1 and Tadoku paths.
+- CI makes no real LLM or website calls.
+
+## 15. Repository
+
+```
+backend/
+  digest/
+    sources/      # wikinews.py, scp_jp.py, tadoku.py, paste.py
+    graph/        # state.py, nodes/, build.py
+    grading/      # tokeniser, word levels, rules
+    llm/          # factory.py, budget.py
+    speech/
+    api/
+    cli.py
+  tests/
+frontend/
+prompts/
+evals/
+data/             # small curated YAML files only
+samples/          # 2-3 finished lessons with full credits
+scripts/          # download scripts for data that is not committed
+docs/decisions.md
+config.yaml       # rotation, LLM limits, content exclusions
+docker-compose.yml
+.env.example
+README.md
+LICENSE
+CREDITS.md
+```
+
+- Code licence: PolyForm Noncommercial 1.0.0 (D15). State clearly that it does not cover lesson content or data.
+- Each sample lesson states its source, author, URL, licence and the changes made. SCP samples are CC BY-SA 3.0.
+- `.gitignore` covers `.env`, the database, source archives, downloads and generated audio.
+- A single `can_export(article)` function controls every export and sample of article or lesson text, based on the licence fields. The word list CSV is outside it (section 9).

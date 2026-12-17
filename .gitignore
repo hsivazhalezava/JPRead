@@ -1,0 +1,28 @@
+# Secrets
+.env
+
+# Local state: database, checkpoints, downloads, generated audio
+data/*.sqlite
+data/*.sqlite-*
+data/run.lock
+data/downloads/
+data/audio/
+# Word list: see data/jlpt/README.md for where to get it
+data/jlpt/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# Node
+node_modules/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,451 @@
+"""SQLite storage. One file for app data; LangGraph checkpoints live in a separate file."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+from digest.models import Article, CatalogItem, Licence
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS articles (
+    id            TEXT PRIMARY KEY,
+    source        TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    author        TEXT NOT NULL,
+    url           TEXT,
+    published_on  TEXT,
+    text          TEXT,
+    raw_text      TEXT,
+    revision_id   TEXT,
+    revised_at    TEXT,
+    asset_urls    TEXT NOT NULL DEFAULT '{}',
+    licence       TEXT NOT NULL,
+    content_tags  TEXT NOT NULL DEFAULT '[]',
+    imported_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS catalog_items (
+    id           TEXT PRIMARY KEY,
+    source       TEXT NOT NULL,
+    article_id   TEXT NOT NULL REFERENCES articles(id),
+    title        TEXT NOT NULL,
+    opening      TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'unused'
+                 CHECK (status IN ('unused', 'in_progress', 'used', 'failed')),
+    parts_total  INTEGER,
+    parts_done   INTEGER NOT NULL DEFAULT 0,
+    updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS catalog_source_status ON catalog_items (source, status);
+
+-- Every attempted LLM request, including failures and retries (SPEC section 7).
+CREATE TABLE IF NOT EXISTS llm_calls (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at     TEXT NOT NULL,      -- UTC ISO timestamp
+    budget_day     TEXT NOT NULL,      -- Pacific date the request counts against
+    model          TEXT NOT NULL,
+    provider       TEXT NOT NULL,
+    role           TEXT NOT NULL,
+    mode           TEXT NOT NULL,
+    node           TEXT NOT NULL,
+    run_id         TEXT,
+    purpose        TEXT NOT NULL DEFAULT 'call',   -- call | repair
+    outcome        TEXT NOT NULL DEFAULT 'pending',
+    error          TEXT,
+    input_tokens   INTEGER,
+    output_tokens  INTEGER,
+    duration_ms    INTEGER
+);
+CREATE INDEX IF NOT EXISTS llm_calls_model_day ON llm_calls (model, budget_day);
+CREATE INDEX IF NOT EXISTS llm_calls_model_time ON llm_calls (model, created_at);
+
+CREATE TABLE IF NOT EXISTS runs (
+    id            TEXT PRIMARY KEY,
+    source        TEXT NOT NULL,
+    lesson_date   TEXT NOT NULL,
+    target_level  TEXT NOT NULL,
+    mode          TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    article_id    TEXT,
+    part_index    INTEGER,
+    result        TEXT,
+    trace_id      TEXT,
+    trace_url     TEXT,
+    error         TEXT,
+    started_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+"""
+
+
+def utcnow() -> str:
+    """Current time as stored in the database.
+
+    Returns:
+        UTC ISO timestamp to the second.
+    """
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    """Open the app database, creating the file and tables if needed.
+
+    Args:
+        path: Database file.
+
+    Returns:
+        A connection in autocommit mode with rows addressable by name.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # isolation_level=None: we manage transactions explicitly (BEGIN IMMEDIATE in the budget).
+    conn = sqlite3.connect(path, isolation_level=None, timeout=30, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+# --- articles and catalog -------------------------------------------------------------------
+
+
+def article_version(
+    conn: sqlite3.Connection, article_id: str
+) -> tuple[str | None, str | None] | None:
+    """Stored source revision and cleaned text of an article.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+
+    Returns:
+        (revision id, text), or None if the article is not stored.
+    """
+    row = conn.execute(
+        "SELECT revision_id, text FROM articles WHERE id = ?", (article_id,)
+    ).fetchone()
+    return (row["revision_id"], row["text"]) if row else None
+
+
+def upsert_article(
+    conn: sqlite3.Connection,
+    article: Article,
+    *,
+    raw_text: str | None,
+    revision_id: str | None,
+    revised_at: str | None,
+) -> None:
+    """Insert an article or overwrite the stored one. content_tags are kept on update.
+
+    Args:
+        conn: Database connection.
+        article: Article to store.
+        raw_text: Text as it came from the source.
+        revision_id: Source revision.
+        revised_at: When the source revision was made.
+    """
+    conn.execute(
+        """
+        INSERT INTO articles (id, source, title, author, url, published_on, text, raw_text,
+                              revision_id, revised_at, asset_urls, licence, content_tags,
+                              imported_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET
+            title = excluded.title, author = excluded.author, url = excluded.url,
+            published_on = excluded.published_on, text = excluded.text,
+            raw_text = excluded.raw_text, revision_id = excluded.revision_id,
+            revised_at = excluded.revised_at, asset_urls = excluded.asset_urls,
+            licence = excluded.licence, imported_at = excluded.imported_at
+        """,
+        (
+            article.id,
+            article.source,
+            article.title,
+            article.author,
+            article.url,
+            article.published_on.isoformat() if article.published_on else None,
+            article.text,
+            raw_text,
+            revision_id,
+            revised_at,
+            json.dumps(article.asset_urls),
+            article.licence.model_dump_json(),
+            json.dumps(article.content_tags, ensure_ascii=False),
+            utcnow(),
+        ),
+    )
+
+
+def get_article(conn: sqlite3.Connection, article_id: str) -> Article | None:
+    """Load an article.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+
+    Returns:
+        The article, or None if there is no such id.
+    """
+    row = conn.execute("SELECT * FROM articles WHERE id = ?", (article_id,)).fetchone()
+    if row is None:
+        return None
+    return Article(
+        id=row["id"],
+        source=row["source"],
+        title=row["title"],
+        author=row["author"],
+        url=row["url"],
+        published_on=row["published_on"],
+        text=row["text"],
+        asset_urls=json.loads(row["asset_urls"]),
+        licence=Licence.model_validate_json(row["licence"]),
+        content_tags=json.loads(row["content_tags"]),
+    )
+
+
+def set_content_tags(conn: sqlite3.Connection, article_id: str, tags: list[str]) -> None:
+    """Replace an article's content tags.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+        tags: New tags.
+    """
+    conn.execute(
+        "UPDATE articles SET content_tags = ? WHERE id = ?",
+        (json.dumps(tags, ensure_ascii=False), article_id),
+    )
+
+
+def ensure_catalog_item(conn: sqlite3.Connection, item: CatalogItem) -> bool:
+    """Insert if new, otherwise refresh title and opening. Never resets status.
+
+    Args:
+        conn: Database connection.
+        item: Item to store.
+
+    Returns:
+        True if inserted.
+    """
+    exists = conn.execute("SELECT 1 FROM catalog_items WHERE id = ?", (item.id,)).fetchone()
+    if exists:
+        conn.execute(
+            "UPDATE catalog_items SET title = ?, opening = ? WHERE id = ?",
+            (item.title, item.opening, item.id),
+        )
+        return False
+    conn.execute(
+        """
+        INSERT INTO catalog_items (id, source, article_id, title, opening, status, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'unused', ?)
+        """,
+        (item.id, item.source, item.article_id, item.title, item.opening, utcnow()),
+    )
+    return True
+
+
+def _catalog_item(row: sqlite3.Row) -> CatalogItem:
+    return CatalogItem(
+        id=row["id"],
+        source=row["source"],
+        article_id=row["article_id"],
+        title=row["title"],
+        opening=row["opening"],
+        status=row["status"],
+        parts_total=row["parts_total"],
+        parts_done=row["parts_done"],
+    )
+
+
+def get_catalog_item(conn: sqlite3.Connection, item_id: str) -> CatalogItem | None:
+    """Load a catalog item.
+
+    Args:
+        conn: Database connection.
+        item_id: Item id.
+
+    Returns:
+        The item, or None if there is no such id.
+    """
+    row = conn.execute("SELECT * FROM catalog_items WHERE id = ?", (item_id,)).fetchone()
+    return _catalog_item(row) if row else None
+
+
+def in_progress_item(conn: sqlite3.Connection, source: str) -> CatalogItem | None:
+    """Least recently updated in-progress item of a source that has been split into parts.
+
+    Args:
+        conn: Database connection.
+        source: Source name.
+
+    Returns:
+        The item, or None if nothing is in progress.
+    """
+    row = conn.execute(
+        "SELECT * FROM catalog_items WHERE source = ? AND status = 'in_progress' "
+        "AND parts_total IS NOT NULL ORDER BY updated_at LIMIT 1",
+        (source,),
+    ).fetchone()
+    return _catalog_item(row) if row else None
+
+
+def sample_unused(
+    conn: sqlite3.Connection, source: str, limit: int, seed: str
+) -> list[CatalogItem]:
+    """Deterministic sample per seed (the lesson date), so a rerun sees the same candidates.
+
+    Args:
+        conn: Database connection.
+        source: Source name.
+        limit: Maximum number of items.
+        seed: Sampling seed.
+
+    Returns:
+        Up to limit unused items.
+    """
+    rows = conn.execute(
+        "SELECT * FROM catalog_items WHERE source = ? AND status = 'unused'", (source,)
+    ).fetchall()
+    rows = sorted(rows, key=lambda r: hashlib.sha256(f"{seed}:{r['id']}".encode()).hexdigest())
+    return [_catalog_item(r) for r in rows[:limit]]
+
+
+def update_catalog_item(
+    conn: sqlite3.Connection,
+    item_id: str,
+    *,
+    status: str,
+    parts_total: int | None = None,
+) -> None:
+    """Set an item's status and, when given, its part count.
+
+    Args:
+        conn: Database connection.
+        item_id: Item id.
+        status: New status.
+        parts_total: Number of parts. None keeps the stored value.
+    """
+    conn.execute(
+        """
+        UPDATE catalog_items
+        SET status = ?, parts_total = COALESCE(?, parts_total), updated_at = ?
+        WHERE id = ?
+        """,
+        (status, parts_total, utcnow(), item_id),
+    )
+
+
+def finish_part(
+    conn: sqlite3.Connection, item_id: str, *, parts_done: int, parts_total: int
+) -> None:
+    """Record a finished part. Never lowers parts_done or reopens a used item, because a
+    resumed run can be older than what the catalog already holds.
+
+    Args:
+        conn: Database connection.
+        item_id: Item id.
+        parts_done: Finished parts, including this one.
+        parts_total: Number of parts.
+    """
+    conn.execute(
+        """
+        UPDATE catalog_items
+        SET status = CASE WHEN status = 'used' OR MAX(parts_done, :done) >= :total
+                          THEN 'used' ELSE 'in_progress' END,
+            parts_done = MAX(parts_done, :done), updated_at = :now
+        WHERE id = :id
+        """,
+        {"done": parts_done, "total": parts_total, "now": utcnow(), "id": item_id},
+    )
+
+
+def catalog_counts(conn: sqlite3.Connection, source: str) -> dict[str, int]:
+    """Number of catalog items per status.
+
+    Args:
+        conn: Database connection.
+        source: Source name.
+
+    Returns:
+        Counts keyed by status. Statuses with no items are absent.
+    """
+    rows = conn.execute(
+        "SELECT status, COUNT(*) AS n FROM catalog_items WHERE source = ? GROUP BY status",
+        (source,),
+    ).fetchall()
+    return {r["status"]: r["n"] for r in rows}
+
+
+# --- runs --------------------------------------------------------------------------------------
+
+
+def create_run(
+    conn: sqlite3.Connection,
+    *,
+    run_id: str,
+    source: str,
+    lesson_date: str,
+    target_level: str,
+    mode: str,
+) -> None:
+    """Record a new run with status "running".
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+        source: Source name.
+        lesson_date: ISO date of the lesson.
+        target_level: Target JLPT level.
+        mode: LLM mode.
+    """
+    now = utcnow()
+    conn.execute(
+        """
+        INSERT INTO runs (id, source, lesson_date, target_level, mode, status, started_at,
+                          updated_at)
+        VALUES (?, ?, ?, ?, ?, 'running', ?, ?)
+        """,
+        (run_id, source, lesson_date, target_level, mode, now, now),
+    )
+
+
+def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
+    """Update fields of a run. result is stored as JSON.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+        **fields: Columns to set.
+
+    Raises:
+        ValueError: If a field may not be updated.
+    """
+    allowed = {"status", "article_id", "part_index", "result", "trace_id", "trace_url", "error"}
+    unknown = set(fields) - allowed
+    if unknown:
+        raise ValueError(f"Unknown run fields: {unknown}")
+    if not fields:
+        return
+    values = [json.dumps(v, ensure_ascii=False) if k == "result" else v for k, v in fields.items()]
+    assignments = ", ".join(f"{k} = ?" for k in fields)
+    conn.execute(
+        f"UPDATE runs SET {assignments}, updated_at = ? WHERE id = ?",
+        (*values, utcnow(), run_id),
+    )
+
+
+def get_run(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
+    """Load a run row.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        The row, or None if there is no such run.
+    """
+    return conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()

@@ -1,0 +1,37 @@
+# App configuration. Environment variables override the llm.* values (see .env.example).
+
+llm:
+  mode: dev            # normal | dev (dev: both roles use the lite model)
+  main:
+    provider: gemini
+    model: gemini-3.8-flash
+  lite:
+    provider: gemini
+    model: gemini-3.5-flash-lite
+  max_output_tokens:
+    main: 8192
+    lite: 4096
+  # Hard cap on repair attempts for invalid structured output, per run (SPEC section 7).
+  max_repairs_per_run: 2
+  # Per-model limits. rpd = requests per day (Pacific day), rpm = requests per minute.
+  # Gemini numbers: owner's AI Studio rate-limit page, 2026-12-17 (docs/decisions.md D2).
+  limits:
+    gemini-3.8-flash: {rpd: 20, rpm: 5}
+    gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
+
+lesson:
+  default_level: N3
+  stretch_words: 10     # distinct words one level above the target
+  hard_words: 3        # distinct words two or more levels above, besides topic words
+  max_unlisted_share: 0.15  # share of distinct words without a JLPT level, besides topic words
+  full_length_chars: 600  # originals up to this length are simplified but not shortened
+  part_chars: 1200
+  max_drafts: 3
+  curator_candidates: 8
+
+sources:
+  wikinews:
+    dump_date: "20261201"
+
+# Sent with every download. Add contact details here if you want site operators to reach you.
+user_agent: "JPReader/0.1 (local Japanese study app)"

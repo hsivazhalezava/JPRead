@@ -1,0 +1,109 @@
+"""Prompts live in prompts/*.md, in Git (SPEC section 11).
+
+File format:
+
+    version: 3
+    === system ===
+    ...
+    === user ===
+    ... $placeholders (string.Template) ...
+
+Untrusted text (article text, drafts) is passed through `fence`, which removes anything
+that looks like one of our delimiter tags, so the text cannot close its own block.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from string import Template
+
+_DELIMITER_TAGS = re.compile(
+    r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted)\b[^<>]*>",
+    re.IGNORECASE,
+)
+
+
+def fence(text: str) -> str:
+    """Remove our delimiter tags from untrusted text.
+
+    Args:
+        text: Untrusted text.
+
+    Returns:
+        The text without the tags.
+    """
+    # Removing a tag can join the text around it into a new one, so repeat until none is left.
+    removed = 1
+    while removed:
+        text, removed = _DELIMITER_TAGS.subn("", text)
+    return text
+
+
+@dataclass(frozen=True)
+class Prompt:
+    name: str
+    version: str
+    system: str
+    user: Template
+
+    @property
+    def tag(self) -> str:
+        """Name and version, used to tag traces.
+
+        Returns:
+            "name@version".
+        """
+        return f"{self.name}@{self.version}"
+
+    def render(self, **values: object) -> tuple[str, str]:
+        """Fill the user template.
+
+        Args:
+            **values: Placeholder values, converted with str().
+
+        Returns:
+            The system and user prompts.
+
+        Raises:
+            KeyError: If a placeholder has no value.
+        """
+        return self.system, self.user.substitute({k: str(v) for k, v in values.items()})
+
+
+def load_prompt(path: Path) -> Prompt:
+    """Parse a prompt file.
+
+    Args:
+        path: Markdown file in the format described in the module docstring.
+
+    Returns:
+        The prompt.
+
+    Raises:
+        ValueError: If the version or a section is missing.
+    """
+    text = path.read_text(encoding="utf-8")
+    header, _, rest = text.partition("=== system ===")
+    m = re.search(r"version:\s*(\S+)", header)
+    if not m or "=== user ===" not in rest:
+        raise ValueError(f"{path} must start with 'version: N' and have system and user sections.")
+    system, _, user = rest.partition("=== user ===")
+    return Prompt(path.stem, m[1], system.strip(), Template(user.strip()))
+
+
+class Prompts:
+    def __init__(self, directory: Path) -> None:
+        self.curator = load_prompt(directory / "curator.md")
+        self.simplifier = load_prompt(directory / "simplifier.md")
+        self.grammar_check = load_prompt(directory / "grammar_check.md")
+
+    @property
+    def tags(self) -> list[str]:
+        """Tags of all prompts.
+
+        Returns:
+            One "name@version" per prompt.
+        """
+        return [p.tag for p in (self.curator, self.simplifier, self.grammar_check)]

@@ -1,0 +1,286 @@
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import textwrap
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pydantic
+import pytest
+
+from digest import db
+from digest.config import Settings, load_settings
+from digest.grading.wordlist import WordList
+from digest.llm.errors import LLMError
+from digest.llm.factory import LLMResult
+from digest.models import Article, CatalogItem, Licence
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+CONFIG = textwrap.dedent(
+    """
+    llm:
+      mode: normal
+      main: {provider: gemini, model: gemini-3.8-flash}
+      lite: {provider: gemini, model: gemini-3.5-flash-lite}
+      max_repairs_per_run: 2
+      limits:
+        gemini-3.8-flash: {rpd: 20, rpm: 5}
+        gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
+    lesson:
+      default_level: N3
+      stretch_words: 5
+      hard_words: 0
+      full_length_chars: 0
+      part_chars: 1200
+      max_drafts: 3
+      curator_candidates: 8
+    sources:
+      wikinews: {dump_date: "20261201"}
+    user_agent: "JPReader-test"
+    """
+)
+
+
+@pytest.fixture
+def make_settings(tmp_path: Path) -> Callable[..., Settings]:
+    """Factory for settings from a test config and an explicit env dict. Never reads .env.
+
+    Args:
+        tmp_path: Test directory.
+
+    Returns:
+        A function taking env overrides as keyword arguments.
+    """
+    config = tmp_path / "config.yaml"
+    config.write_text(CONFIG, encoding="utf-8")
+
+    def make(**env: str) -> Settings:
+        base = {"GEMINI_API_KEY": "test-gemini", "DIGEST_DATA_DIR": str(tmp_path / "data")}
+        settings = load_settings(config, env={**base, **env}, load_env_file=False)
+        # Tests use the real prompts from the repo.
+        object.__setattr__(settings, "prompts_dir", REPO_ROOT / "prompts")
+        return settings
+
+    return make
+
+
+@pytest.fixture
+def settings(make_settings: Callable[..., Settings]) -> Settings:
+    """Default test settings.
+
+    Args:
+        make_settings: Settings factory.
+
+    Returns:
+        The settings.
+    """
+    return make_settings()
+
+
+@pytest.fixture
+def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
+    """App database for the test, closed afterwards.
+
+    Args:
+        settings: Test settings.
+
+    Yields:
+        The connection.
+    """
+    c = db.connect(settings.db_path)
+    yield c
+    c.close()
+
+
+# Small word list: enough to grade the test drafts. Levels follow the tanos lists.
+WORDS = [
+    ("日本", "にほん", "N5"),
+    ("会社", "かいしゃ", "N5"),
+    ("新しい", "あたらしい", "N5"),
+    ("電車", "でんしゃ", "N5"),
+    ("作る", "つくる", "N5"),
+    ("速い", "はやい", "N5"),
+    ("人", "ひと", "N5"),
+    ("乗る", "のる", "N5"),
+    ("駅", "えき", "N5"),
+    ("走る", "はしる", "N5"),
+    ("静か", "しずか", "N5"),
+    ("話す", "はなす", "N5"),
+    ("来年", "らいねん", "N5"),
+    ("使う", "つかう", "N5"),
+    ("考える", "かんがえる", "N4"),
+    ("する", "する", "N5"),
+    ("ある", "ある", "N5"),
+    ("いる", "いる", "N5"),
+    ("町", "まち", "N5"),
+    ("多い", "おおい", "N5"),
+    ("集まる", "あつまる", "N4"),
+    ("続く", "つづく", "N4"),
+    ("目標", "もくひょう", "N2"),
+    ("報道", "ほうどう", "N1"),
+    ("抗議", "こうぎ", "N1"),
+    ("達成", "たっせい", "N1"),
+    ("住民", "じゅうみん", "N2"),
+]
+
+EASY_SENTENCE = "日本の会社が新しい電車を作りました。"
+HARD_SENTENCE = "報道によると、住民の抗議が続き、会社は目標を達成した。"
+SOURCE_TEXT = (
+    "日本の鉄道会社は二十三日、新しい電車の試験走行を報道陣に公開した。"
+    "新型車両は最高時速三百二十キロで走ることを目指して開発された。"
+) * 5  # about 300 characters
+
+
+@pytest.fixture
+def words() -> WordList:
+    """The small test word list.
+
+    Returns:
+        The word list.
+    """
+    return WordList.from_entries(WORDS)
+
+
+def text_of_ratio(sentence: str, source: str, ratio: float) -> str:
+    """Repeat a sentence until the text is about ratio of the source length.
+
+    Args:
+        sentence: Sentence to repeat.
+        source: Text to measure against.
+        ratio: Wanted length ratio.
+
+    Returns:
+        The text, at least one sentence long.
+    """
+    from digest.text import char_count
+
+    target = char_count(source) * ratio
+    out = ""
+    while char_count(out) + char_count(sentence) <= target:
+        out += sentence
+    return out or sentence
+
+
+# --- fake LLM -----------------------------------------------------------------------------------
+
+Responder = Callable[[str, str, type[pydantic.BaseModel]], object]
+
+
+@dataclass
+class FakeClient:
+    """Scripted LLM client. Each response is a dict (returned as JSON), a raw string
+    (returned as-is, so invalid JSON triggers a repair), an LLMError (raised), or a callable
+    (system, user, schema) -> one of those."""
+
+    provider: str
+    model: str
+    script: dict[str, list[object]] = field(default_factory=dict)  # schema name -> responses
+    calls: list[tuple[str, str, str]] = field(default_factory=list)  # (schema, system, user)
+
+    def generate(
+        self, *, system: str, user: str, schema: type[pydantic.BaseModel], max_output_tokens: int
+    ) -> LLMResult:
+        """Return the next scripted response for the schema.
+
+        Args:
+            system: System prompt.
+            user: User prompt.
+            schema: Expected output model.
+            max_output_tokens: Ignored.
+
+        Returns:
+            The response with fixed token counts.
+
+        Raises:
+            AssertionError: If the script has run out.
+            LLMError: If the scripted response is an error.
+            InvalidOutput: If the response does not match the schema.
+        """
+        self.calls.append((schema.__name__, system, user))
+        queue = self.script.get(schema.__name__)
+        if not queue:
+            raise AssertionError(f"No scripted response left for {schema.__name__}")
+        response = queue.pop(0)
+        if callable(response) and not isinstance(response, type):
+            response = response(system, user, schema)
+        if isinstance(response, LLMError):
+            raise response
+        raw = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False)
+        from digest.llm.factory import _validate
+
+        return _validate(schema, raw, 100, 50)
+
+
+def pick_first_candidate(system: str, user: str, schema: type[pydantic.BaseModel]) -> dict:
+    """Scripted curator answer choosing the first listed candidate.
+
+    Args:
+        system: System prompt.
+        user: User prompt listing the candidates.
+        schema: Expected output model.
+
+    Returns:
+        A CuratorChoice as a dict.
+    """
+    candidate_id = re.search(r"id: (\S+)", user)[1]
+    return {
+        "candidate_id": candidate_id,
+        "reason": "Clear single story.",
+        "content_tags": ["transport"],
+    }
+
+
+CLEAN_GRAMMAR = {"offending_grammar": [], "hard_unlisted_words": [], "estimated_level": "N4"}
+
+
+def add_article(
+    conn: sqlite3.Connection, *, article_id: str = "wikinews:1", text: str = SOURCE_TEXT, **kw: Any
+) -> Article:
+    """Store an article and its catalog item.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+        text: Article text.
+        **kw: Overrides for title, published_on or licence.
+
+    Returns:
+        The article.
+    """
+    article = Article(
+        id=article_id,
+        source="wikinews",
+        title=kw.get("title", "新型電車を公開"),
+        author="ウィキニュースの寄稿者 (Wikinews contributors)",
+        url="https://ja.wikinews.org/wiki/test",
+        published_on=kw.get("published_on", date(2012, 10, 21)),
+        text=text,
+        licence=kw.get(
+            "licence",
+            Licence(
+                code="CC-BY-4.0",
+                url="https://creativecommons.org/licenses/by/4.0/",
+                allow_adapt=True,
+                allow_share=True,
+                share_alike=False,
+            ),
+        ),
+    )
+    db.upsert_article(conn, article, raw_text=text, revision_id="1", revised_at="2012-10-21")
+    db.ensure_catalog_item(
+        conn,
+        CatalogItem(
+            id=article.id,
+            source="wikinews",
+            article_id=article.id,
+            title=article.title,
+            opening=text[:200],
+        ),
+    )
+    return article

@@ -1,0 +1,159 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from google.genai import errors as genai_errors
+from pydantic import BaseModel
+
+from digest.config import Settings
+from digest.llm.errors import Fatal, InvalidOutput, RateLimited, Transient
+from digest.llm.factory import (
+    GeminiClient,
+    build_client,
+    classify_gemini_429,
+)
+
+SAMPLING = {"temperature", "top_p", "top_k"}
+
+
+class Out(BaseModel):
+    text: str
+
+
+def quota_body(quota_id: str, retry_delay: str | None = "17s") -> dict:
+    """A 429 body shaped like Google's.
+
+    Args:
+        quota_id: Quota id of the violation.
+        retry_delay: RetryInfo delay, or None to leave it out.
+
+    Returns:
+        The body.
+    """
+    details = [
+        {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            "violations": [
+                {"quotaMetric": "generativelanguage.googleapis.com/x", "quotaId": quota_id}
+            ],
+        }
+    ]
+    if retry_delay:
+        details.append(
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": retry_delay}
+        )
+    return {
+        "error": {
+            "code": 429,
+            "status": "RESOURCE_EXHAUSTED",
+            "message": "quota",
+            "details": details,
+        }
+    }
+
+
+# --- building clients ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["normal", "dev"])
+def test_gemini_clients_have_retries_off(make_settings: Callable[..., Settings], mode: str) -> None:
+    s = make_settings(LLM_MODE=mode)
+    for role in ("main", "lite"):
+        client = build_client(s, role)
+        assert isinstance(client, GeminiClient)
+        assert client.model == s.target(role).model
+        assert client._client._api_client._http_options.retry_options.attempts == 1
+
+
+def test_dev_mode_builds_lite_model_for_main(make_settings: Callable[..., Settings]) -> None:
+    s = make_settings(LLM_MODE="dev")
+    assert build_client(s, "main").model == "gemini-3.5-flash-lite"
+
+
+def test_gemini_request_has_no_sampling_parameters() -> None:
+    client = GeminiClient("gemini-3.8-flash", "k")
+    config = client.generation_config(system="s", schema=Out, max_output_tokens=100)
+    for name in SAMPLING:
+        assert getattr(config, name) is None
+    assert config.response_mime_type == "application/json"
+
+
+# --- Gemini error mapping -----------------------------------------------------------------------
+
+
+def test_classify_429_per_day_and_per_minute() -> None:
+    assert classify_gemini_429(quota_body("GenerateRequestsPerDayPerProjectPerModel-FreeTier")) == (
+        "day",
+        17.0,
+    )
+    assert classify_gemini_429(
+        quota_body("GenerateRequestsPerMinutePerProjectPerModel-FreeTier")
+    ) == (
+        "minute",
+        17.0,
+    )
+    assert classify_gemini_429({"error": {"code": 429}}) == ("unknown", None)
+    assert classify_gemini_429(None) == ("unknown", None)
+
+
+class _Models:
+    def __init__(self, exc: Exception | None = None, response: object = None) -> None:
+        self.exc, self.response = exc, response
+
+    def generate_content(self, **kwargs: Any) -> object:
+        if self.exc:
+            raise self.exc
+        return self.response
+
+
+class _SDK:
+    def __init__(self, **kw: Any) -> None:
+        self.models = _Models(**kw)
+
+
+def gemini_raising(exc: Exception) -> GeminiClient:
+    """Gemini client whose SDK raises.
+
+    Args:
+        exc: Exception to raise.
+
+    Returns:
+        The client.
+    """
+    return GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(exc=exc))
+
+
+def test_gemini_daily_429_maps_to_rate_limited_day() -> None:
+    body = quota_body("GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    with pytest.raises(RateLimited) as e:
+        gemini_raising(genai_errors.ClientError(429, body)).generate(
+            system="s", user="u", schema=Out, max_output_tokens=10
+        )
+    assert e.value.kind == "day"
+
+
+def test_gemini_5xx_is_transient_and_400_fatal() -> None:
+    with pytest.raises(Transient):
+        gemini_raising(genai_errors.ServerError(503, {"error": {"code": 503}})).generate(
+            system="s", user="u", schema=Out, max_output_tokens=10
+        )
+    with pytest.raises(Fatal):
+        gemini_raising(genai_errors.ClientError(400, {"error": {"code": 400}})).generate(
+            system="s", user="u", schema=Out, max_output_tokens=10
+        )
+
+
+def test_gemini_invalid_json_is_invalid_output() -> None:
+    class Resp:
+        text = '{"wrong": 1}'
+        usage_metadata = SimpleNamespace(prompt_token_count=12, candidates_token_count=3)
+        candidates = []
+
+    client = GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(response=Resp()))
+    with pytest.raises(InvalidOutput) as e:
+        client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert e.value.raw == '{"wrong": 1}'
+    assert (e.value.input_tokens, e.value.output_tokens) == (12, 3)

@@ -1,0 +1,119 @@
+"""SudachiPy tokenisation with content-word filtering (SPEC section 6, steps 1-2)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+
+from sudachipy import Dictionary, Morpheme, SplitMode, Tokenizer
+
+# Parts of speech that never count as content words.
+IGNORED_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "接頭辞", "接尾辞"}
+_KATAKANA = re.compile(r"^[ァ-ヶー・]+$")
+_LATIN_OR_DIGIT = re.compile(r"^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.,%％\-ー]+$")
+
+
+@dataclass(frozen=True)
+class Token:
+    surface: str
+    dictionary_form: str
+    normalized_form: str
+    reading: str  # hiragana reading of the dictionary form when known, else of the surface
+    pos: tuple[str, ...]
+    parts: tuple[Token, ...] = ()  # Mode A units, used when a compound is not in the word list
+    unknown: bool = False  # not in Sudachi's dictionary
+
+    @property
+    def is_content_word(self) -> bool:
+        """Whether the token counts towards the level.
+
+        Returns:
+            False for function words, proper nouns, numbers, Latin text and unknown katakana
+            words, which are mostly foreign names.
+        """
+        if not self.pos or self.pos[0] in IGNORED_POS:
+            return False
+        if self.pos[0] == "名詞" and self.pos[1] in ("固有名詞", "数詞"):
+            return False
+        if self.unknown and _KATAKANA.match(self.surface):
+            return False
+        return not _LATIN_OR_DIGIT.match(self.surface)
+
+
+def katakana_to_hiragana(text: str) -> str:
+    """Convert katakana to hiragana.
+
+    Args:
+        text: Any text.
+
+    Returns:
+        The text with katakana replaced; other characters unchanged.
+    """
+    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
+
+
+@lru_cache(maxsize=1)
+def _dictionary() -> Dictionary:
+    return Dictionary(dict="core")
+
+
+@lru_cache(maxsize=1)
+def _tokenizer() -> Tokenizer:
+    return _dictionary().tokenizer(mode=SplitMode.C)
+
+
+@lru_cache(maxsize=20000)
+def _lemma_reading(dictionary_form: str) -> str | None:
+    """Reading of a dictionary form, e.g. 引き上げる -> ひきあげる."""
+    for entry in _dictionary().lookup(dictionary_form):
+        if entry.surface() == dictionary_form:
+            return katakana_to_hiragana(entry.reading_form())
+    return None
+
+
+@lru_cache(maxsize=20000)
+def normalized_form(word: str) -> str:
+    """Sudachi's normalized spelling of a word, e.g. できる -> 出来る.
+
+    Args:
+        word: A single word.
+
+    Returns:
+        The normalized form, or the word itself if Sudachi splits it.
+    """
+    morphemes = _tokenizer().tokenize(word)
+    return morphemes[0].normalized_form() if len(morphemes) == 1 else word
+
+
+def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
+    surface = m.surface()
+    reading = katakana_to_hiragana(m.reading_form())
+    if m.dictionary_form() != surface:
+        reading = _lemma_reading(m.dictionary_form()) or reading
+    return Token(
+        surface=surface,
+        dictionary_form=m.dictionary_form(),
+        normalized_form=m.normalized_form(),
+        reading=reading,
+        pos=tuple(m.part_of_speech()),
+        parts=parts,
+        unknown=m.is_oov(),
+    )
+
+
+def tokenize(text: str) -> list[Token]:
+    """Tokenise in Sudachi mode C.
+
+    Args:
+        text: Japanese text.
+
+    Returns:
+        Tokens, with mode A parts on compounds.
+    """
+    out = []
+    for m in _tokenizer().tokenize(text):
+        split = m.split(SplitMode.A)
+        parts = tuple(_make_token(p) for p in split) if len(split) > 1 else ()
+        out.append(_make_token(m, parts))
+    return out

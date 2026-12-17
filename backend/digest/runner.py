@@ -1,0 +1,297 @@
+"""Run or resume one lesson generation: lock, run record, trace, checkpointer, graph."""
+
+from __future__ import annotations
+
+import fcntl
+import sqlite3
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph.state import CompiledStateGraph
+
+from digest import db
+from digest.config import Role, Settings
+from digest.grading.wordlist import WordList
+from digest.graph.build import build_graph
+from digest.graph.deps import Deps
+from digest.graph.nodes.curator import NoCandidates
+from digest.llm.budget import Budget
+from digest.llm.caller import LLMCaller
+from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
+from digest.llm.factory import LLMClient, build_client
+from digest.models import LessonResult
+from digest.prompts import Prompts
+from digest.tracing import Tracer
+
+
+class RunLocked(Exception):
+    pass
+
+
+class ResumeError(Exception):
+    """The run cannot be resumed. The message says why."""
+
+
+@contextmanager
+def run_lock(path: Path) -> Iterator[None]:
+    """One generation at a time. The OS releases the lock if the process dies.
+
+    Args:
+        path: Lock file.
+
+    Yields:
+        Nothing. The lock is held inside the with block.
+
+    Raises:
+        RunLocked: If another process holds the lock.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RunLocked("Another lesson run is in progress.") from None
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+@dataclass
+class RunOutcome:
+    run_id: str
+    status: str
+    result: LessonResult | None
+    trace_url: str | None
+    paused: DailyLimitReached | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class _Run:
+    id: str
+    source: str
+    lesson_date: str  # ISO date
+    target_level: str
+    resumed: bool
+
+    @property
+    def config(self) -> dict:
+        return {"configurable": {"thread_id": self.id}}
+
+
+def run_lesson(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    *,
+    source: str,
+    lesson_date: date,
+    target_level: str,
+    resume_run_id: str | None = None,
+    progress: Callable[[str], None] = print,
+    clients: dict[Role, LLMClient] | None = None,
+    tracer: Tracer | None = None,
+    words: WordList | None = None,
+    checkpoint_conn: sqlite3.Connection | None = None,
+    sleep: Callable[[float], None] | None = None,
+) -> RunOutcome:
+    """Start a new run, or resume an unfinished one from its last checkpoint.
+
+    The optional arguments after progress replace the real dependencies in tests.
+
+    Args:
+        settings: Settings.
+        conn: App database connection.
+        source: Source name. Taken from the stored run when resuming.
+        lesson_date: Lesson date. Taken from the stored run when resuming.
+        target_level: Target JLPT level. Taken from the stored run when resuming.
+        resume_run_id: Run to continue instead of starting a new one.
+        progress: Receives progress messages.
+        clients: LLM clients per role.
+        tracer: Tracer.
+        words: Word list.
+        checkpoint_conn: Checkpoint database connection. Not closed here.
+        sleep: Used for rate limit and retry waits.
+
+    Returns:
+        The outcome. Quota pauses and expected failures are reported in it. result is
+        None unless this call finished the run.
+
+    Raises:
+        ResumeError: If resume_run_id does not exist, was started in another LLM mode, or is
+            for a part that another run has finished since.
+        WordDataMissing: If words is not given and JMdict or the JLPT list is missing.
+    """
+    if resume_run_id:
+        row = _stored_run(conn, resume_run_id, settings.mode)
+        if row["status"] == "ready":
+            return RunOutcome(resume_run_id, "ready", None, row["trace_url"])
+        run = _Run(row["id"], row["source"], row["lesson_date"], row["target_level"], resumed=True)
+    else:
+        run = _Run(
+            uuid.uuid4().hex[:12], source, lesson_date.isoformat(), target_level, resumed=False
+        )
+
+    if clients is None:
+        settings.require_llm()
+        clients = {"main": build_client(settings, "main"), "lite": build_client(settings, "lite")}
+    tracer = tracer or Tracer(
+        settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_base_url
+    )
+    words = words or WordList.load(settings.downloads_dir)
+    caller_kwargs = {"sleep": sleep} if sleep else {}
+    deps = Deps(
+        settings=settings,
+        conn=conn,
+        caller=LLMCaller(
+            settings, Budget(conn, settings), clients, tracer, on_wait=progress, **caller_kwargs
+        ),
+        words=words,
+        prompts=Prompts(settings.prompts_dir),
+        tracer=tracer,
+        progress=progress,
+    )
+
+    own_checkpoint_conn = checkpoint_conn is None
+    if own_checkpoint_conn:
+        settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+        checkpoint_conn = sqlite3.connect(settings.checkpoint_path, check_same_thread=False)
+    try:
+        graph = build_graph(deps, SqliteSaver(checkpoint_conn))
+        if run.resumed:
+            _check_part_not_done(conn, graph, run)
+            db.update_run(conn, run.id, status="running", error=None)
+        else:
+            db.create_run(
+                conn,
+                run_id=run.id,
+                source=run.source,
+                lesson_date=run.lesson_date,
+                target_level=run.target_level,
+                mode=settings.mode,
+            )
+        progress(f"Run {run.id}")
+        return _traced_run(deps, graph, run)
+    finally:
+        tracer.flush()
+        if own_checkpoint_conn:
+            checkpoint_conn.close()
+
+
+def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row:
+    row = db.get_run(conn, run_id)
+    if row is None:
+        raise ResumeError(f"No run {run_id}.")
+    if row["status"] != "ready" and row["mode"] != mode:
+        # The dev flag and the trace tags describe the whole run, so one run uses one mode.
+        raise ResumeError(
+            f"Run {run_id} was started in {row['mode']} mode, but the mode is now {mode}. "
+            f"Set LLM_MODE={row['mode']} to resume it, or start a new run."
+        )
+    return row
+
+
+def _check_part_not_done(conn: sqlite3.Connection, graph: CompiledStateGraph, run: _Run) -> None:
+    """Stop before spending requests on a part that a newer run has already finished."""
+    snapshot = graph.get_state(run.config)
+    item_id = snapshot.values.get("catalog_item_id")
+    if item_id is None or not set(snapshot.next) - {"finalize"}:
+        return  # no article yet, or no LLM work left
+    item = db.get_catalog_item(conn, item_id)
+    if item and (item.status == "used" or item.parts_done > snapshot.values["part_index"]):
+        raise ResumeError(
+            f'Part {snapshot.values["part_index"] + 1} of "{item.title}" was finished by '
+            f"another run, so run {run.id} has nothing left to do. Start a new run."
+        )
+
+
+def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
+    settings = deps.settings
+    tags = [
+        f"source:{run.source}",
+        f"level:{run.target_level}",
+        f"main:{settings.target('main').model}",
+        f"lite:{settings.target('lite').model}",
+        f"mode:{settings.mode}",
+        *(f"prompt:{t}" for t in deps.prompts.tags),
+    ]
+    with deps.tracer.run(
+        name="daily-lesson",
+        run_id=run.id,
+        tags=tags,
+        metadata={
+            "source": run.source,
+            "target_level": run.target_level,
+            "mode": settings.mode,
+            "lesson_date": run.lesson_date,
+        },
+        input={"source": run.source, "target_level": run.target_level, "resume": run.resumed},
+    ) as trace:
+        deps.trace = trace
+        if trace.trace_id:
+            db.update_run(deps.conn, run.id, trace_id=trace.trace_id, trace_url=trace.url)
+        return _invoke(deps, graph, run, trace.url)
+
+
+def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | None) -> RunOutcome:
+    """Run the graph and record how it ended."""
+    graph_input = None  # continue from the checkpoint
+    if not run.resumed:
+        graph_input = {
+            "run_id": run.id,
+            "lesson_date": run.lesson_date,
+            "source": run.source,
+            "target_level": run.target_level,
+            "mode": deps.settings.mode,
+            "drafts": [],
+            "grade_reports": [],
+            "repairs_used": 0,
+            "status": "running",
+        }
+    try:
+        final = graph.invoke(graph_input, run.config)
+    except DailyLimitReached as e:
+        db.update_run(deps.conn, run.id, status="paused_quota", error=str(e))
+        return RunOutcome(run.id, "paused_quota", None, trace_url, paused=e)
+    except (LLMError, NoCandidates) as e:
+        # Expected failures: recorded, and resumable from the last checkpoint.
+        if isinstance(e, InvalidOutput):
+            _mark_item_failed(deps, graph, run)
+        error = f"{type(e).__name__}: {e}"
+        db.update_run(deps.conn, run.id, status="failed", error=error)
+        return RunOutcome(run.id, "failed", None, trace_url, error=error)
+    except KeyboardInterrupt:
+        db.update_run(deps.conn, run.id, status="interrupted", error="Stopped by the user")
+        deps.progress(f"Interrupted. Resume with: digest run --resume {run.id}")
+        raise
+    except Exception as e:
+        db.update_run(deps.conn, run.id, status="failed", error=f"{type(e).__name__}: {e}")
+        raise
+
+    result = LessonResult.model_validate(final["result"])
+    db.update_run(
+        deps.conn,
+        run.id,
+        status="ready",
+        result=result.model_dump(mode="json"),
+        article_id=result.article_id,
+        part_index=final["part_index"],
+    )
+    return RunOutcome(run.id, "ready", result, trace_url)
+
+
+def _mark_item_failed(deps: Deps, graph: CompiledStateGraph, run: _Run) -> None:
+    """Take an article the model cannot process out of the way of new runs.
+
+    Other LLM errors (outage, bad key) are not the article's fault and leave it alone.
+    """
+    item_id = graph.get_state(run.config).values.get("catalog_item_id")
+    if item_id is None:
+        return
+    db.update_catalog_item(deps.conn, item_id, status="failed")
+    deps.progress("New runs will skip this article. Resuming this run tries it again.")

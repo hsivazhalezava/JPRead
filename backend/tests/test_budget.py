@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+import pytest
+
+from digest import db
+from digest.config import Role, Settings
+from digest.llm.budget import Budget, Reservation, budget_day, next_reset
+from digest.llm.errors import DailyLimitReached
+
+
+def reserve(budget: Budget, model: str = "gemini-3.8-flash", role: Role = "main") -> Reservation:
+    """Reserve one request with fixed test values.
+
+    Args:
+        budget: Budget.
+        model: Model id.
+        role: Role.
+
+    Returns:
+        The reservation.
+    """
+    return budget.reserve(
+        model=model, provider="gemini", role=role, mode="normal", node="test", run_id="r1"
+    )
+
+
+class Clock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def test_stops_at_configured_limit(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 3}')
+    conn = db.connect(settings.db_path)
+    clock = Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC))
+    budget = Budget(conn, settings, clock)
+    for minute in range(3):
+        clock.now = clock.now.replace(minute=minute * 2)  # stay under 5/min
+        assert reserve(budget).call_id is not None
+    with pytest.raises(DailyLimitReached) as e:
+        reserve(budget)
+    assert e.value.used == 3 and e.value.limit == 3
+    assert budget.usage("gemini-3.8-flash").remaining == 0
+
+
+def test_limits_are_per_model(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    conn = db.connect(settings.db_path)
+    budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
+    reserve(budget)
+    with pytest.raises(DailyLimitReached):
+        reserve(budget)
+    # The lite model has its own counter.
+    assert reserve(budget, model="gemini-3.5-flash-lite", role="lite").call_id is not None
+
+
+def test_failed_calls_count(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    conn = db.connect(settings.db_path)
+    budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
+    r = reserve(budget)
+    budget.finish(r.call_id, outcome="transient_error", error="503")
+    with pytest.raises(DailyLimitReached):
+        reserve(budget)
+
+
+def test_day_resets_at_midnight_pacific() -> None:
+    # 17 Dec 2026 is winter time: Pacific midnight is 08:00 UTC.
+    before = datetime(2026, 12, 18, 7, 59, tzinfo=UTC)
+    after = datetime(2026, 12, 18, 8, 0, tzinfo=UTC)
+    assert budget_day(before) == "2026-12-17"
+    assert budget_day(after) == "2026-12-18"
+    assert next_reset(before) == after
+    # Summer time: Pacific midnight is 07:00 UTC.
+    assert next_reset(datetime(2026, 7, 1, 12, 0, tzinfo=UTC)) == datetime(
+        2026, 7, 2, 7, 0, tzinfo=UTC
+    )
+
+
+def test_counter_resets_on_new_pacific_day(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    conn = db.connect(settings.db_path)
+    clock = Clock(datetime(2026, 12, 18, 7, 59, tzinfo=UTC))
+    budget = Budget(conn, settings, clock)
+    reserve(budget)
+    with pytest.raises(DailyLimitReached):
+        reserve(budget)
+    clock.now = datetime(2026, 12, 18, 8, 0, tzinfo=UTC)
+    assert reserve(budget).call_id is not None
+
+
+def test_unknown_model_is_refused(settings: Settings) -> None:
+    from digest.config import ConfigError
+
+    budget = Budget(db.connect(settings.db_path), settings)
+    with pytest.raises(ConfigError):
+        reserve(budget, model="gemini-unknown")
+
+
+def test_two_processes_cannot_exceed_limit(make_settings: Callable[..., Settings]) -> None:
+    """Separate connections reserving at once never take more than the limit."""
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.5-flash-lite": 10}')
+    db.connect(settings.db_path).close()
+    granted: list[int | None] = []
+    errors: list[Exception] = []
+    start = threading.Barrier(4)
+
+    def worker() -> None:
+        conn = db.connect(settings.db_path)
+        budget = Budget(conn, settings)
+        start.wait()
+        try:
+            for _ in range(10):
+                r = reserve(budget, model="gemini-3.5-flash-lite", role="lite")
+                granted.append(r.call_id)
+        except DailyLimitReached:
+            pass
+        except Exception as e:  # would otherwise only end this thread
+            errors.append(e)
+        finally:
+            conn.close()
+
+    # rpm 15 > limit 10, so the per-minute window does not interfere.
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert len(granted) == 10 and None not in granted

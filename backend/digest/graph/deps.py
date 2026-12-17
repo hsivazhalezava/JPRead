@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from digest.config import Settings
+from digest.grading.wordlist import WordList
+from digest.llm.caller import LLMCaller
+from digest.prompts import Prompts
+from digest.tracing import TraceHandle, Tracer
+
+
+@dataclass
+class Deps:
+    """Everything a node needs besides the state. Built once per run."""
+
+    settings: Settings
+    conn: sqlite3.Connection
+    caller: LLMCaller
+    words: WordList
+    prompts: Prompts
+    tracer: Tracer
+    trace: TraceHandle | None = None
+    progress: Callable[[str], None] = field(default=lambda msg: None)
+
+    def repairs_left(self, state: dict) -> int:
+        """Output repairs still allowed in this run.
+
+        Args:
+            state: Graph state.
+
+        Returns:
+            Remaining repairs, not below 0.
+        """
+        return max(0, self.settings.max_repairs_per_run - state.get("repairs_used", 0))
