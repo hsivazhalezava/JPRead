@@ -69,6 +69,8 @@ class GradeReport(BaseModel):
     hard_unlisted_words: list[str] = Field(default_factory=list)  # the LLM's opinion
     topic_words_used: list[str] = Field(default_factory=list)
     problems: list[str] = Field(default_factory=list)  # human-readable, fed back to the simplifier
+    # Length never fails a draft (D23). Sent along when a draft goes back for other problems.
+    length_note: str | None = None
     warnings: list[str] = Field(default_factory=list)  # reported only, never fail a draft
 
     @property
@@ -119,10 +121,10 @@ class GradeReport(BaseModel):
         """Short result for messages.
 
         Returns:
-            "passed", or what is wrong with the draft.
+            "passed" or "too hard", and "length off target" if it is.
         """
-        wrong = ["too hard"] * self.too_hard + ["length off target"] * (not self.length_ok)
-        return ", ".join(wrong) or "passed"
+        level = "too hard" if self.too_hard else "passed"
+        return level + ", length off target" * (not self.length_ok)
 
 
 @dataclass
@@ -135,8 +137,16 @@ class WordStats:
     unlisted: dict[str, str] = field(default_factory=dict)  # lemma -> surface
 
 
-def _token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[Token, str | None]]:
-    """Content words with their level, or None if unlisted."""
+def token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[Token, str | None]]:
+    """Look up the level of each content word.
+
+    Args:
+        tokens: Tokens of the text.
+        words: Word list.
+
+    Yields:
+        Content tokens with their level, or None if unlisted.
+    """
     for before, token, after in zip([None, *tokens], tokens, [*tokens[1:], None], strict=False):
         if not token.is_content_word:
             continue
@@ -152,7 +162,7 @@ def _token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[To
             )
         if level is None and token.parts:
             # Compound missing from the list: judge it by its hardest part, if all are listed.
-            part_levels = [lvl for _, lvl in _token_levels(token.parts, words)]
+            part_levels = [lvl for _, lvl in token_levels(token.parts, words)]
             if part_levels and None not in part_levels:
                 level = min(part_levels, key=LEVEL_NUM.__getitem__)
         yield token, level
@@ -169,7 +179,7 @@ def word_stats(text: str, words: WordList) -> WordStats:
         Counts per level and the unlisted words.
     """
     stats = WordStats()
-    for token, level in _token_levels(tokenize(text), words):
+    for token, level in token_levels(tokenize(text), words):
         lemma = token.dictionary_form
         if level is None:
             stats.unlisted.setdefault(lemma, token.surface)
@@ -180,11 +190,18 @@ def word_stats(text: str, words: WordList) -> WordStats:
     return stats
 
 
-def _topic_forms(text: str, topic_words: list[str]) -> set[str]:
+def topic_forms(text: str, topic_words: list[str]) -> set[str]:
     """The topic words and the words they are made of: 臨床心理学者 also covers 臨床.
 
     The parts are read from the text, because Sudachi can split a word differently on its own.
     A phrase with particles is not a word, so its parts are not covered.
+
+    Args:
+        text: Text the words appear in.
+        topic_words: Words kept on purpose.
+
+    Returns:
+        The words and the forms of their parts.
     """
     forms = set(topic_words)
     spans = [
@@ -278,6 +295,20 @@ def kanji_warnings(text: str, target: str, words: WordList, exempt: set[str]) ->
     return [f"Kanji two or more levels above {target}: {listed}"]
 
 
+def topic_warnings(not_in_source: list[str]) -> list[str]:
+    """Warning for topic words the source does not use.
+
+    Args:
+        not_in_source: Declared topic words that are not in the source.
+
+    Returns:
+        One warning, or none.
+    """
+    if not not_in_source:
+        return []
+    return ["Topic words not in the source, graded like other words: " + ", ".join(not_in_source)]
+
+
 def grade_code(
     draft: str,
     source: str,
@@ -302,7 +333,8 @@ def grade_code(
         max_unlisted_share: Share of distinct content words that may have no JLPT level.
         full_length_chars: Sources up to this length are not shortened.
         topic_words: Hard or unlisted words exempt from the limits, with the words they are
-            made of. Only the first MAX_TOPIC_WORDS count.
+            made of. Only the first MAX_TOPIC_WORDS count, and only those the source uses: one
+            the simplifier brought in is graded like any other word, with a warning.
 
     Returns:
         The report. passed is True when there are no problems.
@@ -325,7 +357,10 @@ def grade_code(
             elif steps >= 2:
                 too_hard[lemma] = (surface, lvl)
 
-    topic = _topic_forms(draft, (topic_words or [])[:MAX_TOPIC_WORDS])
+    declared = (topic_words or [])[:MAX_TOPIC_WORDS]
+    original = unicodedata.normalize("NFKC", source)
+    not_in_source = [w for w in declared if unicodedata.normalize("NFKC", w) not in original]
+    topic = topic_forms(draft, [w for w in declared if w not in not_in_source])
     candidates = {lemma: surface for lemma, (surface, _) in too_hard.items()} | stats.unlisted
     topic_used = [
         lemma for lemma, surface in candidates.items() if lemma in topic or surface in topic
@@ -388,7 +423,9 @@ def grade_code(
         offending_words=offending,
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,
-        warnings=sentence_warnings(draft, target) + kanji_warnings(draft, target, words, topic),
+        warnings=sentence_warnings(draft, target)
+        + kanji_warnings(draft, target, words, topic)
+        + topic_warnings(not_in_source),
     )
     if not report.coverage_ok:
         problems.append(
@@ -408,17 +445,17 @@ def grade_code(
             "words the story is about: " + ", ".join(report.unlisted_words)
         )
     if not report.length_ok:
-        # In characters: the model cannot do much with a percentage.
+        # In characters: the model cannot do much with a percentage. Not a problem (D23).
         chars = char_count(draft)
         shortest, longest = length_range(report.length_band, char_count(source))
         size = f"{chars} characters, but it must have {shortest} to {longest}"
         if chars < shortest:
-            problems.append(
+            report.length_note = (
                 f"Too short: the text has {size}. Add at least {shortest - chars} characters: "
                 "put back facts from the source that you left out, in easy words."
             )
         else:
-            problems.append(
+            report.length_note = (
                 f"Too long: the text has {size}. Remove at least {chars - longest} characters "
                 "of minor detail."
             )

@@ -57,6 +57,9 @@ class Settings:
     part_chars: int
     max_drafts: int
     curator_candidates: int
+    glossary_max_unlisted: int
+    voicevox_url: str
+    voicevox_speaker: int
     wikinews_dump_date: str
     user_agent: str
     data_dir: Path
@@ -92,6 +95,15 @@ class Settings:
             The path under data_dir.
         """
         return self.data_dir / "downloads"
+
+    @property
+    def audio_dir(self) -> Path:
+        """Directory for generated audio.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "audio"
 
     @property
     def langfuse_enabled(self) -> bool:
@@ -188,6 +200,7 @@ def load_settings(
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     llm = raw.get("llm", {})
     lesson = raw.get("lesson", {})
+    speech = raw.get("speech", {})
 
     roles: dict[Role, ModelTarget] = {}
     for role in ("main", "lite"):
@@ -232,17 +245,20 @@ def load_settings(
         limits=limits,
         max_output_tokens={
             "main": int(llm.get("max_output_tokens", {}).get("main", 8192)),
-            "lite": int(llm.get("max_output_tokens", {}).get("lite", 4096)),
+            "lite": int(llm.get("max_output_tokens", {}).get("lite", 8192)),
         },
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
         default_level=lesson.get("default_level", "N3"),
         stretch_words=int(lesson.get("stretch_words", 10)),
         hard_words=int(lesson.get("hard_words", 3)),
-        max_unlisted_share=float(lesson.get("max_unlisted_share", 0.10)),
+        max_unlisted_share=float(lesson.get("max_unlisted_share", 0.15)),
         full_length_chars=int(lesson.get("full_length_chars", 600)),
         part_chars=int(lesson.get("part_chars", 1200)),
         max_drafts=int(lesson.get("max_drafts", 3)),
         curator_candidates=int(lesson.get("curator_candidates", 8)),
+        glossary_max_unlisted=int(lesson.get("glossary_max_unlisted", 15)),
+        voicevox_url=_env("VOICEVOX_URL", env) or speech.get("url", "http://127.0.0.1:50021"),
+        voicevox_speaker=int(speech.get("speaker", 21)),
         wikinews_dump_date=str(raw.get("sources", {}).get("wikinews", {}).get("dump_date")),
         user_agent=raw.get("user_agent", "JPReader/0.1"),
         data_dir=data_dir,

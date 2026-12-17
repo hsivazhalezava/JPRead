@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 from digest.grading.common import parse_common_words
 from digest.grading.wordlist import WordList
 
@@ -12,7 +14,7 @@ XML = """<JMdict>
 
 
 def test_top_bands_and_kana_readings() -> None:
-    assert parse_common_words(XML) == {"会見", "コメント"}
+    assert parse_common_words(io.BytesIO(XML)) == {"会見", "コメント"}
 
 
 def test_common_words_cap_hard_levels_only() -> None:

@@ -24,9 +24,12 @@ from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
 from digest.llm.factory import LLMClient, build_client
-from digest.models import LessonResult
+from digest.models import Lesson
 from digest.prompts import Prompts
+from digest.speech.voicevox import SpeechEngine, Voicevox, load_reading_fixes
 from digest.tracing import Tracer
+
+_NODES_WITHOUT_LLM = {"annotate", "speech", "finalize", "reject"}
 
 
 class RunLocked(Exception):
@@ -66,10 +69,11 @@ def run_lock(path: Path) -> Iterator[None]:
 class RunOutcome:
     run_id: str
     status: str
-    result: LessonResult | None
+    result: Lesson | None
     trace_url: str | None
     paused: DailyLimitReached | None = None
     error: str | None = None
+    resumable: bool = True
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,7 @@ def run_lesson(
     clients: dict[Role, LLMClient] | None = None,
     tracer: Tracer | None = None,
     words: WordList | None = None,
+    speech: SpeechEngine | None = None,
     checkpoint_conn: sqlite3.Connection | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> RunOutcome:
@@ -115,6 +120,7 @@ def run_lesson(
         clients: LLM clients per role.
         tracer: Tracer.
         words: Word list.
+        speech: Speech engine.
         checkpoint_conn: Checkpoint database connection. Not closed here.
         sleep: Used for rate limit and retry waits.
 
@@ -124,7 +130,7 @@ def run_lesson(
 
     Raises:
         ResumeError: If resume_run_id does not exist, was started in another LLM mode, or is
-            for a part that another run has finished since.
+            for a part that another run has finished since, or ended without a faithful draft.
         WordDataMissing: If words is not given and JMdict or the JLPT list is missing.
     """
     if resume_run_id:
@@ -144,6 +150,7 @@ def run_lesson(
         settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_base_url
     )
     words = words or WordList.load(settings.downloads_dir)
+    own_speech = None if speech else build_speech(settings)
     caller_kwargs = {"sleep": sleep} if sleep else {}
     deps = Deps(
         settings=settings,
@@ -154,6 +161,7 @@ def run_lesson(
         words=words,
         prompts=Prompts(settings.prompts_dir),
         tracer=tracer,
+        speech=speech or own_speech,
         progress=progress,
     )
 
@@ -164,7 +172,7 @@ def run_lesson(
     try:
         graph = build_graph(deps, SqliteSaver(checkpoint_conn))
         if run.resumed:
-            _check_part_not_done(conn, graph, run)
+            _check_can_resume(conn, graph, run)
             db.update_run(conn, run.id, status="running", error=None)
         else:
             db.create_run(
@@ -179,8 +187,27 @@ def run_lesson(
         return _traced_run(deps, graph, run)
     finally:
         tracer.flush()
+        if own_speech:
+            own_speech.close()
         if own_checkpoint_conn:
             checkpoint_conn.close()
+
+
+def build_speech(settings: Settings) -> Voicevox:
+    """Create the speech engine client. Does not connect.
+
+    Args:
+        settings: Settings.
+
+    Returns:
+        The client.
+    """
+    return Voicevox(
+        settings.voicevox_url,
+        settings.voicevox_speaker,
+        settings.audio_dir,
+        load_reading_fixes(settings.data_dir / "readings.yaml"),
+    )
 
 
 def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row:
@@ -196,11 +223,14 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row
     return row
 
 
-def _check_part_not_done(conn: sqlite3.Connection, graph: CompiledStateGraph, run: _Run) -> None:
-    """Stop before spending requests on a part that a newer run has already finished."""
+def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: _Run) -> None:
+    """Stop if the run ended for good, or before spending requests on a part that a newer run
+    has already finished."""
     snapshot = graph.get_state(run.config)
+    if snapshot.values.get("status") == "failed":
+        raise ResumeError(f"{snapshot.values['error']} Start a new run.")
     item_id = snapshot.values.get("catalog_item_id")
-    if item_id is None or not set(snapshot.next) - {"finalize"}:
+    if item_id is None or not set(snapshot.next) - _NODES_WITHOUT_LLM:
         return  # no article yet, or no LLM work left
     item = db.get_catalog_item(conn, item_id)
     if item and (item.status == "used" or item.parts_done > snapshot.values["part_index"]):
@@ -273,12 +303,15 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
         db.update_run(deps.conn, run.id, status="failed", error=f"{type(e).__name__}: {e}")
         raise
 
-    result = LessonResult.model_validate(final["result"])
+    if final["status"] == "failed":
+        db.update_run(deps.conn, run.id, status="failed", error=final["error"])
+        return RunOutcome(run.id, "failed", None, trace_url, error=final["error"], resumable=False)
+
+    result = Lesson.model_validate(final["result"])
     db.update_run(
         deps.conn,
         run.id,
         status="ready",
-        result=result.model_dump(mode="json"),
         article_id=result.article_id,
         part_index=final["part_index"],
     )

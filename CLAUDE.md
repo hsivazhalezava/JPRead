@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1 is the only code so far: Wikinews import and curator -> split -> simplifier <-> grader -> finalize, run from the CLI. No fidelity checker, translator, speech, API, frontend or `docker-compose.yml` yet, though the spec describes them.
+M1 and M2 are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI. Lessons are saved in the `lessons` table. No API, frontend, SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` has only VOICEVOX so far.
 
 ## Commands
 
@@ -24,10 +24,13 @@ uv run digest wordlist fetch       # JMdict, needed before a run
 uv run digest run --source wikinews
 uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
+uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
 ```
 
-Local Langfuse (optional): `langfuse/run.sh up -d`, UI on port 3100. It reuses the compose file from the sibling `../langfuse-selfhosted` checkout. Port 3000 belongs to another project.
+VOICEVOX: `docker compose up -d` from the repo root (port 50021). Without it lessons are saved without audio.
+
+Local Langfuse (optional): `docker compose up -d` from `langfuse/`, UI on port 3100. Secrets are in `langfuse/.env`.
 
 ## Overall Conventions
 - Do not override linter or formatter rules unless requested specifically

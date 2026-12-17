@@ -1,6 +1,6 @@
 """Simplifier: adapt the part to the level and length (LLM, main).
 
-On a retry it gets the previous draft and the exact problems the grader found.
+On a retry it gets the previous draft and the exact problems the grader or fidelity checker found.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ def retry_block(previous_draft: str, problems: list[str]) -> str:
 
     Args:
         previous_draft: Text of the last draft.
-        problems: Problems found by the grader.
+        problems: Problems found by the grader or the fidelity checker.
 
     Returns:
         The section, with delimiter tags stripped from both inputs.
@@ -55,10 +55,17 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
     shortest, longest = length_range(length_band(level, n, deps.settings.full_length_chars), n)
     block = ""
     if drafts and reports:
-        block = retry_block(drafts[-1]["text"], reports[-1]["problems"])
+        problems = list(reports[-1]["problems"])
+        for r in [*state.get("fact_reports", []), *state.get("fidelity_reports", [])]:
+            if r["draft"] == len(drafts):
+                problems += r["problems"]
+        if reports[-1].get("length_note"):
+            problems.append(
+                f"If you can without making the text harder: {reports[-1]['length_note']}"
+            )
+        block = retry_block(drafts[-1]["text"], problems)
         deps.progress(
-            f"simplifier: draft {len(drafts) + 1}, retrying with: "
-            + " | ".join(reports[-1]["problems"])
+            f"simplifier: draft {len(drafts) + 1}, retrying with: " + " | ".join(problems)
         )
     else:
         deps.progress(f"simplifier: draft 1 at {level}")

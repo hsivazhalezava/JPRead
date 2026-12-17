@@ -10,7 +10,7 @@ llm:
     model: gemini-3.5-flash-lite
   max_output_tokens:
     main: 8192
-    lite: 4096
+    lite: 8192  # in dev mode the translator runs on this role too
   # Hard cap on repair attempts for invalid structured output, per run (SPEC section 7).
   max_repairs_per_run: 2
   # Per-model limits. rpd = requests per day (Pacific day), rpm = requests per minute.
@@ -28,6 +28,11 @@ lesson:
   part_chars: 1200
   max_drafts: 3
   curator_candidates: 8
+  glossary_max_unlisted: 15  # words without a JLPT level in the glossary, at most
+
+speech:
+  url: http://127.0.0.1:50021  # VOICEVOX Engine, see docker-compose.yml
+  speaker: 21  # style id from GET /speakers. 21 is Kenzaki Mesuo, normal style
 
 sources:
   wikinews:

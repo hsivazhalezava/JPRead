@@ -109,6 +109,8 @@ def grader(state: LessonState, deps: Deps) -> dict:
     )
     for problem in report.problems:
         deps.progress(f"  - {problem}")
+    if report.length_note:
+        deps.progress(f"  ? {report.length_note}")
     for warning in report.warnings:
         deps.progress(f"  ? {warning}")
     reports.append(report.model_dump(mode="json"))

@@ -181,6 +181,8 @@ class FakeClient:
     provider: str
     model: str
     script: dict[str, list[object]] = field(default_factory=dict)  # schema name -> responses
+    # Used when the script has nothing for a schema. Same kinds of values as in script.
+    defaults: dict[str, object] = field(default_factory=dict)
     calls: list[tuple[str, str, str]] = field(default_factory=list)  # (schema, system, user)
 
     def generate(
@@ -204,9 +206,12 @@ class FakeClient:
         """
         self.calls.append((schema.__name__, system, user))
         queue = self.script.get(schema.__name__)
-        if not queue:
+        if queue:
+            response = queue.pop(0)
+        elif schema.__name__ in self.defaults:
+            response = self.defaults[schema.__name__]
+        else:
             raise AssertionError(f"No scripted response left for {schema.__name__}")
-        response = queue.pop(0)
         if callable(response) and not isinstance(response, type):
             response = response(system, user, schema)
         if isinstance(response, LLMError):
@@ -234,6 +239,82 @@ def pick_first_candidate(system: str, user: str, schema: type[pydantic.BaseModel
         "reason": "Clear single story.",
         "content_tags": ["transport"],
     }
+
+
+FAITHFUL = {"issues": [], "numbers": []}
+
+
+def translate_all(system: str, user: str, schema: type[pydantic.BaseModel]) -> dict:
+    """Scripted translator answer: one line per numbered sentence, a meaning for every word.
+
+    Args:
+        system: System prompt.
+        user: User prompt listing sentences and words.
+        schema: Expected output model.
+
+    Returns:
+        A Translation as a dict.
+    """
+    sentences = re.search(r"<sentences>\n(.*?)\n</sentences>", user, re.S)[1].splitlines()
+    words = re.search(r"<words>\n(.*?)\n</words>", user, re.S)[1].splitlines()
+    return {
+        "sentences": [{"index": i, "en": f"Sentence {i}."} for i in range(1, len(sentences) + 1)],
+        "glossary": [{"word": w, "meaning": f"meaning of {w}"} for w in words if w != "(none)"],
+        "grammar_notes": [
+            {"sentence": 1, "phrase": "が", "pattern": "が", "explanation": "Subject marker."}
+        ],
+    }
+
+
+@dataclass
+class FakeSpeech:
+    """Speech engine that writes small files, or is down when up is False."""
+
+    audio_dir: Path
+    up: bool = True
+    reading: str | None = None  # what it "says"; None means as Sudachi reads it
+    spoken: list[str] = field(default_factory=list)
+
+    def credit(self) -> str:
+        """Credit line.
+
+        Returns:
+            The credit.
+
+        Raises:
+            SpeechUnavailable: If the engine is down.
+        """
+        from digest.speech.voicevox import SpeechUnavailable
+
+        if not self.up:
+            raise SpeechUnavailable("connection refused")
+        return "VOICEVOX:ずんだもん"
+
+    def speak(self, text: str) -> Any:
+        """Write a fake WAV.
+
+        Args:
+            text: Sentence.
+
+        Returns:
+            The Spoken result.
+
+        Raises:
+            SpeechUnavailable: If the engine is down.
+        """
+        from digest.grading.tokeniser import tokenize
+        from digest.speech.voicevox import SpeechUnavailable, Spoken
+
+        if not self.up:
+            raise SpeechUnavailable("connection refused")
+        self.spoken.append(text)
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
+        path = self.audio_dir / f"{len(self.spoken)}.wav"
+        path.write_bytes(b"RIFF")
+        reading = self.reading
+        if reading is None:
+            reading = "".join(t.surface_reading for t in tokenize(text) if t.pos[0] != "補助記号")
+        return Spoken(path, reading)
 
 
 CLEAN_GRAMMAR = {"offending_grammar": [], "hard_unlisted_words": [], "estimated_level": "N4"}

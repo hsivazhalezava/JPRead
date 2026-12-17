@@ -1,0 +1,9 @@
+# Pronunciation fixes for VOICEVOX, added to the engine's user dictionary before speech.
+# pronunciation is katakana as spoken. accent_type is the mora the pitch falls after, 0 for flat.
+# Run `digest speech <lesson id>` after a change. Removing an entry here does not remove it from a
+# running engine: recreate the container for that.
+#
+# - surface: 新型車両
+#   pronunciation: シンガタシャリョウ
+#   accent_type: 5
+[]

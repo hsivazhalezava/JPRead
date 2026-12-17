@@ -23,6 +23,7 @@ class Token:
     pos: tuple[str, ...]
     parts: tuple[Token, ...] = ()  # Mode A units, used when a compound is not in the word list
     unknown: bool = False  # not in Sudachi's dictionary
+    surface_reading: str = ""  # hiragana reading as written: いっ for 行っ
 
     @property
     def is_content_word(self) -> bool:
@@ -88,7 +89,7 @@ def normalized_form(word: str) -> str:
 
 def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
     surface = m.surface()
-    reading = katakana_to_hiragana(m.reading_form())
+    reading = surface_reading = katakana_to_hiragana(m.reading_form())
     if m.dictionary_form() != surface:
         reading = _lemma_reading(m.dictionary_form()) or reading
     return Token(
@@ -99,6 +100,7 @@ def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
         pos=tuple(m.part_of_speech()),
         parts=parts,
         unknown=m.is_oov(),
+        surface_reading=surface_reading,
     )
 
 

@@ -63,7 +63,7 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 - Split long texts at paragraph boundaries into parts of about 1,200 source characters. Never compress to avoid a split.
 - `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
 - `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
-- `max_unlisted_share` (default 10%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
+- `max_unlisted_share` (default 15%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
 - From N3 up, the UI can show the source text beside the adapted text.
 - JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
 
@@ -125,8 +125,9 @@ flowchart TD
   D --> L{Target level N1?}
   L -- yes --> T[Translator]
   L -- no --> E[Simplifier]
-  E --> F[Level grader]
-  F -- too hard --> E
+  E --> R[Fact guardrail]
+  R --> F[Level grader]
+  F -- too hard or facts wrong --> E
   F -- ok --> G[Fidelity checker]
   G -- problem --> E
   G -- ok --> T
@@ -140,8 +141,9 @@ flowchart TD
 |---|---|---|
 | Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. Skipped when a multi-part text is in progress. |
 | Simplifier | LLM, Main | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
+| Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
 | Level grader | Code, then LLM Lite | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
-| Fidelity checker | LLM, Main | Wikinews: names, numbers, dates, causes and claims match the source. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem. |
+| Fidelity checker | LLM, Main | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem. |
 | Translator | LLM, Main | One call for the whole lesson: English per sentence, glossary meanings in context, and 2-4 grammar notes. |
 | Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary. |
 | Speech | Code | One audio file per sentence. |
@@ -151,8 +153,8 @@ Every LLM node returns a Pydantic model through structured output. Invalid outpu
 
 ### Retry rules
 - At most 3 drafts in total, shared between the grader and the fidelity checker.
-- **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. If no draft has been fidelity-checked, check the easiest one first. A draft that fails only on length is not "harder"; it carries a `length_off_target` flag instead.
-- **Fidelity still failing after 3 drafts:** never publish it. Mark the item as failed and show an unread Tadoku book instead.
+- **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. Drafts not yet fidelity-checked are checked from the easiest, until one passes (D21). Length never fails a draft; a draft outside the length range carries a `length_off_target` flag (D23).
+- **Fidelity still failing after 3 drafts:** never publish it. The run ends without a lesson, and the item is marked failed so new runs pick another article.
 - Use LangGraph's SQLite checkpointer so an interrupted run resumes without repeating finished LLM calls.
 
 ### Graph state
@@ -187,7 +189,7 @@ Code stage:
    - distinct words from the next level up are within `stretch_words`
    - distinct words two or more levels above are within `hard_words`, not counting glossed topic words (maximum 3)
    - distinct words without a JLPT level are within `max_unlisted_share`, not counting topic words
-   - length ratio is within the range in section 3, with 5 points of tolerance
+   - length is not a pass condition (D23). A length outside the range in section 3, with 5 points of tolerance, is reported and labelled `length_off_target`.
 5. Report unlisted words separately and pass them to the LLM stage.
 
 LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Hard unlisted words are warnings and do not fail a draft (D17).
@@ -270,12 +272,12 @@ One lesson a day fits within 20 main-model requests, with room for one full reru
 
 ## 8. Speech
 
-- Run `voicevox/voicevox_engine:cpu-latest` in Docker Compose, and pin a version once it works.
+- Run `voicevox/voicevox_engine` (CPU image) in Docker Compose, pinned to `cpu-0.26.2` (D22).
 - For each sentence: `POST /audio_query`, then `POST /synthesis`. Cache by a hash of text, voice and settings.
 - Generate at normal speed. The player changes speed in the browser with pitch preserved.
 - Compare the engine's reading with Sudachi's. Log mismatches and show a "check reading" marker.
 - Allow pronunciation fixes in `data/readings.yaml`, applied through the engine's user dictionary.
-- Show the voice credit in the player and README, in the form `VOICEVOX:<character name>`. **VERIFY** the chosen character's terms.
+- Show the voice credit in the player and README, in the form `VOICEVOX:<character name>`. The voice is 剣崎雌雄; terms checked in D22.
 - If VOICEVOX is down, save the lesson without audio and offer "Generate audio" later.
 
 ## 9. Data model

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from digest.models import Article, CatalogItem, Licence
+from digest.models import Article, CatalogItem, Lesson, Licence
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -78,6 +78,17 @@ CREATE TABLE IF NOT EXISTS runs (
     error         TEXT,
     started_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS lessons (
+    id            TEXT PRIMARY KEY,   -- same as the run id
+    lesson_date   TEXT NOT NULL,
+    source        TEXT NOT NULL,
+    article_id    TEXT NOT NULL REFERENCES articles(id),
+    part          INTEGER NOT NULL,
+    target_level  TEXT NOT NULL,
+    data          TEXT NOT NULL,      -- digest.models.Lesson as JSON
+    created_at    TEXT NOT NULL
 );
 """
 
@@ -449,3 +460,52 @@ def get_run(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
         The row, or None if there is no such run.
     """
     return conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+
+
+# --- lessons -----------------------------------------------------------------------------------
+
+
+def save_lesson(conn: sqlite3.Connection, lesson: Lesson) -> None:
+    """Insert a lesson or replace its stored content.
+
+    Args:
+        conn: Database connection.
+        lesson: Lesson to store.
+
+    Raises:
+        LookupError: If the lesson's article is not in the database. Nothing is stored then.
+    """
+    cursor = conn.execute(
+        """
+        INSERT INTO lessons (id, lesson_date, source, article_id, part, target_level, data,
+                             created_at)
+        SELECT ?, ?, source, id, ?, ?, ?, ? FROM articles WHERE id = ?
+        ON CONFLICT (id) DO UPDATE SET data = excluded.data
+        """,
+        (
+            lesson.id,
+            lesson.lesson_date.isoformat(),
+            lesson.part,
+            lesson.target_level,
+            lesson.model_dump_json(),
+            utcnow(),
+            lesson.article_id,
+        ),
+    )
+    # The source column comes from the article row, so without it nothing is inserted.
+    if cursor.rowcount == 0:
+        raise LookupError(f"Lesson {lesson.id}: article {lesson.article_id} is not stored.")
+
+
+def get_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson | None:
+    """Load a lesson.
+
+    Args:
+        conn: Database connection.
+        lesson_id: Lesson id, which is the id of its run.
+
+    Returns:
+        The lesson, or None if there is no such id.
+    """
+    row = conn.execute("SELECT data FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+    return Lesson.model_validate_json(row["data"]) if row else None

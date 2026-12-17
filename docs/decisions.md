@@ -184,7 +184,7 @@ These remain **VERIFY** in SPEC.md and will be checked before the milestone that
 
 | Item | Milestone |
 |---|---|
-| VOICEVOX character terms | M2 (speech) |
+| VOICEVOX character terms | M2 (speech), done: D22 |
 | scp-jp.wikidot.com robots.txt and terms | M4 |
 | tadoku.org terms for linking PDFs and MP3s | M4 |
 
@@ -242,12 +242,14 @@ Date: 2026-12-17. Status: decided by the owner, implemented.
 
 The LLM check failed a draft for a single unlisted word it found hard, and rejected its own whole answer if it named a word that was not on the list we sent. Many ordinary words (サッカー, 野球, 容疑者) have no JLPT level, so this cost drafts and repairs for nothing.
 
-- The code stage fails a draft when more than 10% of its distinct content words have no JLPT level (`max_unlisted_share` in `config.yaml`, compared as a whole percentage). Each word counts once by dictionary form, as for stretch and hard words. The words are sent back to the simplifier.
+- The code stage fails a draft when more than 15% of its distinct content words have no JLPT level (`max_unlisted_share` in `config.yaml`, compared as a whole percentage). Each word counts once by dictionary form, as for stretch and hard words. The words are sent back to the simplifier.
 - Not counted: proper nouns, katakana words Sudachi does not know (mostly foreign names), and declared topic words with the words they are made of (臨床心理学者 covers 臨床). The last group is also left out of the list the LLM judges.
 - Unlisted words the LLM finds hard are warnings. Words it names that were not on the list are ignored.
 - Entries written with a tilde (～回, 各～) used to be dropped, so 時, 回 and 側 counted as unlisted. They now have their listed level when the word is attached to another one, and only if it has no level of its own.
 
 The first version counted every occurrence. In an article about an arrest, 容疑者 appeared 12 times and made up almost half of the 28% unlisted. Counting each word once gives higher percentages in most texts, so the same 10% is stricter: on the 23 drafts stored so far the share is 2.3%-18.8% and 8 are over the limit, against 4 before. Of 400 source articles, 99% are over. Tune with the M6 eval set.
+
+Update, same day: the owner raised the limit from 10% to 15%. The figures above were measured at 10%.
 
 ## D18. Short articles are not shortened
 
@@ -257,7 +259,7 @@ A 413-character article adapted to N3 came back at 58% with its last paragraph m
 
 Originals of up to 600 characters (`full_length_chars` in `config.yaml`) are simplified but keep their length: 90-110% at every level below N1, with the usual 5 points of tolerance. That is 1,783 of the 3,094 imported articles. (The limit was 500 at first; the owner raised it to 600 the same day.) The simplifier prompt (version 2) says to keep every paragraph and detail in that case.
 
-Update, same day: longer articles came back too short as well. Over 7 runs, 5 first drafts had 51-59% of the source against the 70-85% asked for, so length used up most retries. The range stays. The prompt (version 4) asks for a sentence-by-sentence rewrite instead of "shorten by removing detail" and gives the number of source sentences, and the feedback gives characters to add instead of a percentage.
+Update, same day: longer articles came back too short as well. Over 7 runs, 5 first drafts had 51-59% of the source against the 70-85% asked for, so length used up most retries. The range stays (but see D23: length no longer fails a draft). The prompt (version 4) asks for a sentence-by-sentence rewrite instead of "shorten by removing detail" and gives the number of source sentences, and the feedback gives characters to add instead of a percentage.
 
 ## D19. Names and feedback on unlisted words
 
@@ -275,3 +277,67 @@ A draft with 13% unlisted words was sent back with a list of 14 words and "Repla
 Date: 2026-12-17. Status: decided by the owner.
 
 `stretch_words` goes from 5 to 10: a lesson may have up to 10 distinct words from the next level up.
+
+## D21. Fidelity checker, translator and saved lessons
+
+Date: 2026-12-18. Status: decided during M2.
+
+**Which drafts are fidelity-checked.** Each draft is checked at most once:
+1. A draft that passes the grader is checked right away. If it fails and fewer than 3 drafts exist, it goes back to the simplifier with the quoted problems.
+2. After the third draft, the drafts not yet checked are checked from the easiest, until one passes.
+3. If every draft fails, the run ends without a lesson and cannot be resumed. The article is marked failed, so the next `digest run` picks another one.
+
+This needs at most 3 fidelity requests, as in the SPEC budget table. Since D24, a draft that failed the fact guardrail is never fidelity-checked or published.
+
+**Numbers are also checked in code** (`grading/numbers.py`). Superseded by D24: the model no longer judges the numbers the code finds. Test at the time: a real draft with 28億8000万 changed to 38億8000万 was caught by the code and by Flash-Lite, with quotes (2026-12-18).
+
+**Other fidelity problems** come from the model with quotes from both texts. Quotes are not checked against the texts, and every reported problem fails the draft. False alarms are measured with the M6 fidelity set.
+
+**Translator.** One call: an English sentence per Japanese sentence (validated by number), glossary meanings in context, 2-4 grammar notes. Grammar notes that do not match the text are dropped rather than repaired. The lite role's output limit went from 4096 to 8192 tokens, since dev mode runs the translator on it.
+
+**Glossary.** Words above the target level, topic words, and up to 15 words without a JLPT level (`glossary_max_unlisted`), in text order. At N1, the N1 words. Meanings come from the translator; JMdict fills gaps, and a lesson that uses it shows the JMdict credit, because that makes it CC BY-SA. Update, 2026-12-18 (owner): a word was dropped when neither had a meaning, mostly compounds kept as topic words. Now JMdict is also asked for its parts (容疑者 as 容疑 (suspicion) + 者 (person)), used only when every part has a meaning; failing that, the word stays in the glossary with its reading and level and no meaning. JMdict gives up to 3 meanings per word, from the entries with the word's reading.
+
+**Saved lessons.** One row per lesson in the `lessons` table, keyed by run id. `digest show` falls back to `runs.result` for M1 runs. An English translation counts as an adaptation for the attribution line, so N1 lessons say "Adapted for language learners" too.
+
+## D22. VOICEVOX
+
+Date: 2026-12-18. Status: **Verified** for the general terms and 剣崎雌雄; voice chosen by the owner.
+
+- Engine: `voicevox/voicevox_engine:cpu-0.26.2` (latest release, 2026-11-14), pinned in `docker-compose.yml`, published on `127.0.0.1:50021`. It has an arm64 image (about 2.1 GB).
+- [VOICEVOX terms](https://voicevox.hiroshiba.jp/term/): commercial and non-commercial use is free, and a credit showing VOICEVOX was used is required. Audio is subject to each voice's own terms.
+- [ずんだもん and 四国めたん guideline](https://zunko.jp/con_ongen_kiyaku.html) (SSS LLC): commercial and non-commercial use with the credit `VOICEVOX:ずんだもん`, visible to a user who looks for it, for apps on an about or credits screen. It forbids political or religious use, among other things. The owner judged that reading news aloud for personal study is a voice assistant use, not political use (2026-12-17).
+- Voice: 剣崎雌雄, style 21 (ノーマル, its only style), set in `config.yaml` (`speech.speaker`). The credit is read from `/speakers` for the configured style, so it follows a change of voice. Update, 2026-12-18: the owner found ずんだもん too childish and switched from it (style 3).
+- 剣崎雌雄 terms: the engine's speaker policy says audio made with it can be used commercially and non-commercially with the credit `VOICEVOX:剣崎雌雄`, and links the [character terms](https://frontier.creatia.cc/fanclubs/413/posts/4507) (fan club 銃口會, 2022-06-30). The public part of that post puts basically no limits on fan works and asks for care with anything that could trouble living real people; the rest of the post is members only and was not read. The public part has no political or religious ban like the ずんだもん guideline. News lessons name real people, but only read the source text aloud.
+- The terms of 青山龍星, No.7 and 春日部つむぎ could not be read (their links are rendered by script). Check them before switching.
+- Reading check: Sudachi's reading is compared with the engine's moras after normalising particles (は, へ, を) and long vowels; numbers and Latin text are not compared. On 85 sentences of the M1 drafts, 13 were flagged, and each was a real difference: the engine was wrong for 譲渡 (ゆずりわたし) and 後 (ご); Sudachi was wrong for 局 (つぼね), 西湖 (にし こ) and some names. So the furigana are wrong in some flagged sentences too. Fixes go in `data/readings.yaml` (engine only, as the spec says); the furigana side is not fixable yet.
+- Sudachi reads numbers in digits one digit at a time (28億 as にはちおく), so numbers written in digits get no furigana. 日 and 人 after a number get their counter reading (ついたち, ふつか, ふたり). Update, 2026-12-18: kanji numbers before 日 and 人 got the plain reading of the number (二日 as ふた + か, 四人 as よん + にん). Both now come from one table: a kanji number always gets the reading for its counter (ふつ + か, よ + にん, じゅうしち + にち), and a number in digits gets one only where the counter changes it (3日 as みっ + か). Other counters (本, 匹, 分) still use Sudachi's readings.
+
+## D23. Length does not fail a draft
+
+Date: 2026-12-18. Status: decided by the owner.
+
+The owner wants long, complex articles simplified properly, and the length target got in the way: in M1, most retries went on length alone, and in the first M2 run all three drafts were "too short" while passing every level check.
+
+- A draft is no longer sent back for length. Length outside the range (with the ±5% tolerance) gives a note in the progress output and the `length_off_target` label on the lesson.
+- When a draft goes back for a level or fidelity problem, the length note goes with it as "If you can without making the text harder: ...".
+- The simplifier prompt (version 5) calls the length range a guide, with easy Japanese and the main facts first.
+- Losing a main fact is still caught: the fidelity checker reports omissions.
+- The length bands (SPEC section 3 and D18) are unchanged, as the target the simplifier is given.
+
+## D24. Fact guardrail in code; fidelity check by the model only
+
+Date: 2026-12-18. Status: decided by the owner, implemented.
+
+The fidelity check asked the model about numbers the code could not find in the source, and accepted a number if the model quoted any source phrase, even one with another amount: a draft with 25日 passed with the quote 二十三日. The owner decided that the model judges meaning only, and that numbers and names are checked in code, which the model cannot overrule.
+
+- A `guardrail` node runs after every draft, before the grader (`grading/facts.py`). A draft fails if it has a number whose value is not in the source or title, or a name (Sudachi proper noun, or katakana word Sudachi does not know) that is not in the source or title. The problems go back to the simplifier with the grader's.
+- Numbers in the draft are what Sudachi tags as numerals, so 四月 and 五人 are checked and 一部, 千葉 or 八百屋 are not. Allowed as before: other spellings, era years, 15時 for 午後3時, the publication year, month and day; new: the month before (and the year before in January), for an event just before publication.
+- A draft that fails the guardrail is never fidelity-checked or published. If no draft passes both, the run ends without a lesson and the article is marked failed, as in D21.
+- Proportions are compared as amounts: 1%, 百分の一 and 0.01 are the same, 3割 is 30%, and 半数 or 半分 in the source is 50%, within half a percentage point (so 33% matches 3分の1). 過半数 is not a half. A word in the draft (半分) is not checked as a number.
+- Topic words are not a fact check. A declared topic word the source does not use is graded like any other word, with a warning, instead of failing the draft (`grading/rules.py`).
+- The fidelity prompt (version 2) no longer has a numbers section. The simplifier prompt (version 7) says that numbers and names are checked against the source, and how to write a proportion.
+
+**Measured on real drafts** (2026-12-18). The local database had been reset, so the drafts came from the local Langfuse traces: 25 drafts from 10 runs, each checked against its source part.
+- Numbers: 3 real errors, a wrong year (二〇〇一年 for 2007年), a wrong count (1万717人 for 1717人) and a broken year (二〇年 for 2000年). The first two are from M1 runs, which had no fidelity check, so they were published. One false alarm, 百分の一 for 1%, in two drafts; one of them was the published draft. The proportion rule above fixes it, and the guardrail now flags exactly the 3 errors.
+- Names: no flags. The worry that the simplifier adds 日本 or writes アメリカ for 米 did not show; the check stays and is measured again with the M6 fidelity set.
+- Topic words: one flag, 訴え declared while the source says 訴訟 and 提訴. Not a fact error, which is why topic words moved to the grader.

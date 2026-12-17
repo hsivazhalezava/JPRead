@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import pytest
+
+from digest.grading.furigana import annotate, number_reading, ruby
+from digest.grading.wordlist import WordList
+from digest.models import RubySpan
+
+
+def spans(surface: str, reading: str) -> list[tuple[str, str | None]]:
+    return [(s.text, s.reading) for s in ruby(surface, reading)]
+
+
+def test_reading_goes_over_the_kanji_only() -> None:
+    assert spans("見つかっ", "みつかっ") == [("見", "み"), ("つかっ", None)]
+    assert spans("取り寄せる", "とりよせる") == [
+        ("取", "と"),
+        ("り", None),
+        ("寄", "よ"),
+        ("せる", None),
+    ]
+    assert spans("高校生", "こうこうせい") == [("高校生", "こうこうせい")]
+
+
+def test_words_without_kanji_or_reading_get_none() -> None:
+    assert spans("インフルエンザ", "いんふるえんざ") == [("インフルエンザ", None)]
+    assert ruby("髙", "髙") == [RubySpan(text="髙")]
+
+
+def test_unmatched_reading_covers_the_whole_word() -> None:
+    assert spans("見つかる", "はっけん") == [("見つかる", "はっけん")]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "expected"),
+    [
+        ("9月1日に来た。", [("1", "つい"), ("日", "たち")]),
+        ("16日に来た。", [("日", "にち")]),
+        ("10月1日に来た。", [("1", "つい"), ("日", "たち")]),
+        ("3日に来た。", [("3", "みっ"), ("日", "か")]),
+        ("20日に来た。", [("20", "はつ"), ("日", "か")]),
+        ("2人が来た。", [("2人", "ふたり")]),  # one word in Sudachi
+        ("5人が来た。", [("人", "にん")]),
+        ("4人が来た。", [("4", "よ"), ("人", "にん")]),
+        # Kanji numbers always get the reading that goes with the counter.
+        ("二日に来た。", [("二", "ふつ"), ("日", "か")]),
+        ("八日に来た。", [("八", "よう"), ("日", "か")]),
+        ("十四日に来た。", [("十四", "じゅうよっ"), ("日", "か")]),
+        ("十七日に来た。", [("十七", "じゅうしち"), ("日", "にち")]),
+        ("十九日に来た。", [("十九", "じゅうく"), ("日", "にち")]),
+        ("四人が来た。", [("四", "よ"), ("人", "にん")]),
+        ("十四人が来た。", [("十四", "じゅうよ"), ("人", "にん")]),
+        ("三百人が来た。", [("三百", "さんびゃく"), ("人", "にん")]),
+    ],
+)
+def test_days_and_people_after_a_number(sentence: str, expected: list) -> None:
+    tokens = annotate(sentence, WordList.from_entries([]))
+    found = [(s.text, s.reading) for t in tokens for s in t.ruby if s.reading]
+    days = [f for f in found if f[0] not in ("月", "来")]
+    assert days == expected
+
+
+def test_numbers_with_digits_get_no_reading() -> None:
+    tokens = annotate("赤字は28億8000万円で、二十三人だった。", WordList.from_entries([]))
+    found = [(s.text, s.reading) for t in tokens for s in t.ruby if s.reading]
+    assert not any(any(c.isdigit() for c in text) for text, _ in found)
+    assert ("円", "えん") in found
+
+
+def test_tokens_join_up_to_the_sentence() -> None:
+    sentence = "１１月２６日午後１０時４７分ごろ、石川県で地震があった。"
+    tokens = annotate(sentence, WordList.from_entries([("地震", "じしん", "N4")]))
+    assert "".join(s.text for t in tokens for s in t.ruby) == sentence
+    assert next(t.level for t in tokens if t.surface == "地震") == "N4"
+
+
+@pytest.mark.parametrize(
+    ("n", "reading"),
+    [
+        (4, "よん"),
+        (19, "じゅうきゅう"),
+        (300, "さんびゃく"),
+        (608, "ろっぴゃくはち"),
+        (3000, "さんぜん"),
+        (8100, "はっせんひゃく"),
+        (10000, None),
+    ],
+)
+def test_number_reading(n: int, reading: str | None) -> None:
+    assert number_reading(n) == reading

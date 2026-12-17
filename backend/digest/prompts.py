@@ -20,7 +20,7 @@ from pathlib import Path
 from string import Template
 
 _DELIMITER_TAGS = re.compile(
-    r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted)\b[^<>]*>",
+    r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted|sentences|words)\b[^<>]*>",
     re.IGNORECASE,
 )
 
@@ -98,6 +98,8 @@ class Prompts:
         self.curator = load_prompt(directory / "curator.md")
         self.simplifier = load_prompt(directory / "simplifier.md")
         self.grammar_check = load_prompt(directory / "grammar_check.md")
+        self.fidelity_check = load_prompt(directory / "fidelity_check.md")
+        self.translator = load_prompt(directory / "translator.md")
 
     @property
     def tags(self) -> list[str]:
@@ -106,4 +108,13 @@ class Prompts:
         Returns:
             One "name@version" per prompt.
         """
-        return [p.tag for p in (self.curator, self.simplifier, self.grammar_check)]
+        return [
+            p.tag
+            for p in (
+                self.curator,
+                self.simplifier,
+                self.grammar_check,
+                self.fidelity_check,
+                self.translator,
+            )
+        ]

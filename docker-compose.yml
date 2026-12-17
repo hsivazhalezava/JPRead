@@ -1,0 +1,7 @@
+# VOICEVOX Engine only for now. The app and the langfuse profile are added in M3.
+services:
+  voicevox:
+    image: voicevox/voicevox_engine:cpu-0.26.2
+    ports:
+      - 127.0.0.1:50021:50021
+    restart: unless-stopped

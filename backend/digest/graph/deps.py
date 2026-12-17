@@ -8,6 +8,7 @@ from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.llm.caller import LLMCaller
 from digest.prompts import Prompts
+from digest.speech.voicevox import SpeechEngine
 from digest.tracing import TraceHandle, Tracer
 
 
@@ -21,6 +22,7 @@ class Deps:
     words: WordList
     prompts: Prompts
     tracer: Tracer
+    speech: SpeechEngine
     trace: TraceHandle | None = None
     progress: Callable[[str], None] = field(default=lambda msg: None)
 

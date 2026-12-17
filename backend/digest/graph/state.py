@@ -11,6 +11,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, Field
 
 from digest.grading.rules import GrammarIssue
+from digest.models import GrammarNote
 
 Status = Literal["running", "paused_quota", "failed", "ready"]
 
@@ -29,8 +30,17 @@ class LessonState(TypedDict, total=False):
     source_text: str
     drafts: list[dict]  # {"index", "text", "sentences", "length_ratio", "topic_words"}
     grade_reports: list[dict]  # digest.grading.rules.GradeReport as JSON
+    fact_reports: list[dict]  # digest.grading.facts.FactReport as JSON, one per draft
+    fidelity_reports: list[dict]  # FidelityReport as JSON
+    chosen_draft: int  # position in drafts of the one to publish; missing if none is used
+    translation: dict  # Translation as JSON
+    glossary_words: list[dict]  # digest.grading.glossary.GlossaryWord, sent to the translator
+    sentences: list[dict]  # digest.models.Sentence as JSON
+    glossary: list[dict]  # digest.models.GlossaryItem as JSON
+    voice_credit: str | None
     repairs_used: int
-    result: dict | None
+    result: dict | None  # digest.models.Lesson as JSON
+    error: str | None
     status: Status
 
 
@@ -55,3 +65,40 @@ class GrammarCheck(BaseModel):
     offending_grammar: list[GrammarIssue] = Field(default_factory=list)
     hard_unlisted_words: list[str] = Field(default_factory=list)
     estimated_level: Literal["N5", "N4", "N3", "N2", "N1"]
+
+
+class FidelityIssue(BaseModel):
+    kind: Literal["number", "name", "date", "cause", "claim", "added", "omission"]
+    source_quote: str = Field(description="Exact phrase from the source, empty for added")
+    draft_quote: str = Field(description="Exact phrase from the draft, empty for omission")
+    explanation: str = Field(description="One English sentence saying what to correct")
+
+
+class FidelityCheck(BaseModel):
+    issues: list[FidelityIssue] = Field(default_factory=list)
+
+
+class SentenceTranslation(BaseModel):
+    index: int = Field(description="Sentence number, as listed")
+    en: str = Field(description="English translation")
+
+
+class WordMeaning(BaseModel):
+    word: str = Field(description="The word, exactly as listed")
+    meaning: str = Field(description="Short English meaning in this text")
+
+
+class Translation(BaseModel):
+    sentences: list[SentenceTranslation]
+    glossary: list[WordMeaning] = Field(default_factory=list)
+    grammar_notes: list[GrammarNote] = Field(default_factory=list, description="2 to 4 notes")
+
+
+# --- node reports -------------------------------------------------------------------------------
+
+
+class FidelityReport(BaseModel):
+    draft: int  # number of the draft, from 1
+    passed: bool
+    issues: list[FidelityIssue]
+    problems: list[str]  # human-readable, fed back to the simplifier

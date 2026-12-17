@@ -53,18 +53,19 @@ def test_too_many_next_level_words(words: WordList) -> None:
     assert "Replace at least 1 of: 住民, 目標" in report.problems[0]
 
 
-def test_length_outside_band_fails(words: WordList) -> None:
+def test_length_outside_band_passes_with_a_note(words: WordList) -> None:
     short = grade(text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.4), words)
-    assert not short.passed and any("Too short" in p for p in short.problems)
+    assert short.passed and not short.length_ok and short.problems == []
+    assert short.length_note.startswith("Too short")
     long = grade(text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 1.0), words)
-    assert not long.passed and any("Too long" in p for p in long.problems)
+    assert long.passed and long.length_note.startswith("Too long")
 
 
 def test_length_feedback_is_in_characters(words: WordList) -> None:
     def problem(draft_chars: int) -> str:
         source = "あ" * 200  # N3: 140 to 170 characters
         draft = "町。" * (draft_chars // 2)
-        return grade_code(draft, source, "N3", words, stretch_words=5).problems[0]
+        return grade_code(draft, source, "N3", words, stretch_words=5).length_note
 
     assert "has 100 characters, but it must have 140 to 170. Add at least 40 " in problem(100)
     assert "has 200 characters, but it must have 140 to 170. Remove at least 30 " in problem(200)
@@ -76,7 +77,7 @@ def test_tolerance_of_five_points(words: WordList) -> None:
     for ratio, passes in ((0.67, True), (0.64, False), (0.89, True), (0.91, False)):
         source = "あ" * round(180 / ratio)
         report = grade_code(draft, source, "N3", words, stretch_words=5)
-        assert report.passed is passes, (ratio, report.length_ratio, report.problems)
+        assert report.length_ok is passes, (ratio, report.length_ratio)
 
 
 def test_unlisted_words_are_reported_but_do_not_fail(words: WordList) -> None:
@@ -240,18 +241,32 @@ def test_unlisted_topic_words_are_not_counted(words: WordList) -> None:
 
 def test_topic_word_covers_the_words_it_is_made_of(words: WordList) -> None:
     draft = "町。" * 9 + "臨床心理学者の町。"  # Sudachi splits the word
+    source = SOURCE_TEXT + "臨床心理学者の町。野球・サッカー。駅に人。"
+
+    def graded(text: str, topic: list[str]) -> GradeReport:
+        return grade_code(text, source, "N3", words, stretch_words=5, topic_words=topic)
 
     def unlisted(*topic: str) -> list[str]:
-        return grade(draft, words, topic_words=list(topic)).unlisted_words
+        return graded(draft, list(topic)).unlisted_words
 
     assert "臨床" in unlisted()
     assert unlisted("臨床心理学者") == []
     assert "臨床" in unlisted("臨床心理学者の町")  # a phrase, not a word
-    company = grade(
-        draft + "野球・サッカー。", words, topic_words=["臨床心理学者", "野球・サッカー"]
-    )
+    company = graded(draft + "野球・サッカー。", ["臨床心理学者", "野球・サッカー"])
     assert company.unlisted_words == []
     assert "臨床" in unlisted("駅", "人", "町", "臨床心理学者")  # only three words count
+
+
+def test_topic_word_the_source_does_not_use_is_graded_like_other_words(words: WordList) -> None:
+    draft = text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.7) + "抗議が続く。"  # 抗議 is N1
+    brought_in = grade(draft, words, topic_words=["抗議"])
+    assert not brought_in.passed and [w.word for w in brought_in.offending_words] == ["抗議"]
+    assert brought_in.topic_words_used == []
+    assert "Topic words not in the source, graded like other words: 抗議" in brought_in.warnings
+    from_source = grade_code(
+        draft, SOURCE_TEXT + "抗議が続いた。", "N3", words, stretch_words=5, topic_words=["抗議"]
+    )
+    assert from_source.passed and from_source.topic_words_used == ["抗議"]
 
 
 def test_short_source_keeps_its_length(words: WordList) -> None:
@@ -265,9 +280,9 @@ def test_short_source_keeps_its_length(words: WordList) -> None:
         ).verdict
 
     assert verdict(source, n) == "passed"
-    assert verdict(shortened, n) == "length off target"
+    assert verdict(shortened, n) == "passed, length off target"
     # One character over the limit, the N3 band applies again.
-    assert verdict(source, n - 1) == "length off target"
+    assert verdict(source, n - 1) == "passed, length off target"
     assert verdict(shortened, n - 1) == "passed"
 
 
@@ -278,7 +293,7 @@ def test_unknown_katakana_words_are_skipped(words: WordList) -> None:
 
 def test_verdict_names_the_actual_problem(words: WordList) -> None:
     short = grade(EASY_SENTENCE, words)
-    assert short.verdict == "length off target"
+    assert short.verdict == "passed, length off target"
     hard = grade(text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.6) + HARD_SENTENCE, words)
     assert hard.verdict == "too hard"
     assert grade(HARD_SENTENCE, words).verdict == "too hard, length off target"

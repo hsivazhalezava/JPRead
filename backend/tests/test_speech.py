@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from digest.graph.nodes.speech import add_audio
+from digest.models import Sentence
+from digest.speech.readings import same_reading
+from digest.speech.voicevox import (
+    ReadingFix,
+    SpeechUnavailable,
+    Spoken,
+    Voicevox,
+    load_reading_fixes,
+)
+
+QUERY = {"accent_phrases": [{"moras": [{"text": "ズ"}, {"text": "ン"}]}], "speedScale": 1.0}
+
+
+@pytest.mark.parametrize(
+    ("sentence", "spoken", "same"),
+    [
+        # Particles, long vowels and numbers are spelt differently by the engine.
+        ("高校生は東京へ行った。", "コオコオセエワトオキョオエイッタ", True),
+        ("ケーキを食べる。", "ケエキオタベル", True),
+        ("2009年に1万2000人が来た。", "ニセンキュウネンニイチマンニセンニンガキタ", True),
+        ("鶏肉を売った。", "トリニクオウッタ", False),
+        ("西湖で見つかった。", "サイコデミツカッタ", False),
+    ],
+)
+def test_same_reading(sentence: str, spoken: str, same: bool) -> None:
+    assert same_reading(sentence, spoken) is same
+
+
+class Engine:
+    """Minimal VOICEVOX Engine behind httpx.MockTransport."""
+
+    def __init__(self) -> None:
+        self.user_dict: dict[str, dict] = {
+            "a": {"surface": "西湖", "pronunciation": "ニシコ", "accent_type": 0}
+        }
+        self.requests: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        self.requests.append(f"{request.method} {path}")
+        if path == "/version":
+            return httpx.Response(200, json="0.26.2")
+        if path == "/speakers":
+            return httpx.Response(200, json=[{"name": "ずんだもん", "styles": [{"id": 3}]}])
+        if path == "/user_dict":
+            return httpx.Response(200, json=self.user_dict)
+        if path.startswith("/user_dict_word"):
+            params = dict(request.url.params)
+            word = {**params, "accent_type": int(params["accent_type"])}
+            self.user_dict[path.rsplit("/", 1)[-1] if request.method == "PUT" else "new"] = word
+            return httpx.Response(204 if request.method == "PUT" else 200, json="new")
+        if path == "/audio_query":
+            return httpx.Response(200, json=QUERY)
+        if path == "/synthesis":
+            assert json.loads(request.content) == QUERY
+            return httpx.Response(200, content=b"RIFFwav")
+        return httpx.Response(404)
+
+
+def voicevox(tmp_path: Path, engine: Engine, fixes: list[ReadingFix]) -> Voicevox:
+    return Voicevox("http://engine", 3, tmp_path / "audio", fixes, httpx.MockTransport(engine))
+
+
+def test_speak_applies_fixes_once_and_caches(tmp_path: Path) -> None:
+    engine = Engine()
+    fixes = [
+        ReadingFix(surface="西湖", pronunciation="サイコ", accent_type=1),
+        ReadingFix(surface="鶏肉", pronunciation="トリニク", accent_type=0),
+    ]
+    vv = voicevox(tmp_path, engine, fixes)
+    assert vv.credit() == "VOICEVOX:ずんだもん"
+    first = vv.speak("西湖です。")
+    assert first.path.read_bytes() == b"RIFFwav" and first.reading == "ズン"
+    assert engine.user_dict["a"]["pronunciation"] == "サイコ"
+    assert engine.user_dict["new"]["surface"] == "鶏肉"
+
+    engine.requests.clear()
+    assert vv.speak("西湖です。").path == first.path
+    assert engine.requests == []  # cached, and the fixes were applied already
+
+    # A changed fix for a word in the sentence gives new audio.
+    changed = voicevox(tmp_path, engine, [ReadingFix(surface="西湖", pronunciation="ニシコ")])
+    assert changed.speak("西湖です。").path != first.path
+
+
+def test_engine_down_raises_speech_unavailable(tmp_path: Path) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused")
+
+    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(refuse))
+    with pytest.raises(SpeechUnavailable, match="connection refused"):
+        vv.speak("こんにちは。")
+
+
+def test_reading_fixes_file(tmp_path: Path) -> None:
+    assert load_reading_fixes(tmp_path / "missing.yaml") == []
+    path = tmp_path / "readings.yaml"
+    path.write_text("- {surface: 西湖, pronunciation: サイコ, accent_type: 1}\n", "utf-8")
+    assert load_reading_fixes(path) == [
+        ReadingFix(surface="西湖", pronunciation="サイコ", accent_type=1)
+    ]
+
+
+def test_repo_readings_file_loads() -> None:
+    repo_file = Path(__file__).resolve().parents[2] / "data" / "readings.yaml"
+    assert all(isinstance(f, ReadingFix) for f in load_reading_fixes(repo_file))
+
+
+def test_error_without_a_message_names_its_type(tmp_path: Path) -> None:
+    def time_out(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("")
+
+    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(time_out))
+    with pytest.raises(SpeechUnavailable, match="GET /speakers: ReadTimeout$"):
+        vv.credit()
+
+
+@pytest.mark.parametrize(
+    ("path", "response", "message"),
+    [
+        ("/speakers", httpx.Response(200, text="<html>"), "not JSON"),
+        ("/speakers", httpx.Response(200, json=[{"name": "x"}]), "unexpected answer"),
+        ("/audio_query", httpx.Response(200, json={"moras": []}), "unexpected answer"),
+    ],
+)
+def test_answer_that_cannot_be_used_is_speech_unavailable(
+    tmp_path: Path, path: str, response: httpx.Response, message: str
+) -> None:
+    engine = Engine()
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        return response if request.url.path == path else engine(request)
+
+    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(broken))
+    with pytest.raises(SpeechUnavailable, match=message):
+        vv.credit() if path == "/speakers" else vv.speak("こんにちは。")
+
+
+def test_client_is_closed_after_use(tmp_path: Path) -> None:
+    with voicevox(tmp_path, Engine(), []) as vv:
+        assert vv.credit() == "VOICEVOX:ずんだもん"
+    with pytest.raises(RuntimeError, match="closed"):
+        vv.credit()
+
+
+class Flaky:
+    """Speaks the first sentence, then fails with an error the client does not expect."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def credit(self) -> str:
+        return "VOICEVOX:ずんだもん"
+
+    def speak(self, text: str) -> Spoken:
+        if text != "一。":
+            raise OSError("No space left on device")
+        self.path.write_bytes(b"RIFF")
+        return Spoken(self.path, "イチ")
+
+
+def test_unexpected_error_skips_the_remaining_audio(tmp_path: Path) -> None:
+    sentences = [Sentence(index=1, ja="一。"), Sentence(index=2, ja="二。")]
+    messages: list[str] = []
+    out, credit = add_audio(sentences, Flaky(tmp_path / "1.wav"), tmp_path, messages.append)
+    assert [s.audio_path for s in out] == ["1.wav", None]
+    assert credit == "VOICEVOX:ずんだもん"
+    assert "speech: unexpected error, audio skipped: OSError: No space left on device" in messages

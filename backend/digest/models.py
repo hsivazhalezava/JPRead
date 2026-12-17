@@ -42,7 +42,48 @@ class CatalogItem(BaseModel):
     parts_done: int = 0
 
 
-class LessonResult(BaseModel):
+class RubySpan(BaseModel):
+    text: str
+    reading: str | None = None  # hiragana, only where furigana is shown
+
+
+class LessonToken(BaseModel):
+    surface: str
+    dictionary_form: str
+    reading: str  # reading of the dictionary form
+    level: str | None  # None for unlisted words and for words that are not graded
+    ruby: list[RubySpan]
+
+
+class Sentence(BaseModel):
+    index: int  # from 1
+    ja: str
+    tokens: list[LessonToken] = Field(default_factory=list)
+    en: str | None = None
+    audio_path: str | None = None  # relative to the data directory
+    check_reading: bool = False  # the voice may read a word differently from the furigana
+
+
+class GlossaryItem(BaseModel):
+    word: str  # dictionary form
+    reading: str
+    level: str | None
+    # None when neither the translator nor JMdict has one; the word is kept for its reading.
+    meaning: str | None
+    # jmdict_parts: built from the meanings of the parts, e.g. 容疑 (suspicion) + 者 (person).
+    meaning_source: Literal["llm", "jmdict", "jmdict_parts"] | None
+
+
+class GrammarNote(BaseModel):
+    sentence: int = Field(description="Number of the sentence it appears in")
+    phrase: str = Field(description="Exact phrase from that sentence")
+    pattern: str = Field(description="Grammar pattern, e.g. 〜によると")
+    explanation: str = Field(description="1-2 English sentences: meaning and use here")
+
+
+class Lesson(BaseModel):
+    id: str  # same as the run id
+    lesson_date: date
     article_id: str
     title: str
     url: str | None
@@ -56,7 +97,13 @@ class LessonResult(BaseModel):
     drafts_used: int
     chosen_draft: int | None
     text: str
-    sentences: list[str]
+    source_text: str
+    sentences: list[Sentence]
+    glossary: list[GlossaryItem] = Field(default_factory=list)
+    grammar_notes: list[GrammarNote] = Field(default_factory=list)
     length_ratio: float
     attribution: str
+    dictionary_credit: str | None = None  # set if a meaning comes from JMdict (CC BY-SA)
+    voice_credit: str | None = None  # set if there is audio
     generated_in_dev_mode: bool
+    trace_id: str | None = None

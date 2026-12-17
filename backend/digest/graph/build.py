@@ -1,6 +1,8 @@
-"""The M1 graph: curator -> split -> simplifier <-> grader -> finalize (SPEC section 5).
+"""The graph (SPEC section 5):
 
-Fidelity checker, translator, annotation and speech are added in M2.
+curator -> split -> simplifier -> guardrail -> grader -> fidelity -> translator -> annotate
+-> speech -> finalize. Guardrail, grader and fidelity send a draft back to the simplifier, and
+reject ends a run in which no draft is faithful to the source.
 """
 
 from __future__ import annotations
@@ -13,11 +15,16 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from digest.graph.deps import Deps
+from digest.graph.nodes.annotate import annotate
 from digest.graph.nodes.curator import curator
-from digest.graph.nodes.finalize import finalize
+from digest.graph.nodes.fidelity import candidates, fidelity, ready_for_fidelity
+from digest.graph.nodes.finalize import finalize, reject
 from digest.graph.nodes.grader import grader
+from digest.graph.nodes.guardrail import guardrail
 from digest.graph.nodes.simplifier import simplifier
+from digest.graph.nodes.speech import speech
 from digest.graph.nodes.split import split
+from digest.graph.nodes.translator import translator
 from digest.graph.state import LessonState
 
 NodeFn = Callable[[LessonState, Deps], dict]
@@ -43,11 +50,22 @@ def _summary(update: dict) -> dict:
     out: dict = {}
     if "drafts" in update:
         out["draft"] = update["drafts"][-1]
+    if "fact_reports" in update:
+        out["fact_report"] = update["fact_reports"][-1]
     if "grade_reports" in update:
         out["grade_report"] = update["grade_reports"][-1]
+    if "fidelity_reports" in update:
+        out["fidelity_report"] = update["fidelity_reports"][-1]
     if "result" in update:
         out["result"] = update["result"]
-    for key in ("catalog_item_id", "curator_reason", "parts_total", "part_index"):
+    for key in (
+        "catalog_item_id",
+        "curator_reason",
+        "parts_total",
+        "part_index",
+        "translation",
+        "glossary",
+    ):
         if key in update:
             out[key] = update[key]
     return out
@@ -66,12 +84,17 @@ def route_after_split(state: LessonState) -> str:
     if not licence["allow_adapt"]:
         return "finalize"  # packaged unmodified
     if state["target_level"] == "N1":
-        return "finalize"  # no adaptation at N1; glossary and notes come with the translator (M2)
+        return "translator"  # no adaptation at N1
     return "simplifier"
 
 
+def _after_last_draft(state: LessonState) -> str:
+    # No drafts left to write, but an earlier one may be faithful (D21).
+    return "fidelity" if candidates(state) else "reject"
+
+
 def route_after_grader(max_drafts: int) -> Callable[[LessonState], str]:
-    """Build the router that decides between another draft and finalize.
+    """Build the router that decides between another draft and the fidelity check.
 
     Args:
         max_drafts: Draft limit.
@@ -81,11 +104,31 @@ def route_after_grader(max_drafts: int) -> Callable[[LessonState], str]:
     """
 
     def route(state: LessonState) -> str:
-        if state["grade_reports"][-1]["passed"]:
-            return "finalize"
-        if len(state["drafts"]) >= max_drafts:
-            return "finalize"  # publish the easiest draft, labelled harder than requested
-        return "simplifier"
+        if ready_for_fidelity(state):
+            return "fidelity"
+        if len(state["drafts"]) < max_drafts:
+            return "simplifier"
+        return _after_last_draft(state)
+
+    return route
+
+
+def route_after_fidelity(max_drafts: int) -> Callable[[LessonState], str]:
+    """Build the router that decides what happens after a fidelity check.
+
+    Args:
+        max_drafts: Draft limit.
+
+    Returns:
+        The routing function.
+    """
+
+    def route(state: LessonState) -> str:
+        if state["fidelity_reports"][-1]["passed"]:
+            return "translator"
+        if len(state["drafts"]) < max_drafts:
+            return "simplifier"
+        return _after_last_draft(state)
 
     return route
 
@@ -105,16 +148,34 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
         ("curator", curator),
         ("split", split),
         ("simplifier", simplifier),
+        ("guardrail", guardrail),
         ("grader", grader),
+        ("fidelity", fidelity),
+        ("translator", translator),
+        ("annotate", annotate),
+        ("speech", speech),
+        ("reject", reject),
         ("finalize", finalize),
     ):
         g.add_node(name, _traced(name, fn, deps))
     g.add_edge(START, "curator")
     g.add_edge("curator", "split")
-    g.add_conditional_edges("split", route_after_split, ["simplifier", "finalize"])
-    g.add_edge("simplifier", "grader")
+    g.add_conditional_edges("split", route_after_split, ["simplifier", "translator", "finalize"])
+    g.add_edge("simplifier", "guardrail")
+    g.add_edge("guardrail", "grader")
     g.add_conditional_edges(
-        "grader", route_after_grader(deps.settings.max_drafts), ["simplifier", "finalize"]
+        "grader",
+        route_after_grader(deps.settings.max_drafts),
+        ["simplifier", "fidelity", "reject"],
     )
+    g.add_conditional_edges(
+        "fidelity",
+        route_after_fidelity(deps.settings.max_drafts),
+        ["simplifier", "fidelity", "translator", "reject"],
+    )
+    g.add_edge("translator", "annotate")
+    g.add_edge("annotate", "speech")
+    g.add_edge("speech", "finalize")
+    g.add_edge("reject", END)
     g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer)

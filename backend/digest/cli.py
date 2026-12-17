@@ -1,4 +1,4 @@
-"""Command line: digest import | run | budget | show | wordlist."""
+"""Command line: digest import | run | speech | budget | show | wordlist."""
 
 from __future__ import annotations
 
@@ -13,8 +13,10 @@ from digest import db
 from digest.config import ConfigError, Settings, load_settings
 from digest.grading.common import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
+from digest.graph.nodes.speech import add_audio
 from digest.llm.budget import Budget
-from digest.runner import ResumeError, RunLocked, run_lesson, run_lock
+from digest.models import Lesson, RubySpan
+from digest.runner import ResumeError, RunLocked, build_speech, run_lesson, run_lock
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 import_app = typer.Typer(no_args_is_help=True, help="Import source archives.")
@@ -105,7 +107,7 @@ def run(
     ] = None,
     resume: Annotated[str | None, typer.Option(help="Resume an unfinished run id")] = None,
 ) -> None:
-    """Generate today's adapted text: curator, simplifier and grader.
+    """Generate today's lesson: adapted text, translation, glossary and audio.
     \f
 
     Args:
@@ -120,7 +122,7 @@ def run(
     """
     settings = _settings()
     if source != "wikinews":
-        _fail("Only --source wikinews is available in M1.", 2)
+        _fail("Only --source wikinews is available for now.", 2)
     level = level or settings.default_level
     if level not in LENGTH_BANDS:
         _fail(
@@ -172,10 +174,12 @@ def run(
 
     if outcome.status == "failed":
         typer.secho(f"\nRun {outcome.run_id} failed: {outcome.error}", fg="red")
-        typer.secho(
-            f"Finished steps are checkpointed. Retry with: digest run --resume {outcome.run_id}",
-            fg="red",
-        )
+        if outcome.resumable:
+            typer.secho(
+                "Finished steps are checkpointed. "
+                f"Retry with: digest run --resume {outcome.run_id}",
+                fg="red",
+            )
         raise typer.Exit(1)
 
     result = outcome.result
@@ -193,11 +197,73 @@ def run(
             f"part {result.part}/{result.parts_total}"
         )
         typer.echo("")
-        typer.echo(result.text)
-        typer.echo("")
-        typer.echo(result.attribution)
+        _print_lesson(result)
     if outcome.trace_url:
         typer.echo(f"Trace: {outcome.trace_url}")
+
+
+def _print_lesson(lesson: Lesson) -> None:
+    for s in lesson.sentences:
+        typer.echo(
+            f"{s.index:3} " + "".join(_plain_ruby(r) for t in s.tokens for r in t.ruby)
+            if s.tokens
+            else f"{s.index:3} {s.ja}"
+        )
+        if s.en:
+            typer.echo(f"    {s.en}")
+    if lesson.glossary:
+        typer.secho("\nGlossary", bold=True)
+        for g in lesson.glossary:
+            meaning = g.meaning or "(no meaning found)"
+            typer.echo(f"  {g.word} ({g.reading}) {g.level or '-'}: {meaning}")
+    if lesson.grammar_notes:
+        typer.secho("\nGrammar", bold=True)
+        for n in lesson.grammar_notes:
+            typer.echo(f"  {n.pattern} (sentence {n.sentence}): {n.explanation}")
+    typer.echo("")
+    with_audio = sum(s.audio_path is not None for s in lesson.sentences)
+    if with_audio:
+        typer.echo(
+            f"Audio: {with_audio} of {len(lesson.sentences)} sentences. {lesson.voice_credit}"
+        )
+    if with_audio < len(lesson.sentences):
+        typer.echo(f"Generate missing audio with: digest speech {lesson.id}")
+    for line in (lesson.attribution, lesson.dictionary_credit):
+        if line:
+            typer.echo(line)
+
+
+def _plain_ruby(span: RubySpan) -> str:
+    return f"{span.text}({span.reading})" if span.reading else span.text
+
+
+@app.command()
+def speech(lesson_id: str) -> None:
+    """Generate missing audio for a saved lesson, or redo it after changing data/readings.yaml.
+    \f
+
+    Args:
+        lesson_id: Lesson id, which is the id of its run.
+
+    Raises:
+        typer.Exit: Code 1 if there is no such lesson or some audio could not be made, 2 if the
+            configuration is invalid.
+    """
+    settings = _settings()
+    conn = db.connect(settings.db_path)
+    lesson = db.get_lesson(conn, lesson_id)
+    if lesson is None:
+        _fail(f"No lesson {lesson_id}", 1)
+    with build_speech(settings) as engine:
+        sentences, credit = add_audio(lesson.sentences, engine, settings.data_dir, typer.echo)
+    db.save_lesson(
+        conn,
+        lesson.model_copy(
+            update={"sentences": sentences, "voice_credit": credit or lesson.voice_credit}
+        ),
+    )
+    if any(s.audio_path is None for s in sentences):
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -257,7 +323,9 @@ def show(run_id: str, drafts: bool = typer.Option(False, help="Show every draft"
         typer.echo(f"  {c['node']:14} {c['purpose']:7} {c['model']:24} {c['outcome']}")
     if drafts:
         _show_drafts(settings, run_id)
-    elif row["result"]:
+    elif lesson := db.get_lesson(conn, run_id):
+        _print_lesson(lesson)
+    elif row["result"]:  # runs from before lessons had their own table
         typer.echo(json.dumps(json.loads(row["result"]), ensure_ascii=False, indent=2))
 
 
@@ -275,6 +343,8 @@ def _show_drafts(settings: Settings, run_id: str) -> None:
         typer.echo("No checkpoint for this run.")
         return
     values = checkpoint["channel_values"]
+    facts = {r["draft"]: r for r in values.get("fact_reports", [])}
+    fidelity = {r["draft"]: r for r in values.get("fidelity_reports", [])}
     for d, r in zip(values.get("drafts", []), values.get("grade_reports", []), strict=False):
         report = GradeReport.model_validate(r)
         typer.secho(
@@ -286,6 +356,11 @@ def _show_drafts(settings: Settings, run_id: str) -> None:
             typer.echo(f"  - {p}")
         for w in report.warnings:
             typer.echo(f"  ? {w}")
+        for name, reports in (("guardrail", facts), ("fidelity", fidelity)):
+            if f := reports.get(d["index"]):
+                typer.echo(f"  {name} {'passed' if f['passed'] else 'failed'}")
+                for p in f["problems"]:
+                    typer.echo(f"  - {p}")
 
 
 @app.callback()
