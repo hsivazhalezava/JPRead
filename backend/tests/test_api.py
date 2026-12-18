@@ -2,30 +2,31 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import socket
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
-from dataclasses import replace
-from datetime import UTC, date, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 import uvicorn
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from digest import cli, db
 from digest.api.app import create_app
-from digest.api.jobs import RunManager, Scheduler, Setup, SetupItem
+from digest.api.jobs import KEPT_LOGS, RunManager, Scheduler, Setup, SetupItem
 from digest.api.routes import audio
 from digest.config import Settings
 from digest.grading.common import WordDataMissing, common_words_path
 from digest.grading.wordlist import WordList
-from digest.llm.errors import Transient
+from digest.llm.errors import RateLimited, Transient
 from digest.models import Sentence
 from digest.runner import run_lock
 from digest.tracing import Tracer
@@ -42,6 +43,7 @@ from tests.conftest import (
 )
 
 DAY = date(2026, 12, 17)
+YESTERDAY = "2026-12-16"
 EASY = {"text": text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.78), "topic_words": []}
 
 
@@ -126,10 +128,29 @@ def fake_run_options(settings: Settings, speech: FakeSpeech) -> Callable[[], dic
     return options
 
 
+@dataclass
+class Fakes:
+    """What the runs of a test client use. A test replaces a field to change the next run."""
+
+    run_options: Callable[[], dict[str, Any]]
+    load_words: Callable[[], WordList]
+    check_words: Callable[[], None] = lambda: None
+
+
+class ApiClient(TestClient):
+    """Test client with the parts of the app that tests look at or change."""
+
+    def __init__(self, app: FastAPI, manager: RunManager, settings: Settings, fakes: Fakes) -> None:
+        super().__init__(app)
+        self.manager = manager
+        self.settings = settings
+        self.fakes = fakes
+
+
 @pytest.fixture
 def make_client(
     api_settings: Callable[..., Settings], words: WordList, speech: FakeSpeech
-) -> Iterator[Callable[..., TestClient]]:
+) -> Iterator[Callable[..., ApiClient]]:
     """Factory for a test client whose runs use the fake LLM.
 
     Args:
@@ -138,17 +159,18 @@ def make_client(
         speech: Speech engine.
 
     Yields:
-        A function taking env overrides; the client has the manager as .manager.
+        A function taking env overrides.
     """
-    clients: list[TestClient] = []
+    clients: list[ApiClient] = []
 
-    def make(**env: str) -> TestClient:
+    def make(**env: str) -> ApiClient:
         settings = api_settings(**env)
+        fakes = Fakes(run_options=fake_run_options(settings, speech), load_words=lambda: words)
         manager = RunManager(
             settings,
-            check_words=lambda: None,
-            load_words=lambda: words,
-            run_options=fake_run_options(settings, speech),
+            check_words=lambda: fakes.check_words(),
+            load_words=lambda: fakes.load_words(),
+            run_options=lambda: fakes.run_options(),
         )
         for path in (settings.word_list_path, common_words_path(settings.downloads_dir)):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -162,19 +184,17 @@ def make_client(
             speech=use_voice(speech),
             background=False,
         )
-        client = TestClient(app)
-        client.manager = manager  # type: ignore[attr-defined]
-        client.settings = settings  # type: ignore[attr-defined]
+        client = ApiClient(app, manager, settings, fakes)
         clients.append(client)
         return client
 
     yield make
     for c in clients:
-        c.manager.join(10)  # type: ignore[attr-defined]
+        c.manager.join(10)
 
 
 @pytest.fixture
-def client(make_client: Callable[..., TestClient], conn: sqlite3.Connection) -> TestClient:
+def client(make_client: Callable[..., ApiClient], conn: sqlite3.Connection) -> ApiClient:
     """Test client with one article to choose from.
 
     Args:
@@ -205,7 +225,7 @@ def stored_run(conn: sqlite3.Connection, run_id: str) -> None:
     )
 
 
-def start_and_wait(client: TestClient, **body: Any) -> str:
+def start_and_wait(client: ApiClient, **body: Any) -> str:
     """Start a run through the API and wait for it to end.
 
     Args:
@@ -217,11 +237,11 @@ def start_and_wait(client: TestClient, **body: Any) -> str:
     """
     r = client.post("/api/runs", json=body)
     assert r.status_code == 202, r.text
-    client.manager.join(10)  # type: ignore[attr-defined]
+    client.manager.join(10)
     return r.json()["id"]
 
 
-def sse(client: TestClient, run_id: str, **headers: str) -> list[dict]:
+def sse(client: ApiClient, run_id: str, **headers: str) -> list[dict]:
     """Read a run's event stream to the end.
 
     Args:
@@ -238,7 +258,7 @@ def sse(client: TestClient, run_id: str, **headers: str) -> list[dict]:
     return [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ")]
 
 
-def test_a_run_started_from_the_api_makes_todays_lesson(client: TestClient) -> None:
+def test_a_run_started_from_the_api_makes_todays_lesson(client: ApiClient) -> None:
     assert client.get("/api/lessons/today").json() == {
         "date": "2026-12-17",
         "lesson": None,
@@ -256,30 +276,44 @@ def test_a_run_started_from_the_api_makes_todays_lesson(client: TestClient) -> N
     assert audio.status_code == 200 and audio.content == b"RIFF"
 
     [summary] = client.get("/api/lessons").json()
-    assert summary["id"] == run_id and summary["has_audio"]
+    assert summary["id"] == run_id and summary["audio"] == "all"
     assert client.get("/api/lessons", params={"level": "N2"}).json() == []
     assert client.get(f"/api/lessons/{run_id}").json()["title"] == lesson["title"]
 
 
-def test_events_stream_progress_by_node_then_the_final_status(client: TestClient) -> None:
+def test_events_stream_progress_by_node_then_the_final_status(client: ApiClient) -> None:
     run_id = start_and_wait(client)
     events = sse(client, run_id)
     assert [e["seq"] for e in events] == list(range(len(events)))
     assert events[0] == {**events[0], "type": "status", "status": "running"}
     assert events[-1] == {**events[-1], "type": "status", "status": "ready", "error": None}
-    nodes = {e["node"] for e in events if e["type"] == "progress"}
-    assert {"curator", "grader", "fidelity", "translator", "speech"} <= nodes
-    # An indented problem line belongs to the node above it.
-    assert all(
-        e["node"] for e in events if e["type"] == "progress" and e["message"].startswith(" ")
-    )
+    # The names are the ones the Today screen knows (frontend/src/features/today/runSteps.ts).
+    assert [(e["node"], e["state"]) for e in events if e["type"] == "node"] == [
+        (node, state)
+        for node in (
+            "curator",
+            "split",
+            "simplifier",
+            "guardrail",
+            "grader",
+            "fidelity",
+            "translator",
+            "annotate",
+            "speech",
+            "finalize",
+        )
+        for state in ("started", "done")
+    ]
+    # A message belongs to the node that started last.
+    [split] = [e for e in events if (e["message"] or "").startswith("split:")]
+    assert split["node"] == "split"
 
     resumed = sse(client, run_id, **{"Last-Event-ID": "2"})
     assert resumed[0]["seq"] == 3 and resumed == events[3:]
 
 
 def test_a_reconnect_after_the_last_event_gets_204_so_the_browser_stops(
-    client: TestClient,
+    client: ApiClient,
 ) -> None:
     run_id = start_and_wait(client)
     events = sse(client, run_id)
@@ -292,7 +326,7 @@ def test_a_reconnect_after_the_last_event_gets_204_so_the_browser_stops(
 
 
 def test_a_run_this_server_did_not_start_streams_one_status(
-    client: TestClient, conn: sqlite3.Connection
+    client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     stored_run(conn, "cli")
     db.update_run(conn, "cli", status="paused_quota", error="Daily request limit reached")
@@ -304,7 +338,7 @@ def test_a_run_this_server_did_not_start_streams_one_status(
 
 
 def test_a_reconnect_after_a_server_restart_gets_the_current_status(
-    client: TestClient, conn: sqlite3.Connection
+    client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     stored_run(conn, "dead")  # the old server sent 13 events of it and stopped
     with client.stream("GET", "/api/runs/dead/events", headers={"Last-Event-ID": "12"}) as response:
@@ -319,7 +353,7 @@ def test_a_reconnect_after_a_server_restart_gets_the_current_status(
     assert sse(client, "dead", **{"Last-Event-ID": "500"}) == sse(client, "dead")
 
 
-def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: TestClient) -> None:
+def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: ApiClient) -> None:
     run_id = start_and_wait(client)
     m = client.get(f"/api/runs/{run_id}/making").json()
     assert m["lesson_id"] == run_id and m["article"]["licence"] == "CC-BY-4.0"
@@ -332,7 +366,7 @@ def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: TestClient) 
 
 
 def test_how_it_was_made_without_a_checkpoint_or_with_reports_from_an_older_graph(
-    client: TestClient, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+    client: ApiClient, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stored_run(conn, "early")
     m = client.get("/api/runs/early/making").json()
@@ -350,7 +384,7 @@ def test_how_it_was_made_without_a_checkpoint_or_with_reports_from_an_older_grap
 
 
 def test_a_run_from_another_llm_mode_is_not_resumed_and_a_new_run_starts(
-    make_client: Callable[..., TestClient], conn: sqlite3.Connection
+    make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)
     dev = make_client(LLM_MODE="dev", MAX_DAILY_REQUESTS='{"gemini-3.5-flash-lite": 0}')
@@ -366,10 +400,18 @@ def test_a_run_from_another_llm_mode_is_not_resumed_and_a_new_run_starts(
 
 
 def test_a_paused_run_reports_its_reset_and_is_resumed_by_the_next_start(
-    make_client: Callable[..., TestClient], conn: sqlite3.Connection
+    make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)
-    client = make_client(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 0}')
+    client = make_client()
+    good = client.fakes.run_options
+
+    def quota_used_up() -> dict[str, Any]:
+        o = good()
+        o["clients"]["main"].script = {"SimplifiedText": [RateLimited("day", None, "429")]}
+        return o
+
+    client.fakes.run_options = quota_used_up
     run_id = start_and_wait(client)
 
     run = client.get(f"/api/runs/{run_id}").json()
@@ -377,13 +419,24 @@ def test_a_paused_run_reports_its_reset_and_is_resumed_by_the_next_start(
     assert run["resets_at"].endswith("Z") and "Daily request limit" in run["error"]
     assert sse(client, run_id)[-1]["status"] == "paused_quota"
 
+    client.fakes.run_options = good  # the quota is back
     r = client.post("/api/runs", json={})
     client.manager.join(10)
     assert r.json() == {"id": run_id, "resumed": True}
+    assert client.get("/api/lessons/today").json()["lesson"]["id"] == run_id
+    calls = client.get(f"/api/runs/{run_id}/making").json()["llm_calls"]
+    assert [(c["node"], c["outcome"]) for c in calls] == [
+        ("curator", "ok"),  # not asked again
+        ("simplifier", "rate_limited_day"),
+        ("simplifier", "ok"),
+        ("grammar_check", "ok"),
+        ("fidelity_check", "ok"),
+        ("translator", "ok"),
+    ]
 
 
 def test_a_run_left_running_by_a_dead_process_is_interrupted_and_resumable(
-    client: TestClient, conn: sqlite3.Connection
+    client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     stored_run(conn, "dead")
     run = client.get("/api/runs/dead").json()
@@ -397,7 +450,7 @@ def test_a_run_left_running_by_a_dead_process_is_interrupted_and_resumable(
 
 
 def test_starting_a_run_reports_what_is_missing(
-    make_client: Callable[..., TestClient], conn: sqlite3.Connection
+    make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     client = make_client(GEMINI_API_KEY="")
     r = client.post("/api/runs", json={})
@@ -409,7 +462,7 @@ def test_starting_a_run_reports_what_is_missing(
     def no_words() -> WordList:
         raise WordDataMissing("jlpt_vocab.csv is missing")
 
-    client.manager._check_words = no_words
+    client.fakes.check_words = no_words
     r = client.post("/api/runs", json={})
     assert r.status_code == 409 and "jlpt_vocab.csv" in r.json()["detail"]
 
@@ -417,7 +470,7 @@ def test_starting_a_run_reports_what_is_missing(
     assert client.post("/api/runs", json={"resume_run_id": "nope"}).status_code == 404
 
 
-def test_settings_store_the_level_and_show_the_budget(client: TestClient) -> None:
+def test_settings_store_the_level_and_show_the_budget(client: ApiClient) -> None:
     s = client.get("/api/settings").json()
     assert s["level"] == "N3" and s["levels"] == ["N4", "N3", "N2", "N1"]
     assert s["voice"]["speaker"] == 21 and s["voice"]["credit"] == "VOICEVOX:剣崎雌雄"
@@ -437,7 +490,7 @@ def test_settings_store_the_level_and_show_the_budget(client: TestClient) -> Non
 
 
 def test_voice_is_chosen_from_what_voicevox_offers_and_used_for_new_audio(
-    client: TestClient, conn: sqlite3.Connection, speech: FakeSpeech
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
     voice = client.get("/api/settings").json()["voice"]
     assert [(v["speaker"], v["character"]) for v in voice["available"]] == [
@@ -465,7 +518,7 @@ def test_voice_is_chosen_from_what_voicevox_offers_and_used_for_new_audio(
 
 
 def test_generate_audio_for_a_lesson_saved_without_it(
-    client: TestClient, conn: sqlite3.Connection, speech: FakeSpeech
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
     run_id = start_and_wait(client)
     lesson = db.get_lesson(conn, run_id)
@@ -483,7 +536,7 @@ def test_generate_audio_for_a_lesson_saved_without_it(
 
 
 def test_generate_audio_with_the_engine_down_fails_and_keeps_the_old_audio(
-    client: TestClient, conn: sqlite3.Connection, speech: FakeSpeech
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
     run_id = start_and_wait(client)
     before = db.get_lesson(conn, run_id)
@@ -494,7 +547,7 @@ def test_generate_audio_with_the_engine_down_fails_and_keeps_the_old_audio(
     assert db.get_lesson(conn, run_id) == before
 
 
-def test_only_generated_audio_files_are_served(client: TestClient) -> None:
+def test_only_generated_audio_files_are_served(client: ApiClient) -> None:
     audio_dir = client.settings.audio_dir
     audio_dir.mkdir(parents=True)
     name = "0" * 32 + ".wav"
@@ -512,7 +565,7 @@ def test_only_generated_audio_files_are_served(client: TestClient) -> None:
     assert e.value.status_code == 404
 
 
-def unusable_drafts(client: TestClient, speech: FakeSpeech) -> Callable[[], dict[str, Any]]:
+def unusable_drafts(client: ApiClient, speech: FakeSpeech) -> Callable[[], dict[str, Any]]:
     """run_lesson arguments for a run whose drafts can never be used.
 
     Args:
@@ -533,16 +586,16 @@ def unusable_drafts(client: TestClient, speech: FakeSpeech) -> Callable[[], dict
 
 
 def test_a_start_after_an_article_the_model_cannot_process_picks_another(
-    client: TestClient, conn: sqlite3.Connection, speech: FakeSpeech
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
     add_article(conn, article_id="wikinews:2")
-    good = client.manager._run_options
-    client.manager._run_options = unusable_drafts(client, speech)
+    good = client.fakes.run_options
+    client.fakes.run_options = unusable_drafts(client, speech)
     failed = start_and_wait(client)
     assert client.get(f"/api/runs/{failed}").json()["status"] == "failed"
     (bad,) = conn.execute("SELECT id FROM catalog_items WHERE status = 'failed'").fetchone()
 
-    client.manager._run_options = good
+    client.fakes.run_options = good
     r = client.post("/api/runs", json={})
     client.manager.join(10)
     assert r.json()["id"] != failed and not r.json()["resumed"]
@@ -554,19 +607,19 @@ def test_a_start_after_an_article_the_model_cannot_process_picks_another(
 
 
 def test_new_run_starts_at_the_current_level_instead_of_resuming(
-    client: TestClient, conn: sqlite3.Connection, speech: FakeSpeech
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
-    good = client.manager._run_options
+    good = client.fakes.run_options
 
     def outage() -> dict[str, Any]:
         o = good()
         o["clients"]["main"].script = {"SimplifiedText": [Transient("503")] * 3}
         return o
 
-    client.manager._run_options = outage
+    client.fakes.run_options = outage
     failed = start_and_wait(client)
     assert client.get(f"/api/runs/{failed}").json()["resumable"]
-    client.manager._run_options = good
+    client.fakes.run_options = good
     client.put("/api/settings", json={"level": "N2"})
 
     run_id = start_and_wait(client, new_run=True)
@@ -576,11 +629,11 @@ def test_new_run_starts_at_the_current_level_instead_of_resuming(
     assert both.status_code == 422
 
 
-def test_a_run_that_fails_before_the_graph_is_reported(client: TestClient) -> None:
+def test_a_run_that_fails_before_the_graph_is_reported(client: ApiClient) -> None:
     def broken() -> WordList:
         raise ValueError("bad csv")
 
-    client.manager._load_words = broken
+    client.fakes.load_words = broken
     run_id = start_and_wait(client)
     run = client.get("/api/lessons/today").json()["run"]
     assert run["id"] == run_id and run["status"] == "failed"
@@ -589,7 +642,7 @@ def test_a_run_that_fails_before_the_graph_is_reported(client: TestClient) -> No
 
 
 def test_a_run_whose_database_does_not_open_releases_the_lock(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: ApiClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     connect = db.connect
 
@@ -611,7 +664,7 @@ def test_a_run_whose_database_does_not_open_releases_the_lock(
 
 
 def test_server_stops_while_a_run_streams_its_progress(
-    client: TestClient, words: WordList, monkeypatch: pytest.MonkeyPatch
+    client: ApiClient, words: WordList, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     given: dict[str, Any] = {}
     monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: given.update(kwargs))
@@ -625,7 +678,7 @@ def test_server_stops_while_a_run_streams_its_progress(
         finish.wait(30)
         return words
 
-    client.manager._load_words = slow_words
+    client.fakes.load_words = slow_words
     run_id = client.post("/api/runs", json={}).json()["id"]
     config = uvicorn.Config(client.app, **{**given, "factory": False, "log_config": None})
     server = uvicorn.Server(config)
@@ -654,10 +707,125 @@ def test_server_stops_while_a_run_streams_its_progress(
     assert stopped and still_running
 
 
+# --- unfinished runs of other days ---------------------------------------------------------------
+
+
+def paused_yesterday(client: ApiClient, conn: sqlite3.Connection) -> str:
+    """Pause a run at the simplifier, then date it one day back.
+
+    Args:
+        client: Test client. Its next runs have quota again.
+        conn: Database connection.
+
+    Returns:
+        The run id.
+    """
+    good = client.fakes.run_options
+
+    def quota_used_up() -> dict[str, Any]:
+        o = good()
+        o["clients"]["main"].script = {"SimplifiedText": [RateLimited("day", None, "429")]}
+        return o
+
+    client.fakes.run_options = quota_used_up
+    run_id = start_and_wait(client, lesson_date=YESTERDAY)
+    client.fakes.run_options = good
+    return run_id
+
+
+def test_a_run_paused_yesterday_is_listed_and_becomes_todays_lesson(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    run_id = paused_yesterday(client, conn)
+    assert client.get("/api/lessons/today").json()["run"] is None
+    [unfinished] = client.get("/api/runs/unfinished").json()
+    assert unfinished["title"] == "新型電車を公開"
+    run = unfinished["run"]
+    assert (run["id"], run["status"], run["resumable"]) == (run_id, "paused_quota", True)
+    assert run["lesson_date"] == YESTERDAY
+
+    loading, go_on = threading.Event(), threading.Event()
+    load_words = client.fakes.load_words
+
+    def slow_load() -> WordList:
+        loading.set()
+        go_on.wait(10)
+        return load_words()
+
+    client.fakes.load_words = slow_load
+    client.post("/api/runs", json={"resume_run_id": run_id})
+    assert loading.wait(10)
+    while_loading = client.get("/api/lessons/today").json()["run"]
+    listed = client.get("/api/runs/unfinished").json()
+    go_on.set()
+    client.manager.join(10)
+
+    assert while_loading["id"] == run_id and while_loading["status"] == "running"
+    assert listed == []
+    today = client.get("/api/lessons/today").json()
+    assert today["run"]["id"] == run_id and today["run"]["status"] == "ready"
+    assert today["lesson"]["id"] == run_id and today["lesson"]["lesson_date"] == DAY.isoformat()
+    assert client.get("/api/runs/unfinished").json() == []
+
+
+def test_today_shows_the_run_that_changed_last(client: ApiClient, conn: sqlite3.Connection) -> None:
+    for run_id, updated in (("resumed", "12:00"), ("newer", "10:00")):  # "newer" started later
+        stored_run(conn, run_id)
+        conn.execute(
+            "UPDATE runs SET status = 'failed', updated_at = ? WHERE id = ?",
+            (f"2026-12-17T{updated}:00+00:00", run_id),
+        )
+    assert client.get("/api/lessons/today").json()["run"]["id"] == "resumed"
+
+
+def test_failed_runs_are_listed_for_two_days_and_then_kept(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    now = datetime.now(UTC)
+    for run_id, age in (("new", timedelta(days=1)), ("old", timedelta(days=3))):
+        stored_run(conn, run_id)
+        conn.execute(
+            "UPDATE runs SET status = 'failed', updated_at = ? WHERE id = ?",
+            ((now - age).isoformat(timespec="seconds"), run_id),
+        )
+    [listed] = client.get("/api/runs/unfinished").json()
+    assert listed["run"]["id"] == "new" and listed["title"] is None
+    assert client.get("/api/runs/old/making").status_code == 200
+
+
+def test_a_failed_run_can_continue_after_an_outage_but_not_with_a_bad_article(
+    client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
+) -> None:
+    good = client.fakes.run_options
+
+    def outage() -> dict[str, Any]:
+        o = good()
+        o["clients"]["main"].script = {"SimplifiedText": [Transient("503")] * 3}
+        return o
+
+    client.fakes.run_options = outage
+    run_id = start_and_wait(client, lesson_date=YESTERDAY)
+    [unfinished] = client.get("/api/runs/unfinished").json()
+    assert unfinished["run"]["status"] == "failed" and unfinished["can_continue"]
+
+    client.fakes.run_options = unusable_drafts(client, speech)
+    start_and_wait(client, resume_run_id=run_id)
+    [unfinished] = client.get("/api/runs/unfinished").json()
+    assert unfinished["run"]["status"] == "failed" and not unfinished["can_continue"]
+
+
+def test_a_run_whose_part_another_run_finished_is_not_listed(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    paused_yesterday(client, conn)
+    db.finish_part(conn, "wikinews:1", parts_done=1, parts_total=1)
+    assert client.get("/api/runs/unfinished").json() == []
+
+
 # --- scheduler and setup -------------------------------------------------------------------------
 
 
-def scheduler(client: TestClient, now: datetime | None = None) -> Scheduler:
+def scheduler(client: ApiClient, now: datetime | None = None) -> Scheduler:
     """Scheduler for the client's app, with an optional clock.
 
     Args:
@@ -677,7 +845,7 @@ def scheduler(client: TestClient, now: datetime | None = None) -> Scheduler:
     )
 
 
-def test_schedule_starts_a_run_once_a_day(client: TestClient) -> None:
+def test_schedule_starts_a_run_once_a_day(client: ApiClient) -> None:
     run_id = scheduler(client).tick()
     client.manager.join(10)
     assert run_id and client.get(f"/api/runs/{run_id}").json()["status"] == "ready"
@@ -685,7 +853,7 @@ def test_schedule_starts_a_run_once_a_day(client: TestClient) -> None:
 
 
 def test_schedule_leaves_a_failed_run_for_the_learner(
-    client: TestClient, conn: sqlite3.Connection
+    client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     stored_run(conn, "bad")
     db.update_run(conn, "bad", status="failed", error="Transient: 503")
@@ -693,7 +861,7 @@ def test_schedule_leaves_a_failed_run_for_the_learner(
 
 
 def test_schedule_resumes_a_quota_pause_only_after_the_reset(
-    make_client: Callable[..., TestClient], conn: sqlite3.Connection
+    make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)
     client = make_client(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 0}')
@@ -703,7 +871,19 @@ def test_schedule_resumes_a_quota_pause_only_after_the_reset(
     client.manager.join(10)
 
 
-def test_schedule_resumes_an_interrupted_run(client: TestClient, conn: sqlite3.Connection) -> None:
+def test_schedule_resumes_a_run_of_an_earlier_day_instead_of_making_a_second_lesson(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    run_id = paused_yesterday(client, conn)
+    assert scheduler(client).tick() is None  # the quota has not reset: wait, do not start another
+    later = datetime.now(UTC) + timedelta(days=2)
+    assert scheduler(client, now=later).tick() == run_id
+    client.manager.join(10)
+    assert client.get("/api/lessons/today").json()["lesson"]["id"] == run_id
+    assert scheduler(client, now=later).tick() is None
+
+
+def test_schedule_resumes_an_interrupted_run(client: ApiClient, conn: sqlite3.Connection) -> None:
     stored_run(conn, "dead")
     assert scheduler(client).tick() == "dead"
     client.manager.join(10)
@@ -712,7 +892,7 @@ def test_schedule_resumes_an_interrupted_run(client: TestClient, conn: sqlite3.C
 
 
 def test_schedule_is_off_by_default_so_starting_the_server_starts_no_run(
-    client: TestClient,
+    client: ApiClient,
     conn: sqlite3.Connection,
     speech: FakeSpeech,
     monkeypatch: pytest.MonkeyPatch,
@@ -735,7 +915,7 @@ def test_schedule_is_off_by_default_so_starting_the_server_starts_no_run(
     assert db.latest_run_for_date(conn, "2026-12-17") is None
 
 
-def test_schedule_waits_for_setup(client: TestClient) -> None:
+def test_schedule_waits_for_setup(client: ApiClient) -> None:
     client.settings.word_list_path.unlink()
     assert scheduler(client).tick() is None
 
@@ -762,3 +942,74 @@ def test_setup_downloads_what_is_missing_but_never_the_word_list(
     path.write_bytes(b"")
     setup.run()
     assert downloaded == ["jmdict"] and setup.out().missing == ["word_list"]
+
+
+JMDICT = """<JMdict>
+<entry><k_ele><keb>会社</keb></k_ele><r_ele><reb>かいしゃ</reb></r_ele>
+<sense><gloss>company</gloss></sense></entry>
+<entry><k_ele><keb>容疑</keb></k_ele><r_ele><reb>ようぎ</reb></r_ele>
+<sense><gloss>suspicion</gloss></sense></entry>
+<entry><k_ele><keb>者</keb></k_ele><r_ele><reb>しゃ</reb></r_ele>
+<sense><gloss>person</gloss></sense></entry>
+</JMdict>""".encode()
+
+
+def test_the_meaning_of_a_word_outside_the_glossary(client: ApiClient) -> None:
+    common_words_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+
+    def ask(word: str, reading: str) -> tuple[str | None, str | None]:
+        r = client.get("/api/meanings", params={"word": word, "reading": reading}).json()
+        assert (r["word"], r["reading"]) == (word, reading)
+        return r["meaning"], r["meaning_source"]
+
+    assert ask("会社", "かいしゃ") == ("company", "jmdict")
+    assert ask("容疑者", "ようぎしゃ") == ("容疑 (suspicion) + 者 (person)", "jmdict_parts")
+    assert ask("赤福", "あかふく") == (None, None)
+    assert client.get("/api/meanings", params={"word": ""}).status_code == 422
+
+
+def test_a_resumed_run_is_running_before_its_stored_status_changes(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    stored_run(conn, "retried")
+    db.update_run(conn, "retried", status="failed", error="Gemini 503")
+    loading, go_on = threading.Event(), threading.Event()
+    load_words = client.fakes.load_words
+
+    def slow_load() -> WordList:
+        loading.set()
+        go_on.wait(10)
+        return load_words()
+
+    client.fakes.load_words = slow_load
+    client.post("/api/runs", json={"resume_run_id": "retried"})
+    assert loading.wait(10)
+    run = client.get("/api/lessons/today").json()["run"]
+    go_on.set()
+    client.manager.join(10)
+
+    assert run["status"] == "running" and run["active"] and run["error"] is None
+    assert client.get("/api/runs/retried").json()["status"] == "ready"
+
+
+def test_the_library_tells_missing_audio_from_incomplete_audio(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    run_id = start_and_wait(client)
+    lesson = db.get_lesson(conn, run_id)
+    first = lesson.sentences[0]
+    silent = [s.model_copy(update={"audio_path": None}) for s in lesson.sentences]
+    for sentences, expected in (([first, *silent[1:]], "some"), (silent, "none")):
+        db.save_lesson(conn, lesson.model_copy(update={"sentences": sentences}))
+        [summary] = client.get("/api/lessons").json()
+        assert summary["audio"] == expected
+
+
+def test_only_the_newest_event_logs_are_kept(client: ApiClient, conn: sqlite3.Connection) -> None:
+    for i in range(KEPT_LOGS + 1):
+        stored_run(conn, f"run{i}")
+    ids = [start_and_wait(client, resume_run_id=f"run{i}") for i in range(KEPT_LOGS + 1)]
+    assert [client.manager.event_log(i) is not None for i in ids] == [False] + [True] * KEPT_LOGS
+    # A browser that still asks for the oldest run gets its stored status.
+    [event] = sse(client, ids[0])
+    assert event["type"] == "status" and event["status"] == "ready"

@@ -1,0 +1,21 @@
+/* Stays in view while a long text scrolls. */
+.player {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  border: 1px solid #999;
+  padding: 0.5rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.controls [aria-pressed='true'] {
+  font-weight: bold;
+  text-decoration: underline;
+}

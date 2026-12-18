@@ -53,7 +53,7 @@ def grader(state: LessonState, deps: Deps) -> dict:
             draft=fence(draft["text"]),
         )
 
-        def validate(out: GrammarCheck) -> list[str]:  # type: ignore[override]
+        def validate(out: GrammarCheck) -> list[str]:
             return [
                 f"phrase {g.phrase!r} does not appear in the draft"
                 for g in out.offending_grammar

@@ -146,16 +146,16 @@ class Voicevox:
     ) -> None:
         self.close()
 
-    def _request(self, method: str, path: str, **kwargs: object) -> httpx.Response:
+    def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
-            response = self._http.request(method, path, **kwargs)  # type: ignore[arg-type]
+            response = self._http.request(method, path, **kwargs)
             response.raise_for_status()
         except httpx.HTTPError as e:
             reason = str(e) or type(e).__name__
             raise SpeechUnavailable(f"VOICEVOX {method} {path}: {reason}") from None
         return response
 
-    def _json(self, method: str, path: str, **kwargs: object) -> Any:
+    def _json(self, method: str, path: str, **kwargs: Any) -> Any:
         response = self._request(method, path, **kwargs)
         try:
             return response.json()

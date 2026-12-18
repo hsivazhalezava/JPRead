@@ -8,25 +8,26 @@ per run, which GET /api/runs/{id}/events streams.
 from __future__ import annotations
 
 import logging
-import re
 import sqlite3
 import threading
 from collections.abc import Callable
 from contextlib import ExitStack, closing
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from digest import db
-from digest.api.schemas import RunEvent, RunOut, RunStatus, SetupOut
+from digest.api.schemas import RunEvent, RunOut, RunStatus, SetupOut, UnfinishedRun
 from digest.config import Settings
 from digest.grading.common import common_words_path
 from digest.grading.wordlist import WordList, require_word_data
+from digest.graph.deps import NodeState
 from digest.llm.budget import budget_day, next_reset
 from digest.runner import (
     ResumeError,
     checkpoint_values,
     lock_held,
     new_run_id,
+    part_finished,
     run_lesson,
     run_lock,
 )
@@ -35,7 +36,8 @@ log = logging.getLogger(__name__)
 
 WORD_LIST_URL = "https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level"
 SOURCE = "wikinews"  # the only source until M4
-_NODE_PREFIX = re.compile(r"^([a-z_]+): ")
+FAILED_SHOWN_FOR = timedelta(days=2)
+KEPT_LOGS = 5  # event logs kept for browsers that reconnect; older runs show their stored status
 
 SetupItem = Literal["wikinews", "jmdict", "word_list"]
 
@@ -49,7 +51,7 @@ class EventLog:
         self._cond = threading.Condition()
         self._node: str | None = None
 
-    def add(self, type: Literal["progress", "status"], **fields: Any) -> None:
+    def add(self, type: Literal["node", "progress", "status"], **fields: Any) -> None:
         """Append an event and wake the readers.
 
         Args:
@@ -61,15 +63,23 @@ class EventLog:
             self._cond.notify_all()
 
     def progress(self, message: str) -> None:
-        """Append a progress message. Lines without a node name belong to the last node.
+        """Append a progress message. It belongs to the node that started last.
 
         Args:
             message: Message from the graph.
         """
-        if m := _NODE_PREFIX.match(message):
-            self._node = m[1]
         log.info("%s", message)
         self.add("progress", node=self._node, message=message)
+
+    def node(self, name: str, state: NodeState) -> None:
+        """Append the start or end of a graph node.
+
+        Args:
+            name: Node name, as in graph/build.py.
+            state: Whether it started or is done.
+        """
+        self._node = name
+        self.add("node", node=name, state=state)
 
     def close(self) -> None:
         """Mark the log complete. Readers stop after the last event."""
@@ -143,7 +153,7 @@ class RunManager:
         """Start a new run, or resume one, on a background thread.
 
         Args:
-            lesson_date: Lesson date of a new run.
+            lesson_date: Lesson date. A resumed run moves to it.
             resume_run_id: Run to resume instead.
 
         Returns:
@@ -179,7 +189,10 @@ class RunManager:
                     run_id = resume_run_id
             events = EventLog()
             with self._lock:
+                self._logs.pop(run_id, None)  # a resumed run becomes the newest
                 self._logs[run_id] = events
+                for old in list(self._logs)[:-KEPT_LOGS]:
+                    del self._logs[old]
                 self._active = run_id
             thread = threading.Thread(
                 target=self._work,
@@ -193,7 +206,7 @@ class RunManager:
                 name=f"run-{run_id}",
                 daemon=True,  # a stopped server leaves the run "interrupted", resumable later
             )
-            self._threads.append(thread)
+            self._threads = [t for t in self._threads if t.is_alive()] + [thread]
             thread.start()
         except BaseException:
             with self._lock:
@@ -261,6 +274,7 @@ class RunManager:
                 target_level=level,
                 resume_run_id=run_id,
                 progress=events.progress,
+                on_node=events.node,
                 words=self._load_words(),
                 **self._run_options(),
             )
@@ -306,8 +320,12 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         The run.
     """
     status: RunStatus = row["status"]
+    error: str | None = row["error"]
     active = manager.active == row["id"]
-    if status == "running" and not active:
+    if active:
+        # A resumed run keeps its old status until the word list is loaded, which takes seconds.
+        status, error = "running", None
+    elif status == "running":
         # Either the CLI is running it, or the process stopped without updating the row.
         active = manager.active is None and lock_held(settings.data_dir / "run.lock")
         if not active:
@@ -329,7 +347,7 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         target_level=row["target_level"],
         mode=row["mode"],
         status=status,
-        error=row["error"],
+        error=error,
         active=active,
         resumable=resumable,
         resets_at=next_reset(updated_at) if status == "paused_quota" else None,
@@ -337,6 +355,41 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         started_at=row["started_at"],
         updated_at=updated_at,
     )
+
+
+def unfinished_runs(
+    settings: Settings, conn: sqlite3.Connection, manager: RunManager, now: datetime
+) -> list[UnfinishedRun]:
+    """Paused and interrupted runs of any day, and runs that failed lately.
+
+    Args:
+        settings: Settings.
+        conn: Database connection.
+        manager: Run manager.
+        now: Current time. Failed runs are listed for FAILED_SHOWN_FOR, and kept after that.
+
+    Returns:
+        The runs, the one that changed last first. Left out are the run in progress, and runs
+        whose part another run has finished, because they cannot continue.
+    """
+    failed_since = (now - FAILED_SHOWN_FOR).isoformat(timespec="seconds")
+    found = []
+    for row in db.unfinished_runs(conn, failed_since=failed_since):
+        run = run_out(settings, row, manager)
+        values = checkpoint_values(settings, run.id) or {}
+        finished = part_finished(conn, values)
+        if run.status == "running" or (run.status != "failed" and finished):
+            continue
+        found.append(
+            UnfinishedRun(
+                run=run,
+                title=(values.get("article") or {}).get("title"),
+                can_continue=run.resumable
+                and not finished
+                and not article_failed(settings, conn, run.id),
+            )
+        )
+    return found
 
 
 def _download(settings: Settings, item: SetupItem) -> None:
@@ -349,11 +402,8 @@ def _download(settings: Settings, item: SetupItem) -> None:
     path = wikinews.ensure_dump(
         settings.downloads_dir, settings.wikinews_dump_date, settings.user_agent
     )
-    conn = db.connect(settings.db_path)
-    try:
+    with closing(db.connect(settings.db_path)) as conn:
         wikinews.import_dump(conn, path)
-    finally:
-        conn.close()
 
 
 class Setup:
@@ -382,11 +432,8 @@ class Setup:
         Returns:
             The missing items.
         """
-        conn = db.connect(self.settings.db_path)
-        try:
+        with closing(db.connect(self.settings.db_path)) as conn:
             imported = bool(db.catalog_counts(conn, SOURCE))
-        finally:
-            conn.close()
         out: list[SetupItem] = []
         if not imported:
             out.append("wikinews")
@@ -429,10 +476,10 @@ class Setup:
 
 class Scheduler:
     """Only when app.schedule is on (it is off by default): on start, and then every
-    schedule_minutes, makes sure today's lesson exists (SPEC section 10). It starts a run when
-    today has none, and resumes an interrupted run or one paused on quota once the quota has
-    reset. A failed run is left for the learner to retry, so a broken article or an outage does
-    not use up the day's requests."""
+    schedule_minutes, makes sure today's lesson exists (SPEC section 10). It resumes an
+    interrupted run, or one paused on quota once the quota has reset, also from an earlier day.
+    If there is none, it starts a new run. A failed run is left for the learner to retry, so a
+    broken article or an outage does not use up the day's requests."""
 
     def __init__(
         self,
@@ -496,22 +543,23 @@ class Scheduler:
         if self.manager.active or self.setup.missing():
             return None
         day = self.today()
-        conn = db.connect(self.settings.db_path)
-        try:
+        with closing(db.connect(self.settings.db_path)) as conn:
             if db.latest_lesson_for_date(conn, day.isoformat()):
                 return None
             row = db.latest_run_for_date(conn, day.isoformat())
-            run = run_out(self.settings, row, self.manager) if row else None
-        finally:
-            conn.close()
-        if run is None:
-            resume = None
-        elif run.status == "interrupted" or (
-            run.status == "paused_quota" and budget_day(self.now()) > budget_day(run.updated_at)
+            if row and run_out(self.settings, row, self.manager).status in ("failed", "running"):
+                return None
+            unfinished = unfinished_runs(self.settings, conn, self.manager, self.now())
+        waiting = next(
+            (u.run for u in unfinished if u.run.status != "failed" and u.run.resumable), None
+        )
+        if (
+            waiting
+            and waiting.status == "paused_quota"
+            and budget_day(self.now()) <= budget_day(waiting.updated_at)
         ):
-            resume = run.id
-        else:
             return None
+        resume = waiting.id if waiting else None
         try:
             run_id = self.manager.start(lesson_date=day, resume_run_id=resume)
         except Exception as e:

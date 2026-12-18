@@ -165,7 +165,7 @@ def test_speech_command_that_fails_midway_keeps_the_old_voice_and_its_credit(
             raise SpeechUnavailable("timed out")
         return speak(text)
 
-    other_voice.speak = speak_once  # type: ignore[method-assign]
+    other_voice.speak = speak_once
     use(other_voice)
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert other_voice.spoken  # the first sentence worked

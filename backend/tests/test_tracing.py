@@ -86,3 +86,23 @@ def test_scores_are_attached_to_the_trace(tracer: Tracer, monkeypatch: pytest.Mo
     tracer.score(TraceHandle("abc", "def", None), "level_pass", 1.0)
     tracer.score(None, "level_pass", 1.0)  # a run that is not traced
     assert [(s["trace_id"], s["name"], s["value"]) for s in sent] == [("abc", "level_pass", 1.0)]
+
+
+def test_trace_links_use_the_public_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    def link(public_url: str | None) -> str | None:
+        tracer = Tracer(base_url="http://langfuse.internal:3100/", public_url=public_url)
+        tracer.client = client
+        return tracer._trace_url("abc")
+
+    client = Langfuse(
+        public_key="pk-lf-links",
+        secret_key="sk-lf-links",
+        base_url="http://127.0.0.1:1",
+        tracer_provider=TracerProvider(),
+    )
+    monkeypatch.setattr(
+        client, "get_trace_url", lambda trace_id: f"http://langfuse.internal:3100/traces/{trace_id}"
+    )
+    assert link("http://localhost:3100") == "http://localhost:3100/traces/abc"
+    assert link(None) == "http://langfuse.internal:3100/traces/abc"
+    client.shutdown()

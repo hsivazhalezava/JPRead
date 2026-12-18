@@ -1,0 +1,97 @@
+# Japanese Daily Digest
+
+A local app that turns one openly licensed Japanese article a day into a lesson at your JLPT level: adapted text with furigana, audio, a glossary and translations. For personal use.
+
+Work in progress. Wikinews lessons work from start to finish. The UI has no visual design yet, and other sources, saved words and translation feedback are planned ([docs/SPEC.md](docs/SPEC.md), section 13).
+
+## What you need
+
+- Docker with Compose
+- A Gemini API key from [Google AI Studio](https://aistudio.google.com/). The free tier is enough. Google may use free-tier content to improve its products.
+- The JLPT word list, downloaded by hand (free Kaggle account). See [data/jlpt/README.md](data/jlpt/README.md).
+
+## Run it
+
+```sh
+cp .env.example .env      # then set GEMINI_API_KEY, and TZ to your timezone
+# save the word list as data/jlpt/jlpt_vocab.csv
+docker compose up -d --build
+```
+
+Open http://127.0.0.1:8080 and press "Make today's lesson".
+
+On the first start the app downloads the Wikinews archive and the JMdict dictionary. The Today screen shows the progress and lists anything that is still missing. A lesson takes a few minutes to make.
+
+## Development
+
+You also need Python 3.15, [uv](https://docs.astral.sh/uv/), Node 24.15 or newer and pnpm 12. Stop the Docker app first (`docker compose down`): it must not share `data/` with a backend on the host.
+
+```sh
+docker compose up -d voicevox           # speech; without it lessons have no audio
+
+# first terminal: API on 127.0.0.1:8000, docs at /docs
+cd backend && uv run digest serve
+
+# second terminal: app on 127.0.0.1:3000
+cd frontend && pnpm install && pnpm dev
+```
+
+Frontend changes show up at once. The backend needs a restart, or start it with `--reload`.
+
+Checks to run before a commit:
+
+```sh
+(cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest)
+(cd frontend && pnpm typecheck && pnpm lint && pnpm test)
+```
+
+Tests use a fake LLM and make no network calls.
+
+## Debugging
+
+Run these from `backend/`. With the Docker app, put `docker compose exec backend` in front and leave out `uv run`.
+
+| Command | What it shows |
+|---|---|
+| `uv run digest show <run id> --drafts` | Every draft of a run, and why it was accepted or sent back |
+| `uv run digest run` | Makes a lesson in the terminal, with progress messages |
+| `uv run digest run --resume <run id>` | Continues a paused, failed or interrupted run |
+| `uv run digest speech <lesson id>` | Makes missing audio |
+| `uv run digest budget` | LLM requests used and left today |
+
+The run id is in the address of the "How it was made" page, which shows the same details in the browser. `docker compose logs -f backend` follows the server log.
+
+Common problems:
+
+- **The button to make a lesson is disabled.** The Today screen says what is missing. `GET /api/status` has the same information.
+- **The lesson is paused.** The daily limit of LLM requests is used up. It resets at midnight Pacific time. Resume the lesson on Today, or on a later day under "Unfinished lessons" in Library.
+- **Gemini 503.** The model is overloaded. Finished steps are saved, so try again later.
+- **No audio.** VOICEVOX was not running. Start it and press "Generate audio" in the lesson.
+- **"Today" is the wrong day in Docker.** Set `TZ` in `.env`.
+- **Database errors after an update.** There are no migrations. Deleting `data/digest.sqlite` fixes it, but also deletes your lessons and today's request count.
+
+`LLM_MODE=dev`, the default in [config.yaml](config.yaml), uses the cheaper model for every step. The main model allows only 20 requests a day on the free tier.
+
+Tracing with [Langfuse](https://langfuse.com/) is optional: set the keys in `.env`.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `backend/digest/graph/` | The lesson pipeline (LangGraph) |
+| `backend/digest/grading/` | Level and fact checks, furigana, glossary |
+| `backend/digest/api/` | HTTP API and background runs |
+| `frontend/src/features/` | One folder per screen |
+| `prompts/` | LLM prompts |
+| `data/` | Database, downloads and audio, mostly not in Git |
+| [docs/SPEC.md](docs/SPEC.md) | What is being built |
+| [docs/decisions.md](docs/decisions.md) | Why it works the way it does |
+
+## Licence and credits
+
+The code is under PolyForm Noncommercial 1.0.0 ([LICENSE](LICENSE)). That does not cover lesson content or data, which keep their own licences:
+
+- Articles: [Japanese Wikinews](https://ja.wikinews.org/), CC BY 4.0. Each lesson credits its article.
+- Dictionary: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group, CC BY-SA 4.0.
+- Word levels: [JLPT vocabulary by level](https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level) by Robin Pourtaud, CC BY-NC 4.0, from the lists by Jonathan Waller.
+- Speech: [VOICEVOX](https://voicevox.hiroshiba.jp/), default voice `VOICEVOX:剣崎雌雄`.

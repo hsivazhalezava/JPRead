@@ -1,0 +1,311 @@
+// Match the Pydantic models in backend/digest/api/schemas.py, models.py and graph/history.py.
+
+export type Level = 'N4' | 'N3' | 'N2' | 'N1';
+export type Source = 'wikinews' | 'scp_jp' | 'tadoku' | 'paste';
+export type Mode = 'normal' | 'dev';
+
+export interface RubySpan {
+  text: string;
+  reading: string | null;
+}
+
+export interface Token {
+  surface: string;
+  dictionary_form: string;
+  reading: string;
+  level: string | null;
+  ruby: RubySpan[];
+}
+
+export interface Sentence {
+  index: number;
+  ja: string;
+  tokens: Token[];
+  en: string | null;
+  audio_url: string | null;
+  check_reading: boolean;
+}
+
+export type MeaningSource = 'llm' | 'jmdict' | 'jmdict_parts';
+
+export interface GlossaryItem {
+  word: string;
+  reading: string;
+  level: string | null;
+  meaning: string | null;
+  meaning_source: MeaningSource | null;
+}
+
+export interface Meaning {
+  word: string;
+  reading: string;
+  meaning: string | null;
+  meaning_source: 'jmdict' | 'jmdict_parts' | null;
+}
+
+export interface GrammarNote {
+  sentence: number;
+  phrase: string;
+  pattern: string;
+  explanation: string;
+}
+
+export interface LessonSummary {
+  id: string;
+  lesson_date: string;
+  source: Source;
+  title: string;
+  published_on: string | null;
+  part: number;
+  parts_total: number;
+  target_level: string;
+  estimated_level: string | null;
+  harder_than_requested: boolean;
+  length_off_target: boolean;
+  generated_in_dev_mode: boolean;
+  audio: 'all' | 'some' | 'none'; // how many sentences have audio
+}
+
+export interface Lesson extends Omit<LessonSummary, 'audio'> {
+  url: string | null;
+  text: string;
+  source_text: string;
+  sentences: Sentence[];
+  glossary: GlossaryItem[];
+  grammar_notes: GrammarNote[];
+  attribution: string;
+  dictionary_credit: string | null;
+  voice_credit: string | null;
+}
+
+interface RunInfo {
+  id: string;
+  source: string;
+  lesson_date: string;
+  target_level: string;
+  mode: string;
+  error: string | null;
+  trace_url: string | null;
+  started_at: string;
+  updated_at: string;
+}
+
+/** The combinations run_out in backend/digest/api/jobs.py can return. */
+export type RunState =
+  | { status: 'running'; active: true; resumable: false; resets_at: null }
+  | { status: 'ready'; active: false; resumable: false; resets_at: null }
+  | { status: 'paused_quota'; active: false; resumable: boolean; resets_at: string }
+  | { status: 'failed' | 'interrupted'; active: false; resumable: boolean; resets_at: null };
+
+export type Run = RunInfo & RunState;
+export type RunStatus = Run['status'];
+export type RunningRun = Extract<Run, { status: 'running' }>;
+/** Stopped without a lesson. */
+export type UnfinishedRun = Exclude<Run, { status: 'running' | 'ready' }>;
+
+export interface UnfinishedLesson {
+  run: UnfinishedRun;
+  title: string | null; // null if it has not picked an article
+  can_continue: boolean; // false also if its article was given up on
+}
+
+export interface Today {
+  date: string;
+  lesson: Lesson | null;
+  run: Run | null;
+}
+
+export interface RunRequest {
+  resume_run_id?: string;
+  new_run?: boolean;
+}
+
+export interface RunStarted {
+  id: string;
+  resumed: boolean;
+}
+
+/** A step of the graph (backend/digest/graph/build.py) started or is done. */
+export interface NodeEvent {
+  seq: number;
+  type: 'node';
+  node: string;
+  state: 'started' | 'done';
+}
+
+export interface ProgressEvent {
+  seq: number;
+  type: 'progress';
+  node: string | null;
+  message: string;
+}
+
+export interface StatusEvent {
+  seq: number;
+  type: 'status';
+  status: RunStatus;
+  error: string | null;
+  resets_at: string | null;
+}
+
+export type RunEvent = NodeEvent | ProgressEvent | StatusEvent;
+
+export interface OffendingWord {
+  word: string;
+  surface: string;
+  level: string;
+  count: number;
+  reason: 'two_or_more_above' | 'next_level_over_limit';
+}
+
+export interface HardWord {
+  word: string;
+  surface: string;
+  level: string;
+  steps: number; // levels above the target
+  topic: boolean; // kept on purpose, so it does not count against the limits
+}
+
+export interface GrammarIssue {
+  phrase: string;
+  pattern: string;
+  level: string;
+  suggestion: string;
+}
+
+export interface GradeReport {
+  passed: boolean;
+  stage: 'code' | 'llm';
+  estimated_level: string | null;
+  coverage: number;
+  length_ratio: number;
+  length_band: [number, number];
+  unlisted_share: number;
+  max_unlisted_share: number;
+  next_level_words: string[];
+  words_above: HardWord[] | null; // null for lessons made before it was recorded
+  offending_words: OffendingWord[];
+  offending_grammar: GrammarIssue[];
+  unlisted_words: string[];
+  hard_unlisted_words: string[];
+  topic_words_used: string[];
+  problems: string[];
+  length_note: string | null;
+  warnings: string[];
+}
+
+export interface FactReport {
+  draft: number;
+  passed: boolean;
+  numbers: string[];
+  names: string[];
+  problems: string[];
+}
+
+export interface FidelityIssue {
+  kind: string;
+  source_quote: string;
+  draft_quote: string;
+  explanation: string;
+}
+
+export interface FidelityReport {
+  draft: number;
+  passed: boolean;
+  issues: FidelityIssue[];
+  problems: string[];
+}
+
+export interface Draft {
+  index: number;
+  text: string;
+  length_ratio: number;
+  topic_words: string[];
+  verdict: string | null;
+  grade: GradeReport | null;
+  facts: FactReport | null;
+  fidelity: FidelityReport | null;
+  chosen: boolean;
+}
+
+export interface LLMCall {
+  created_at: string;
+  node: string;
+  purpose: string;
+  role: string;
+  model: string;
+  mode: string;
+  outcome: string;
+  error: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  duration_ms: number | null;
+}
+
+export interface MakingArticle {
+  id: string;
+  title: string;
+  author: string;
+  url: string | null;
+  published_on: string | null;
+  licence: string;
+  content_tags: string[];
+}
+
+export interface Making {
+  run: Run;
+  lesson_id: string | null;
+  article: MakingArticle | null;
+  curator_reason: string | null;
+  part: number | null;
+  parts_total: number | null;
+  source_text: string | null;
+  drafts: Draft[];
+  llm_calls: LLMCall[];
+}
+
+export interface Voice {
+  speaker: number;
+  character: string;
+  style: string;
+}
+
+export interface BudgetUsage {
+  model: string;
+  roles: string[];
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface Settings {
+  level: Level;
+  levels: Level[];
+  default_level: string;
+  voice: { speaker: number; credit: string | null; available: Voice[] };
+  mode: Mode;
+  budget: BudgetUsage[];
+  budget_resets_at: string;
+  schedule: boolean;
+}
+
+export interface SettingsChange {
+  level?: Level;
+  speaker?: number;
+}
+
+export type SetupItem = 'wikinews' | 'jmdict' | 'word_list';
+
+export interface AppStatus {
+  setup: {
+    state: 'idle' | 'running' | 'done' | 'failed';
+    message: string | null;
+    missing: SetupItem[];
+    word_list_url: string;
+  };
+  llm_ready: boolean;
+  llm_error: string | null;
+  mode: Mode;
+  tracing: boolean;
+  schedule: boolean;
+}

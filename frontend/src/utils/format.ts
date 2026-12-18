@@ -1,0 +1,52 @@
+import type { Source } from '../api/types';
+
+const SOURCES: Record<Source, string> = {
+  wikinews: 'Wikinews',
+  scp_jp: 'SCP Foundation Japan',
+  tadoku: 'Tadoku',
+  paste: 'Pasted text',
+};
+
+export const sourceLabel = (source: Source): string => {
+  return SOURCES[source];
+};
+
+/** A calendar date from the API, such as 2011-03-12. */
+export const formatDate = (iso: string): string => {
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(iso),
+  );
+};
+
+/** A moment, in the browser's timezone. */
+export const formatDateTime = (iso: string): string => {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));
+};
+
+/** How long before `to` the date `from` was, in whole years. Both are calendar dates. */
+export const yearsBefore = (from: string, to: string): string => {
+  const [a, b] = [new Date(from), new Date(to)];
+  let years = b.getUTCFullYear() - a.getUTCFullYear();
+  const monthDay = (d: Date) => d.getUTCMonth() * 100 + d.getUTCDate();
+  if (monthDay(b) < monthDay(a)) years -= 1;
+  if (years < 1) return 'less than a year ago';
+  return years === 1 ? '1 year ago' : `${years} years ago`;
+};
+
+export const percent = (share: number): string => {
+  return `${Math.round(share * 100)}%`;
+};
+
+export const seconds = (ms: number): string => {
+  return `${(ms / 1000).toFixed(1)} s`;
+};
+
+export const count = (n: number, noun: string): string => {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+};

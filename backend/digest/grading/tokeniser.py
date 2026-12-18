@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -68,9 +69,15 @@ def _dictionary() -> Dictionary:
     return Dictionary(dict="core")
 
 
-@lru_cache(maxsize=1)
+_per_thread = threading.local()
+
+
 def _tokenizer() -> Tokenizer:
-    return _dictionary().tokenizer(mode=SplitMode.C)
+    """This thread's tokenizer. One cannot be used by two threads at once, and the server looks
+    up words while a lesson is made. Making one is cheap: they share the dictionary."""
+    if not hasattr(_per_thread, "tokenizer"):
+        _per_thread.tokenizer = _dictionary().tokenizer(mode=SplitMode.C)
+    return _per_thread.tokenizer
 
 
 @lru_cache(maxsize=20000)

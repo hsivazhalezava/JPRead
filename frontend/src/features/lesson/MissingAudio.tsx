@@ -1,0 +1,28 @@
+import { post } from '../../api/client';
+import type { Lesson } from '../../api/types';
+import { useAction } from '../../hooks/useAction';
+
+interface MissingAudioProps {
+  lessonId: string;
+  partial: boolean; // some sentences have audio
+  onLessonChange: (lesson: Lesson) => void;
+}
+
+export const MissingAudio = ({ lessonId, partial, onLessonChange }: MissingAudioProps) => {
+  const { busy, error, run } = useAction();
+  const generate = () =>
+    run(async () => onLessonChange(await post<Lesson>(`/lessons/${lessonId}/audio`)));
+  return (
+    <section aria-label="Player">
+      <p>
+        {partial
+          ? 'Some sentences have no audio: the audio service stopped while it was made.'
+          : 'This lesson has no audio: the audio service was off when it was made.'}
+      </p>
+      <button type="button" disabled={busy} onClick={() => void generate()}>
+        {busy ? 'Making audio...' : 'Generate audio'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+};

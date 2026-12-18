@@ -1,5 +1,8 @@
 """HTTP routes under /api (SPEC section 10). Handlers are synchronous (D10); FastAPI runs them
-in its thread pool, and each request gets its own database connection."""
+in its thread pool, and each request gets its own database connection.
+
+The \\f in a docstring ends the part shown in the API docs.
+"""
 
 from __future__ import annotations
 
@@ -10,15 +13,15 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from digest import db
 from digest.api.context import AppContext
-from digest.api.jobs import EventLog, article_failed, run_out
+from digest.api.jobs import EventLog, article_failed, run_out, unfinished_runs
 from digest.api.schemas import (
     ArticleOut,
     BudgetOut,
@@ -27,6 +30,7 @@ from digest.api.schemas import (
     LessonSummary,
     LLMCallOut,
     MakingOf,
+    MeaningOut,
     RunEvent,
     RunOut,
     RunRequest,
@@ -36,10 +40,12 @@ from digest.api.schemas import (
     SettingsOut,
     StatusOut,
     TodayOut,
+    UnfinishedRun,
     VoiceOut,
 )
 from digest.config import ConfigError
 from digest.grading.common import WordDataMissing
+from digest.grading.glossary import dictionary_meaning
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, validated
 from digest.graph.nodes.speech import regenerate_audio
@@ -58,11 +64,8 @@ def _ctx(request: Request) -> AppContext:
 
 
 def _conn(ctx: Annotated[AppContext, Depends(_ctx)]) -> Iterator[sqlite3.Connection]:
-    conn = db.connect(ctx.settings.db_path)
-    try:
+    with closing(db.connect(ctx.settings.db_path)) as conn:
         yield conn
-    finally:
-        conn.close()
 
 
 Ctx = Annotated[AppContext, Depends(_ctx)]
@@ -80,6 +83,11 @@ def _lesson_out(lesson: Lesson, source: str) -> LessonOut:
     return LessonOut(**{**lesson.model_dump(), "sentences": sentences, "source": source})
 
 
+def _audio(lesson: Lesson) -> Literal["all", "some", "none"]:
+    have = [s.audio_path is not None for s in lesson.sentences]
+    return "none" if not any(have) else "all" if all(have) else "some"
+
+
 def _run_row(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row:
     row = db.get_run(conn, run_id)
     if row is None:
@@ -92,7 +100,15 @@ def _run_row(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row:
 
 @router.get("/status")
 def status(ctx: Ctx) -> StatusOut:
-    """What the app needs before it can make lessons."""
+    """What the app needs before it can make lessons.
+    \f
+
+    Args:
+        ctx: App context.
+
+    Returns:
+        The status.
+    """
     try:
         ctx.settings.require_llm()
         llm_error = None
@@ -120,7 +136,16 @@ def _speaker(ctx: AppContext, conn: sqlite3.Connection) -> int:
 
 @router.get("/settings")
 def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
-    """Level, voice (with the voices to choose from) and today's remaining LLM requests."""
+    """Level, voice (with the voices to choose from) and today's remaining LLM requests.
+    \f
+
+    Args:
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The settings.
+    """
     s = ctx.settings
     speaker = _speaker(ctx, conn)
     try:
@@ -154,6 +179,18 @@ def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
 
     A voice is checked against VOICEVOX first: 503 if it does not answer, 422 if it has no such
     voice. Nothing is changed then.
+    \f
+
+    Args:
+        body: Settings to change.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        All settings after the change.
+
+    Raises:
+        HTTPException: 503 or 422, as above.
     """
     if body.speaker is not None:
         try:
@@ -175,10 +212,21 @@ def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
 
 @router.get("/lessons/today")
 def today(ctx: Ctx, conn: Conn) -> TodayOut:
-    """Today's lesson, and the latest run for today."""
+    """Today's lesson, and the run being made now or else the latest run for today.
+    \f
+
+    Args:
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The lesson and the run, each None if there is none.
+    """
     day = ctx.today()
     lesson = db.latest_lesson_for_date(conn, day.isoformat())
-    row = db.latest_run_for_date(conn, day.isoformat())
+    # A run resumed from an earlier day gets today's date only once its word list is loaded.
+    active = ctx.manager.active
+    row = db.get_run(conn, active) if active else db.latest_run_for_date(conn, day.isoformat())
     return TodayOut(
         date=day,
         lesson=_lesson_out(lesson, db.lesson_source(conn, lesson.id)) if lesson else None,
@@ -190,12 +238,22 @@ def today(ctx: Ctx, conn: Conn) -> TodayOut:
 def lessons(
     conn: Conn, source: str | None = None, level: LessonLevel | None = None
 ) -> list[LessonSummary]:
-    """Saved lessons, newest first."""
+    """Saved lessons, newest first.
+    \f
+
+    Args:
+        conn: Database connection.
+        source: Only lessons from this source.
+        level: Only lessons with this target level.
+
+    Returns:
+        One summary per lesson.
+    """
     return [
         LessonSummary(
             **lesson.model_dump(include=set(LessonSummary.model_fields)),
             source=src,
-            has_audio=any(s.audio_path for s in lesson.sentences),
+            audio=_audio(lesson),
         )
         for src, lesson in db.list_lessons(conn, source=source, level=level)
     ]
@@ -203,7 +261,19 @@ def lessons(
 
 @router.get("/lessons/{lesson_id}")
 def lesson(lesson_id: str, conn: Conn) -> LessonOut:
-    """One saved lesson."""
+    """One saved lesson.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        conn: Database connection.
+
+    Returns:
+        The lesson.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson.
+    """
     found = db.get_lesson(conn, lesson_id)
     if found is None:
         raise HTTPException(404, f"No lesson {lesson_id}.")
@@ -214,7 +284,20 @@ def lesson(lesson_id: str, conn: Conn) -> LessonOut:
 def generate_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> LessonOut:
     """Generate the audio of every sentence, for a lesson saved while VOICEVOX was down or
     after a reading fix. Audio already made is reused from the cache. The lesson is saved only
-    if every sentence gets audio, so a failure never removes audio it had."""
+    if every sentence gets audio, so a failure never removes audio it had.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The lesson with its audio.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 503 if some audio could not be made.
+    """
     found = db.get_lesson(conn, lesson_id)
     if found is None:
         raise HTTPException(404, f"No lesson {lesson_id}.")
@@ -228,11 +311,45 @@ def generate_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> LessonOut:
 
 @router.get("/audio/{name}")
 def audio(name: str, ctx: Ctx) -> FileResponse:
-    """A sentence's audio file."""
+    """A sentence's audio file.
+    \f
+
+    Args:
+        name: File name, from a sentence's audio_url.
+        ctx: App context.
+
+    Returns:
+        The WAV file.
+
+    Raises:
+        HTTPException: 404 if there is no such file.
+    """
     path = ctx.settings.audio_dir / name
     if not _AUDIO_NAME.match(name) or not path.is_file():
         raise HTTPException(404, "No such audio file.")
     return FileResponse(path, media_type="audio/wav")
+
+
+@router.get("/meanings")
+def meaning(
+    ctx: Ctx,
+    word: Annotated[str, Query(min_length=1, max_length=50)],
+    reading: Annotated[str, Query(max_length=100)] = "",
+) -> MeaningOut:
+    """JMdict meaning of a word in a lesson, by dictionary form. Glossary words have theirs in
+    the lesson already.
+    \f
+
+    Args:
+        ctx: App context.
+        word: Dictionary form.
+        reading: Its reading.
+
+    Returns:
+        The meaning, None if JMdict has none.
+    """
+    text, source = dictionary_meaning(ctx.settings.downloads_dir, word, reading)
+    return MeaningOut(word=word, reading=reading, meaning=text, meaning_source=source)
 
 
 # --- runs ----------------------------------------------------------------------------------
@@ -240,7 +357,21 @@ def audio(name: str, ctx: Ctx) -> FileResponse:
 
 @router.post("/runs", status_code=202)
 def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
-    """Start or resume a run. See RunRequest."""
+    """Start or resume a run. See RunRequest.
+    \f
+
+    Args:
+        body: What to start or resume.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The run id, and whether it was resumed.
+
+    Raises:
+        HTTPException: 404 for an unknown run. 409 if a run is in progress, or the configuration
+            or word data is not ready.
+    """
     day = body.lesson_date or ctx.today()
     resume = body.resume_run_id
     if resume is None and not body.new_run:
@@ -264,9 +395,38 @@ def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
     return RunStarted(id=run_id, resumed=resume is not None)
 
 
+@router.get("/runs/unfinished")
+def get_unfinished(ctx: Ctx, conn: Conn) -> list[UnfinishedRun]:
+    """Runs that stopped without a lesson: paused and interrupted ones of any day, and those
+    that failed in the last days.
+    \f
+
+    Args:
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The runs, the one that changed last first.
+    """
+    return unfinished_runs(ctx.settings, conn, ctx.manager, datetime.now(UTC))
+
+
 @router.get("/runs/{run_id}")
 def get_run(run_id: str, ctx: Ctx, conn: Conn) -> RunOut:
-    """One run's status."""
+    """One run's status.
+    \f
+
+    Args:
+        run_id: Run id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The run.
+
+    Raises:
+        HTTPException: 404 if there is no such run.
+    """
     return run_out(ctx.settings, _run_row(conn, run_id), ctx.manager)
 
 
@@ -311,6 +471,13 @@ def run_events(stream: Annotated[_Stream, Depends(_stream)]) -> Iterator[ServerS
     The stream ends after the run stops, and a reconnect after that gets 204, which stops the
     browser's EventSource from reconnecting on its own. A run this server did not start gets
     one status event.
+    \f
+
+    Args:
+        stream: The events to send, from _stream.
+
+    Yields:
+        The events.
     """
     if stream.events is None:
         event = RunEvent(
@@ -335,7 +502,20 @@ def run_events(stream: Annotated[_Stream, Depends(_stream)]) -> Iterator[ServerS
 @router.get("/runs/{run_id}/making")
 def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
     """How a lesson was made: the article choice, every draft with the grader's, guardrail's
-    and fidelity checker's reasons, and every LLM request."""
+    and fidelity checker's reasons, and every LLM request.
+    \f
+
+    Args:
+        run_id: Run id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        Everything stored about the run.
+
+    Raises:
+        HTTPException: 404 if there is no such run.
+    """
     run = run_out(ctx.settings, _run_row(conn, run_id), ctx.manager)
     values = checkpoint_values(ctx.settings, run_id) or {}
     article = validated(Article, values.get("article"))

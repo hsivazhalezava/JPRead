@@ -44,7 +44,7 @@ def finalize(state: LessonState, deps: Deps) -> dict:
 
     lesson = Lesson(
         id=state["run_id"],
-        lesson_date=state["lesson_date"],
+        lesson_date=deps.lesson_date,
         article_id=article.id,
         title=article.title,
         url=article.url,

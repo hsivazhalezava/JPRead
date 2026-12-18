@@ -1,0 +1,12 @@
+# Only what the two images need. Data is mounted, and secrets never go into an image.
+*
+!config.yaml
+!prompts
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/digest
+!frontend
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.DS_Store

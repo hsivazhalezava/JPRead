@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1, M2 and M3a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. No frontend, SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` has only VOICEVOX so far.
+M1, M2, M3a and M3b are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M6 (D25, D28). No SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -29,9 +29,11 @@ uv run digest budget
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 
-VOICEVOX: `docker compose up -d` from the repo root (port 50021). Without it lessons are saved without audio.
+Whole app: `docker compose up -d --build` from the repo root, on 127.0.0.1:8080. While it is up, do not run the CLI or `digest serve` on the host; use `docker compose exec backend digest ...` (D28).
 
-Local Langfuse (optional): `docker compose up -d` from `langfuse/`, UI on port 3100. Secrets are in `langfuse/.env`.
+Development: `docker compose up -d voicevox` (port 50021; without it lessons are saved without audio), `uv run digest serve` from `backend/` and `pnpm dev` from `frontend/`, on 127.0.0.1:3000.
+
+Langfuse is optional and not part of the repo: set the address and keys of your own server in `.env`.
 
 ## Overall Conventions
 - Do not override linter or formatter rules unless requested specifically

@@ -1,6 +1,6 @@
 # CLAUDE.md (frontend)
 
-React 19 + TypeScript 7 single-page app, built with Vite 8. Versions checked on npm on 2026-12-18: react 19.3, typescript 7.1, vite 8.4, vitest 5.1, msw 3.0, eslint 10.17. Check the current official docs before coding against any of them.
+React 19 + TypeScript 6 single-page app, built with Vite 8. Versions checked on npm on 2026-12-18: react 19.3, typescript 6.0 (not 7, see D28), vite 8.4, vitest 5.1, msw 3.0, eslint 10.17. Check the current official docs before coding against any of them.
 
 The screens and API are in `docs/SPEC.md` sections 2, 4.3 and 10. The root `CLAUDE.md` rules apply here too.
 
@@ -9,16 +9,17 @@ The screens and API are in `docs/SPEC.md` sections 2, 4.3 and 10. The root `CLAU
 Run from `frontend/`. Keep these scripts in `package.json` under these names.
 
 ```sh
-npm run dev                                          # dev server on 127.0.0.1:3000
-npm run build                                        # production build
-npm run test                                         # all tests (Vitest)
-npm run test -- --run src/components/Button.test.tsx # one test file
-npm run lint                                         # ESLint + Prettier check
-npm run lint:fix                                     # auto-fix lint issues
-npm run typecheck                                    # tsc --noEmit
+pnpm dev                                               # dev server on 127.0.0.1:3000
+pnpm build                                             # production build
+pnpm test                                              # all tests (Vitest)
+pnpm test src/components/RubyText.test.tsx             # one test file (no `--`, pnpm passes it on and every test runs)
+pnpm test src/components/RubyText.test.tsx -t "name"   # one test or describe block, by name
+pnpm lint                                              # ESLint + Prettier check
+pnpm lint:fix                                          # auto-fix lint issues
+pnpm typecheck                                         # tsc --noEmit
 ```
 
-Always run `npm run typecheck && npm run lint` before committing.
+Always run `pnpm typecheck && pnpm lint` before committing.
 
 ## Dev server
 
@@ -28,7 +29,7 @@ Always run `npm run typecheck && npm run lint` before committing.
 ## Architecture
 
 - `src/components/` - reusable UI components (Button, Modal, Player, etc.)
-- `src/features/` - one module per screen (today, library, words, settings, how-it-was-made), each with its own components, hooks and API calls
+- `src/features/` - one module per screen (today, library, settings, how-it-was-made; words in M5), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
 - `src/hooks/` - shared custom hooks
 - `src/api/` - API client and typed request/response definitions
 - `src/types/` - shared TypeScript types and interfaces
@@ -78,14 +79,16 @@ Levels, credits and dates:
 - Destructure props in the function signature
 
 ```tsx
-export function Button({ label, onClick, variant = 'primary' }: ButtonProps) {
+export const Button = ({ label, onClick, variant = 'primary' }: ButtonProps) => {
   return <button className={styles[variant]} onClick={onClick}>{label}</button>;
-}
+};
 ```
 
 ## State management
 
 - Local state: `useState` / `useReducer`
+- Server data: `useGet` for reading, `useAction` for buttons that send a request
+- Routes: react-router, in `App.tsx`
 
 ## Testing
 
@@ -100,6 +103,7 @@ export function Button({ label, onClick, variant = 'primary' }: ButtonProps) {
 ## TypeScript
 
 - Strict mode. No `any` unless necessary, with a comment explaining why
+- Arrow functions assigned to a `const` everywhere: components, hooks, utils, API client, tests and helpers. Use `function` only where an arrow cannot work (generators, overloads, a function that needs its own `this`)
 - Prefer `interface` over `type` for object shapes
 - Discriminated unions for state machines and complex state (run status, lesson step)
 - API response types live in `src/api/types.ts` and match the backend's Pydantic models
@@ -111,3 +115,4 @@ export function Button({ label, onClick, variant = 'primary' }: ButtonProps) {
 - Add new dependencies without discussing first
 - Use inline styles; use CSS Modules
 - Use default exports
+- Use `function` declarations where an arrow function works

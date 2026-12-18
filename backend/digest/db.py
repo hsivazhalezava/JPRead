@@ -442,7 +442,16 @@ def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
     Raises:
         ValueError: If a field may not be updated.
     """
-    allowed = {"status", "article_id", "part_index", "result", "trace_id", "trace_url", "error"}
+    allowed = {
+        "status",
+        "lesson_date",
+        "article_id",
+        "part_index",
+        "result",
+        "trace_id",
+        "trace_url",
+        "error",
+    }
     unknown = set(fields) - allowed
     if unknown:
         raise ValueError(f"Unknown run fields: {unknown}")
@@ -487,7 +496,8 @@ def save_lesson(conn: sqlite3.Connection, lesson: Lesson) -> None:
         INSERT INTO lessons (id, lesson_date, source, article_id, part, target_level, data,
                              created_at)
         SELECT ?, ?, source, id, ?, ?, ?, ? FROM articles WHERE id = ?
-        ON CONFLICT (id) DO UPDATE SET data = excluded.data
+        ON CONFLICT (id) DO UPDATE SET
+            data = excluded.data, lesson_date = excluded.lesson_date
         """,
         (
             lesson.id,
@@ -574,7 +584,7 @@ def latest_lesson_for_date(conn: sqlite3.Connection, lesson_date: str) -> Lesson
 
 
 def latest_run_for_date(conn: sqlite3.Connection, lesson_date: str) -> sqlite3.Row | None:
-    """The most recently started run for a lesson date.
+    """The run for a lesson date that changed last. A resumed run can be older than others.
 
     Args:
         conn: Database connection.
@@ -584,9 +594,30 @@ def latest_run_for_date(conn: sqlite3.Connection, lesson_date: str) -> sqlite3.R
         The run row, or None if no run has that date.
     """
     return conn.execute(
-        "SELECT * FROM runs WHERE lesson_date = ? ORDER BY started_at DESC, rowid DESC LIMIT 1",
+        "SELECT * FROM runs WHERE lesson_date = ? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
         (lesson_date,),
     ).fetchone()
+
+
+def unfinished_runs(conn: sqlite3.Connection, *, failed_since: str) -> list[sqlite3.Row]:
+    """Runs without a lesson, the one that changed last first.
+
+    Args:
+        conn: Database connection.
+        failed_since: UTC ISO timestamp. Failed runs that ended before it are left out.
+
+    Returns:
+        The run rows. One with status "running" may be in progress.
+    """
+    return conn.execute(
+        """
+        SELECT * FROM runs
+        WHERE status IN ('running', 'paused_quota', 'interrupted')
+           OR (status = 'failed' AND updated_at >= ?)
+        ORDER BY updated_at DESC, rowid DESC
+        """,
+        (failed_since,),
+    ).fetchall()
 
 
 def llm_calls_for_run(conn: sqlite3.Connection, run_id: str) -> list[sqlite3.Row]:

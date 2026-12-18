@@ -34,7 +34,19 @@ class Tracer:
         public_key: str | None = None,
         secret_key: str | None = None,
         base_url: str | None = None,
+        public_url: str | None = None,
     ) -> None:
+        """Create the tracer. It does nothing without both keys.
+
+        Args:
+            public_key: Langfuse public key.
+            secret_key: Langfuse secret key.
+            base_url: Langfuse address for this process.
+            public_url: Langfuse address for the browser, if it differs: inside a container,
+                localhost is not the host.
+        """
+        self._base_url = base_url
+        self._public_url = public_url
         self.client = None
         if public_key and secret_key:
             from langfuse import Langfuse
@@ -86,10 +98,13 @@ class Tracer:
         if not trace_id:
             return None
         try:
-            return self.client.get_trace_url(trace_id=trace_id)
+            url = self.client.get_trace_url(trace_id=trace_id)
         except Exception as e:
             logger.warning(f"Langfuse is unavailable, continuing without it: {type(e).__name__}")
             return None
+        if url and self._base_url and self._public_url:
+            return url.replace(self._base_url.rstrip("/"), self._public_url.rstrip("/"), 1)
+        return url
 
     @contextlib.contextmanager
     def span(self, *, name: str, trace: TraceHandle | None, input: Any = None) -> Iterator[Any]:

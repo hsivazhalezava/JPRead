@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from digest.grading import common, furigana
-from digest.grading.glossary import GlossaryWord, glossary_words, meaning_from_parts, word_parts
+from digest.grading.glossary import GlossaryWord, glossary_words, pick_meaning, word_parts
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState, Translation
@@ -44,7 +44,10 @@ def annotate(state: LessonState, deps: Deps) -> dict:
     from_dictionary = common.lookup_meanings(deps.settings.downloads_dir, lookup) if lookup else {}
     glossary = []
     for w in wanted:
-        meaning, source = _meaning(w.word, in_context, from_dictionary, parts.get(w.word, []))
+        if w.word in in_context:
+            meaning, source = in_context[w.word], "llm"
+        else:
+            meaning, source = pick_meaning(w.word, parts[w.word], from_dictionary)
         if meaning is None:
             deps.progress(f"annotate: no meaning found for {w.word}, kept with its reading only")
         glossary.append(
@@ -61,19 +64,3 @@ def annotate(state: LessonState, deps: Deps) -> dict:
         "sentences": [s.model_dump(mode="json") for s in sentences],
         "glossary": [g.model_dump(mode="json") for g in glossary],
     }
-
-
-def _meaning(
-    word: str,
-    in_context: dict[str, str],
-    from_dictionary: dict[str, str],
-    parts: list[GlossaryWord],
-) -> tuple[str | None, str | None]:
-    """Meaning of a glossary word and where it came from: the translator, JMdict, or JMdict
-    for its parts. (None, None) if there is none."""
-    if word in in_context:
-        return in_context[word], "llm"
-    if word in from_dictionary:
-        return from_dictionary[word], "jmdict"
-    from_parts = meaning_from_parts(parts, from_dictionary)
-    return (from_parts, "jmdict_parts") if from_parts else (None, None)

@@ -1,0 +1,34 @@
+.word {
+  position: relative;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.3em;
+}
+
+.open {
+  background: #cfe0fc;
+}
+
+.card {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 16rem;
+  border: 1px solid #555;
+  background: #fff;
+  padding: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  cursor: auto;
+}
+
+.alignRight {
+  left: auto;
+  right: 0;
+}
+
+.card > span {
+  display: block;
+}

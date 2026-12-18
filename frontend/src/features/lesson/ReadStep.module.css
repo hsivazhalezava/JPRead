@@ -1,0 +1,29 @@
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.text {
+  max-width: 48rem;
+  font-size: 1.5rem;
+  line-height: 2.3; /* room for furigana */
+}
+
+/* Hidden, not removed, so the lines do not jump. */
+.noFurigana rt {
+  visibility: hidden;
+}
+
+.original {
+  white-space: pre-line;
+  line-height: 2;
+}
+
+.current {
+  background: #fff0b3;
+}
+
+.checkReading {
+  font-size: 0.75rem;
+}

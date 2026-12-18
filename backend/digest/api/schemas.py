@@ -8,6 +8,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, model_validator
 
 from digest.config import Mode, Role
+from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
 from digest.models import Lesson, Sentence, Source
 from digest.speech.voicevox import Voice
@@ -26,6 +27,13 @@ class LessonOut(Lesson):
     sentences: list[SentenceOut]
 
 
+class MeaningOut(BaseModel):
+    word: str
+    reading: str
+    meaning: str | None  # None if JMdict has none
+    meaning_source: Literal["jmdict", "jmdict_parts"] | None  # as in GlossaryItem
+
+
 class LessonSummary(BaseModel):
     id: str
     lesson_date: date
@@ -39,7 +47,7 @@ class LessonSummary(BaseModel):
     harder_than_requested: bool
     length_off_target: bool
     generated_in_dev_mode: bool
-    has_audio: bool
+    audio: Literal["all", "some", "none"]  # how many sentences have audio
 
 
 class RunOut(BaseModel):
@@ -58,10 +66,16 @@ class RunOut(BaseModel):
     updated_at: datetime
 
 
+class UnfinishedRun(BaseModel):
+    run: RunOut
+    title: str | None  # of its article, None if it has not picked one
+    can_continue: bool  # False also if its article was given up on: it would only fail again
+
+
 class TodayOut(BaseModel):
     date: date
     lesson: LessonOut | None
-    run: RunOut | None  # the latest run for today
+    run: RunOut | None  # the one being made now, else the latest for today
 
 
 class RunRequest(BaseModel):
@@ -92,8 +106,9 @@ class RunStarted(BaseModel):
 
 class RunEvent(BaseModel):
     seq: int
-    type: Literal["progress", "status"]
-    node: str | None = None  # graph node a progress message comes from
+    type: Literal["node", "progress", "status"]
+    node: str | None = None  # the graph node, or the one a progress message comes from
+    state: NodeState | None = None  # for "node"
     message: str | None = None
     status: RunStatus | None = None
     error: str | None = None

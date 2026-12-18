@@ -73,6 +73,7 @@ class Settings:
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_base_url: str | None = None
+    langfuse_public_url: str | None = None  # for links, if the browser needs another address
 
     @property
     def db_path(self) -> Path:
@@ -296,4 +297,5 @@ def load_settings(
         langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY", env),
         langfuse_secret_key=_env("LANGFUSE_SECRET_KEY", env),
         langfuse_base_url=_env("LANGFUSE_BASE_URL", env) or _env("LANGFUSE_HOST", env),
+        langfuse_public_url=_env("LANGFUSE_PUBLIC_URL", env),
     )

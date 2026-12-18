@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import type { GradeReport, Lesson, Making } from '../../api/types';
+import { useGet } from '../../hooks/useGet';
+import { count, percent } from '../../utils/format';
+
+interface LevelInfoProps {
+  lesson: Pick<Lesson, 'id' | 'target_level' | 'estimated_level'>;
+}
+
+export const LevelInfo = ({ lesson }: LevelInfoProps) => {
+  const [open, setOpen] = useState(false);
+  const level = lesson.estimated_level
+    ? `About ${lesson.estimated_level}`
+    : `Aimed at ${lesson.target_level}`;
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{level}, why?</summary>
+      <p>An estimate, not an official JLPT level. The target was {lesson.target_level}.</p>
+      {open && <Reasons lesson={lesson} />}
+    </details>
+  );
+};
+
+const Reasons = ({ lesson }: LevelInfoProps) => {
+  const { data, error } = useGet<Making>(`/runs/${lesson.id}/making`);
+  if (error) return <p role="alert">{error}</p>;
+  if (!data) return <p role="status">Loading...</p>;
+  const grade = data.drafts.find((draft) => draft.chosen)?.grade;
+  if (!grade) return <p>No level check is stored for this lesson.</p>;
+  return <GradeReasons grade={grade} level={lesson.target_level} />;
+};
+
+interface GradeReasonsProps {
+  grade: GradeReport;
+  level: string;
+}
+
+const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
+  // Lessons made before words_above was recorded miss the harder words within the limits.
+  const above = grade.words_above?.map((w) => `${w.surface} (${w.level})`) ?? [
+    ...grade.next_level_words,
+    ...grade.offending_words.filter((w) => w.reason === 'two_or_more_above').map((w) => w.surface),
+  ];
+  return (
+    <ul>
+      <li>
+        {percent(grade.coverage)} of the words with a JLPT level are at {level} or below.
+      </li>
+      {above.length > 0 && (
+        <li>
+          {count(above.length, 'word')} above {level}: <span lang="ja">{above.join('、')}</span>
+        </li>
+      )}
+      {grade.unlisted_words.length > 0 && (
+        <li>
+          {count(grade.unlisted_words.length, 'word')} not in the JLPT word list:{' '}
+          <span lang="ja">{grade.unlisted_words.join('、')}</span>
+        </li>
+      )}
+      {grade.offending_grammar.map((issue) => (
+        <li key={issue.phrase}>
+          Grammar of about {issue.level}: <span lang="ja">{issue.pattern}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};

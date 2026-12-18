@@ -314,7 +314,7 @@ def test_stopped_run_resumes_without_repeating_llm_calls(
     if stop_in == "Translation":
         main_script["Translation"] = [interrupt]
     else:
-        down.speak = interrupt  # type: ignore[method-assign]
+        down.speak = interrupt
     with pytest.raises(KeyboardInterrupt):
         run(
             settings,

@@ -1,5 +1,47 @@
-# VOICEVOX Engine only for now. The app is added in M3b.
+# The whole app: docker compose up, then open http://127.0.0.1:8080.
+# For development, start only the speech engine: docker compose up -d voicevox
 services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - 127.0.0.1:8080:80
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      VOICEVOX_URL: http://voicevox:50021
+      # Decides which day "today" is.
+      TZ: ${TZ:-UTC}
+      # Langfuse is optional and not part of this file. In the container, localhost is not the
+      # host, so LANGFUSE_DOCKER_URL can give the address to send traces to. Links keep
+      # LANGFUSE_BASE_URL, which the browser can open.
+      LANGFUSE_BASE_URL: ${LANGFUSE_DOCKER_URL:-${LANGFUSE_BASE_URL:-}}
+      LANGFUSE_PUBLIC_URL: ${LANGFUSE_BASE_URL:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      # While this runs, use the CLI inside the container (docker compose exec backend digest ...):
+      # the run lock and the databases must not be shared with a process on the host.
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    depends_on:
+      - voicevox
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/status')"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+
   voicevox:
     image: voicevox/voicevox_engine:cpu-0.26.2
     ports:

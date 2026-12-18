@@ -14,7 +14,7 @@ This is also a public portfolio repo. The multi-agent workflow, tracing and eval
 | Source after v1 | Japanese Wikivoyage |
 | LLM | Gemini API free tier by default: Gemini 3.8 Flash for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. No other provider (D12). |
 | Orchestration | LangGraph (Python) |
-| Tracing and evaluation | Langfuse, self-hosted in Docker Compose (optional profile `langfuse`, UI on `127.0.0.1:3100`), or Langfuse Cloud free tier by changing `LANGFUSE_BASE_URL` (D11). The app must also run with no Langfuse keys. |
+| Tracing and evaluation | Langfuse, optional: your own server or Langfuse Cloud, set by `LANGFUSE_BASE_URL` (D11, D28). The app must also run with no Langfuse keys. |
 | Speech | VOICEVOX Engine, CPU Docker image |
 | Backend | Python 3.15, managed with uv. FastAPI, Pydantic, SQLite (D9) |
 | Frontend | React, TypeScript, Vite. Dev server on `127.0.0.1:3000` |
@@ -340,9 +340,11 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for
 | GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
 | POST | `/api/lessons/{id}/audio` | Generate missing audio |
 | GET | `/api/audio/{file}` | A sentence's audio |
+| GET | `/api/meanings` | JMdict meaning of a word that is not in the lesson's glossary |
 | POST | `/api/runs` | Start or resume generation |
+| GET | `/api/runs/unfinished` | Paused and interrupted runs of any day, and runs that failed in the last 2 days |
 | GET | `/api/runs/{id}` | Run status |
-| GET | `/api/runs/{id}/events` | Progress as server-sent events |
+| GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |
 | GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls |
 | POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call |
 | PUT | `/api/lessons/{id}/progress` | Last step opened, and whether the lesson is finished |
@@ -357,9 +359,9 @@ Bind services to `127.0.0.1` only.
 
 Screens:
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** past lessons, filter by source and level. From M5, each shows New, Started or Done, and reopens at the last step (D27)
+- **Library:** past lessons, filter by source and level. From M5, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
 - **Words:** all saved words, remove a word, export CSV
-- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget
+- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget. Rotation and exclusions are disabled placeholders until M4
 - **How it was made:** per lesson, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M6.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
@@ -373,17 +375,17 @@ The UI is built twice (D25).
 
 ### Running
 
-- Development: the backend runs with `uv run digest serve` on `127.0.0.1:8000`, the frontend with `npm run dev` on `127.0.0.1:3000`. The Vite dev server forwards `/api` to the backend.
+- Development: the backend runs with `uv run digest serve` on `127.0.0.1:8000`, the frontend with `pnpm dev` on `127.0.0.1:3000`. The Vite dev server forwards `/api` to the backend.
 - Docker Compose has three services. `frontend` is nginx serving the built React app on `127.0.0.1:8080` and forwarding `/api` to the backend. `backend` is FastAPI, reached only through the frontend. `voicevox` is unchanged.
-- `./data` is mounted into the backend, so the database, checkpoints, audio and the word list stay on the host and the CLI can still use them.
+- `./data` is mounted into the backend, so the database, checkpoints, audio and the word list stay on the host. While the stack is up, use the CLI inside the container (`docker compose exec backend digest ...`), not on the host: the run lock does not work across the two (D28).
 - On first start the backend downloads and imports the pinned Wikinews dump and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
 
 ### Scheduling
-Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
 
 ## 11. Langfuse
 
-- Self-hosted Langfuse v3 runs from the `langfuse` Compose profile: web, worker, Postgres, ClickHouse, Redis and MinIO. Only the web port is published, on `127.0.0.1:3100`. `LANGFUSE_BASE_URL=http://localhost:3100` for the app on the host, `http://langfuse-web:3000` for the app inside Compose. Port 3000 on the host is the frontend dev server; Langfuse's container port 3000 is not published. Until the profile exists (M3), nothing from this repo listens on 3100. API keys are created in the local UI (or seeded with `LANGFUSE_INIT_*` variables); Cloud keys do not work against it.
+- Langfuse is optional and not part of this repo (D28). Point `LANGFUSE_BASE_URL` at your own server or at Langfuse Cloud, and set that server's keys. Without keys, tracing is off and everything else works. For a server on the host, the app inside Compose also needs `LANGFUSE_DOCKER_URL=http://host.docker.internal:3100`; trace links keep `LANGFUSE_BASE_URL`.
 - One trace per lesson run, named `daily-lesson`, with one span per node. Tags: source, target level, model per role, LLM mode, prompt version.
 - Coach calls are separate traces, linked to the lesson id.
 - Keep prompts in `prompts/` in Git as the source of truth, and sync them to Langfuse with a command.
@@ -408,28 +410,28 @@ Store the set in `evals/` and sync it to a Langfuse dataset.
 ## 13. Milestones
 
 **M1. Wikinews to an adapted text, from the command line**
-- [ ] Wikinews archive imported, with licence, author credit, URL and date on every item
-- [ ] `digest run --source wikinews` produces an adapted N3 text through curator, simplifier and grader
-- [ ] A too-hard draft visibly goes back to the simplifier with specific words
-- [ ] Budget counter works per model and stops at the configured limit
-- [ ] `LLM_MODE=dev` runs the same command with Flash-Lite for both roles, and the dev label is visible in `llm_calls` and the trace
-- [ ] Trace visible in Langfuse; the same command works with no Langfuse keys
+- [x] Wikinews archive imported, with licence, author credit, URL and date on every item
+- [x] `digest run --source wikinews` produces an adapted N3 text through curator, simplifier and grader
+- [x] A too-hard draft visibly goes back to the simplifier with specific words
+- [x] Budget counter works per model and stops at the configured limit
+- [x] `LLM_MODE=dev` runs the same command with Flash-Lite for both roles, and the dev label is visible in `llm_calls` and the trace
+- [x] Trace visible in Langfuse; the same command works with no Langfuse keys
 
 **M2. Complete lesson**
-- [ ] Fidelity checker, translator, furigana and speech added
-- [ ] Planted wrong number in a draft is caught in a test
-- [ ] Stopping the process midway and rerunning resumes without repeating finished LLM calls
+- [x] Fidelity checker, translator, furigana and speech added
+- [x] Planted wrong number in a draft is caught in a test
+- [x] Stopping the process midway and rerunning resumes without repeating finished LLM calls
 
 **M3a. API**
-- [ ] The endpoints the M3 screens use (section 10), tested with the fake LLM
-- [ ] A run started from the API streams its progress as server-sent events and saves the lesson
-- [ ] With the scheduler turned on, the server creates today's lesson on start and hourly, as in "Scheduling" (off by default)
+- [x] The endpoints the M3 screens use (section 10), tested with the fake LLM
+- [x] A run started from the API streams its progress as server-sent events and saves the lesson
+- [x] With the scheduler turned on, the server creates today's lesson on start and hourly, as in "Scheduling" (off by default)
 
 **M3b. Functional app**
-- [ ] Today screen with Listen, Read and Translate steps, working on a real lesson
-- [ ] A lesson can be started, and a paused or interrupted one resumed, from the Today screen
-- [ ] Library, Settings and "How it was made" screens, showing all their data without visual design (section 10, "Two UI passes")
-- [ ] `docker compose up` starts everything on a clean machine with only a `.env` file and the hand-downloaded word list (section 6) added; `--profile langfuse` adds the local Langfuse on port 3100
+- [x] Today screen with Listen, Read and Translate steps, working on a real lesson
+- [x] A lesson can be started, and a paused or interrupted one resumed, from the Today screen; on a later day it is resumed from Library (D28)
+- [x] Library, Settings and "How it was made" screens, showing all their data without visual design (section 10, "Two UI passes")
+- [x] `docker compose up` starts everything on a clean machine with only a `.env` file and the hand-downloaded word list (section 6) added, without Langfuse
 
 **M4. SCP and Tadoku**
 - [ ] Short Japanese Tales imported with author credit; excluded categories skipped

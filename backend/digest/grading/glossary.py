@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
 
+from digest.grading.common import lookup_meanings
 from digest.grading.levels import steps_above
 from digest.grading.rules import MAX_TOPIC_WORDS, token_levels, topic_forms
 from digest.grading.tokeniser import tokenize
 from digest.grading.wordlist import WordList, kanji_in
+
+DictionarySource = Literal["jmdict", "jmdict_parts"]
 
 
 @dataclass(frozen=True)
@@ -90,3 +95,41 @@ def meaning_from_parts(parts: list[GlossaryWord], meanings: dict[str, str]) -> s
     if not parts or any(p.word not in meanings for p in parts):
         return None
     return " + ".join(f"{p.word} ({meanings[p.word].split('; ')[0]})" for p in parts)
+
+
+def pick_meaning(
+    word: str, parts: list[GlossaryWord], meanings: dict[str, str]
+) -> tuple[str | None, DictionarySource | None]:
+    """The word's own JMdict meaning, or one built from its parts.
+
+    Args:
+        word: Dictionary form.
+        parts: Its parts, from word_parts.
+        meanings: JMdict meanings of the word and its parts, where there are any.
+
+    Returns:
+        The meaning and where it came from. (None, None) if there is none.
+    """
+    if word in meanings:
+        return meanings[word], "jmdict"
+    from_parts = meaning_from_parts(parts, meanings)
+    return (from_parts, "jmdict_parts") if from_parts else (None, None)
+
+
+def dictionary_meaning(
+    downloads_dir: Path, word: str, reading: str
+) -> tuple[str | None, DictionarySource | None]:
+    """JMdict meaning of one word, for words that are not in a lesson's glossary.
+
+    Args:
+        downloads_dir: Downloads directory.
+        word: Dictionary form.
+        reading: Its reading.
+
+    Returns:
+        The meaning and where it came from: the word itself, or its parts. (None, None) if
+        there is none, or if JMdict has not been downloaded.
+    """
+    parts = word_parts(word)
+    wanted = {p.word: p.reading for p in parts} | {word: reading}
+    return pick_meaning(word, parts, lookup_meanings(downloads_dir, wanted))

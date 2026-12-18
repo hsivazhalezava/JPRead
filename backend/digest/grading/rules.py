@@ -40,6 +40,14 @@ class OffendingWord(BaseModel):
     reason: Literal["two_or_more_above", "next_level_over_limit"]
 
 
+class HardWord(BaseModel):
+    word: str  # dictionary form
+    surface: str
+    level: str
+    steps: int  # levels above the target
+    topic: bool  # kept on purpose, so it does not count against the limits
+
+
 class GrammarIssue(BaseModel):
     phrase: str = Field(description="Exact phrase copied from the draft")
     pattern: str = Field(description="Grammar pattern, e.g. 〜にもかかわらず")
@@ -63,6 +71,9 @@ class GradeReport(BaseModel):
     unlisted_share: float = 0.0
     max_unlisted_share: float = 1.0
     next_level_words: list[str] = Field(default_factory=list)
+    # Every listed word above the target, also those within the limits. None in reports stored
+    # before this field existed.
+    words_above: list[HardWord] | None = None
     offending_words: list[OffendingWord] = Field(default_factory=list)
     offending_grammar: list[GrammarIssue] = Field(default_factory=list)
     unlisted_words: list[str] = Field(default_factory=list)
@@ -373,6 +384,19 @@ def grade_code(
     unlisted = len(stats.unlisted)
     distinct = len((stats.word_counts.keys() - set(topic_used)) | stats.unlisted.keys())
 
+    words_above = [
+        HardWord(
+            word=lemma,
+            surface=surface,
+            level=lvl,
+            steps=steps_above(lvl, target),
+            topic=lemma in topic_used,
+        )
+        for lvl in reversed(LEVELS)  # hardest first
+        if steps_above(lvl, target) > 0
+        for lemma, surface in sorted(stats.words_by_level.get(lvl, {}).items())
+    ]
+
     over_limit = len(too_hard) > hard_words
     offending: list[OffendingWord] = [
         OffendingWord(
@@ -421,6 +445,7 @@ def grade_code(
         unlisted_share=round(unlisted / distinct, 4) if distinct else 0.0,
         max_unlisted_share=max_unlisted_share,
         next_level_words=sorted(next_level.values()),
+        words_above=words_above,
         offending_words=offending,
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,

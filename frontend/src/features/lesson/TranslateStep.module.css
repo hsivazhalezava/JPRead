@@ -1,0 +1,16 @@
+.japanese {
+  font-size: 1.25rem;
+  line-height: 2.3;
+}
+
+.noFurigana rt {
+  visibility: hidden;
+}
+
+.input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48rem;
+  font: inherit;
+}

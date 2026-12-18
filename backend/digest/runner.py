@@ -19,7 +19,7 @@ from digest import db
 from digest.config import Role, Settings
 from digest.grading.wordlist import WordList
 from digest.graph.build import build_graph
-from digest.graph.deps import Deps
+from digest.graph.deps import Deps, NodeState
 from digest.graph.nodes.curator import NoCandidates
 from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
@@ -153,6 +153,7 @@ def run_lesson(
     target_level: str,
     resume_run_id: str | None = None,
     progress: Callable[[str], None] = print,
+    on_node: Callable[[str, NodeState], None] = lambda name, state: None,
     clients: dict[Role, LLMClient] | None = None,
     tracer: Tracer | None = None,
     words: WordList | None = None,
@@ -162,19 +163,21 @@ def run_lesson(
 ) -> RunOutcome:
     """Start a new run, or resume an unfinished one from its last checkpoint.
 
-    The optional arguments after progress replace the real dependencies in tests. Those that
+    The optional arguments after on_node replace the real dependencies in tests. Those that
     are given are not closed here; those built here are.
 
     Args:
         settings: Settings.
         conn: App database connection.
         source: Source name. Taken from the stored run when resuming.
-        lesson_date: Lesson date. Taken from the stored run when resuming.
+        lesson_date: Lesson date. A resumed run moves to it, so that a lesson finished a day
+            later is that day's lesson.
         target_level: Target JLPT level. Taken from the stored run when resuming.
         resume_run_id: Run to continue instead of creating a new one. It starts from the
             beginning if it has no checkpoint yet: the server creates the run first, and a
             process can stop before the first checkpoint.
         progress: Receives progress messages.
+        on_node: Called when a graph node starts and when it is done.
         clients: LLM clients per role.
         tracer: Tracer.
         words: Word list.
@@ -195,12 +198,15 @@ def run_lesson(
         row = _stored_run(conn, resume_run_id, settings.mode)
         if row["status"] == "ready":
             return RunOutcome(resume_run_id, "ready", None, row["trace_url"])
-        run = _Run(row["id"], row["source"], row["lesson_date"], row["target_level"])
+        run = _Run(row["id"], row["source"], lesson_date.isoformat(), row["target_level"])
     else:
         run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
 
     tracer = tracer or Tracer(
-        settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_base_url
+        settings.langfuse_public_key,
+        settings.langfuse_secret_key,
+        settings.langfuse_base_url,
+        settings.langfuse_public_url,
     )
     # Everything this call opens is closed here, also when building the next part fails.
     with ExitStack() as stack:
@@ -232,13 +238,15 @@ def run_lesson(
             prompts=Prompts(settings.prompts_dir),
             tracer=tracer,
             speech=speech,
+            lesson_date=run.lesson_date,
             progress=progress,
+            on_node=on_node,
         )
         graph = build_graph(deps, SqliteSaver(checkpoint_conn))
         if resume_run_id:
             _check_can_resume(conn, graph, run)
             run = replace(run, has_checkpoint=graph.get_state(run.config).created_at is not None)
-            db.update_run(conn, run.id, status="running", error=None)
+            db.update_run(conn, run.id, status="running", error=None, lesson_date=run.lesson_date)
         else:
             db.create_run(
                 conn,
@@ -290,15 +298,30 @@ def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: 
     snapshot = graph.get_state(run.config)
     if snapshot.values.get("status") == "failed":
         raise ResumeError(f"{snapshot.values['error']} Start a new run.")
-    item_id = snapshot.values.get("catalog_item_id")
-    if item_id is None or not set(snapshot.next) - _NODES_WITHOUT_LLM:
-        return  # no article yet, or no LLM work left
-    item = db.get_catalog_item(conn, item_id)
-    if item and (item.status == "used" or item.parts_done > snapshot.values["part_index"]):
+    if not set(snapshot.next) - _NODES_WITHOUT_LLM:
+        return  # no LLM work left
+    if part_finished(conn, snapshot.values):
         raise ResumeError(
-            f'Part {snapshot.values["part_index"] + 1} of "{item.title}" was finished by '
-            f"another run, so run {run.id} has nothing left to do. Start a new run."
+            f'Part {snapshot.values["part_index"] + 1} of "{snapshot.values["article"]["title"]}" '
+            f"was finished by another run, so run {run.id} has nothing left to do. Start a new run."
         )
+
+
+def part_finished(conn: sqlite3.Connection, values: dict) -> bool:
+    """Whether the part a run works on is finished already.
+
+    Args:
+        conn: App database connection.
+        values: Graph state, as from checkpoint_values.
+
+    Returns:
+        True if it is. False also when the run has no article yet.
+    """
+    item_id = values.get("catalog_item_id")
+    item = db.get_catalog_item(conn, item_id) if item_id else None
+    return item is not None and (
+        item.status == "used" or item.parts_done > values.get("part_index", 0)
+    )
 
 
 def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:

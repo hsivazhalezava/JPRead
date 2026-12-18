@@ -22,7 +22,7 @@ from digest.llm.factory import LLMClient, LLMResult
 from digest.tracing import Tracer
 
 T = TypeVar("T", bound=pydantic.BaseModel)
-Validator = Callable[[pydantic.BaseModel], list[str]]
+type Validator[M: pydantic.BaseModel] = Callable[[M], list[str]]  # returns a list of errors
 
 MAX_RATE_RETRIES = 3
 DEFAULT_MINUTE_WAIT = 30.0
@@ -69,7 +69,7 @@ class LLMCaller:
         user: str,
         schema: type[T],
         repairs_left: int,
-        validator: Validator | None = None,
+        validator: Validator[T] | None = None,
     ) -> CallResult[T]:
         """Make one logical call. Invalid output gets one repair attempt if any are left.
 
@@ -94,7 +94,7 @@ class LLMCaller:
         """
         try:
             result = self._attempt(role, node, run_id, system, user, schema, "call", validator)
-            return CallResult(result.parsed, 0)  # type: ignore[arg-type]
+            return CallResult(result.parsed, 0)
         except InvalidOutput as first:
             if repairs_left <= 0:
                 raise
@@ -109,7 +109,7 @@ class LLMCaller:
             result = self._attempt(
                 role, node, run_id, system, repair_user, schema, "repair", validator
             )
-            return CallResult(result.parsed, 1)  # type: ignore[arg-type]
+            return CallResult(result.parsed, 1)
 
     def _reserve(self, role: Role, node: str, run_id: str | None, purpose: str) -> int:
         """Reserve a request, waiting for the per-minute window if needed. Returns the call id."""
@@ -139,10 +139,10 @@ class LLMCaller:
         run_id: str | None,
         system: str,
         user: str,
-        schema: type[pydantic.BaseModel],
+        schema: type[T],
         purpose: str,
-        validator: Validator | None,
-    ) -> LLMResult:
+        validator: Validator[T] | None,
+    ) -> LLMResult[T]:
         client = self.clients[role]
         target = self.settings.target(role)
         max_tokens = self.settings.max_output_tokens[

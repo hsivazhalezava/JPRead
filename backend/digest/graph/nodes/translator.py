@@ -54,7 +54,7 @@ def translator(state: LessonState, deps: Deps) -> dict:
         words="\n".join(w.word for w in glossary) or "(none)",
     )
 
-    def validate(out: Translation) -> list[str]:  # type: ignore[override]
+    def validate(out: Translation) -> list[str]:
         given = [s.index for s in out.sentences if s.en.strip()]
         if sorted(given) != list(range(1, len(sentences) + 1)):
             return [

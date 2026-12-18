@@ -27,9 +27,9 @@ log = logging.getLogger(__name__)
 
 
 @dataclass
-class LLMResult:
+class LLMResult[M: pydantic.BaseModel]:
     raw: str
-    parsed: pydantic.BaseModel
+    parsed: M
     input_tokens: int | None
     output_tokens: int | None
 
@@ -38,9 +38,9 @@ class LLMClient(Protocol):
     provider: str
     model: str
 
-    def generate(
-        self, *, system: str, user: str, schema: type[pydantic.BaseModel], max_output_tokens: int
-    ) -> LLMResult:
+    def generate[M: pydantic.BaseModel](
+        self, *, system: str, user: str, schema: type[M], max_output_tokens: int
+    ) -> LLMResult[M]:
         """Send one request.
 
         Args:
@@ -62,12 +62,12 @@ class LLMClient(Protocol):
         ...
 
 
-def _validate(
-    schema: type[pydantic.BaseModel],
+def _validate[M: pydantic.BaseModel](
+    schema: type[M],
     raw: str,
     input_tokens: int | None,
     output_tokens: int | None,
-) -> LLMResult:
+) -> LLMResult[M]:
     try:
         parsed = schema.model_validate_json(raw)
     except pydantic.ValidationError as e:
@@ -163,9 +163,9 @@ class GeminiClient:
             max_output_tokens=max_output_tokens,
         )
 
-    def generate(
-        self, *, system: str, user: str, schema: type[pydantic.BaseModel], max_output_tokens: int
-    ) -> LLMResult:
+    def generate[M: pydantic.BaseModel](
+        self, *, system: str, user: str, schema: type[M], max_output_tokens: int
+    ) -> LLMResult[M]:
         """Send one request to Gemini and map its errors.
 
         Args:

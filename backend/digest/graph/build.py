@@ -38,8 +38,10 @@ def _traced(name: str, fn: NodeFn, deps: Deps) -> Callable[[LessonState], dict]:
             trace=deps.trace,
             input={"drafts": len(state.get("drafts", [])), "part_index": state.get("part_index")},
         ) as span:
+            deps.on_node(name, "started")
             update = fn(state, deps)
             span.update(output=_summary(update))
+            deps.on_node(name, "done")
             return update
 
     return node

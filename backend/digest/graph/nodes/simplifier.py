@@ -84,7 +84,7 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         retry_block=block,
     )
 
-    def validate(out: SimplifiedText) -> list[str]:  # type: ignore[override]
+    def validate(out: SimplifiedText) -> list[str]:
         errors = []
         if char_count(out.text) < 20:
             errors.append("text is empty or far too short")

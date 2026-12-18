@@ -149,6 +149,20 @@ def test_hard_words_are_allowed_up_to_the_limit(words: WordList) -> None:
     assert any("at most 2 allowed. Replace at least 1 of" in p for p in report.problems)
 
 
+def test_words_above_the_target_are_listed_also_within_the_limits(words: WordList) -> None:
+    text = "住民が抗議を続けた。会社は目標を達成した。"
+    report = grade_code(
+        text, text, "N3", words, stretch_words=5, hard_words=3, topic_words=["抗議"]
+    )
+    assert report.offending_words == []
+    assert [(w.word, w.level, w.steps, w.topic) for w in report.words_above] == [
+        ("抗議", "N1", 2, True),
+        ("達成", "N1", 2, False),
+        ("住民", "N2", 1, False),
+        ("目標", "N2", 1, False),
+    ]
+
+
 def test_affix_levels_apply_only_to_attached_words() -> None:
     words = WordList.from_entries([("会社", "かいしゃ", "N5")])
     words.suffixes = {"社": "N2", "回": "N5", "とき": "N5"}

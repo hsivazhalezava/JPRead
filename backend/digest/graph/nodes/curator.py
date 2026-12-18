@@ -56,7 +56,7 @@ def curator(state: LessonState, deps: Deps) -> dict:
     )
     system, user = deps.prompts.curator.render(level=state["target_level"], candidates=listing)
 
-    def validate(choice: CuratorChoice) -> list[str]:  # type: ignore[override]
+    def validate(choice: CuratorChoice) -> list[str]:
         if choice.candidate_id not in ids:
             return [f"candidate_id {choice.candidate_id!r} is not one of the listed ids"]
         return []

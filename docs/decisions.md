@@ -149,7 +149,7 @@ Date: 2026-12-17. Status: decided by the owner (relayed from another working ses
 - The backend uses Python 3.15.2 (the installed system Python) instead of the 3.12 in the original spec, and uv 0.13.7 for environments and locking.
 - Check: on macOS arm64, `uv pip install --only-binary :all:` into a fresh 3.15 venv installed every M1 dependency from wheels, with no source builds. All imports worked, and SudachiPy tokenised a test sentence.
 - Resolved versions: sudachipy 0.7.0, sudachidict-core 20261015, langgraph 1.3.4, langgraph-checkpoint-sqlite 3.2.0, langfuse 5.3.0, google-genai 3.11.1, anthropic 2.22.0, pydantic 2.14.4, fastapi, typer, lxml 6.2.1, mwparserfromhell 0.7.3.
-- Not checked yet: the M2 and M3 dependencies (VOICEVOX client, uvicorn, anything added later), and the Linux wheels for the Docker image in M3. If one has no 3.15 wheel, tell the owner rather than fall back to 3.12.
+- M2 and M3 dependencies also have 3.15 wheels, for Linux amd64 and arm64 too (checked in M3a). If a new one has none, tell the owner rather than fall back to 3.12.
 - Two packages are a major version past what common examples show: anthropic 2.x and langfuse 5.x. Step 0 of M1 checks their current docs before any code is written against them.
 - SudachiPy 0.7 deprecates `Dictionary.create()` in favour of `Dictionary.tokenizer()`.
 
@@ -361,28 +361,15 @@ The spec listed screens and functional UI requirements but no visual design or U
 
 ## D26. API server (M3a)
 
-Date: 2026-12-18. Status: decided during M3a.
+Date: 2026-12-18. Status: decided during M3a, updated after the owner's review the same day.
 
-- **FastAPI 0.168** has server-sent events built in (`fastapi.sse.EventSourceResponse`, with keep-alive pings), so no SSE package was added. New dependencies: fastapi, uvicorn. Both have Python 3.15 wheels for Linux amd64 and arm64, as do all M1-M2 dependencies, and `python:3.15-slim` exists for both (closes the open part of D9).
-- **Runs on a thread.** `digest serve` starts runs on a background thread, one at a time, with the same file lock as the CLI. `POST /api/runs` writes the run's row before it returns the id, so a failure on the thread is always recorded. Progress messages go to an in-memory event log per run, so a page that connects late, or reconnects with `Last-Event-ID`, gets every event. A run started by the CLI or another server process gets one status event.
-- **Runs cut off by a crash.** If the process dies mid-run, nothing updates the database, so it still says "running". The API then checks the run lock, which the system releases when a process dies. If no process holds it, the run is reported as "interrupted" and can be resumed.
-- **Scheduler** (SPEC section 10): starts a run when today has none, resumes an interrupted run, and resumes a quota pause only once a Pacific day has passed since the pause. It never retries a failed run: in M1-M2, failures were outages or articles with no faithful draft, and retrying either hourly would use up the day's requests. The learner retries from the Today screen; `POST /api/runs` resumes the latest run for the day if it can, else starts a new one.
-- **Level** is stored in a new `settings` table when changed in the app. `digest run` uses it too, before `default_level` in `config.yaml`.
-- **"How it was made"** reads drafts and reports from the run's last checkpoint, as `digest show --drafts` does, plus the run's `llm_calls` rows. Checkpoints from an older graph whose reports no longer validate show the draft without them.
-- **First start** downloads and imports the pinned Wikinews dump and JMdict if missing (`app.auto_download`). The word list is downloaded by hand; `GET /api/status` lists it as missing with the Kaggle link.
-
-Updates after review, 2026-12-18 (owner):
-- **The scheduler is off by default** (`app.schedule: false`). Lessons are started by hand, from the Today screen or `digest run`, and nothing is resumed automatically. Turning it on gives the behaviour above. SPEC section 10 "Scheduling" describes the scheduler when it is on. `app.schedule_minutes` must be at least 1.
-- **Several lessons a day are allowed.** `POST /api/runs` starts a new run when today's latest run is finished, so the learner can make more than one lesson.
-- **Runs in another LLM mode are not resumed automatically.** The runner refuses them (D10), so the API no longer reports them as resumable, and `POST /api/runs` starts a new run instead of retrying the refused one.
-- **The run lock waits up to 2 s.** The API tests the lock by taking it for a moment, which could make a real start fail. A start now retries for 2 s; the test itself never waits.
-- **The event stream ends for good.** A browser's EventSource reconnects on its own when a stream ends. A reconnect after the last event (by `Last-Event-ID`) gets 204, which stops it, so the page does not have to close the stream. After a server restart the old event ids mean nothing, so a reconnect gets the run's current status ("interrupted") once, then 204.
-- **A start does not go back to an article that was given up on.** `POST /api/runs` starts a new run when the latest one failed on an article the model could not process. `new_run: true` starts a new run in any case, at the level set now; `resume_run_id` still resumes any resumable run.
-- **A run without a checkpoint starts from the beginning when resumed.** It stopped before its first step, so nothing is repeated.
-- **Audio of a saved lesson is made again as a whole** ("Generate audio" and `digest speech`). If a sentence fails, the stored lesson is unchanged, because one voice credit covers the lesson. Finished sentences stay in the cache.
-- **The server stops within about 2 s** even with a progress stream open. The lesson being made stops too, is reported as "interrupted" and can be resumed.
-- **The word list path follows `DIGEST_DATA_DIR`**, like the rest of the data.
-- **Voice is chosen in Settings**, from the voices VOICEVOX offers (`GET /api/settings`, `voice.available`), and stored with the level. It applies to new runs, "Generate audio" and `digest speech`; `speech.speaker` in `config.yaml` is the default. The credit follows the chosen voice. Only 剣崎雌雄 and ずんだもん have had their terms checked (D22): check a voice's terms before using it for published samples.
+- **Runs are on a background thread**, one at a time, with the same file lock as the CLI. A run still marked "running" while no process holds the lock is reported as "interrupted" and can be resumed.
+- **The scheduler is off by default** (owner, `app.schedule: false`). Lessons are started by hand. When on, it behaves as in SPEC section 10 "Scheduling".
+- **Failed runs are never retried automatically.** In M1-M2, failures were outages or articles with no faithful draft, and retrying would use up the day's requests. A new start also skips an article that was given up on.
+- **Several lessons a day are allowed** (owner).
+- **Level and voice are chosen in Settings** and stored in the database; `config.yaml` holds the defaults. Only 剣崎雌雄 and ずんだもん have had their terms checked (D22): check any other voice before publishing samples made with it.
+- **Audio of a saved lesson is made again as a whole**, because one voice credit covers the lesson.
+- **First start downloads the Wikinews dump and JMdict** (`app.auto_download`). The word list is downloaded by hand.
 
 ## D27. Design direction: A, Paper
 
@@ -427,3 +414,15 @@ Nothing recorded what the learner has done: the existing statuses are about runs
 - Failed runs stay out of Library, because there is no lesson to open. Today shows them.
 - A new `lesson_progress` table (lesson id, last step, started, finished), one endpoint to update it, and a status field in the lesson list.
 - Built in M5, with the rest of the learning loop.
+
+## D28. Choices in M3b
+
+Date: 2026-12-18. Status: decided with the owner before M3b, or during it.
+
+- **Langfuse is not in Compose.** It replaces the `langfuse` profile planned in D11. The app takes the address and keys of any server from `.env`. Inside the container `localhost` is not the host, so traces are sent to `LANGFUSE_DOCKER_URL`, while links in the browser keep `LANGFUSE_BASE_URL`.
+- **No CLI or `digest serve` on the host while the stack is up.** The file lock does not hold between a container and the host (checked on Docker Desktop for Mac), and SQLite's WAL mode needs every process on the same machine. Use `docker compose exec backend digest ...`.
+- **TypeScript 6, not 7**, because `typescript-eslint` 8.76 does not support 7. Move once it does.
+- **pnpm instead of npm**: no undeclared imports, install scripts blocked, and versions published less than 24 hours ago rejected. The last one can fail an install right after a release.
+- **Unfinished lessons are in Library** (owner, changes D27). The quota resets at midnight Pacific time, so in Europe a run usually pauses on one day and can only continue on the next, when Today no longer shows it. Paused and interrupted runs can be resumed from there. Failed runs are hidden after 2 days but kept; after a temporary failure they can be tried again, unless the article was given up on.
+- **A resumed run moves to the day it is resumed** (owner) and becomes that day's lesson. The scheduler resumes it instead of starting another.
+- **Translations typed in Translate stay in the browser** (`localStorage`) until M5 stores them with the coach feedback.

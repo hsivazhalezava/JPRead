@@ -5,8 +5,15 @@ from pathlib import Path
 
 import pytest
 
+from digest.grading import glossary
 from digest.grading.common import build_index, meanings
-from digest.grading.glossary import GlossaryWord, glossary_words, meaning_from_parts, word_parts
+from digest.grading.glossary import (
+    GlossaryWord,
+    dictionary_meaning,
+    glossary_words,
+    meaning_from_parts,
+    word_parts,
+)
 from digest.grading.wordlist import WordList
 from tests.conftest import WORDS
 
@@ -92,3 +99,24 @@ def test_meaning_from_parts_needs_every_part() -> None:
     assert meaning_from_parts(parts, meanings) == "容疑 (suspicion) + 者 (person)"
     assert meaning_from_parts(parts, {"容疑": "suspicion"}) is None
     assert meaning_from_parts([], meanings) is None
+
+
+def test_dictionary_meaning_of_a_word_then_of_its_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = {"容疑": "suspicion; charge", "者": "person", "住民": "residents"}
+    monkeypatch.setattr(
+        glossary,
+        "lookup_meanings",
+        lambda path, wanted: {w: found[w] for w in wanted if w in found},
+    )
+    assert dictionary_meaning(tmp_path, "住民", "じゅうみん") == ("residents", "jmdict")
+    assert dictionary_meaning(tmp_path, "容疑者", "ようぎしゃ") == (
+        "容疑 (suspicion) + 者 (person)",
+        "jmdict_parts",
+    )
+    assert dictionary_meaning(tmp_path, "赤福", "あかふく") == (None, None)
+
+
+def test_dictionary_meaning_without_jmdict(tmp_path: Path) -> None:
+    assert dictionary_meaning(tmp_path, "住民", "じゅうみん") == (None, None)

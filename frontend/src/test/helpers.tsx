@@ -1,0 +1,331 @@
+import { act, render } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
+import type {
+  AppStatus,
+  Draft,
+  GradeReport,
+  Lesson,
+  LessonSummary,
+  LLMCall,
+  Making,
+  Run,
+  RunEvent,
+  RunState,
+  Sentence,
+  Settings,
+  Token,
+} from '../api/types';
+
+export const server = setupServer();
+
+/** Answer GET requests to an API path, such as /lessons/today. */
+export const answer = (path: string, body: object | (() => object)): void => {
+  server.use(
+    http.get(`*/api${path}`, () =>
+      HttpResponse.json(typeof body === 'function' ? (body as () => object)() : body),
+    ),
+  );
+};
+
+/** Answer POST or PUT requests, and collect their bodies. */
+export const accept = (method: 'post' | 'put', path: string, body: object, status = 200) => {
+  const received: unknown[] = [];
+  server.use(
+    http[method](`*/api${path}`, async ({ request }) => {
+      received.push(await request.json());
+      return HttpResponse.json(body, { status });
+    }),
+  );
+  return received;
+};
+
+export const renderAt = (ui: ReactNode, url = '/') => {
+  return render(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>);
+};
+
+/** Stands in for the browser's EventSource. Tests send the events. */
+export class FakeEventSource extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
+  static instances: FakeEventSource[] = [];
+  readyState = FakeEventSource.OPEN;
+  onerror: (() => void) | null = null;
+
+  constructor(readonly url: string) {
+    super();
+    FakeEventSource.instances.push(this);
+  }
+
+  send(event: RunEvent): void {
+    act(() => {
+      this.dispatchEvent(new MessageEvent(event.type, { data: JSON.stringify(event) }));
+    });
+  }
+
+  /** The server ended the stream. The browser reconnects, or stops after a 204. */
+  drop(readyState: number): void {
+    this.readyState = readyState;
+    act(() => this.onerror?.());
+  }
+
+  close(): void {
+    this.readyState = FakeEventSource.CLOSED;
+  }
+}
+
+export const progress = (node: string, message: string, seq = 0): RunEvent => {
+  return { seq, type: 'progress', node, message };
+};
+
+export const node = (name: string, state: 'started' | 'done', seq = 0): RunEvent => {
+  return { seq, type: 'node', node: name, state };
+};
+
+export const token = (surface: string, reading: string | null, level: string | null): Token => {
+  return {
+    surface,
+    dictionary_form: surface,
+    reading: reading ?? surface,
+    level,
+    ruby: [{ text: surface, reading }],
+  };
+};
+
+export const makeSentences = (withAudio = true): Sentence[] => {
+  return [
+    {
+      index: 1,
+      ja: '会社が発表。',
+      tokens: [
+        token('会社', 'かいしゃ', 'N5'),
+        token('が', null, null),
+        token('発表', 'はっぴょう', 'N3'),
+        token('。', null, null),
+      ],
+      en: 'The company made an announcement.',
+      audio_url: withAudio ? '/api/audio/1.wav' : null,
+      check_reading: false,
+    },
+    {
+      index: 2,
+      ja: '電車。',
+      tokens: [token('電車', 'でんしゃ', 'N5'), token('。', null, null)],
+      en: 'A train.',
+      audio_url: withAudio ? '/api/audio/2.wav' : null,
+      check_reading: true,
+    },
+  ];
+};
+
+export const makeLesson = (changes: Partial<Lesson> = {}): Lesson => {
+  return {
+    id: 'run1',
+    lesson_date: '2026-12-18',
+    source: 'wikinews',
+    title: '新しい電車',
+    url: 'https://ja.wikinews.org/wiki/x',
+    published_on: '2011-03-12',
+    part: 1,
+    parts_total: 1,
+    target_level: 'N3',
+    estimated_level: 'N3',
+    harder_than_requested: false,
+    length_off_target: false,
+    generated_in_dev_mode: false,
+    text: '会社が発表。電車。',
+    source_text: '元の記事。',
+    sentences: makeSentences(),
+    glossary: [
+      {
+        word: '発表',
+        reading: 'はっぴょう',
+        level: 'N3',
+        meaning: 'announcement',
+        meaning_source: 'llm',
+      },
+    ],
+    grammar_notes: [
+      { sentence: 1, phrase: '会社が', pattern: '〜が', explanation: 'Marks the subject.' },
+    ],
+    attribution: 'Wikinews, CC BY 4.0. Adapted for language learners.',
+    dictionary_credit: null,
+    voice_credit: 'VOICEVOX:剣崎雌雄',
+    ...changes,
+  };
+};
+
+export const makeSummary = (changes: Partial<LessonSummary> = {}): LessonSummary => {
+  return {
+    id: 'run1',
+    lesson_date: '2026-12-18',
+    source: 'wikinews',
+    title: '新しい電車',
+    published_on: '2011-03-12',
+    part: 1,
+    parts_total: 1,
+    target_level: 'N3',
+    estimated_level: 'N3',
+    harder_than_requested: false,
+    length_off_target: false,
+    generated_in_dev_mode: false,
+    audio: 'all',
+    ...changes,
+  };
+};
+
+// The states of makeRun.
+export const READY = {
+  status: 'ready',
+  active: false,
+  resumable: false,
+  resets_at: null,
+} satisfies RunState;
+export const RUNNING = {
+  status: 'running',
+  active: true,
+  resumable: false,
+  resets_at: null,
+} satisfies RunState;
+
+export const stopped = (status: 'failed' | 'interrupted', resumable = true) => {
+  return { status, active: false, resumable, resets_at: null } satisfies RunState;
+};
+
+export const paused = (resets_at: string) => {
+  return { status: 'paused_quota', active: false, resumable: true, resets_at } satisfies RunState;
+};
+
+type RunChanges = Partial<Pick<Run, 'id' | 'error' | 'trace_url'>>;
+
+export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) => {
+  return {
+    id: 'run1',
+    source: 'wikinews',
+    lesson_date: '2026-12-18',
+    target_level: 'N3',
+    mode: 'normal',
+    error: null,
+    trace_url: null,
+    started_at: '2026-12-18T07:00:00Z',
+    updated_at: '2026-12-18T07:03:00Z',
+    ...changes,
+    ...state,
+  };
+};
+
+export const makeStatus = (changes: Partial<AppStatus> = {}): AppStatus => {
+  return {
+    setup: { state: 'idle', message: null, missing: [], word_list_url: 'https://kaggle.test/list' },
+    llm_ready: true,
+    llm_error: null,
+    mode: 'normal',
+    tracing: false,
+    schedule: false,
+    ...changes,
+  };
+};
+
+export const makeSettings = (changes: Partial<Settings> = {}): Settings => {
+  return {
+    level: 'N3',
+    levels: ['N4', 'N3', 'N2', 'N1'],
+    default_level: 'N3',
+    voice: {
+      speaker: 21,
+      credit: 'VOICEVOX:剣崎雌雄',
+      available: [
+        { speaker: 21, character: '剣崎雌雄', style: 'ノーマル' },
+        { speaker: 3, character: 'ずんだもん', style: 'ノーマル' },
+      ],
+    },
+    mode: 'normal',
+    budget: [{ model: 'gemini-3.8-flash', roles: ['main'], used: 4, limit: 20, remaining: 16 }],
+    budget_resets_at: '2026-12-19T08:00:00Z',
+    schedule: false,
+    ...changes,
+  };
+};
+
+export const makeGrade = (changes: Partial<GradeReport> = {}): GradeReport => {
+  return {
+    passed: true,
+    stage: 'llm',
+    estimated_level: 'N3',
+    coverage: 0.94,
+    length_ratio: 0.8,
+    length_band: [0.7, 0.85],
+    unlisted_share: 0.1,
+    max_unlisted_share: 0.15,
+    next_level_words: [],
+    words_above: [],
+    offending_words: [],
+    offending_grammar: [],
+    unlisted_words: [],
+    hard_unlisted_words: [],
+    topic_words_used: [],
+    problems: [],
+    length_note: null,
+    warnings: [],
+    ...changes,
+  };
+};
+
+export const makeDraft = (changes: Partial<Draft> = {}): Draft => {
+  const index = changes.index ?? 1;
+  return {
+    index,
+    text: `下書き${index}。`,
+    length_ratio: 0.8,
+    topic_words: [],
+    verdict: 'passed',
+    grade: makeGrade(),
+    facts: { draft: index, passed: true, numbers: [], names: [], problems: [] },
+    fidelity: { draft: index, passed: true, issues: [], problems: [] },
+    chosen: true,
+    ...changes,
+  };
+};
+
+export const makeCall = (changes: Partial<LLMCall> = {}): LLMCall => {
+  return {
+    created_at: '2026-12-18T07:00:00Z',
+    node: 'simplifier',
+    purpose: 'call',
+    role: 'main',
+    model: 'gemini-3.8-flash',
+    mode: 'normal',
+    outcome: 'ok',
+    error: null,
+    input_tokens: 100,
+    output_tokens: 50,
+    duration_ms: 1500,
+    ...changes,
+  };
+};
+
+export const makeMaking = (changes: Partial<Making> = {}): Making => {
+  return {
+    run: makeRun(READY),
+    lesson_id: 'run1',
+    article: {
+      id: 'a1',
+      title: '新しい電車',
+      author: 'Wikinews contributors',
+      url: 'https://ja.wikinews.org/wiki/x',
+      published_on: '2011-03-12',
+      licence: 'CC-BY-4.0',
+      content_tags: ['trains'],
+    },
+    curator_reason: 'A clear single story.',
+    part: 1,
+    parts_total: 1,
+    source_text: '元の記事。',
+    drafts: [makeDraft()],
+    llm_calls: [makeCall()],
+    ...changes,
+  };
+};
