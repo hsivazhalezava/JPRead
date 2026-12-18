@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { Lesson } from '../../api/types';
+import type { Lesson, TextLesson } from '../../api/types';
+import { BookView } from './BookView';
 import { LessonHeader } from './LessonHeader';
 import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
@@ -23,6 +24,15 @@ interface LessonViewProps {
 
 /** A lesson with its steps. Give it the lesson id as key, so that nothing carries over to another lesson. */
 export const LessonView = ({ lesson, onLessonChange }: LessonViewProps) => {
+  if (lesson.book) return <BookView lesson={lesson} />;
+  return <TextLessonView lesson={lesson} onLessonChange={onLessonChange} />;
+};
+
+interface TextLessonViewProps extends LessonViewProps {
+  lesson: TextLesson;
+}
+
+const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const [params, setParams] = useSearchParams();
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);

@@ -21,9 +21,10 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from digest import db
 from digest.api.context import AppContext
-from digest.api.jobs import EventLog, article_failed, run_out, unfinished_runs
+from digest.api.jobs import DEFAULT_SOURCE, EventLog, article_failed, run_out, unfinished_runs
 from digest.api.schemas import (
     ArticleOut,
+    BookOut,
     BudgetOut,
     LessonLevel,
     LessonOut,
@@ -50,8 +51,9 @@ from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
-from digest.models import Article, Lesson
+from digest.models import Article, Book, Lesson
 from digest.runner import RunLocked, checkpoint_values
+from digest.sources import tadoku
 from digest.speech.voicevox import SpeechUnavailable, Voice
 
 router = APIRouter()
@@ -80,10 +82,21 @@ def _lesson_out(lesson: Lesson, source: str) -> LessonOut:
         )
         for s in lesson.sentences
     ]
-    return LessonOut(**{**lesson.model_dump(), "sentences": sentences, "source": source})
+    book = None
+    if lesson.book is not None:
+        files = f"/api/lessons/{lesson.id}/book"
+        book = BookOut(
+            level=lesson.book.level,
+            pdf_url=f"{files}.pdf",
+            audio_url=f"{files}.mp3",
+        )
+    changed = {"sentences": sentences, "source": source, "book": book}
+    return LessonOut(**{**lesson.model_dump(), **changed})
 
 
 def _audio(lesson: Lesson) -> Literal["all", "some", "none"]:
+    if lesson.book is not None:
+        return "all"
     have = [s.audio_path is not None for s in lesson.sentences]
     return "none" if not any(have) else "all" if all(have) else "some"
 
@@ -253,6 +266,7 @@ def lessons(
         LessonSummary(
             **lesson.model_dump(include=set(LessonSummary.model_fields)),
             source=src,
+            book_level=lesson.book.level if lesson.book else None,
             audio=_audio(lesson),
         )
         for src, lesson in db.list_lessons(conn, source=source, level=level)
@@ -296,17 +310,90 @@ def generate_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> LessonOut:
         The lesson with its audio.
 
     Raises:
-        HTTPException: 404 if there is no such lesson, 503 if some audio could not be made.
+        HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 503 if some audio
+            could not be made.
     """
     found = db.get_lesson(conn, lesson_id)
     if found is None:
         raise HTTPException(404, f"No lesson {lesson_id}.")
+    if found.book is not None:
+        raise HTTPException(409, "A Tadoku book only has its own narration.")
     messages: list[str] = []
     with closing(ctx.speech(_speaker(ctx, conn))) as engine:
         updated = regenerate_audio(conn, found, engine, ctx.settings.data_dir, messages.append)
     if updated is None:
         raise HTTPException(503, "Audio not made. " + " ".join(messages))
     return _lesson_out(updated, db.lesson_source(conn, lesson_id))
+
+
+def _book_lesson(conn: sqlite3.Connection, lesson_id: str) -> tuple[Lesson, Book]:
+    found = db.get_lesson(conn, lesson_id)
+    if found is None or found.book is None:
+        raise HTTPException(404, f"No book lesson {lesson_id}.")
+    return found, found.book
+
+
+def _book_file(
+    ctx: AppContext,
+    conn: sqlite3.Connection,
+    lesson: Lesson,
+    stored_path: str,
+    asset: Literal["pdf", "audio"],
+) -> Path:
+    """A file of a book. If it was deleted, it is downloaded again from the address stored with
+    the book."""
+    path = ctx.settings.data_dir / stored_path
+    if not path.is_file():
+        article = db.get_article(conn, lesson.article_id)
+        try:
+            tadoku.fetch_file(article.asset_urls[asset], path, ctx.settings.user_agent)
+        except tadoku.SourceError as e:
+            raise HTTPException(502, f"The file is missing and cannot be downloaded: {e}") from None
+    return path
+
+
+@router.get("/lessons/{lesson_id}/book.pdf")
+def book_pdf(lesson_id: str, ctx: Ctx, conn: Conn) -> FileResponse:
+    """The PDF of a Tadoku lesson, as tadoku.org published it.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The file.
+
+    Raises:
+        HTTPException: 404 if the lesson has no book, 502 if its file was deleted and cannot be
+            downloaded again.
+    """
+    lesson, book = _book_lesson(conn, lesson_id)
+    path = _book_file(ctx, conn, lesson, book.pdf_path, "pdf")
+    return FileResponse(path, media_type="application/pdf")
+
+
+@router.get("/lessons/{lesson_id}/book.mp3")
+def book_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> FileResponse:
+    """The narration of a Tadoku lesson, as tadoku.org published it.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The file.
+
+    Raises:
+        HTTPException: 404 if the lesson has no book, 502 if its file was deleted and cannot be
+            downloaded again.
+    """
+    lesson, book = _book_lesson(conn, lesson_id)
+    path = _book_file(ctx, conn, lesson, book.audio_path, "audio")
+    return FileResponse(path, media_type="audio/mpeg")
 
 
 @router.get("/audio/{name}")
@@ -373,17 +460,22 @@ def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
             or word data is not ready.
     """
     day = body.lesson_date or ctx.today()
-    resume = body.resume_run_id
+    resume, source = body.resume_run_id, body.source
     if resume is None and not body.new_run:
         row = db.latest_run_for_date(conn, day.isoformat())
+        if row and source is None and row["status"] != "ready":
+            source = row["source"]
         if (
             row
+            and row["source"] == source
             and run_out(ctx.settings, row, ctx.manager).resumable
             and not article_failed(ctx.settings, conn, row["id"])
         ):
             resume = row["id"]
     try:
-        run_id = ctx.manager.start(lesson_date=day, resume_run_id=resume)
+        run_id = ctx.manager.start(
+            lesson_date=day, resume_run_id=resume, source=source or DEFAULT_SOURCE
+        )
     except LookupError as e:
         raise HTTPException(404, str(e)) from None
     except RunLocked as e:

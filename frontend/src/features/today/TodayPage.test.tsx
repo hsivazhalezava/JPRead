@@ -37,7 +37,7 @@ it('makes the first lesson of the day and opens it', async () => {
   await expect.poll(() => button.hasAttribute('disabled')).toBe(false);
   await userEvent.click(button);
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
-  expect(started).toEqual([{}]);
+  expect(started).toEqual([{ source: 'wikinews' }]);
 
   today = { date: DATE, lesson: makeLesson(), run: makeRun(READY) };
   const source = FakeEventSource.instances.at(-1);
@@ -49,7 +49,7 @@ it('makes the first lesson of the day and opens it', async () => {
 
 it('shows the new lesson only, from its first step, when another one is made', async () => {
   let today: Today = { date: DATE, lesson: makeLesson(), run: makeRun(READY) };
-  accept('post', '/runs', { id: 'run2', resumed: false }, 202);
+  const started = accept('post', '/runs', { id: 'run2', resumed: false }, 202);
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2' }));
   show(() => today, makeStatus(), '/?step=translate');
 
@@ -57,6 +57,7 @@ it('shows the new lesson only, from its first step, when another one is made', a
   await expect.poll(() => button.hasAttribute('disabled')).toBe(false);
   await userEvent.click(button);
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
+  expect(started).toEqual([{ new_run: true, source: 'wikinews' }]);
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: '新しい電車' })).toHaveAttribute('href', '/lessons/run1');
 
@@ -114,3 +115,45 @@ it('keeps what is on screen when a reload fails, and offers to try again', async
   expect(await screen.findByRole('heading', { name: '古い駅' })).toBeVisible();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+it('opens a Tadoku book also when adapted lessons cannot be made yet', async () => {
+  const status = makeStatus({ llm_ready: false, llm_error: 'GEMINI_API_KEY is not set.' });
+  const started = accept('post', '/runs', { id: 'run1', resumed: false }, 202);
+  answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));
+  show(() => ({ date: DATE, lesson: null, run: null }), status);
+
+  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  await userEvent.selectOptions(source, 'Tadoku');
+  await userEvent.click(screen.getByRole('button', { name: "Make today's lesson" }));
+  expect(await screen.findByText('Pick book: in progress')).toBeVisible();
+  expect(started).toEqual([{ source: 'tadoku' }]);
+});
+
+it('makes the new lesson after a failed one from the chosen source', async () => {
+  const started = accept('post', '/runs', { id: 'run1', resumed: false }, 202);
+  answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));
+  show(() => ({ date: DATE, lesson: null, run: makeRun(stopped('failed')) }));
+
+  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  await userEvent.selectOptions(source, 'Tadoku');
+  await userEvent.click(screen.getByRole('button', { name: 'Make a new lesson' }));
+  await screen.findByText('Pick book: in progress');
+  expect(started).toEqual([{ new_run: true, source: 'tadoku' }]);
+});
+
+it.each([
+  { stoppedSource: 'wikinews', chosen: 'Tadoku', canResume: false },
+  { stoppedSource: 'tadoku', chosen: 'Wikinews', canResume: true },
+])(
+  'without a key, a stopped $stoppedSource run can be resumed: $canResume',
+  async ({ stoppedSource, chosen, canResume }) => {
+    const run = makeRun(stopped('interrupted'), { source: stoppedSource });
+    show(() => ({ date: DATE, lesson: null, run }), makeStatus({ llm_ready: false }));
+
+    const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+    await userEvent.selectOptions(source, chosen);
+    const resume = screen.getByRole<HTMLButtonElement>('button', { name: 'Resume' });
+    const makeNew = screen.getByRole<HTMLButtonElement>('button', { name: 'Make a new lesson' });
+    expect([resume.disabled, makeNew.disabled]).toEqual([!canResume, canResume]);
+  },
+);

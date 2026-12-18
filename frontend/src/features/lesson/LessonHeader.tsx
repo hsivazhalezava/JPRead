@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
-import type { Lesson } from '../../api/types';
+import type { TextLesson } from '../../api/types';
 import { LessonLabels } from '../../components/LessonLabels';
 import { formatDate, sourceLabel, yearsBefore } from '../../utils/format';
 import { LevelInfo } from './LevelInfo';
 
 interface LessonHeaderProps {
-  lesson: Lesson;
+  lesson: TextLesson;
 }
 
 export const LessonHeader = ({ lesson }: LessonHeaderProps) => {

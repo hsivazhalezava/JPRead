@@ -94,10 +94,11 @@ Rules for all adapters:
 - **Always show the original publication date.** The adapted text must not imply that the event is recent.
 
 ### 4.2 SCP Foundation Japan
-- Use original Japanese Tales only, from the index at `scp-jp.wikidot.com/foundation-tales-jp`. It groups entries by author and links each title, with an optional summary.
-- Skip translated works in v1, because they need credit for both author and translator.
-- Start with short pieces. Index notes mention a 1,200-character flash fiction event (1200字掌編企画), which is an ideal first pool.
-- Licence: CC BY-SA 3.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons must carry CC BY-SA too.
+- Import from the [TeamDelta/scp-wiki-jp](https://huggingface.co/datasets/TeamDelta/scp-wiki-jp) dataset, pinned to one revision. Never fetch from Wikidot: its terms prohibit automated reading (D30).
+- Use original Japanese works only: Tales and SCP articles. Skip translated works, because most do not name the original author.
+- Pick the shortest ones first.
+- Keep redactions (█) as they are. They are part of the SCP style.
+- Licence: the works are CC BY-SA 3.0, the dataset is CC BY-SA 4.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons are CC BY-SA 4.0, which 3.0 allows. Skip pages with another licence.
 - Text only. Do not download images: their licences vary and some are not CC BY-SA.
 - Remove ratings, navigation, collapsible controls and licence boxes from the text, but keep the attribution data.
 - Keep a small editable glossary of recurring terms in `data/scp_terms.yaml` (for example 財団, 収容, Dクラス職員). These do not count as level failures.
@@ -105,23 +106,27 @@ Rules for all adapters:
 
 ### 4.3 Tadoku
 - Graded books from tadoku.org, as PDF. Some have an MP3 narration.
-- Licence: CC BY-NC-ND 4.0. Credit NPO多言語多読. **Show them unmodified.**
-- No simplification, no text extraction and no generated audio. The pages appear to be images, so furigana, word lookup and sentence highlighting are not available.
-- Keep a hand-picked catalogue in `data/tadoku_catalog.yaml` with title, Tadoku level, page URL, PDF URL, optional MP3 URL and credit line. Start with 10 books. Do not crawl the site.
-- UI: PDF viewer plus audio player. Use Tadoku's own level labels and do not convert them to JLPT.
+- Licence: CC BY-NC-ND 4.0. Credit NPO多言語多読 and the authors named on the book's page. **Show them unmodified.**
+- No simplification, no text extraction and no generated audio, so furigana, word lookup and sentence highlighting are not available.
+- Take the books from the site's [list of free books](https://tadoku.org/japanese/free-books/), one page, stored in the database. Read it again only when it is over 30 days old or every book has been read. Of a book's own page, only that of the book being opened is read, for its credits and files. Do not crawl the site (D29).
+- Lessons take the next unread book with narration, easiest first, from `sources.tadoku.start_level` (default 2, which is N4). **This is an exception:** every other source follows the level in Settings, Tadoku does not. Its books are already written for a level and cannot be adapted, and reading many easy books first is the Tadoku method. A book without the CC BY-NC-ND notice or credits is skipped.
+- Download a book's files once, when its lesson is made, into `data/downloads/tadoku/`. If they are deleted, opening the lesson downloads them again (D29).
+- A Tadoku lesson needs no LLM key, word list or VOICEVOX.
+- UI: the browser's PDF viewer, and the same player controls as the other lessons, moving by 10 seconds instead of by sentence. Show Tadoku's own level, with the JLPT level that [Tadoku gives for it](https://tadoku.org/japanese/levels/): 1 is N5, 2 is N4, 3 is N3, 4 is N3-N2, 5 is N2-N1.
 - Never commit or export Tadoku files.
 
 ### 4.4 Pasted text
-A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported.
+A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported. Built in M5.
 
 ## 5. Agent workflow
 
 ```mermaid
 flowchart TD
-  A[Pick source for today] --> B[Curator]
-  B --> C{Editing allowed?}
-  C -- no --> P[Package unmodified lesson]
-  C -- yes --> D[Split into parts]
+  A[Pick source for today] --> C{Editing allowed?}
+  C -- no, Tadoku --> K[Pick book]
+  K --> P[Package unmodified lesson]
+  C -- yes --> B[Curator]
+  B --> D[Split into parts]
   D --> L{Target level N1?}
   L -- yes --> T[Translator]
   L -- no --> E[Simplifier]
@@ -139,6 +144,8 @@ flowchart TD
 
 | Node | Type | Responsibility |
 |---|---|---|
+| Pick book | Code | Tadoku only: the next unread book, easiest first. |
+| Package | Code | Tadoku only: download the PDF and narration, and save the lesson unmodified. |
 | Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. Skipped when a multi-part text is in progress. |
 | Simplifier | LLM, Main | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
@@ -315,14 +322,15 @@ class Lesson(BaseModel):
     article_id: str
     part: int
     parts_total: int
-    target_level: str
-    estimated_level: str
+    target_level: str | None  # None for Tadoku
+    estimated_level: str | None
     sentences: list[Sentence]
     glossary: list[GlossaryItem]
     grammar_notes: list[GrammarNote]
     attribution: str          # includes "adapted from" notice when changed
     generated_in_dev_mode: bool
     trace_id: str | None
+    book: Book | None         # Tadoku: its level and the paths of its PDF and narration
 ```
 
 Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `llm_calls`, `settings`.
@@ -340,8 +348,9 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for
 | GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
 | POST | `/api/lessons/{id}/audio` | Generate missing audio |
 | GET | `/api/audio/{file}` | A sentence's audio |
+| GET | `/api/lessons/{id}/book.pdf` and `book.mp3` | The files of a Tadoku lesson, unchanged |
 | GET | `/api/meanings` | JMdict meaning of a word that is not in the lesson's glossary |
-| POST | `/api/runs` | Start or resume generation |
+| POST | `/api/runs` | Start or resume generation. A new run can name its source |
 | GET | `/api/runs/unfinished` | Paused and interrupted runs of any day, and runs that failed in the last 2 days |
 | GET | `/api/runs/{id}` | Run status |
 | GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |
@@ -361,8 +370,8 @@ Screens:
 - **Today:** lesson with Listen, Read and Translate steps
 - **Library:** past lessons, filter by source and level. From M5, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
 - **Words:** all saved words, remove a word, export CSV
-- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget. Rotation and exclusions are disabled placeholders until M4
-- **How it was made:** per lesson, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M6.
+- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget. Rotation and exclusions are disabled placeholders until M4b
+- **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M6.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
 
@@ -381,7 +390,7 @@ The UI is built twice (D25).
 - On first start the backend downloads and imports the pinned Wikinews dump and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
 
 ### Scheduling
-Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `tadoku`). A lock prevents duplicate runs.
 
 ## 11. Langfuse
 
@@ -433,20 +442,25 @@ Store the set in `evals/` and sync it to a Langfuse dataset.
 - [x] Library, Settings and "How it was made" screens, showing all their data without visual design (section 10, "Two UI passes")
 - [x] `docker compose up` starts everything on a clean machine with only a `.env` file and the hand-downloaded word list (section 6) added, without Langfuse
 
-**M4. SCP and Tadoku**
-- [ ] Short Japanese Tales imported with author credit; excluded categories skipped
-- [ ] Tadoku books shown unmodified with their own audio; a test proves they never reach the simplifier or export
+**M4a. Tadoku**
+- [x] Tadoku books shown unmodified with their own audio; a test proves they never reach the simplifier
+- [x] The source of a new lesson can be chosen on the Today screen, in the API and in the CLI
+
+**M4b. SCP and rotation**
+- [ ] Original Japanese Tales and SCP articles imported with author credit, the shortest picked first; excluded categories skipped
 - [ ] Weekly rotation works, including multi-part texts
 
 **M5. Learning loop**
 - [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
-- [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki
+- [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki; a test proves nothing from a Tadoku lesson is exported
+- [ ] Pasted text can be made into a private lesson, and is never exported (section 4.4)
 - [ ] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
 - [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
 **M6. Design and UX**
 - [ ] Design direction chosen from mockups and recorded in `docs/decisions.md`
 - [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M5
+- [ ] Tadoku books open in our own reader instead of the browser's PDF viewer: scroll, move between pages, zoom, and the page fills the container. No print, edit or download controls. Needs pdf.js, a new dependency
 - [ ] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
 - [ ] Works by keyboard alone; text contrast meets WCAG AA
 - [ ] "How it was made" shows drafts, grader reasons and retries clearly enough to feature in the README

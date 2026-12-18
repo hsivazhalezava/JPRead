@@ -1,4 +1,5 @@
-import type { RunEvent } from '../../api/types';
+import type { Run, RunEvent } from '../../api/types';
+import { Source } from '../../api/types';
 
 export interface PipelineStep {
   node: string;
@@ -18,6 +19,11 @@ export const PIPELINE: PipelineStep[] = [
   { node: 'speech', name: 'Audio' },
   { node: 'finalize', name: 'Save' },
 ];
+/** A Tadoku book only has to be downloaded. */
+const BOOK_PIPELINE: PipelineStep[] = [
+  { node: 'pick_book', name: 'Pick book' },
+  { node: 'package', name: 'Download' },
+];
 const ADAPTATION = ['simplifier', 'guardrail', 'grader', 'fidelity']; // skipped at N1
 
 export type StepState = 'done' | 'active' | 'pending';
@@ -27,8 +33,14 @@ export interface RunStep extends PipelineStep {
 }
 
 /** State of each step, from the events so far. A new draft sets the steps after it back. */
-export const runSteps = (events: RunEvent[], level: string): RunStep[] => {
-  const steps = PIPELINE.filter((s) => level !== 'N1' || !ADAPTATION.includes(s.node));
+export const runSteps = (
+  events: RunEvent[],
+  run: Pick<Run, 'source' | 'target_level'>,
+): RunStep[] => {
+  const steps =
+    run.source === Source.TADOKU
+      ? BOOK_PIPELINE
+      : PIPELINE.filter((s) => run.target_level !== 'N1' || !ADAPTATION.includes(s.node));
   let active = 0;
   for (const event of events) {
     if (event.type !== 'node') continue;

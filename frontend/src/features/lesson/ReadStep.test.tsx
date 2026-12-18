@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import type { Lesson } from '../../api/types';
+import type { TextLesson } from '../../api/types';
 import { answer, makeLesson } from '../../test/helpers';
 import { ReadStep } from './ReadStep';
 
-const show = (changes: Partial<Lesson> = {}, current: number | null = 0) => {
+const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => {
   return render(
     <ReadStep lesson={makeLesson(changes)} current={current} furigana onFuriganaChange={vi.fn()} />,
   );

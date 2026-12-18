@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import type { LessonSummary } from '../../api/types';
+import { RUN_SOURCES, type LessonSummary } from '../../api/types';
 import { LessonLabels } from '../../components/LessonLabels';
 import { LoadState } from '../../components/LoadState';
 import { useGet } from '../../hooks/useGet';
-import { count, formatDate, sourceLabel } from '../../utils/format';
+import { bookLevel, count, formatDate, sourceLabel } from '../../utils/format';
 import { UnfinishedLessons } from './UnfinishedLessons';
 
 const LEVELS = ['N4', 'N3', 'N2', 'N1'];
@@ -25,7 +25,11 @@ export const LibraryPage = () => {
         Source{' '}
         <select value={source} onChange={(event) => setSource(event.target.value)}>
           <option value="">All</option>
-          <option value="wikinews">{sourceLabel('wikinews')}</option>
+          {RUN_SOURCES.map((s) => (
+            <option key={s} value={s}>
+              {sourceLabel(s)}
+            </option>
+          ))}
         </select>
       </label>{' '}
       <label>
@@ -88,8 +92,14 @@ const LessonTable = ({ lessons }: LessonTableProps) => {
             </td>
             <td>{sourceLabel(lesson.source)}</td>
             <td>
-              {lesson.estimated_level ? `about ${lesson.estimated_level}` : 'not estimated'}
-              <div>target {lesson.target_level}</div>
+              {lesson.book_level !== null ? (
+                bookLevel(lesson.book_level)
+              ) : (
+                <>
+                  {lesson.estimated_level ? `about ${lesson.estimated_level}` : 'not estimated'}
+                  <div>target {lesson.target_level}</div>
+                </>
+              )}
             </td>
             <td>
               <LessonLabels lesson={lesson} />

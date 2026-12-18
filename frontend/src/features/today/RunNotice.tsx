@@ -8,11 +8,13 @@ interface RunNoticeProps {
   /** Why it stopped, if the stored run does not say. */
   reason: string | null;
   disabled: boolean;
+  /** For the new lesson, which can be from another source with other needs. */
+  newDisabled: boolean;
   onStart: (request: RunRequest) => void;
 }
 
 /** A run that stopped without a lesson, and what can be done about it. */
-export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) => {
+export const RunNotice = ({ run, reason, disabled, newDisabled, onStart }: RunNoticeProps) => {
   const quotaBack = useHasPassed(run.resets_at);
   const error = run.error ?? reason;
   return (
@@ -48,7 +50,7 @@ export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) =>
       ) : (
         <p>This one cannot be continued.</p>
       )}{' '}
-      <button type="button" disabled={disabled} onClick={() => onStart({ new_run: true })}>
+      <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
         Make a new lesson
       </button>
       <p>

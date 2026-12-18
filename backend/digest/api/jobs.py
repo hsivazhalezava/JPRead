@@ -22,10 +22,12 @@ from digest.grading.common import common_words_path
 from digest.grading.wordlist import WordList, require_word_data
 from digest.graph.deps import NodeState
 from digest.llm.budget import budget_day, next_reset
+from digest.models import Source
 from digest.runner import (
     ResumeError,
     checkpoint_values,
     lock_held,
+    needs_llm,
     new_run_id,
     part_finished,
     run_lesson,
@@ -35,7 +37,7 @@ from digest.runner import (
 log = logging.getLogger(__name__)
 
 WORD_LIST_URL = "https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level"
-SOURCE = "wikinews"  # the only source until M4
+DEFAULT_SOURCE = Source.WIKINEWS
 FAILED_SHOWN_FOR = timedelta(days=2)
 KEPT_LOGS = 5  # event logs kept for browsers that reconnect; older runs show their stored status
 
@@ -149,12 +151,19 @@ class RunManager:
         """
         return self._logs.get(run_id)
 
-    def start(self, *, lesson_date: date, resume_run_id: str | None = None) -> str:
+    def start(
+        self,
+        *,
+        lesson_date: date,
+        resume_run_id: str | None = None,
+        source: str = DEFAULT_SOURCE,
+    ) -> str:
         """Start a new run, or resume one, on a background thread.
 
         Args:
             lesson_date: Lesson date. A resumed run moves to it.
             resume_run_id: Run to resume instead.
+            source: Source of a new run. A resumed run keeps its own.
 
         Returns:
             The run id. Its row is in the runs table already.
@@ -165,8 +174,15 @@ class RunManager:
             RunLocked: If a run is in progress here or in the CLI.
             LookupError: If resume_run_id does not exist.
         """
-        self.settings.require_llm()
-        self._check_words()  # loaded on the run's thread: it can take seconds the first time
+        if resume_run_id is not None:
+            with closing(db.connect(self.settings.db_path)) as conn:
+                row = db.get_run(conn, resume_run_id)
+            if row is None:
+                raise LookupError(f"No run {resume_run_id}.")
+            source = row["source"]
+        if needs_llm(source):
+            self.settings.require_llm()
+            self._check_words()  # loaded on the run's thread: it can take seconds the first time
         stack = ExitStack()
         stack.enter_context(run_lock(self.settings.data_dir / "run.lock"))
         try:
@@ -178,13 +194,11 @@ class RunManager:
                     db.create_run(
                         conn,
                         run_id=run_id,
-                        source=SOURCE,
+                        source=source,
                         lesson_date=lesson_date.isoformat(),
                         target_level=level,
                         mode=self.settings.mode,
                     )
-                elif db.get_run(conn, resume_run_id) is None:
-                    raise LookupError(f"No run {resume_run_id}.")
                 else:
                     run_id = resume_run_id
             events = EventLog()
@@ -200,6 +214,7 @@ class RunManager:
                     "stack": stack,
                     "events": events,
                     "run_id": run_id,
+                    "source": source,
                     "lesson_date": lesson_date,
                     "level": level,
                 },
@@ -238,6 +253,7 @@ class RunManager:
         stack: ExitStack,
         events: EventLog,
         run_id: str,
+        source: str,
         lesson_date: date,
         level: str,
     ) -> None:
@@ -245,7 +261,7 @@ class RunManager:
         events.add("status", status="running")
         try:
             with closing(db.connect(self.settings.db_path)) as conn:
-                self._generate(conn, events, run_id, lesson_date, level)
+                self._generate(conn, events, run_id, source, lesson_date, level)
         except ResumeError as e:
             events.add("status", status="failed", error=str(e))
         except Exception as e:
@@ -262,6 +278,7 @@ class RunManager:
         conn: sqlite3.Connection,
         events: EventLog,
         run_id: str,
+        source: str,
         lesson_date: date,
         level: str,
     ) -> None:
@@ -269,13 +286,13 @@ class RunManager:
             outcome = run_lesson(
                 self.settings,
                 conn,
-                source=SOURCE,
+                source=source,
                 lesson_date=lesson_date,
                 target_level=level,
                 resume_run_id=run_id,
                 progress=events.progress,
                 on_node=events.node,
-                words=self._load_words(),
+                words=self._load_words() if needs_llm(source) else None,
                 **self._run_options(),
             )
         except ResumeError:
@@ -330,7 +347,7 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         active = manager.active is None and lock_held(settings.data_dir / "run.lock")
         if not active:
             status = "interrupted"
-    if row["mode"] != settings.mode:
+    if row["mode"] != settings.mode and needs_llm(row["source"]):
         resumable = False  # runner._stored_run refuses it: one run, one LLM mode
     elif status in ("paused_quota", "interrupted"):
         resumable = not active
@@ -433,7 +450,7 @@ class Setup:
             The missing items.
         """
         with closing(db.connect(self.settings.db_path)) as conn:
-            imported = bool(db.catalog_counts(conn, SOURCE))
+            imported = bool(db.catalog_counts(conn, Source.WIKINEWS))
         out: list[SetupItem] = []
         if not imported:
             out.append("wikinews")

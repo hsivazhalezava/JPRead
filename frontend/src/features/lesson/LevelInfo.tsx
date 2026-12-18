@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { GradeReport, Lesson, Making } from '../../api/types';
+import type { GradeReport, Making, TextLesson } from '../../api/types';
 import { useGet } from '../../hooks/useGet';
 import { count, percent } from '../../utils/format';
 
 interface LevelInfoProps {
-  lesson: Pick<Lesson, 'id' | 'target_level' | 'estimated_level'>;
+  lesson: Pick<TextLesson, 'id' | 'target_level' | 'estimated_level'>;
 }
 
 export const LevelInfo = ({ lesson }: LevelInfoProps) => {

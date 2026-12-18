@@ -9,6 +9,12 @@ export const Credits = () => {
           its article.
         </li>
         <li>
+          Books: <a href="https://tadoku.org/japanese/free-books/">free Tadoku books</a> by{' '}
+          <span lang="ja">NPO多言語多読</span>,{' '}
+          <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>, shown
+          unmodified. Each lesson names the authors.
+        </li>
+        <li>
           Dictionary: this app uses the{' '}
           <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>{' '}
           dictionary file, the property of the{' '}

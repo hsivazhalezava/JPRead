@@ -53,6 +53,7 @@ export const SetupNotice = ({ status, onCheck }: SetupNoticeProps) => {
           {status.llm_error} Set it in <code>.env</code> and restart the app.
         </p>
       )}
+      <p>Tadoku books do not need any of this.</p>
       <button type="button" onClick={onCheck}>
         Check again
       </button>

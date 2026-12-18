@@ -81,6 +81,15 @@ it('offers to continue only the lessons that can', async () => {
   expect(started).toEqual([{ resume_run_id: 'e' }]);
 });
 
+it('names the source of a book, which has no target level', async () => {
+  const run = makeRun(stopped('failed'), { source: 'tadoku', error: 'tadoku.org answered 503' });
+  await show([{ run, title: '眠い町', can_continue: true }]);
+  await userEvent.click(await screen.findByText('Unfinished lessons (1)'));
+  const book = screen.getByText('眠い町').closest('li');
+  expect(book).toHaveTextContent('Tadoku. Failed');
+  expect(book).not.toHaveTextContent('N3');
+});
+
 it('says why a lesson could not be resumed', async () => {
   await show([{ run: makeRun(stopped('interrupted')), title: '新しい電車', can_continue: true }]);
   await userEvent.click(await screen.findByText('Unfinished lessons (1)'));

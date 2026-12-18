@@ -14,6 +14,7 @@ const show = (state: Unfinished, error: string | null = null, reason: string | n
       run={makeRun(state, { error })}
       reason={reason}
       disabled={false}
+      newDisabled={false}
       onStart={onStart}
     />,
   );

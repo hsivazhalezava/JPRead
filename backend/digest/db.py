@@ -8,7 +8,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from digest.models import Article, CatalogItem, Lesson, Licence
+from digest.models import Article, CatalogItem, Lesson, Licence, ListedBook, Source
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -41,6 +41,17 @@ CREATE TABLE IF NOT EXISTS catalog_items (
     updated_at   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS catalog_source_status ON catalog_items (source, status);
+
+-- The list of free books on tadoku.org, replaced as a whole when it is read again. Books that a
+-- lesson has used, or that cannot be used, also have a row in catalog_items.
+CREATE TABLE IF NOT EXISTS tadoku_books (
+    id         INTEGER PRIMARY KEY,   -- number in the book's address
+    title      TEXT NOT NULL,
+    level      INTEGER NOT NULL,      -- Tadoku's own level, 0 to 5
+    narrated   INTEGER NOT NULL,
+    position   INTEGER NOT NULL,      -- order on the page
+    listed_at  TEXT NOT NULL
+);
 
 -- Every attempted LLM request, including failures and retries (SPEC section 7).
 CREATE TABLE IF NOT EXISTS llm_calls (
@@ -381,6 +392,67 @@ def finish_part(
     )
 
 
+def replace_tadoku_books(
+    conn: sqlite3.Connection, books: list[ListedBook], *, listed_at: str
+) -> None:
+    """Replace the stored list of Tadoku books.
+
+    Args:
+        conn: Database connection.
+        books: The books, in the order of the page.
+        listed_at: UTC ISO timestamp of the list.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("DELETE FROM tadoku_books")
+        conn.executemany(
+            "INSERT OR IGNORE INTO tadoku_books (id, title, level, narrated, position, listed_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (b.id, b.title, b.level, b.narrated, position, listed_at)
+                for position, b in enumerate(books)
+            ],
+        )
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def tadoku_list_time(conn: sqlite3.Connection) -> str | None:
+    """When the stored list of Tadoku books was read.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        UTC ISO timestamp, or None if there is no list yet.
+    """
+    return conn.execute("SELECT MAX(listed_at) FROM tadoku_books").fetchone()[0]
+
+
+def unread_tadoku_books(conn: sqlite3.Connection, start_level: int) -> list[ListedBook]:
+    """Books with narration that no lesson has used, easiest first.
+
+    Args:
+        conn: Database connection.
+        start_level: Lowest level to include.
+
+    Returns:
+        The books.
+    """
+    rows = conn.execute(
+        """
+        SELECT b.id, b.title, b.level, b.narrated FROM tadoku_books b
+        LEFT JOIN catalog_items c ON c.id = ? || b.id
+        WHERE b.narrated AND b.level >= ? AND COALESCE(c.status, 'unused') = 'unused'
+        ORDER BY b.level, b.position
+        """,
+        (f"{Source.TADOKU}:", start_level),
+    ).fetchall()
+    return [ListedBook.model_validate(dict(row)) for row in rows]
+
+
 def catalog_counts(conn: sqlite3.Connection, source: str) -> dict[str, int]:
     """Number of catalog items per status.
 
@@ -503,7 +575,7 @@ def save_lesson(conn: sqlite3.Connection, lesson: Lesson) -> None:
             lesson.id,
             lesson.lesson_date.isoformat(),
             lesson.part,
-            lesson.target_level,
+            lesson.target_level or "",  # the column is NOT NULL; a book has no target
             lesson.model_dump_json(),
             utcnow(),
             lesson.article_id,

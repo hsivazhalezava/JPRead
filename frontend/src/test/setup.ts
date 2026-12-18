@@ -9,6 +9,7 @@ beforeEach(() => {
   // jsdom has no media playback, scrolling or EventSource.
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockReturnValue();
   Element.prototype.scrollIntoView = vi.fn();
   FakeEventSource.instances = [];
   vi.stubGlobal('EventSource', FakeEventSource);

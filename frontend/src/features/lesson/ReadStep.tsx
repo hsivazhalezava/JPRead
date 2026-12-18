@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Lesson, Sentence } from '../../api/types';
+import type { Sentence, TextLesson } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
 import { Glossary } from './Glossary';
 import { GrammarNotes } from './GrammarNotes';
@@ -14,7 +14,7 @@ interface OpenCard {
 }
 
 interface ReadStepProps {
-  lesson: Lesson;
+  lesson: TextLesson;
   /** Sentence of the player, from 0. Null without audio. */
   current: number | null;
   furigana: boolean;

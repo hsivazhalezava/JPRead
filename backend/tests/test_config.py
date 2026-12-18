@@ -91,3 +91,17 @@ def test_schedule_interval_must_be_positive(
     config.write_text(config.read_text() + "app: {schedule_minutes: 0}\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="schedule_minutes must be at least 1"):
         make_settings()
+
+
+@pytest.mark.parametrize("level", ["6", "N3", "'2'"])
+def test_tadoku_start_level_is_2_unless_set_to_one_that_exists(
+    make_settings: Callable[..., Settings], tmp_path: Path, level: str
+) -> None:
+    assert make_settings().tadoku_start_level == 2
+    config = tmp_path / "config.yaml"
+    text = config.read_text()
+    config.write_text(text.replace("sources:", "sources:\n  tadoku: {start_level: 3}"))
+    assert make_settings().tadoku_start_level == 3
+    config.write_text(text.replace("sources:", f"sources:\n  tadoku: {{start_level: {level}}}"))
+    with pytest.raises(ConfigError, match="start_level must be 0 to 5"):
+        make_settings()

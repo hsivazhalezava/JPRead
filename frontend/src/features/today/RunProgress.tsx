@@ -9,7 +9,7 @@ const STATE_NAMES: Record<StepState, string> = {
 };
 
 interface RunProgressProps {
-  run: Pick<Run, 'id' | 'target_level'>;
+  run: Pick<Run, 'id' | 'source' | 'target_level'>;
   onEnd: (error: string | null) => void;
 }
 
@@ -22,7 +22,7 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
       <p>This takes a few minutes. You can leave this page; the lesson keeps going.</p>
       <p role="status">{messages.at(-1)?.message ?? 'Starting...'}</p>
       <ol>
-        {runSteps(events, run.target_level).map((step) => (
+        {runSteps(events, run).map((step) => (
           <li key={step.node} aria-current={step.state === 'active' ? 'step' : undefined}>
             {step.name}: {STATE_NAMES[step.state]}
           </li>

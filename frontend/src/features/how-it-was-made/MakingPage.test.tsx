@@ -72,3 +72,14 @@ it('works for a run without a lesson, and links to its trace', async () => {
     'http://trace.test/1',
   );
 });
+
+it('says that a Tadoku book went through no model', async () => {
+  const run = makeRun(stopped('failed'), { source: 'tadoku', error: 'tadoku.org answered 503' });
+  answer('/runs/run1/making', makeMaking({ run, lesson_id: null, drafts: [], llm_calls: [] }));
+  renderAt(<App />, '/runs/run1');
+  expect(await screen.findByText(/no language model was used/)).toBeVisible();
+  expect(screen.getByText(/answered 503/)).toBeVisible();
+  for (const name of ['Drafts', 'Models and requests']) {
+    expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
+  }
+});

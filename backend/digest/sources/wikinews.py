@@ -24,10 +24,10 @@ import mwparserfromhell
 from mwparserfromhell.nodes import Comment, Heading, Tag, Template, Wikilink
 
 from digest import db
-from digest.models import Article, CatalogItem, Licence
+from digest.models import Article, CatalogItem, Licence, Source
 from digest.text import char_count
 
-SOURCE = "wikinews"
+SOURCE = Source.WIKINEWS
 
 # Pinned dumps: date -> (file name, SHA-1 published in dumpstatus.json).
 DUMPS: dict[str, tuple[str, str]] = {

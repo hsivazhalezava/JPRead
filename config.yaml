@@ -47,6 +47,10 @@ app:
 sources:
   wikinews:
     dump_date: "20261201"
+  tadoku:
+    # Lowest level of the books to take, easiest first. In JLPT terms, Tadoku says that
+    # 1 is N5, 2 is N4, 3 is N3, 4 is N3-N2 and 5 is N2-N1.
+    start_level: 2
 
 # Sent with every download. Add contact details here if you want site operators to reach you.
 user_agent: "JPReader/0.1 (local Japanese study app)"

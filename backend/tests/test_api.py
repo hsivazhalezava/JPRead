@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import shutil
 import socket
 import sqlite3
 import threading
@@ -13,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import uvicorn
 from fastapi import FastAPI, HTTPException
@@ -27,17 +29,20 @@ from digest.config import Settings
 from digest.grading.common import WordDataMissing, common_words_path
 from digest.grading.wordlist import WordList
 from digest.llm.errors import RateLimited, Transient
-from digest.models import Sentence
+from digest.models import ListedBook, Sentence
 from digest.runner import run_lock
+from digest.sources import tadoku
 from digest.tracing import Tracer
 from tests.conftest import (
     CLEAN_GRAMMAR,
     EASY_SENTENCE,
     SOURCE_TEXT,
+    UPLOADS,
     FakeClient,
     FakeSpeech,
     add_article,
     pick_first_candidate,
+    tadoku_book_page,
     text_of_ratio,
     translate_all,
 )
@@ -208,17 +213,18 @@ def client(make_client: Callable[..., ApiClient], conn: sqlite3.Connection) -> A
     return make_client()
 
 
-def stored_run(conn: sqlite3.Connection, run_id: str) -> None:
+def stored_run(conn: sqlite3.Connection, run_id: str, source: str = "wikinews") -> None:
     """A run row as another process leaves it: status "running", and no checkpoint.
 
     Args:
         conn: Database connection.
         run_id: Run id.
+        source: Source of the run.
     """
     db.create_run(
         conn,
         run_id=run_id,
-        source="wikinews",
+        source=source,
         lesson_date=DAY.isoformat(),
         target_level="N3",
         mode="normal",
@@ -1013,3 +1019,136 @@ def test_only_the_newest_event_logs_are_kept(client: ApiClient, conn: sqlite3.Co
     # A browser that still asks for the oldest run gets its stored status.
     [event] = sse(client, ids[0])
     assert event["type"] == "status" and event["status"] == "ready"
+
+
+# --- Tadoku books ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def book_files(
+    settings: Settings, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, bytes]:
+    """One listed book whose files are already downloaded.
+
+    Args:
+        settings: Test settings.
+        conn: Database connection.
+        monkeypatch: Pytest monkeypatch.
+
+    Returns:
+        The files by name.
+    """
+    listed_at = datetime.now(UTC).isoformat()
+    book = ListedBook(id=1, title="本", level=2, narrated=True)
+    db.replace_tadoku_books(conn, [book], listed_at=listed_at)
+    files = {"be.pdf": b"%PDF-1.7 book", "ba.mp3": b"ID3 narration"}
+    folder = settings.downloads_dir / "tadoku"
+    folder.mkdir(parents=True)
+    for name, content in files.items():
+        (folder / name).write_bytes(content)
+
+    def book_page(url: str, **kwargs: object) -> httpx.Response:
+        return httpx.Response(200, text=tadoku_book_page("b"), request=httpx.Request("GET", url))
+
+    def no_download(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the files are already there")
+
+    monkeypatch.setattr(tadoku.httpx, "get", book_page)
+    monkeypatch.setattr(tadoku.httpx, "stream", no_download)
+    monkeypatch.setattr(tadoku, "PAUSE_SECONDS", 0)
+    return files
+
+
+def test_a_tadoku_lesson_serves_the_files_unchanged(
+    client: ApiClient, book_files: dict[str, bytes]
+) -> None:
+    def missing() -> None:
+        raise WordDataMissing("no word list")
+
+    client.fakes.check_words = missing  # not needed for a book
+    run_id = start_and_wait(client, source="tadoku")
+
+    lesson = client.get("/api/lessons/today").json()["lesson"]
+    assert lesson["source"] == "tadoku" and lesson["sentences"] == []
+    assert lesson["book"] == {
+        "level": 2,
+        "pdf_url": f"/api/lessons/{run_id}/book.pdf",
+        "audio_url": f"/api/lessons/{run_id}/book.mp3",
+    }
+    pdf = client.get(lesson["book"]["pdf_url"])
+    assert pdf.content == book_files["be.pdf"] and pdf.headers["content-type"] == "application/pdf"
+    assert "content-disposition" not in pdf.headers  # shown in the page, not saved
+    # The browser asks for a range when the learner moves through the narration.
+    part = client.get(lesson["book"]["audio_url"], headers={"Range": "bytes=4-"})
+    assert part.status_code == 206 and part.content == book_files["ba.mp3"][4:]
+
+    [summary] = client.get("/api/lessons?source=tadoku").json()
+    assert (summary["book_level"], summary["target_level"], summary["audio"]) == (2, None, "all")
+    assert client.get("/api/lessons?level=N3").json() == []
+
+
+def test_a_deleted_book_file_is_downloaded_again(
+    client: ApiClient, book_files: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = start_and_wait(client, source="tadoku")
+    shutil.rmtree(client.settings.downloads_dir / "tadoku")
+    requested: list[str] = []
+    online = False
+
+    def site(request: httpx.Request) -> httpx.Response:
+        requested.append(str(request.url))
+        name = request.url.path.rsplit("/", 1)[1]
+        return httpx.Response(200, content=book_files[name]) if online else httpx.Response(503)
+
+    with httpx.Client(transport=httpx.MockTransport(site)) as tadoku_org:
+        monkeypatch.setattr(tadoku.httpx, "stream", tadoku_org.stream)
+        r = client.get(f"/api/lessons/{run_id}/book.pdf")
+        assert r.status_code == 502 and "503" in r.json()["detail"]
+
+        online = True
+        for path, name in (("book.pdf", "be.pdf"), ("book.mp3", "ba.mp3")):
+            requested.clear()
+            for _ in range(2):
+                assert client.get(f"/api/lessons/{run_id}/{path}").content == book_files[name]
+            assert requested == [f"{UPLOADS}/{name}"]  # once, from where it came
+
+
+def test_a_stopped_book_run_resumes_without_word_data_and_in_another_llm_mode(
+    make_client: Callable[..., ApiClient], conn: sqlite3.Connection, book_files: dict[str, bytes]
+) -> None:
+    stored_run(conn, "left", source="tadoku")  # in normal mode
+    client = make_client(LLM_MODE="dev", GEMINI_API_KEY="")
+    assert client.get("/api/runs/left").json()["resumable"]
+    assert start_and_wait(client, resume_run_id="left") == "left"
+    assert client.get("/api/lessons/today").json()["lesson"]["source"] == "tadoku"
+
+
+def test_no_audio_is_generated_for_a_book(
+    client: ApiClient, book_files: dict[str, bytes], speech: FakeSpeech
+) -> None:
+    run_id = start_and_wait(client, source="tadoku")
+    r = client.post(f"/api/lessons/{run_id}/audio")
+    assert r.status_code == 409 and "its own narration" in r.json()["detail"]
+    assert speech.spoken == []
+
+
+def test_an_article_lesson_has_no_book_files(client: ApiClient) -> None:
+    run_id = start_and_wait(client)
+    for path in (f"{run_id}/book.pdf", f"{run_id}/book.mp3", "unknown/book.pdf"):
+        assert client.get(f"/api/lessons/{path}").status_code == 404
+
+
+def test_another_source_starts_a_new_run_instead_of_resuming(
+    client: ApiClient, conn: sqlite3.Connection, book_files: dict[str, bytes]
+) -> None:
+    stored_run(conn, "left")  # an interrupted Wikinews run, which {} would resume
+    r = client.post("/api/runs", json={"source": "tadoku"})
+    client.manager.join(10)
+    assert r.json()["resumed"] is False and r.json()["id"] != "left"
+    assert db.get_run(conn, r.json()["id"])["source"] == "tadoku"
+
+
+def test_a_request_to_resume_takes_no_source(client: ApiClient) -> None:
+    r = client.post("/api/runs", json={"resume_run_id": "x", "source": "tadoku"})
+    assert r.status_code == 422
+    assert client.post("/api/runs", json={"source": "paste"}).status_code == 422

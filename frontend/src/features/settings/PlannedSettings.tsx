@@ -1,4 +1,4 @@
-// Placeholders until M4 adds SCP and Tadoku. They show the planned defaults and save nothing.
+// Placeholders until M4b adds SCP and the rotation. They show the planned defaults and save nothing.
 const ROTATION = [
   ['Monday', 'Wikinews'],
   ['Tuesday', 'SCP Tale'],
@@ -15,7 +15,7 @@ export const PlannedSettings = () => {
     <>
       <fieldset disabled>
         <legend>Weekly rotation (not available yet)</legend>
-        <p>Every lesson comes from Wikinews for now.</p>
+        <p>For now, choose the source of each lesson on the Today screen.</p>
         {ROTATION.map(([day, source]) => (
           <div key={day}>
             <label>

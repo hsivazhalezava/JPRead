@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 import sqlite3
@@ -427,3 +428,65 @@ def add_article(
         ),
     )
     return article
+
+
+# --- tadoku.org ---------------------------------------------------------------------------------
+
+UPLOADS = "https://tadoku.org/japanese/wp-content/uploads"
+ND_NOTICE = '<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>'
+
+
+def tadoku_list_item(
+    book_id: int,
+    title: str,
+    level: str,
+    *,
+    narrated: bool = True,
+    notice: str = ND_NOTICE,
+    new: bool = False,
+) -> str:
+    """A book on the list page of tadoku.org, with the parts of its markup that the app reads.
+
+    Args:
+        book_id: Number of the book.
+        title: Title, as HTML.
+        level: "start" or "0" to "5".
+        narrated: Whether it has the narration icon.
+        notice: Licence notice.
+        new: Whether it has the badge of a new book.
+
+    Returns:
+        The HTML.
+    """
+    badge = '<span class="bl-new">NEW</span>' if new else ""
+    icon = '<a href="https://tadoku.org/japanese/book-search?attr=030"></a>' if narrated else ""
+    data_level = "l-start" if level == "start" else f"l{level}"
+    return f"""<div class="col-6 freebooks-book-item" data-level="{data_level}"
+      data-keywords="{html.escape(notice)}">
+      <div class="bl-title"> {badge}
+        <a href="https://tadoku.org/japanese/book/{book_id}/">
+          {title} </a></div>
+      <div class="bl-icons">{icon}</div></div>"""
+
+
+def tadoku_book_page(
+    name: str,
+    *,
+    credits: tuple[str, ...] = ("<ruby>作<rt>さく</rt></ruby>：<ruby>任<rt>にん</rt></ruby>",),
+    notice: str = ND_NOTICE,
+) -> str:
+    """A book's own page on tadoku.org, with the parts of its markup that the app reads.
+
+    Args:
+        name: Name of its files.
+        credits: Lines of credit, as HTML.
+        notice: Licence notice.
+
+    Returns:
+        The HTML.
+    """
+    lines = "".join(f"<li>{c}</li>" for c in credits)
+    return f"""<div class = "bd-author"> <ul> {lines} </ul> </div> <td>{notice}</td>
+      <audio><source src="{UPLOADS}/{name}a.mp3?_=1" /><a href="{UPLOADS}/{name}a.mp3">x</a></audio>
+      <li><a href="{UPLOADS}/{name}p.pdf" download><i></i> PDF(印刷用)</a></li>
+      <li><a href="{UPLOADS}/{name}e.pdf" download><i></i> PDF(電子本)<span>｜PDF</span></a></li>"""

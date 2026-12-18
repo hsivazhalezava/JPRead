@@ -184,8 +184,8 @@ These remain **VERIFY** in SPEC.md and will be checked before the milestone that
 | Item | Milestone |
 |---|---|
 | VOICEVOX character terms | M2 (speech), done: D22 |
-| scp-jp.wikidot.com robots.txt and terms | M4 |
-| tadoku.org terms for linking PDFs and MP3s | M4 |
+| scp-jp.wikidot.com robots.txt and terms | M4b, done: D30 |
+| tadoku.org terms for linking PDFs and MP3s | M4a, done: D29 |
 
 ## D12. Anthropic removed
 
@@ -426,3 +426,36 @@ Date: 2026-12-18. Status: decided with the owner before M3b, or during it.
 - **Unfinished lessons are in Library** (owner, changes D27). The quota resets at midnight Pacific time, so in Europe a run usually pauses on one day and can only continue on the next, when Today no longer shows it. Paused and interrupted runs can be resumed from there. Failed runs are hidden after 2 days but kept; after a temporary failure they can be tried again, unless the article was given up on.
 - **A resumed run moves to the day it is resumed** (owner) and becomes that day's lesson. The scheduler resumes it instead of starting another.
 - **Translations typed in Translate stay in the browser** (`localStorage`) until M5 stores them with the coach feedback.
+
+## D29. Tadoku books (M4a)
+
+Date: 2026-12-18. Status: site terms **Verified**; the rest decided during M4a. The split of M4 into M4a (Tadoku) and M4b (SCP and rotation) is the owner's.
+
+- [robots.txt](https://tadoku.org/robots.txt) only disallows `/wp/wp-admin/` for generic agents.
+- [How to use the free books](https://tadoku.org/japanese/en/free-books-en/note-en/): use them under CC BY-NC-ND 4.0, do not change them or add translations, explanations or tests. Links are allowed with credit to NPO多言語多読.
+- **No hand-picked catalogue** (owner: keeping a YAML file up to date is tedious). The app reads the one page that lists all free books, and stores the list for 30 days, or one day when every book has been read. To open a book it reads that book's page only. That is at most four requests for a normal lesson, 2 seconds apart, so it is not a crawl.
+- On 2026-12-18 the list had 143 books. From level 2 up, 43 of them have narration: 14 at level 2, 20 at level 3, 8 at level 4 and 1 at level 5.
+- **Lessons start at level 2** (owner, since the app is for N4 to N1), easiest first. Tadoku's [level page](https://tadoku.org/japanese/levels/) gives JLPT levels: 1 is N5, 2 is N4, 3 is N3, 4 is N3-N2, 5 is N2-N1. The books are written for those levels, so they need no simplifier, curator or shortening. The choice does not follow the level in Settings: an exception among the sources, confirmed by the owner.
+- **There is no API for the books** (checked 2026-12-18). The site's WordPress API has no book type (`/wp/v2/book/<id>` is a 404) and lists no media for a book. The [book search](https://tadoku.org/japanese/book-search/) can filter by level and narration, but it is also a web page and does not show the licence. The app already uses the site's book numbers, as ids and in the address of a book's page.
+- **No "How it was made" link for books** (owner): no model is used.
+- The licence notice is checked twice, in the list and on the book's page, and a book without credits is skipped.
+- **If the page layout changes**, the stored list is still used, and a run whose book pages cannot be understood fails with a message that says so. An entry of the list that cannot be read is left out, and a list without any narrated book is not stored. An unusable book is skipped for good, unless three in a row are unusable: that looks like a new layout, so none of them is ruled out.
+- **The files are downloaded, not linked**, so a lesson works offline and the site gets one request per file. They stay in `data/downloads/`, which is not in Git, and the app serves them byte for byte. A deleted file is downloaded again when its lesson is opened, from the address stored in `articles.asset_urls`.
+- **A path of its own in the graph** (`pick_book` -> `package`), chosen by source at the start. No step that reads or changes text can be reached from it, and a test walks the graph to prove it. `route_after_split` still sends any other text whose licence forbids changes straight to `finalize`.
+- **No LLM key, word data or VOICEVOX needed**, so a book can be opened before the setup is complete. A book run also resumes after the LLM mode has changed.
+- A lesson has `book` set, no target level, and no text or sentences, so there is nothing in it for a word list or an export. The app has no export yet: M5 tests that part with the CSV.
+- A book whose file is gone (404 or 410) is marked failed and skipped. After any other download error the run can be tried again.
+
+## D30. SCP texts come from a dataset, not from Wikidot
+
+Date: 2026-12-18. Status: terms and dataset **Verified**; decided by the owner. Built in M4b.
+
+- [robots.txt](https://scp-jp.wikidot.com/robots.txt) allows the pages, but the [Wikidot terms](https://www.wikidot.com/legal:terms-of-service) prohibit "any automated use of the Services that is not officially available", including reading, except RSS feeds. A hand-picked URL list would not help, since the app would still fetch the pages.
+- Source: [TeamDelta/scp-wiki-jp](https://huggingface.co/datasets/TeamDelta/scp-wiki-jp), revision `88f05bf854018e4d4e1e7a451aa3dd53949cbed2`, a snapshot of 28,935 scp-jp pages from 2026-11-24, about 200 MB of Parquet. It has the URL, title, author, tags, wikitext and plain text of each page.
+- Licence: the [licensing guide](https://scp-jp.wikidot.com/licensing-guide) says CC BY-SA 3.0, with listed exceptions. The dataset is CC BY-SA 4.0, a later version that 3.0 allows for adaptations, so lessons are 4.0 too.
+- Counts, for pages tagged `jp` with no translation credit: 2,853 Tales (423 of 300 to 1,500 characters) and 3,833 SCP articles (281 of that length). All have an author.
+- **Both Tales and SCP articles are used, the shortest first** (owner). **Redactions (█) stay** (owner): 2,913 of the articles and 757 of the Tales have them, and they belong to the style.
+- Translated works are left out (owner: original Japanese only). Most have no credit for the original author in the page source.
+- For the importer: the `text` column of some pages includes script code, credit boxes and rating widgets. None of the short Tales has a tag for sexual content or self-harm, so `content.exclude` needs a check of the full text.
+- Rejected: [yuiseki/scp-jp-plain](https://huggingface.co/datasets/yuiseki/scp-jp-plain). It has only SCP-001-JP to SCP-999-JP and no author column.
+- Pasted text (SPEC 4.4) had no milestone and is now in M5 (owner).

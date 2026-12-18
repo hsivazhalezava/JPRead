@@ -58,6 +58,7 @@ Text and layout:
 - Desktop layout only for now. Ignore the phone parts of the design handoff (D27).
 
 Player:
+- Every source uses the same controls, `PlayerFrame`. `Player` moves by sentence, `BookPlayer` (Tadoku, one recording) by 10 seconds.
 - Full keyboard control: play/pause, previous/next sentence, speed. Buttons get accessible names and visible focus.
 - Show the voice credit in the player as `VOICEVOX:剣崎雌雄`.
 - Show a "check reading" marker where the API flags a reading mismatch.

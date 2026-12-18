@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { count, formatDate, percent, yearsBefore } from './format';
+import { bookLevel, count, formatDate, percent, yearsBefore } from './format';
 
 describe('format', () => {
   it('keeps a calendar date on its day in every timezone', () => {
@@ -11,6 +11,17 @@ describe('format', () => {
     expect(yearsBefore('2011-03-12', '2026-03-12')).toBe('15 years ago');
     expect(yearsBefore('2025-01-01', '2026-06-01')).toBe('1 year ago');
     expect(yearsBefore('2026-01-01', '2026-06-01')).toBe('less than a year ago');
+  });
+
+  it('gives the JLPT level that Tadoku gives for its own, which has none for 0', () => {
+    expect([0, 1, 2, 3, 4, 5].map(bookLevel)).toEqual([
+      'Tadoku Level 0',
+      'Tadoku Level 1 (about N5)',
+      'Tadoku Level 2 (about N4)',
+      'Tadoku Level 3 (about N3)',
+      'Tadoku Level 4 (about N3-N2)',
+      'Tadoku Level 5 (about N2-N1)',
+    ]);
   });
 
   it('formats shares and counts', () => {

@@ -1,14 +1,23 @@
-import type { Source } from '../api/types';
+import { Source } from '../api/types';
 
 const SOURCES: Record<Source, string> = {
-  wikinews: 'Wikinews',
-  scp_jp: 'SCP Foundation Japan',
-  tadoku: 'Tadoku',
-  paste: 'Pasted text',
+  [Source.WIKINEWS]: 'Wikinews',
+  [Source.SCP_JP]: 'SCP Foundation Japan',
+  [Source.TADOKU]: 'Tadoku',
+  [Source.PASTE]: 'Pasted text',
 };
 
 export const sourceLabel = (source: Source): string => {
   return SOURCES[source];
+};
+
+// From https://tadoku.org/japanese/levels/. It gives none for level 0.
+const BOOK_JLPT = [null, 'N5', 'N4', 'N3', 'N3-N2', 'N2-N1'];
+
+/** Tadoku's own level, with the JLPT level that Tadoku gives for it. */
+export const bookLevel = (level: number): string => {
+  const jlpt = BOOK_JLPT[level];
+  return `Tadoku Level ${level}${jlpt ? ` (about ${jlpt})` : ''}`;
 };
 
 /** A calendar date from the API, such as 2011-03-12. */
@@ -41,6 +50,12 @@ export const yearsBefore = (from: string, to: string): string => {
 
 export const percent = (share: number): string => {
   return `${Math.round(share * 100)}%`;
+};
+
+/** A time in a recording, such as 4:51. */
+export const clock = (time: number): string => {
+  const whole = Math.floor(time);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 
 export const seconds = (ms: number): string => {

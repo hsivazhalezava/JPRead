@@ -1,7 +1,13 @@
 // Match the Pydantic models in backend/digest/api/schemas.py, models.py and graph/history.py.
 
 export type Level = 'N4' | 'N3' | 'N2' | 'N1';
-export type Source = 'wikinews' | 'scp_jp' | 'tadoku' | 'paste';
+export const Source = {
+  WIKINEWS: 'wikinews',
+  SCP_JP: 'scp_jp',
+  TADOKU: 'tadoku',
+  PASTE: 'paste',
+} as const;
+export type Source = (typeof Source)[keyof typeof Source];
 export type Mode = 'normal' | 'dev';
 
 export interface RubySpan {
@@ -50,6 +56,13 @@ export interface GrammarNote {
   explanation: string;
 }
 
+/** The files of a Tadoku lesson, shown as they are. */
+export interface Book {
+  level: number; // Tadoku's own level, 0 to 5
+  pdf_url: string;
+  audio_url: string;
+}
+
 export interface LessonSummary {
   id: string;
   lesson_date: string;
@@ -58,15 +71,16 @@ export interface LessonSummary {
   published_on: string | null;
   part: number;
   parts_total: number;
-  target_level: string;
+  target_level: string | null; // null for a Tadoku book, which has book_level
   estimated_level: string | null;
+  book_level: number | null;
   harder_than_requested: boolean;
   length_off_target: boolean;
   generated_in_dev_mode: boolean;
-  audio: 'all' | 'some' | 'none'; // how many sentences have audio
+  audio: 'all' | 'some' | 'none'; // how many sentences have audio, or the book
 }
 
-export interface Lesson extends Omit<LessonSummary, 'audio'> {
+interface LessonInfo extends Omit<LessonSummary, 'audio' | 'target_level' | 'book_level'> {
   url: string | null;
   text: string;
   source_text: string;
@@ -77,6 +91,20 @@ export interface Lesson extends Omit<LessonSummary, 'audio'> {
   dictionary_credit: string | null;
   voice_credit: string | null;
 }
+
+/** A text made for the learner's level. */
+export interface TextLesson extends LessonInfo {
+  target_level: string;
+  book: null;
+}
+
+/** A Tadoku book. It has no text, sentences or glossary. */
+export interface BookLesson extends LessonInfo {
+  target_level: null;
+  book: Book;
+}
+
+export type Lesson = TextLesson | BookLesson;
 
 interface RunInfo {
   id: string;
@@ -115,9 +143,14 @@ export interface Today {
   run: Run | null;
 }
 
+/** Sources a lesson can be made from. */
+export const RUN_SOURCES = [Source.WIKINEWS, Source.TADOKU] as const;
+export type RunSource = (typeof RUN_SOURCES)[number];
+
 export interface RunRequest {
   resume_run_id?: string;
   new_run?: boolean;
+  source?: RunSource; // of a new run
 }
 
 export interface RunStarted {

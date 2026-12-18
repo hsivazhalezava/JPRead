@@ -25,6 +25,7 @@ class LessonState(TypedDict, total=False):
     mode: str
     catalog_item_id: str
     article: dict  # digest.models.Article as JSON
+    book: dict  # digest.sources.tadoku.TadokuBook as JSON, only for Tadoku
     curator_reason: str
     part_index: int
     parts_total: int

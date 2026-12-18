@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import type {
   AppStatus,
+  BookLesson,
   Draft,
   GradeReport,
-  Lesson,
   LessonSummary,
   LLMCall,
   Making,
@@ -16,6 +16,7 @@ import type {
   RunState,
   Sentence,
   Settings,
+  TextLesson,
   Token,
 } from '../api/types';
 
@@ -121,7 +122,7 @@ export const makeSentences = (withAudio = true): Sentence[] => {
   ];
 };
 
-export const makeLesson = (changes: Partial<Lesson> = {}): Lesson => {
+export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
   return {
     id: 'run1',
     lesson_date: '2026-12-18',
@@ -154,6 +155,32 @@ export const makeLesson = (changes: Partial<Lesson> = {}): Lesson => {
     attribution: 'Wikinews, CC BY 4.0. Adapted for language learners.',
     dictionary_credit: null,
     voice_credit: 'VOICEVOX:剣崎雌雄',
+    book: null,
+    ...changes,
+  };
+};
+
+export const makeBook = (changes: Partial<BookLesson> = {}): BookLesson => {
+  return {
+    ...makeLesson(),
+    source: 'tadoku',
+    title: '眠い町',
+    url: 'https://tadoku.org/japanese/book/48397/',
+    published_on: null,
+    target_level: null,
+    estimated_level: null,
+    text: '',
+    source_text: '',
+    sentences: [],
+    glossary: [],
+    grammar_notes: [],
+    attribution: 'NPO多言語多読, CC BY-NC-ND 4.0. Shown unmodified.',
+    voice_credit: null,
+    book: {
+      level: 3,
+      pdf_url: '/api/lessons/run1/book.pdf',
+      audio_url: '/api/lessons/run1/book.mp3',
+    },
     ...changes,
   };
 };
@@ -169,6 +196,7 @@ export const makeSummary = (changes: Partial<LessonSummary> = {}): LessonSummary
     parts_total: 1,
     target_level: 'N3',
     estimated_level: 'N3',
+    book_level: null,
     harder_than_requested: false,
     length_off_target: false,
     generated_in_dev_mode: false,
@@ -199,7 +227,7 @@ export const paused = (resets_at: string) => {
   return { status: 'paused_quota', active: false, resumable: true, resets_at } satisfies RunState;
 };
 
-type RunChanges = Partial<Pick<Run, 'id' | 'error' | 'trace_url'>>;
+type RunChanges = Partial<Pick<Run, 'id' | 'source' | 'error' | 'trace_url'>>;
 
 export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) => {
   return {

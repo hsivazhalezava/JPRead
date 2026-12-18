@@ -40,3 +40,12 @@ it('tells incomplete audio from complete audio', async () => {
   expect(await screen.findByRole('row', { name: /電車.*Audio incomplete/ })).toBeVisible();
   expect(screen.getByRole('row', { name: /駅/ })).not.toHaveTextContent(/audio/i);
 });
+
+it.each([0, 3])('shows a book of level %i without a target and an estimate', async (level) => {
+  answer('/lessons', [
+    makeSummary({ source: 'tadoku', target_level: null, estimated_level: null, book_level: level }),
+  ]);
+  renderAt(<LibraryPage />);
+  const row = await screen.findByRole('row', { name: new RegExp(`Tadoku Level ${level}`) });
+  expect(row).not.toHaveTextContent(/target|estimated/);
+});

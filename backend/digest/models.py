@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 from datetime import date
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Source = Literal["wikinews", "scp_jp", "tadoku", "paste"]
+
+class Source(StrEnum):
+    WIKINEWS = "wikinews"
+    SCP_JP = "scp_jp"
+    TADOKU = "tadoku"
+    PASTE = "paste"
+
+
+RunSource = Literal[Source.WIKINEWS, Source.TADOKU]  # what a run can be started with
 
 
 class Licence(BaseModel):
@@ -81,6 +90,23 @@ class GrammarNote(BaseModel):
     explanation: str = Field(description="1-2 English sentences: meaning and use here")
 
 
+class ListedBook(BaseModel):
+    """A Tadoku book as the list page shows it."""
+
+    id: int
+    title: str = Field(min_length=1)
+    level: int = Field(ge=0, le=5)  # Tadoku's own level
+    narrated: bool
+
+
+class Book(BaseModel):
+    """Files of a Tadoku lesson, shown as they are in place of text and sentences."""
+
+    level: int  # Tadoku's own level, 0 to 5
+    pdf_path: str  # both relative to the data directory
+    audio_path: str
+
+
 class Lesson(BaseModel):
     id: str  # same as the run id
     lesson_date: date
@@ -90,7 +116,7 @@ class Lesson(BaseModel):
     published_on: date | None
     part: int
     parts_total: int
-    target_level: str
+    target_level: str | None  # None for a book
     estimated_level: str | None
     harder_than_requested: bool
     length_off_target: bool
@@ -107,3 +133,4 @@ class Lesson(BaseModel):
     voice_credit: str | None = None  # set if there is audio
     generated_in_dev_mode: bool
     trace_id: str | None = None
+    book: Book | None = None  # set for Tadoku, which has no text here

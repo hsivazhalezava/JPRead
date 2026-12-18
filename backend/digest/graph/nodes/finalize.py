@@ -8,13 +8,13 @@ from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState
-from digest.models import Article, GlossaryItem, Lesson, Sentence
+from digest.models import Article, GlossaryItem, Lesson, Sentence, Source
 from digest.sources.wikinews import attribution as wikinews_attribution
 from digest.text import length_ratio, split_sentences
 
 
 def _attribution(article: Article, adapted: bool) -> str:
-    if article.source == "wikinews":
+    if article.source == Source.WIKINEWS:
         return wikinews_attribution(article, adapted)
     note = " Adapted." if adapted else ""
     return f"{article.title}, {article.author}, {article.url}, {article.licence.code}.{note}"

@@ -3,6 +3,8 @@
 curator -> split -> simplifier -> guardrail -> grader -> fidelity -> translator -> annotate
 -> speech -> finalize. Guardrail, grader and fidelity send a draft back to the simplifier, and
 reject ends a run in which no draft is faithful to the source.
+
+Tadoku books may not be changed, so they have a path of their own: pick_book -> package.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from digest.graph.deps import Deps
 from digest.graph.nodes.annotate import annotate
+from digest.graph.nodes.book import package, pick_book
 from digest.graph.nodes.curator import curator
 from digest.graph.nodes.fidelity import candidates, fidelity, ready_for_fidelity
 from digest.graph.nodes.finalize import finalize, reject
@@ -26,6 +29,7 @@ from digest.graph.nodes.speech import speech
 from digest.graph.nodes.split import split
 from digest.graph.nodes.translator import translator
 from digest.graph.state import LessonState
+from digest.models import Source
 
 NodeFn = Callable[[LessonState, Deps], dict]
 
@@ -71,6 +75,18 @@ def _summary(update: dict) -> dict:
         if key in update:
             out[key] = update[key]
     return out
+
+
+def route_source(state: LessonState) -> str:
+    """Keep Tadoku books away from every step that reads or changes text.
+
+    Args:
+        state: Graph state.
+
+    Returns:
+        Name of the first node.
+    """
+    return "pick_book" if state["source"] == Source.TADOKU else "curator"
 
 
 def route_after_split(state: LessonState) -> str:
@@ -147,6 +163,8 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
     """
     g = StateGraph(LessonState)
     for name, fn in (
+        ("pick_book", pick_book),
+        ("package", package),
         ("curator", curator),
         ("split", split),
         ("simplifier", simplifier),
@@ -160,7 +178,9 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
         ("finalize", finalize),
     ):
         g.add_node(name, _traced(name, fn, deps))
-    g.add_edge(START, "curator")
+    g.add_conditional_edges(START, route_source, ["curator", "pick_book"])
+    g.add_edge("pick_book", "package")
+    g.add_edge("package", END)
     g.add_edge("curator", "split")
     g.add_conditional_edges("split", route_after_split, ["simplifier", "translator", "finalize"])
     g.add_edge("simplifier", "guardrail")

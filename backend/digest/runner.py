@@ -25,12 +25,25 @@ from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
 from digest.llm.factory import LLMClient, build_client
-from digest.models import Lesson
+from digest.models import Lesson, Source
 from digest.prompts import Prompts
+from digest.sources.tadoku import SourceError
 from digest.speech.voicevox import SpeechEngine, Voicevox, load_reading_fixes
 from digest.tracing import Tracer
 
-_NODES_WITHOUT_LLM = {"annotate", "speech", "finalize", "reject"}
+_NODES_WITHOUT_LLM = {"annotate", "speech", "finalize", "reject", "package"}
+
+
+def needs_llm(source: str) -> bool:
+    """Whether lessons from a source use the models and the word data.
+
+    Args:
+        source: Source name.
+
+    Returns:
+        False for Tadoku, whose books are shown unmodified.
+    """
+    return source != Source.TADOKU
 
 
 class RunLocked(Exception):
@@ -211,13 +224,15 @@ def run_lesson(
     # Everything this call opens is closed here, also when building the next part fails.
     with ExitStack() as stack:
         stack.callback(tracer.flush)
+        adapted = needs_llm(run.source)
         if clients is None:
-            settings.require_llm()
             clients = {}
-            for role in ("main", "lite"):
+            if adapted:
+                settings.require_llm()
+            for role in ("main", "lite") if adapted else ():
                 clients[role] = build_client(settings, role)
                 stack.callback(clients[role].close)
-        words = words or WordList.load(settings)
+        words = words or (WordList.load(settings) if adapted else WordList.from_entries([]))
         if speech is None:
             speech = stack.enter_context(
                 build_speech(settings, db.voice_speaker(conn, settings.voicevox_speaker))
@@ -283,7 +298,7 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row
     row = db.get_run(conn, run_id)
     if row is None:
         raise ResumeError(f"No run {run_id}.")
-    if row["status"] != "ready" and row["mode"] != mode:
+    if row["status"] != "ready" and row["mode"] != mode and needs_llm(row["source"]):
         # The dev flag and the trace tags describe the whole run, so one run uses one mode.
         raise ResumeError(
             f"Run {run_id} was started in {row['mode']} mode, but the mode is now {mode}. "
@@ -363,7 +378,7 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
         graph_input = {
             "run_id": run.id,
             "lesson_date": run.lesson_date,
-            "source": run.source,
+            "source": str(run.source),  # plain string in checkpoints
             "target_level": run.target_level,
             "mode": deps.settings.mode,
             "drafts": [],
@@ -376,9 +391,9 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
     except DailyLimitReached as e:
         db.update_run(deps.conn, run.id, status="paused_quota", error=str(e))
         return RunOutcome(run.id, "paused_quota", None, trace_url, paused=e)
-    except (LLMError, NoCandidates) as e:
+    except (LLMError, NoCandidates, SourceError) as e:
         # Expected failures: recorded, and resumable from the last checkpoint.
-        if isinstance(e, InvalidOutput):
+        if isinstance(e, InvalidOutput) or (isinstance(e, SourceError) and e.gone):
             _mark_item_failed(deps, graph, run)
         error = f"{type(e).__name__}: {e}"
         db.update_run(deps.conn, run.id, status="failed", error=error)
@@ -407,9 +422,10 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
 
 
 def _mark_item_failed(deps: Deps, graph: CompiledStateGraph, run: _Run) -> None:
-    """Take an article the model cannot process out of the way of new runs.
+    """Take an article the model cannot process, or a book that is no longer online, out of
+    the way of new runs.
 
-    Other LLM errors (outage, bad key) are not the article's fault and leave it alone.
+    Other errors (outage, bad key) are not the article's fault and leave it alone.
     """
     item_id = graph.get_state(run.config).values.get("catalog_item_id")
     if item_id is None:

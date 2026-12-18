@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1, M2, M3a and M3b are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M6 (D25, D28). No SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
+M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M6 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M4b is next: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -22,6 +22,7 @@ uv run ruff format --check .
 uv run digest import wikinews      # downloads the pinned dump once
 uv run digest wordlist fetch       # JMdict, needed before a run
 uv run digest run --source wikinews
+uv run digest run --source tadoku   # next unread book from tadoku.org, no LLM calls
 uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
@@ -36,17 +37,17 @@ Development: `docker compose up -d voicevox` (port 50021; without it lessons are
 Langfuse is optional and not part of the repo: set the address and keys of your own server in `.env`.
 
 ## Overall Conventions
-- Do not override linter or formatter rules unless requested specifically
 - Use common characters for our english strings, do not use obscure or japanese ones unless needed
 - Every LLM request goes through `llm/caller.py`, which reserves budget and records it in `llm_calls`. SDK retries stay off.
-- Provider code lives only in `llm/factory.py`. Gemini is the only provider. No `temperature`, `top_p` or `top_k`.
+- Provider code lives only in `llm/factory.py`. Gemini is the only provider for now. No `temperature`, `top_p` or `top_k`.
 - Never switch model or provider automatically.
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
-- Code is synchronous on purpose (D10).
+- Code is synchronous on purpose
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
 - The app must work with no Langfuse keys, for development use current langfuse server
 - There are no DB migrations. `db.py` uses `CREATE TABLE IF NOT EXISTS`, so a changed column does not reach an existing `data/digest.sqlite`.
 - Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` says where to get the word list.
+- Do not commit or stage the changes unless requested specifically.
 
 
 ## LLM calls cost real quota

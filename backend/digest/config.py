@@ -63,6 +63,7 @@ class Settings:
     voicevox_url: str
     voicevox_speaker: int
     wikinews_dump_date: str
+    tadoku_start_level: int  # lowest Tadoku level that lessons take, 0 to 5
     user_agent: str
     schedule: bool  # off by default: the server creates today's lesson on start and periodically
     schedule_minutes: int
@@ -206,7 +207,7 @@ def load_settings(
 
     Raises:
         ConfigError: If a role has no model, or LLM_MODE, MAX_DAILY_REQUESTS,
-            lesson.default_level or app.schedule_minutes is invalid.
+            lesson.default_level, app.schedule_minutes or sources.tadoku.start_level is invalid.
     """
     if load_env_file and env is None:
         load_dotenv(REPO_ROOT / ".env", override=False)
@@ -260,6 +261,11 @@ def load_settings(
             f"lesson.default_level must be one of {', '.join(LENGTH_BANDS)}, not {default_level!r}."
         )
 
+    sources = raw.get("sources", {})
+    start_level = sources.get("tadoku", {}).get("start_level", 2)
+    if start_level not in range(6):
+        raise ConfigError(f"sources.tadoku.start_level must be 0 to 5, not {start_level!r}.")
+
     data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
 
     schedule_minutes = int(server.get("schedule_minutes", 60))
@@ -286,7 +292,8 @@ def load_settings(
         glossary_max_unlisted=int(lesson.get("glossary_max_unlisted", 15)),
         voicevox_url=_env("VOICEVOX_URL", env) or speech.get("url", "http://127.0.0.1:50021"),
         voicevox_speaker=int(speech.get("speaker", 21)),
-        wikinews_dump_date=str(raw.get("sources", {}).get("wikinews", {}).get("dump_date")),
+        wikinews_dump_date=str(sources.get("wikinews", {}).get("dump_date")),
+        tadoku_start_level=start_level,
         user_agent=raw.get("user_agent", "JPReader/0.1"),
         schedule=bool(server.get("schedule", False)),
         schedule_minutes=schedule_minutes,

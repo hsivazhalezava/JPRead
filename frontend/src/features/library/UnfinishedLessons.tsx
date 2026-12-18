@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import { post } from '../../api/client';
 import type { RunStarted, UnfinishedLesson, UnfinishedRun } from '../../api/types';
+import { Source } from '../../api/types';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
@@ -52,7 +53,8 @@ const UnfinishedItem = ({ lesson, disabled, onResume }: UnfinishedItemProps) => 
   return (
     <li>
       {title ? <span lang="ja">{title}</span> : 'No article picked yet'},{' '}
-      {formatDate(run.lesson_date)}, {run.target_level}. <strong>{STATUS_NAMES[run.status]}</strong>
+      {formatDate(run.lesson_date)}, {run.source === Source.TADOKU ? 'Tadoku' : run.target_level}.{' '}
+      <strong>{STATUS_NAMES[run.status]}</strong>
       {run.status === 'paused_quota' && !quotaBack && (
         <>
           {' '}

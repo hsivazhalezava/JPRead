@@ -10,7 +10,7 @@ from pydantic import BaseModel, model_validator
 from digest.config import Mode, Role
 from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
-from digest.models import Lesson, Sentence, Source
+from digest.models import Lesson, RunSource, Sentence, Source
 from digest.speech.voicevox import Voice
 
 LessonLevel = Literal["N4", "N3", "N2", "N1"]
@@ -22,9 +22,16 @@ class SentenceOut(Sentence):
     audio_url: str | None = None
 
 
+class BookOut(BaseModel):
+    level: int  # Tadoku's own level, 0 to 5
+    pdf_url: str
+    audio_url: str
+
+
 class LessonOut(Lesson):
     source: Source
     sentences: list[SentenceOut]
+    book: BookOut | None = None
 
 
 class MeaningOut(BaseModel):
@@ -42,12 +49,13 @@ class LessonSummary(BaseModel):
     published_on: date | None
     part: int
     parts_total: int
-    target_level: str
+    target_level: str | None  # None for a Tadoku book, which has book_level
     estimated_level: str | None
+    book_level: int | None
     harder_than_requested: bool
     length_off_target: bool
     generated_in_dev_mode: bool
-    audio: Literal["all", "some", "none"]  # how many sentences have audio
+    audio: Literal["all", "some", "none"]  # how many sentences have audio, or the book
 
 
 class RunOut(BaseModel):
@@ -84,16 +92,22 @@ class RunRequest(BaseModel):
     With resume_run_id, that run continues. With new_run, a new run starts, at the level set
     now. Otherwise the latest run for the date continues if it can, and a new run starts if it
     cannot or if its article was given up on.
+
+    source is for a new run. Left out, it is that of the run that cannot continue, or Wikinews.
+    If it differs from the latest run's, a new run starts.
     """
 
     resume_run_id: str | None = None
     new_run: bool = False
+    source: RunSource | None = None
     lesson_date: date | None = None  # defaults to today
 
     @model_validator(mode="after")
     def _one_choice(self) -> Self:
         if self.new_run and self.resume_run_id is not None:
             raise ValueError("Use resume_run_id or new_run, not both.")
+        if self.source is not None and self.resume_run_id is not None:
+            raise ValueError("A resumed run keeps its source.")
         return self
 
 

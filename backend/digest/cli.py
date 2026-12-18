@@ -17,12 +17,13 @@ from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
-from digest.models import Lesson, RubySpan
+from digest.models import Lesson, RubySpan, RunSource
 from digest.runner import (
     ResumeError,
     RunLocked,
     build_speech,
     checkpoint_values,
+    needs_llm,
     run_lesson,
     run_lock,
 )
@@ -110,20 +111,36 @@ def wordlist_fetch(
     typer.echo(common.CREDIT)
 
 
+def _check_models(settings: Settings) -> None:
+    """Stop on a wrong model setting, and show which models will be used."""
+    try:
+        settings.require_llm()
+    except ConfigError as e:
+        _fail(f"Configuration error: {e}", 2)
+
+    main_t, lite_t = settings.target("main"), settings.target("lite")
+    typer.secho(
+        f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
+        f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
+        f"{'Langfuse' if settings.langfuse_enabled else 'off (no Langfuse keys)'}",
+        fg="cyan",
+    )
+
+
 @app.command()
 def run(
-    source: Annotated[str, typer.Option(help="Source to use")] = "wikinews",
+    source: Annotated[RunSource, typer.Option(help="Where the lesson comes from")] = "wikinews",
     level: Annotated[str | None, typer.Option(help="Target JLPT level")] = None,
     lesson_date: Annotated[
         str | None, typer.Option("--date", help="Lesson date, YYYY-MM-DD (default today)")
     ] = None,
     resume: Annotated[str | None, typer.Option(help="Resume an unfinished run id")] = None,
 ) -> None:
-    """Generate today's lesson: adapted text, translation, glossary and audio.
+    """Generate today's lesson: adapted text, translation, glossary and audio, or a Tadoku book.
     \f
 
     Args:
-        source: Source to use. Only "wikinews" for now.
+        source: Where the lesson comes from. A resumed run keeps its own.
         level: Target JLPT level. Defaults to the one set in the app, then config.yaml.
         lesson_date: ISO date of the lesson. Defaults to today.
         resume: Id of a paused, failed or interrupted run to continue.
@@ -133,9 +150,9 @@ def run(
             run is locked or failed, 3 if it paused on quota.
     """
     settings = _settings()
-    if source != "wikinews":
-        _fail("Only --source wikinews is available for now.", 2)
     with closing(db.connect(settings.db_path)) as conn:
+        if resume and (row := db.get_run(conn, resume)):
+            source = row["source"]
         level = level or db.target_level(conn, settings.default_level)
         if level not in LENGTH_BANDS:
             _fail(
@@ -147,18 +164,8 @@ def run(
             day = date.fromisoformat(lesson_date) if lesson_date else date.today()
         except ValueError:
             _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
-        try:
-            settings.require_llm()
-        except ConfigError as e:
-            _fail(f"Configuration error: {e}", 2)
-
-        main_t, lite_t = settings.target("main"), settings.target("lite")
-        typer.secho(
-            f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
-            f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
-            f"{'Langfuse' if settings.langfuse_enabled else 'off (no Langfuse keys)'}",
-            fg="cyan",
-        )
+        if needs_llm(source):
+            _check_models(settings)
         try:
             with run_lock(settings.data_dir / "run.lock"):
                 outcome = run_lesson(
@@ -197,7 +204,12 @@ def run(
     result = outcome.result
     typer.echo("")
     typer.secho(f"Run {outcome.run_id}: {outcome.status}", fg="green", bold=True)
-    if result:
+    if result and result.book:
+        typer.secho(f"{result.title}  (Tadoku level {result.book.level})", bold=True)
+        for path in filter(None, (result.book.pdf_path, result.book.audio_path)):
+            typer.echo(settings.data_dir / path)
+        typer.echo(result.attribution)
+    elif result:
         label = "  [harder than requested]" if result.harder_than_requested else ""
         if result.length_off_target:
             label += "  [length off target]"
