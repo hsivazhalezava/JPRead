@@ -6,22 +6,19 @@ name that does not appear in the source at all. Topic words are checked by the g
 
 from __future__ import annotations
 
-import re
 import unicodedata
 from datetime import date
 
 from pydantic import BaseModel
 
-from digest.grading.numbers import unsupported_numbers
+from digest.grading.numbers import malformed_numbers, misread_number, unsupported_numbers
 from digest.grading.tokeniser import tokenize
-
-_KATAKANA = re.compile(r"^[ァ-ヶー・]+$")
 
 
 class FactReport(BaseModel):
     draft: int  # number of the draft, from 1
     passed: bool
-    numbers: list[str]  # in the draft, not in the source
+    numbers: list[str]  # in the draft, not in the source or not a well-formed number
     names: list[str]
     problems: list[str]  # human-readable, fed back to the simplifier
 
@@ -30,7 +27,8 @@ def unknown_names(draft: str, source: str) -> list[str]:
     """Names in the draft that the source does not contain.
 
     A name is a proper noun, or a katakana word Sudachi does not know (mostly foreign names).
-    A shortened name passes when the source holds it: 岸田 for 岸田文雄.
+    A shortened name passes when the source holds it: 岸田 for 岸田文雄. Numbers that Sudachi
+    takes for names are left to the number check.
 
     Args:
         draft: Adapted text, NFKC normalised.
@@ -41,7 +39,7 @@ def unknown_names(draft: str, source: str) -> list[str]:
     """
     found: list[str] = []
     for t in tokenize(draft):
-        name = t.pos[1] == "固有名詞" or (t.unknown and _KATAKANA.match(t.surface))
+        name = (t.pos[1] == "固有名詞" and not misread_number(t)) or t.is_unknown_katakana
         if name and t.surface not in source and t.surface not in found:
             found.append(t.surface)
     return found
@@ -69,11 +67,17 @@ def check_facts(
     """
     text = unicodedata.normalize("NFKC", draft)
     original = unicodedata.normalize("NFKC", f"{title}\n{source}")
+    malformed = malformed_numbers(text, original)
     numbers = unsupported_numbers(text, original, published_on)
     names = unknown_names(text, original)
     problems = [
         f"The number {n} is not in the source. Use the number the source gives, or leave it out."
         for n in numbers
+    ]
+    problems += [
+        f"{n} is not a correct number: it mixes two ways of writing. Write it in digits (2018) "
+        "or the way the source does."
+        for n in malformed
     ]
     problems += [
         f"The name {n} is not in the source. Write names exactly as the source does and add "
@@ -83,7 +87,7 @@ def check_facts(
     return FactReport(
         draft=draft_number,
         passed=not problems,
-        numbers=numbers,
+        numbers=numbers + malformed,
         names=names,
         problems=problems,
     )

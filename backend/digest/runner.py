@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import fcntl
 import sqlite3
+import time
 import uuid
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -40,29 +41,83 @@ class ResumeError(Exception):
     """The run cannot be resumed. The message says why."""
 
 
+LOCK_WAIT_SECONDS = 2.0
+
+
 @contextmanager
-def run_lock(path: Path) -> Iterator[None]:
+def run_lock(path: Path, wait: float = LOCK_WAIT_SECONDS) -> Iterator[None]:
     """One generation at a time. The OS releases the lock if the process dies.
+
+    lock_held takes the lock for a moment to test it, so a caller that wants to start a run
+    waits briefly instead of failing on that.
 
     Args:
         path: Lock file.
+        wait: Seconds to keep trying before giving up.
 
     Yields:
         Nothing. The lock is held inside the with block.
 
     Raises:
-        RunLocked: If another process holds the lock.
+        RunLocked: If another process or thread holds the lock.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + wait
     with path.open("w") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise RunLocked("Another lesson run is in progress.") from None
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RunLocked("Another lesson run is in progress.") from None
+                time.sleep(0.05)
         try:
             yield
         finally:
             fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def lock_held(path: Path) -> bool:
+    """Whether a generation is running, in this process or another one. Does not wait.
+
+    Args:
+        path: Lock file.
+
+    Returns:
+        True if the lock is taken.
+    """
+    try:
+        with run_lock(path, wait=0):
+            return False
+    except RunLocked:
+        return True
+
+
+def new_run_id() -> str:
+    """A new run id, which is also the id of the lesson it makes.
+
+    Returns:
+        12 hex characters.
+    """
+    return uuid.uuid4().hex[:12]
+
+
+def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
+    """Graph state at a run's last checkpoint.
+
+    Args:
+        settings: Settings.
+        run_id: Run id.
+
+    Returns:
+        The state values, or None if the run has no checkpoint.
+    """
+    if not settings.checkpoint_path.exists():
+        return None
+    with closing(sqlite3.connect(settings.checkpoint_path)) as cconn:
+        checkpoint = SqliteSaver(cconn).get({"configurable": {"thread_id": run_id}})
+    return checkpoint["channel_values"] if checkpoint else None
 
 
 @dataclass
@@ -82,7 +137,7 @@ class _Run:
     source: str
     lesson_date: str  # ISO date
     target_level: str
-    resumed: bool
+    has_checkpoint: bool = False  # continues from it, instead of from the beginning
 
     @property
     def config(self) -> dict:
@@ -107,7 +162,8 @@ def run_lesson(
 ) -> RunOutcome:
     """Start a new run, or resume an unfinished one from its last checkpoint.
 
-    The optional arguments after progress replace the real dependencies in tests.
+    The optional arguments after progress replace the real dependencies in tests. Those that
+    are given are not closed here; those built here are.
 
     Args:
         settings: Settings.
@@ -115,13 +171,15 @@ def run_lesson(
         source: Source name. Taken from the stored run when resuming.
         lesson_date: Lesson date. Taken from the stored run when resuming.
         target_level: Target JLPT level. Taken from the stored run when resuming.
-        resume_run_id: Run to continue instead of starting a new one.
+        resume_run_id: Run to continue instead of creating a new one. It starts from the
+            beginning if it has no checkpoint yet: the server creates the run first, and a
+            process can stop before the first checkpoint.
         progress: Receives progress messages.
         clients: LLM clients per role.
         tracer: Tracer.
         words: Word list.
-        speech: Speech engine.
-        checkpoint_conn: Checkpoint database connection. Not closed here.
+        speech: Speech engine. Defaults to VOICEVOX with the voice chosen in the app.
+        checkpoint_conn: Checkpoint database connection.
         sleep: Used for rate limit and retry waits.
 
     Returns:
@@ -137,42 +195,49 @@ def run_lesson(
         row = _stored_run(conn, resume_run_id, settings.mode)
         if row["status"] == "ready":
             return RunOutcome(resume_run_id, "ready", None, row["trace_url"])
-        run = _Run(row["id"], row["source"], row["lesson_date"], row["target_level"], resumed=True)
+        run = _Run(row["id"], row["source"], row["lesson_date"], row["target_level"])
     else:
-        run = _Run(
-            uuid.uuid4().hex[:12], source, lesson_date.isoformat(), target_level, resumed=False
-        )
+        run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
 
-    if clients is None:
-        settings.require_llm()
-        clients = {"main": build_client(settings, "main"), "lite": build_client(settings, "lite")}
     tracer = tracer or Tracer(
         settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_base_url
     )
-    words = words or WordList.load(settings.downloads_dir)
-    own_speech = None if speech else build_speech(settings)
-    caller_kwargs = {"sleep": sleep} if sleep else {}
-    deps = Deps(
-        settings=settings,
-        conn=conn,
-        caller=LLMCaller(
-            settings, Budget(conn, settings), clients, tracer, on_wait=progress, **caller_kwargs
-        ),
-        words=words,
-        prompts=Prompts(settings.prompts_dir),
-        tracer=tracer,
-        speech=speech or own_speech,
-        progress=progress,
-    )
-
-    own_checkpoint_conn = checkpoint_conn is None
-    if own_checkpoint_conn:
-        settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-        checkpoint_conn = sqlite3.connect(settings.checkpoint_path, check_same_thread=False)
-    try:
+    # Everything this call opens is closed here, also when building the next part fails.
+    with ExitStack() as stack:
+        stack.callback(tracer.flush)
+        if clients is None:
+            settings.require_llm()
+            clients = {}
+            for role in ("main", "lite"):
+                clients[role] = build_client(settings, role)
+                stack.callback(clients[role].close)
+        words = words or WordList.load(settings)
+        if speech is None:
+            speech = stack.enter_context(
+                build_speech(settings, db.voice_speaker(conn, settings.voicevox_speaker))
+            )
+        if checkpoint_conn is None:
+            settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+            checkpoint_conn = stack.enter_context(
+                closing(sqlite3.connect(settings.checkpoint_path, check_same_thread=False))
+            )
+        caller_kwargs = {"sleep": sleep} if sleep else {}
+        deps = Deps(
+            settings=settings,
+            conn=conn,
+            caller=LLMCaller(
+                settings, Budget(conn, settings), clients, tracer, on_wait=progress, **caller_kwargs
+            ),
+            words=words,
+            prompts=Prompts(settings.prompts_dir),
+            tracer=tracer,
+            speech=speech,
+            progress=progress,
+        )
         graph = build_graph(deps, SqliteSaver(checkpoint_conn))
-        if run.resumed:
+        if resume_run_id:
             _check_can_resume(conn, graph, run)
+            run = replace(run, has_checkpoint=graph.get_state(run.config).created_at is not None)
             db.update_run(conn, run.id, status="running", error=None)
         else:
             db.create_run(
@@ -185,26 +250,22 @@ def run_lesson(
             )
         progress(f"Run {run.id}")
         return _traced_run(deps, graph, run)
-    finally:
-        tracer.flush()
-        if own_speech:
-            own_speech.close()
-        if own_checkpoint_conn:
-            checkpoint_conn.close()
 
 
-def build_speech(settings: Settings) -> Voicevox:
-    """Create the speech engine client. Does not connect.
+def build_speech(settings: Settings, speaker: int | None = None) -> Voicevox:
+    """Create the speech engine client. Does not connect. Close it after use.
 
     Args:
         settings: Settings.
+        speaker: VOICEVOX style id. Defaults to speech.speaker in config.yaml; callers pass
+            the voice chosen in the app (db.voice_speaker).
 
     Returns:
         The client.
     """
     return Voicevox(
         settings.voicevox_url,
-        settings.voicevox_speaker,
+        settings.voicevox_speaker if speaker is None else speaker,
         settings.audio_dir,
         load_reading_fixes(settings.data_dir / "readings.yaml"),
     )
@@ -260,7 +321,11 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
             "mode": settings.mode,
             "lesson_date": run.lesson_date,
         },
-        input={"source": run.source, "target_level": run.target_level, "resume": run.resumed},
+        input={
+            "source": run.source,
+            "target_level": run.target_level,
+            "resume": run.has_checkpoint,
+        },
     ) as trace:
         deps.trace = trace
         if trace.trace_id:
@@ -271,7 +336,7 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
 def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | None) -> RunOutcome:
     """Run the graph and record how it ended."""
     graph_input = None  # continue from the checkpoint
-    if not run.resumed:
+    if not run.has_checkpoint:
         graph_input = {
             "run_id": run.id,
             "lesson_date": run.lesson_date,

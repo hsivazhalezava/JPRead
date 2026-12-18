@@ -1,4 +1,4 @@
-# VOICEVOX Engine only for now. The app and the langfuse profile are added in M3.
+# VOICEVOX Engine only for now. The app is added in M3b.
 services:
   voicevox:
     image: voicevox/voicevox_engine:cpu-0.26.2

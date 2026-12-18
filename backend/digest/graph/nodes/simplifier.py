@@ -5,10 +5,11 @@ On a retry it gets the previous draft and the exact problems the grader or fidel
 
 from __future__ import annotations
 
+from digest.grading.dates import date_notes
 from digest.grading.levels import length_band, length_range
 from digest.grading.rules import MAX_TOPIC_WORDS
 from digest.graph.deps import Deps
-from digest.graph.state import LessonState, SimplifiedText
+from digest.graph.state import LessonState, SimplifiedText, published_on
 from digest.prompts import fence
 from digest.text import char_count, length_ratio, split_sentences
 
@@ -77,6 +78,7 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         source_chars=n,
         source_sentences=len(split_sentences(source)),
         published_on=article.get("published_on") or "unknown",
+        relative_dates=date_notes(f"{article['title']}\n{source}", published_on(state)),
         title=fence(article["title"]),
         source_text=fence(source),
         retry_block=block,

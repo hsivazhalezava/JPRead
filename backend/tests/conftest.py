@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -94,6 +95,36 @@ def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
         The connection.
     """
     c = db.connect(settings.db_path)
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def open_db() -> Iterator[Callable[[Settings], sqlite3.Connection]]:
+    """Opens the app database of other settings than the default ones. All are closed afterwards.
+
+    Yields:
+        A function taking settings and returning a connection.
+    """
+    opened: list[sqlite3.Connection] = []
+
+    def open_(settings: Settings) -> sqlite3.Connection:
+        opened.append(db.connect(settings.db_path))
+        return opened[-1]
+
+    yield open_
+    for c in opened:
+        c.close()
+
+
+@pytest.fixture
+def cp() -> Iterator[sqlite3.Connection]:
+    """Checkpoint database shared by the runs of a test.
+
+    Yields:
+        The connection.
+    """
+    c = sqlite3.connect(":memory:", check_same_thread=False)
     yield c
     c.close()
 
@@ -221,6 +252,9 @@ class FakeClient:
 
         return _validate(schema, raw, 100, 50)
 
+    def close(self) -> None:
+        """Nothing to release."""
+
 
 def pick_first_candidate(system: str, user: str, schema: type[pydantic.BaseModel]) -> dict:
     """Scripted curator answer choosing the first listed candidate.
@@ -241,7 +275,7 @@ def pick_first_candidate(system: str, user: str, schema: type[pydantic.BaseModel
     }
 
 
-FAITHFUL = {"issues": [], "numbers": []}
+FAITHFUL = {"issues": []}
 
 
 def translate_all(system: str, user: str, schema: type[pydantic.BaseModel]) -> dict:
@@ -266,17 +300,38 @@ def translate_all(system: str, user: str, schema: type[pydantic.BaseModel]) -> d
     }
 
 
+VOICES = [(3, "ずんだもん", "ノーマル"), (21, "剣崎雌雄", "ノーマル")]
+
+
 @dataclass
 class FakeSpeech:
-    """Speech engine that writes small files, or is down when up is False."""
+    """Speech engine that writes small files named like the real cache, or is down when up is
+    False. Usable as a context manager, like the real client."""
 
     audio_dir: Path
     up: bool = True
     reading: str | None = None  # what it "says"; None means as Sudachi reads it
+    speaker: int = 3
     spoken: list[str] = field(default_factory=list)
+    closed: bool = False
+
+    def voices(self) -> list[Any]:
+        """The voices in VOICES.
+
+        Returns:
+            The voices.
+
+        Raises:
+            SpeechUnavailable: If the engine is down.
+        """
+        from digest.speech.voicevox import SpeechUnavailable, Voice
+
+        if not self.up:
+            raise SpeechUnavailable("connection refused")
+        return [Voice(speaker=i, character=c, style=st) for i, c, st in VOICES]
 
     def credit(self) -> str:
-        """Credit line.
+        """Credit line of the voice.
 
         Returns:
             The credit.
@@ -284,11 +339,17 @@ class FakeSpeech:
         Raises:
             SpeechUnavailable: If the engine is down.
         """
-        from digest.speech.voicevox import SpeechUnavailable
+        return next(v.credit for v in self.voices() if v.speaker == self.speaker)
 
-        if not self.up:
-            raise SpeechUnavailable("connection refused")
-        return "VOICEVOX:ずんだもん"
+    def close(self) -> None:
+        """Record that the engine was closed."""
+        self.closed = True
+
+    def __enter__(self) -> FakeSpeech:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     def speak(self, text: str) -> Any:
         """Write a fake WAV.
@@ -309,7 +370,8 @@ class FakeSpeech:
             raise SpeechUnavailable("connection refused")
         self.spoken.append(text)
         self.audio_dir.mkdir(parents=True, exist_ok=True)
-        path = self.audio_dir / f"{len(self.spoken)}.wav"
+        key = hashlib.sha256(f"{self.speaker}:{text}".encode()).hexdigest()[:32]
+        path = self.audio_dir / f"{key}.wav"
         path.write_bytes(b"RIFF")
         reading = self.reading
         if reading is None:

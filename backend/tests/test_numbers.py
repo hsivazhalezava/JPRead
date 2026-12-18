@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from digest.grading.numbers import parse_number, proportions, unsupported_numbers
+from digest.grading.numbers import malformed_numbers, parse_number, proportions, unsupported_numbers
 
 
 @pytest.mark.parametrize(
@@ -21,6 +21,11 @@ from digest.grading.numbers import parse_number, proportions, unsupported_number
         ("3億5000万", 350_000_000),
         ("十", 10),
         ("万", None),
+        ("二千〇七", 2007),
+        ("二〇〇万", 2_000_000),
+        ("二三十", 230),  # "twenty or thirty": only compared with the same spelling
+        ("二〇〇十八", None),  # from a real draft: neither 2008 nor 2018
+        ("二〇0七", None),
     ],
 )
 def test_parse_number(text: str, value: int | Decimal | None) -> None:
@@ -32,7 +37,8 @@ SOURCE = "東京都は平成21年5月十六日午後3時、患者が1万2000人�
 
 def test_numbers_written_another_way_are_supported() -> None:
     draft = "2009年5月16日の15時、東京都は、患者が12000人になったと言った。"
-    assert unsupported_numbers(draft, SOURCE, date(2009, 5, 17)) == []
+    # Published in another year, so 2009 can only come from 平成21年.
+    assert unsupported_numbers(draft, SOURCE, date(2011, 8, 2)) == []
 
 
 def test_wrong_and_made_up_numbers_are_found() -> None:
@@ -48,11 +54,50 @@ def test_publication_date_and_the_month_before_are_allowed() -> None:
     assert unsupported_numbers("2011年11月30日に集まった。", "30日に", date(2012, 1, 2)) == ["11"]
 
 
+@pytest.mark.parametrize(
+    ("source", "draft", "unsupported"),
+    [
+        ("昨年、開いた。", "2009年に開いた。", []),
+        ("昨年、開いた。", "二〇〇九年に開いた。", []),
+        ("昨年、開いた。", "2008年に開いた。", ["2008"]),  # the model worked it out wrong
+        ("昨日、会見した。", "3月20日に会見した。", []),
+        ("来月開く。", "4月に開く。", []),
+        # The calculated number counts only as that part of a date.
+        ("昨日、会見した。", "20人が会見した。", ["20"]),
+        ("昨日、会見した。", "20日間会見した。", ["20"]),
+        ("来月開く。", "4日に開く。", ["4"]),
+        ("開いた。", "2009年に開いた。", ["2009"]),  # nothing in the source says so
+    ],
+)
+def test_dates_of_relative_words_are_allowed_as_dates(
+    source: str, draft: str, unsupported: list[str]
+) -> None:
+    assert unsupported_numbers(draft, source, date(2010, 3, 21)) == unsupported
+
+
 def test_kanji_numerals_are_checked_but_kanji_inside_words_are_not() -> None:
     source = "警察は3月、5人を逮捕した。"
     assert unsupported_numbers("警察は四月、五人を逮捕した。", source, None) == ["四"]
     words = "一部の人が千葉の八百屋と三菱で一緒に働いた。万一のためだ。"
     assert unsupported_numbers(words, source, None) == []
+
+
+def test_numbers_that_mix_two_ways_of_writing_are_malformed() -> None:
+    # 二〇〇十八 used to be read as 2008, which the source has.
+    source = "2008年に、二、三十人が来た。"
+    assert malformed_numbers("二〇〇十八年に来た。二〇0八年だ。", source) == [
+        "二〇〇十八",
+        "二〇0八",
+    ]
+    fine = "二〇〇八年、2008年、二千八年、1万2000人、三百二十人、二三十人、2千人"
+    assert malformed_numbers(fine, source) == []
+    assert malformed_numbers("二〇〇十八年", "看板には二〇〇十八年とあった。") == []
+
+
+def test_numbers_sudachi_takes_for_names_are_checked_as_numbers() -> None:
+    draft = "月三千から六千キロほど売られた。"  # from a real draft: 月三 and 千 are "names"
+    assert unsupported_numbers(draft, "月3000から6000キロ売った。", None) == []
+    assert unsupported_numbers(draft, "月2000から6000キロ売った。", None) == ["三千"]
 
 
 def test_proportions_as_fractions_of_one() -> None:

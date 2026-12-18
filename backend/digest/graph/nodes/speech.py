@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
+from digest import db
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
-from digest.models import Sentence
+from digest.models import Lesson, Sentence
 from digest.speech.readings import same_reading
 from digest.speech.voicevox import SpeechEngine, SpeechUnavailable
 
@@ -54,6 +56,40 @@ def add_audio(
         progress(f"speech: unexpected error, audio skipped: {type(e).__name__}: {e}")
     progress(f"speech: audio for {done} of {len(out)} sentences")
     return out, credit if any(s.audio_path for s in out) else None
+
+
+def regenerate_audio(
+    conn: sqlite3.Connection,
+    lesson: Lesson,
+    engine: SpeechEngine,
+    data_dir: Path,
+    progress: Callable[[str], None],
+) -> Lesson | None:
+    """Make the audio of every sentence of a saved lesson, and save the lesson.
+
+    For a lesson saved while VOICEVOX was down, a changed voice or a reading fix. All or
+    nothing: one voice credit covers the lesson, so a part in another voice is not saved.
+    Audio made before a failure stays in the cache, so trying again continues from there.
+
+    Args:
+        conn: Database connection.
+        lesson: Saved lesson.
+        engine: Speech engine.
+        data_dir: Data directory, which audio paths are relative to.
+        progress: Receives progress messages, also the reason of a failure.
+
+    Returns:
+        The saved lesson, or None if some audio could not be made. The stored lesson is
+        unchanged then.
+    """
+    # Cleared first, so that only audio made by this call counts as made.
+    silent = [s.model_copy(update={"audio_path": None}) for s in lesson.sentences]
+    sentences, credit = add_audio(silent, engine, data_dir, progress)
+    if any(s.audio_path is None for s in sentences):
+        return None
+    updated = lesson.model_copy(update={"sentences": sentences, "voice_credit": credit})
+    db.save_lesson(conn, updated)
+    return updated
 
 
 def speech(state: LessonState, deps: Deps) -> dict:

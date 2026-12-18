@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+
 import httpx
 import pytest
 from typer.testing import CliRunner
@@ -8,7 +11,9 @@ from digest import cli, db
 from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.models import Lesson, Sentence
+from digest.runner import RunOutcome
 from digest.sources import wikinews
+from digest.speech.voicevox import SpeechUnavailable, Spoken
 from tests.conftest import FakeSpeech, add_article
 
 
@@ -56,16 +61,20 @@ def test_bug_in_a_run_is_not_hidden_as_a_user_mistake(monkeypatch: pytest.Monkey
     assert isinstance(CliRunner().invoke(cli.app, ["run"]).exception, KeyError)
 
 
-class ClosingSpeech(FakeSpeech):
-    """FakeSpeech that can be used like the real client, as a context manager."""
+def test_run_uses_the_level_set_in_the_app(
+    settings: Settings, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.set_setting(conn, "level", "N2")
+    levels: list[str] = []
 
-    closed: bool = False
+    def fake_run(*args: object, target_level: str, **kwargs: object) -> RunOutcome:
+        levels.append(target_level)
+        return RunOutcome("r1", "ready", None, None)
 
-    def __enter__(self) -> ClosingSpeech:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.closed = True
+    monkeypatch.setattr(cli, "run_lesson", fake_run)
+    assert CliRunner().invoke(cli.app, ["run"]).exit_code == 0
+    assert CliRunner().invoke(cli.app, ["run", "--level", "N4"]).exit_code == 0
+    assert levels == ["N2", "N4"]
 
 
 @pytest.fixture
@@ -78,56 +87,90 @@ def saved_lesson(settings: Settings) -> str:
     Returns:
         Its id.
     """
-    conn = db.connect(settings.db_path)
-    article = add_article(conn)
-    lesson = Lesson(
-        id="run1",
-        lesson_date="2026-12-17",
-        article_id=article.id,
-        title=article.title,
-        url=article.url,
-        published_on=article.published_on,
-        part=1,
-        parts_total=1,
-        target_level="N3",
-        estimated_level="N3",
-        harder_than_requested=False,
-        length_off_target=False,
-        drafts_used=1,
-        chosen_draft=1,
-        text="電車が来た。駅は静か。",
-        source_text=article.text,
-        sentences=[Sentence(index=1, ja="電車が来た。"), Sentence(index=2, ja="駅は静か。")],
-        length_ratio=0.8,
-        attribution="test",
-        generated_in_dev_mode=False,
-    )
-    db.save_lesson(conn, lesson)
-    conn.close()
+    with closing(db.connect(settings.db_path)) as conn:
+        article = add_article(conn)
+        lesson = Lesson(
+            id="run1",
+            lesson_date="2026-12-17",
+            article_id=article.id,
+            title=article.title,
+            url=article.url,
+            published_on=article.published_on,
+            part=1,
+            parts_total=1,
+            target_level="N3",
+            estimated_level="N3",
+            harder_than_requested=False,
+            length_off_target=False,
+            drafts_used=1,
+            chosen_draft=1,
+            text="電車が来た。駅は静か。",
+            source_text=article.text,
+            sentences=[Sentence(index=1, ja="電車が来た。"), Sentence(index=2, ja="駅は静か。")],
+            length_ratio=0.8,
+            attribution="test",
+            generated_in_dev_mode=False,
+        )
+        db.save_lesson(conn, lesson)
     return lesson.id
 
 
-def test_speech_command_adds_the_missing_audio(
-    settings: Settings, saved_lesson: str, monkeypatch: pytest.MonkeyPatch
+def test_speech_command_adds_the_missing_audio_in_the_chosen_voice(
+    settings: Settings, saved_lesson: str, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    engine = ClosingSpeech(settings.audio_dir)
-    monkeypatch.setattr(cli, "build_speech", lambda s: engine)
+    db.set_setting(conn, "speaker", 21)
+    engines: list[FakeSpeech] = []
+
+    def build(s: Settings, speaker: int) -> FakeSpeech:
+        engines.append(FakeSpeech(settings.audio_dir, speaker=speaker))
+        return engines[-1]
+
+    monkeypatch.setattr(cli, "build_speech", build)
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert result.exit_code == 0, result.output
-    lesson = db.get_lesson(db.connect(settings.db_path), saved_lesson)
+    lesson = db.get_lesson(conn, saved_lesson)
     assert all(s.audio_path for s in lesson.sentences)
-    assert lesson.voice_credit == "VOICEVOX:ずんだもん"
-    assert engine.closed
+    assert lesson.voice_credit == "VOICEVOX:剣崎雌雄"
+    [engine] = engines
+    assert engine.speaker == 21 and engine.closed
 
 
 def test_speech_command_with_voicevox_down_exits_1_and_keeps_the_lesson(
-    settings: Settings, saved_lesson: str, monkeypatch: pytest.MonkeyPatch
+    settings: Settings, saved_lesson: str, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(cli, "build_speech", lambda s: ClosingSpeech(settings.audio_dir, up=False))
+    monkeypatch.setattr(
+        cli, "build_speech", lambda s, speaker: FakeSpeech(settings.audio_dir, up=False)
+    )
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert result.exit_code == 1 and "connection refused" in result.output
-    lesson = db.get_lesson(db.connect(settings.db_path), saved_lesson)
+    lesson = db.get_lesson(conn, saved_lesson)
     assert lesson.voice_credit is None and not any(s.audio_path for s in lesson.sentences)
+
+
+def test_speech_command_that_fails_midway_keeps_the_old_voice_and_its_credit(
+    settings: Settings, saved_lesson: str, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def use(engine: FakeSpeech) -> None:
+        monkeypatch.setattr(cli, "build_speech", lambda s, speaker: engine)
+
+    use(FakeSpeech(settings.audio_dir, speaker=21))
+    assert CliRunner().invoke(cli.app, ["speech", saved_lesson]).exit_code == 0
+    before = db.get_lesson(conn, saved_lesson)
+
+    other_voice = FakeSpeech(settings.audio_dir, speaker=3)
+    speak = other_voice.speak
+
+    def speak_once(text: str) -> Spoken:
+        if other_voice.spoken:
+            raise SpeechUnavailable("timed out")
+        return speak(text)
+
+    other_voice.speak = speak_once  # type: ignore[method-assign]
+    use(other_voice)
+    result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
+    assert other_voice.spoken  # the first sentence worked
+    assert result.exit_code == 1 and "The lesson is unchanged" in result.stderr
+    assert db.get_lesson(conn, saved_lesson) == before
 
 
 def test_speech_command_for_an_unknown_lesson_exits_1() -> None:

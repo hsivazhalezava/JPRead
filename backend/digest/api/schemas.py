@@ -1,0 +1,185 @@
+"""Request and response models of the HTTP API (SPEC section 10)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal, Self
+
+from pydantic import BaseModel, model_validator
+
+from digest.config import Mode, Role
+from digest.graph.history import DraftRecord
+from digest.models import Lesson, Sentence, Source
+from digest.speech.voicevox import Voice
+
+LessonLevel = Literal["N4", "N3", "N2", "N1"]
+# "interrupted": the process stopped mid-run, so the stored status is still "running".
+RunStatus = Literal["running", "paused_quota", "failed", "ready", "interrupted"]
+
+
+class SentenceOut(Sentence):
+    audio_url: str | None = None
+
+
+class LessonOut(Lesson):
+    source: Source
+    sentences: list[SentenceOut]
+
+
+class LessonSummary(BaseModel):
+    id: str
+    lesson_date: date
+    source: Source
+    title: str
+    published_on: date | None
+    part: int
+    parts_total: int
+    target_level: str
+    estimated_level: str | None
+    harder_than_requested: bool
+    length_off_target: bool
+    generated_in_dev_mode: bool
+    has_audio: bool
+
+
+class RunOut(BaseModel):
+    id: str
+    source: str
+    lesson_date: date
+    target_level: str
+    mode: str
+    status: RunStatus
+    error: str | None
+    active: bool  # being generated now, by the server or the CLI
+    resumable: bool  # POST /api/runs with this id continues from the last checkpoint
+    resets_at: datetime | None  # when a quota pause can end
+    trace_url: str | None
+    started_at: datetime
+    updated_at: datetime
+
+
+class TodayOut(BaseModel):
+    date: date
+    lesson: LessonOut | None
+    run: RunOut | None  # the latest run for today
+
+
+class RunRequest(BaseModel):
+    """Start or resume a run.
+
+    With resume_run_id, that run continues. With new_run, a new run starts, at the level set
+    now. Otherwise the latest run for the date continues if it can, and a new run starts if it
+    cannot or if its article was given up on.
+    """
+
+    resume_run_id: str | None = None
+    new_run: bool = False
+    lesson_date: date | None = None  # defaults to today
+
+    @model_validator(mode="after")
+    def _one_choice(self) -> Self:
+        if self.new_run and self.resume_run_id is not None:
+            raise ValueError("Use resume_run_id or new_run, not both.")
+        return self
+
+
+class RunStarted(BaseModel):
+    """The run has started on the server. Follow it with GET /api/runs/{id}/events."""
+
+    id: str
+    resumed: bool
+
+
+class RunEvent(BaseModel):
+    seq: int
+    type: Literal["progress", "status"]
+    node: str | None = None  # graph node a progress message comes from
+    message: str | None = None
+    status: RunStatus | None = None
+    error: str | None = None
+    resets_at: datetime | None = None
+
+
+class LLMCallOut(BaseModel):
+    created_at: datetime
+    node: str
+    purpose: str
+    role: str
+    model: str
+    mode: str
+    outcome: str
+    error: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    duration_ms: int | None
+
+
+class ArticleOut(BaseModel):
+    id: str
+    title: str
+    author: str
+    url: str | None
+    published_on: date | None
+    licence: str
+    content_tags: list[str]
+
+
+class MakingOf(BaseModel):
+    run: RunOut
+    lesson_id: str | None
+    article: ArticleOut | None
+    curator_reason: str | None
+    part: int | None  # from 1
+    parts_total: int | None
+    source_text: str | None
+    drafts: list[DraftRecord]
+    llm_calls: list[LLMCallOut]
+
+
+class BudgetOut(BaseModel):
+    model: str
+    roles: list[Role]  # roles using this model in the current mode
+    used: int
+    limit: int
+    remaining: int
+
+
+class VoiceOut(BaseModel):
+    speaker: int  # VOICEVOX style id used for new audio
+    credit: str | None  # None when VOICEVOX does not answer
+    # Every voice VOICEVOX offers, to choose from. Empty when VOICEVOX does not answer.
+    available: list[Voice]
+
+
+class SettingsOut(BaseModel):
+    level: LessonLevel
+    levels: list[LessonLevel]
+    default_level: str
+    voice: VoiceOut
+    mode: Mode
+    budget: list[BudgetOut]
+    budget_resets_at: datetime
+    schedule: bool
+
+
+class SettingsIn(BaseModel):
+    """Settings to change. A field left out keeps its value."""
+
+    level: LessonLevel | None = None
+    speaker: int | None = None  # a style id from voice.available
+
+
+class SetupOut(BaseModel):
+    state: Literal["idle", "running", "done", "failed"]
+    message: str | None
+    missing: list[Literal["wikinews", "jmdict", "word_list"]]
+    word_list_url: str
+
+
+class StatusOut(BaseModel):
+    setup: SetupOut
+    llm_ready: bool
+    llm_error: str | None
+    mode: Mode
+    tracing: bool
+    schedule: bool

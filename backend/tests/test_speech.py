@@ -16,6 +16,7 @@ from digest.speech.voicevox import (
     Voicevox,
     load_reading_fixes,
 )
+from tests.conftest import FakeSpeech
 
 QUERY = {"accent_phrases": [{"moras": [{"text": "ズ"}, {"text": "ン"}]}], "speedScale": 1.0}
 
@@ -50,7 +51,13 @@ class Engine:
         if path == "/version":
             return httpx.Response(200, json="0.26.2")
         if path == "/speakers":
-            return httpx.Response(200, json=[{"name": "ずんだもん", "styles": [{"id": 3}]}])
+            return httpx.Response(
+                200,
+                json=[
+                    {"name": "ずんだもん", "styles": [{"id": 3, "name": "ノーマル"}]},
+                    {"name": "剣崎雌雄", "styles": [{"id": 21, "name": "ノーマル"}]},
+                ],
+            )
         if path == "/user_dict":
             return httpx.Response(200, json=self.user_dict)
         if path.startswith("/user_dict_word"):
@@ -76,28 +83,32 @@ def test_speak_applies_fixes_once_and_caches(tmp_path: Path) -> None:
         ReadingFix(surface="西湖", pronunciation="サイコ", accent_type=1),
         ReadingFix(surface="鶏肉", pronunciation="トリニク", accent_type=0),
     ]
-    vv = voicevox(tmp_path, engine, fixes)
-    assert vv.credit() == "VOICEVOX:ずんだもん"
-    first = vv.speak("西湖です。")
-    assert first.path.read_bytes() == b"RIFFwav" and first.reading == "ズン"
-    assert engine.user_dict["a"]["pronunciation"] == "サイコ"
-    assert engine.user_dict["new"]["surface"] == "鶏肉"
+    with voicevox(tmp_path, engine, fixes) as vv:
+        assert vv.credit() == "VOICEVOX:ずんだもん"
+        first = vv.speak("西湖です。")
+        assert first.path.read_bytes() == b"RIFFwav" and first.reading == "ズン"
+        assert engine.user_dict["a"]["pronunciation"] == "サイコ"
+        assert engine.user_dict["new"]["surface"] == "鶏肉"
 
-    engine.requests.clear()
-    assert vv.speak("西湖です。").path == first.path
-    assert engine.requests == []  # cached, and the fixes were applied already
+        engine.requests.clear()
+        assert vv.speak("西湖です。").path == first.path
+        assert engine.requests == []  # cached, and the fixes were applied already
 
     # A changed fix for a word in the sentence gives new audio.
-    changed = voicevox(tmp_path, engine, [ReadingFix(surface="西湖", pronunciation="ニシコ")])
-    assert changed.speak("西湖です。").path != first.path
+    with voicevox(
+        tmp_path, engine, [ReadingFix(surface="西湖", pronunciation="ニシコ")]
+    ) as changed:
+        assert changed.speak("西湖です。").path != first.path
 
 
 def test_engine_down_raises_speech_unavailable(tmp_path: Path) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused")
 
-    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(refuse))
-    with pytest.raises(SpeechUnavailable, match="connection refused"):
+    with (
+        Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(refuse)) as vv,
+        pytest.raises(SpeechUnavailable, match="connection refused"),
+    ):
         vv.speak("こんにちは。")
 
 
@@ -119,8 +130,10 @@ def test_error_without_a_message_names_its_type(tmp_path: Path) -> None:
     def time_out(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("")
 
-    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(time_out))
-    with pytest.raises(SpeechUnavailable, match="GET /speakers: ReadTimeout$"):
+    with (
+        Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(time_out)) as vv,
+        pytest.raises(SpeechUnavailable, match="GET /speakers: ReadTimeout$"),
+    ):
         vv.credit()
 
 
@@ -140,9 +153,24 @@ def test_answer_that_cannot_be_used_is_speech_unavailable(
     def broken(request: httpx.Request) -> httpx.Response:
         return response if request.url.path == path else engine(request)
 
-    vv = Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(broken))
-    with pytest.raises(SpeechUnavailable, match=message):
+    with (
+        Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(broken)) as vv,
+        pytest.raises(SpeechUnavailable, match=message),
+    ):
         vv.credit() if path == "/speakers" else vv.speak("こんにちは。")
+
+
+def test_voices_list_every_style_and_the_credit_follows_the_chosen_one(tmp_path: Path) -> None:
+    transport = httpx.MockTransport(Engine())
+    with Voicevox("http://engine", 21, tmp_path, [], transport) as vv:
+        voices = [(v.speaker, v.character, v.style) for v in vv.voices()]
+        assert voices == [(3, "ずんだもん", "ノーマル"), (21, "剣崎雌雄", "ノーマル")]
+        assert vv.credit() == "VOICEVOX:剣崎雌雄"
+    with (
+        Voicevox("http://engine", 99, tmp_path, [], transport) as vv,
+        pytest.raises(SpeechUnavailable, match="no voice with style id 99"),
+    ):
+        vv.credit()
 
 
 def test_client_is_closed_after_use(tmp_path: Path) -> None:
@@ -150,6 +178,12 @@ def test_client_is_closed_after_use(tmp_path: Path) -> None:
         assert vv.credit() == "VOICEVOX:ずんだもん"
     with pytest.raises(RuntimeError, match="closed"):
         vv.credit()
+
+
+def test_audio_can_be_added_to_silent_sentences_later(tmp_path: Path) -> None:
+    silent = [Sentence(index=1, ja="電車が来た。"), Sentence(index=2, ja="駅は静か。")]
+    sentences, credit = add_audio(silent, FakeSpeech(tmp_path / "audio"), tmp_path, print)
+    assert credit == "VOICEVOX:ずんだもん" and all(s.audio_path for s in sentences)
 
 
 class Flaky:

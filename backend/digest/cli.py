@@ -1,8 +1,9 @@
-"""Command line: digest import | run | speech | budget | show | wordlist."""
+"""Command line: digest import | run | serve | speech | budget | show | wordlist."""
 
 from __future__ import annotations
 
 import json
+from contextlib import closing
 from datetime import date
 from typing import Annotated, NoReturn
 
@@ -13,10 +14,20 @@ from digest import db
 from digest.config import ConfigError, Settings, load_settings
 from digest.grading.common import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
-from digest.graph.nodes.speech import add_audio
+from digest.graph.history import draft_records
+from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
 from digest.models import Lesson, RubySpan
-from digest.runner import ResumeError, RunLocked, build_speech, run_lesson, run_lock
+from digest.runner import (
+    ResumeError,
+    RunLocked,
+    build_speech,
+    checkpoint_values,
+    run_lesson,
+    run_lock,
+)
+
+SHUTDOWN_SECONDS = 2  # how long the server waits for open requests when it stops
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 import_app = typer.Typer(no_args_is_help=True, help="Import source archives.")
@@ -61,17 +72,18 @@ def import_wikinews(
     except (httpx.HTTPError, ValueError) as e:  # ValueError: checksum mismatch
         _fail(f"Download failed: {e}", 1)
     typer.echo(f"Dump: {path} (SHA-1 verified)")
-    conn = db.connect(settings.db_path)
-    report = wikinews.import_dump(conn, path)
-    typer.echo(f"Pages read: {report.pages_seen}")
-    typer.echo(
-        f"Articles: {report.imported} new, {report.updated} updated, {report.unchanged} unchanged"
-    )
-    typer.echo("Skipped:")
-    for reason, n in report.skipped.most_common():
-        typer.echo(f"  {reason:28} {n}")
-    counts = db.catalog_counts(conn, wikinews.SOURCE)
-    typer.echo(f"Catalog: {counts}")
+    with closing(db.connect(settings.db_path)) as conn:
+        report = wikinews.import_dump(conn, path)
+        typer.echo(f"Pages read: {report.pages_seen}")
+        typer.echo(
+            f"Articles: {report.imported} new, {report.updated} updated, "
+            f"{report.unchanged} unchanged"
+        )
+        typer.echo("Skipped:")
+        for reason, n in report.skipped.most_common():
+            typer.echo(f"  {reason:28} {n}")
+        counts = db.catalog_counts(conn, wikinews.SOURCE)
+        typer.echo(f"Catalog: {counts}")
 
 
 @wordlist_app.command("fetch")
@@ -112,7 +124,7 @@ def run(
 
     Args:
         source: Source to use. Only "wikinews" for now.
-        level: Target JLPT level. Defaults to the one in config.yaml.
+        level: Target JLPT level. Defaults to the one set in the app, then config.yaml.
         lesson_date: ISO date of the lesson. Defaults to today.
         resume: Id of a paused, failed or interrupted run to continue.
 
@@ -123,45 +135,45 @@ def run(
     settings = _settings()
     if source != "wikinews":
         _fail("Only --source wikinews is available for now.", 2)
-    level = level or settings.default_level
-    if level not in LENGTH_BANDS:
-        _fail(
-            f"Level {level} is not supported. Use one of {', '.join(LENGTH_BANDS)} "
-            "(--level, or default_level in config.yaml).",
-            2,
-        )
-    try:
-        day = date.fromisoformat(lesson_date) if lesson_date else date.today()
-    except ValueError:
-        _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
-    try:
-        settings.require_llm()
-    except ConfigError as e:
-        _fail(f"Configuration error: {e}", 2)
-
-    main_t, lite_t = settings.target("main"), settings.target("lite")
-    typer.secho(
-        f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
-        f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
-        f"{'Langfuse' if settings.langfuse_enabled else 'off (no Langfuse keys)'}",
-        fg="cyan",
-    )
-    conn = db.connect(settings.db_path)
-    try:
-        with run_lock(settings.data_dir / "run.lock"):
-            outcome = run_lesson(
-                settings,
-                conn,
-                source=source,
-                lesson_date=day,
-                target_level=level,
-                resume_run_id=resume,
-                progress=typer.echo,
+    with closing(db.connect(settings.db_path)) as conn:
+        level = level or db.target_level(conn, settings.default_level)
+        if level not in LENGTH_BANDS:
+            _fail(
+                f"Level {level} is not supported. Use one of {', '.join(LENGTH_BANDS)} "
+                "(--level, the level in the app's settings, or default_level in config.yaml).",
+                2,
             )
-    except RunLocked as e:
-        _fail(str(e), 1)
-    except (ResumeError, WordDataMissing) as e:
-        _fail(str(e), 2)
+        try:
+            day = date.fromisoformat(lesson_date) if lesson_date else date.today()
+        except ValueError:
+            _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
+        try:
+            settings.require_llm()
+        except ConfigError as e:
+            _fail(f"Configuration error: {e}", 2)
+
+        main_t, lite_t = settings.target("main"), settings.target("lite")
+        typer.secho(
+            f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
+            f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
+            f"{'Langfuse' if settings.langfuse_enabled else 'off (no Langfuse keys)'}",
+            fg="cyan",
+        )
+        try:
+            with run_lock(settings.data_dir / "run.lock"):
+                outcome = run_lesson(
+                    settings,
+                    conn,
+                    source=source,
+                    lesson_date=day,
+                    target_level=level,
+                    resume_run_id=resume,
+                    progress=typer.echo,
+                )
+        except RunLocked as e:
+            _fail(str(e), 1)
+        except (ResumeError, WordDataMissing) as e:
+            _fail(str(e), 2)
 
     if outcome.status == "paused_quota" and outcome.paused:
         resets = outcome.paused.resets_at.astimezone()
@@ -238,6 +250,39 @@ def _plain_ruby(span: RubySpan) -> str:
 
 
 @app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Address to listen on")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port")] = 8000,
+    reload: Annotated[bool, typer.Option(help="Restart when the code changes")] = False,
+) -> None:
+    """Run the API server. With app.schedule on, it also creates today's lesson (config.yaml).
+    \f
+
+    Args:
+        host: Address to listen on. Keep 127.0.0.1 outside a container.
+        port: Port.
+        reload: Restart when the code changes, for development.
+    """
+    import logging
+
+    import uvicorn
+
+    _settings()  # fail early on a broken config.yaml
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    uvicorn.run(
+        "digest.api.app:create_app",
+        factory=True,
+        host=host,
+        port=port,
+        reload=reload,
+        # An open progress stream lasts as long as its run, and the server would wait for it.
+        timeout_graceful_shutdown=SHUTDOWN_SECONDS,
+    )
+
+
+@app.command()
 def speech(lesson_id: str) -> None:
     """Generate missing audio for a saved lesson, or redo it after changing data/readings.yaml.
     \f
@@ -246,24 +291,19 @@ def speech(lesson_id: str) -> None:
         lesson_id: Lesson id, which is the id of its run.
 
     Raises:
-        typer.Exit: Code 1 if there is no such lesson or some audio could not be made, 2 if the
-            configuration is invalid.
+        typer.Exit: Code 1 if there is no such lesson or some audio could not be made, which
+            leaves the lesson as it was, 2 if the configuration is invalid.
     """
     settings = _settings()
-    conn = db.connect(settings.db_path)
-    lesson = db.get_lesson(conn, lesson_id)
-    if lesson is None:
-        _fail(f"No lesson {lesson_id}", 1)
-    with build_speech(settings) as engine:
-        sentences, credit = add_audio(lesson.sentences, engine, settings.data_dir, typer.echo)
-    db.save_lesson(
-        conn,
-        lesson.model_copy(
-            update={"sentences": sentences, "voice_credit": credit or lesson.voice_credit}
-        ),
-    )
-    if any(s.audio_path is None for s in sentences):
-        raise typer.Exit(1)
+    with closing(db.connect(settings.db_path)) as conn:
+        lesson = db.get_lesson(conn, lesson_id)
+        if lesson is None:
+            _fail(f"No lesson {lesson_id}", 1)
+        speaker = db.voice_speaker(conn, settings.voicevox_speaker)
+        with build_speech(settings, speaker) as engine:
+            updated = regenerate_audio(conn, lesson, engine, settings.data_dir, typer.echo)
+        if updated is None:
+            _fail("Audio not made. The lesson is unchanged.", 1)
 
 
 @app.command()
@@ -275,18 +315,18 @@ def budget() -> None:
         typer.Exit: If the configuration is invalid.
     """
     settings = _settings()
-    conn = db.connect(settings.db_path)
-    b = Budget(conn, settings)
-    typer.echo(f"Mode {settings.mode}")
-    for role in ("main", "lite"):
-        t = settings.target(role)
-        typer.echo(f"  {role}: {t.provider}/{t.model}")
-    for model, limits in settings.limits.items():
-        u = b.usage(model)
-        rpm = f", {limits.rpm}/min" if limits.rpm else ""
-        typer.echo(f"{model:24} {u.used:4}/{u.limit} today{rpm}, {u.remaining} left")
-    resets = b.usage(next(iter(settings.limits))).resets_at.astimezone()
-    typer.echo(f"Daily counters reset at {resets:%Y-%m-%d %H:%M %Z} (midnight Pacific).")
+    with closing(db.connect(settings.db_path)) as conn:
+        b = Budget(conn, settings)
+        typer.echo(f"Mode {settings.mode}")
+        for role in ("main", "lite"):
+            t = settings.target(role)
+            typer.echo(f"  {role}: {t.provider}/{t.model}")
+        for model, limits in settings.limits.items():
+            u = b.usage(model)
+            rpm = f", {limits.rpm}/min" if limits.rpm else ""
+            typer.echo(f"{model:24} {u.used:4}/{u.limit} today{rpm}, {u.remaining} left")
+        resets = b.usage(next(iter(settings.limits))).resets_at.astimezone()
+        typer.echo(f"Daily counters reset at {resets:%Y-%m-%d %H:%M %Z} (midnight Pacific).")
 
 
 @app.command()
@@ -302,64 +342,49 @@ def show(run_id: str, drafts: bool = typer.Option(False, help="Show every draft"
         typer.Exit: If the configuration is invalid or there is no such run.
     """
     settings = _settings()
-    conn = db.connect(settings.db_path)
-    row = db.get_run(conn, run_id)
-    if row is None:
-        _fail(f"No run {run_id}", 1)
-    typer.echo(
-        f"Run {row['id']}: {row['status']} | {row['source']} {row['target_level']} | "
-        f"mode {row['mode']} | started {row['started_at']}"
-    )
-    if row["error"]:
-        typer.echo(f"Error: {row['error']}")
-    if row["trace_url"]:
-        typer.echo(f"Trace: {row['trace_url']}")
-    calls = conn.execute(
-        "SELECT node, purpose, model, outcome FROM llm_calls WHERE run_id = ? ORDER BY id",
-        (run_id,),
-    ).fetchall()
-    typer.echo("LLM calls:")
-    for c in calls:
-        typer.echo(f"  {c['node']:14} {c['purpose']:7} {c['model']:24} {c['outcome']}")
-    if drafts:
-        _show_drafts(settings, run_id)
-    elif lesson := db.get_lesson(conn, run_id):
-        _print_lesson(lesson)
-    elif row["result"]:  # runs from before lessons had their own table
-        typer.echo(json.dumps(json.loads(row["result"]), ensure_ascii=False, indent=2))
+    with closing(db.connect(settings.db_path)) as conn:
+        row = db.get_run(conn, run_id)
+        if row is None:
+            _fail(f"No run {run_id}", 1)
+        typer.echo(
+            f"Run {row['id']}: {row['status']} | {row['source']} {row['target_level']} | "
+            f"mode {row['mode']} | started {row['started_at']}"
+        )
+        if row["error"]:
+            typer.echo(f"Error: {row['error']}")
+        if row["trace_url"]:
+            typer.echo(f"Trace: {row['trace_url']}")
+        typer.echo("LLM calls:")
+        for c in db.llm_calls_for_run(conn, run_id):
+            typer.echo(f"  {c['node']:14} {c['purpose']:7} {c['model']:24} {c['outcome']}")
+        if drafts:
+            _show_drafts(settings, run_id)
+        elif lesson := db.get_lesson(conn, run_id):
+            _print_lesson(lesson)
+        elif row["result"]:  # runs from before lessons had their own table
+            typer.echo(json.dumps(json.loads(row["result"]), ensure_ascii=False, indent=2))
 
 
 def _show_drafts(settings: Settings, run_id: str) -> None:
-    import sqlite3
-
-    from langgraph.checkpoint.sqlite import SqliteSaver
-
-    from digest.grading.rules import GradeReport
-
-    with sqlite3.connect(settings.checkpoint_path) as cconn:
-        saver = SqliteSaver(cconn)
-        checkpoint = saver.get({"configurable": {"thread_id": run_id}})
-    if checkpoint is None:
+    values = checkpoint_values(settings, run_id)
+    if values is None:
         typer.echo("No checkpoint for this run.")
         return
-    values = checkpoint["channel_values"]
-    facts = {r["draft"]: r for r in values.get("fact_reports", [])}
-    fidelity = {r["draft"]: r for r in values.get("fidelity_reports", [])}
-    for d, r in zip(values.get("drafts", []), values.get("grade_reports", []), strict=False):
-        report = GradeReport.model_validate(r)
+    for d in draft_records(values):
         typer.secho(
-            f"\n--- Draft {d['index']} ({report.verdict}, length {d['length_ratio']:.0%})",
+            f"\n--- Draft {d.index} ({d.verdict or 'no grade'}, length {d.length_ratio:.0%})",
             bold=True,
         )
-        typer.echo(d["text"])
-        for p in report.problems:
-            typer.echo(f"  - {p}")
-        for w in report.warnings:
-            typer.echo(f"  ? {w}")
-        for name, reports in (("guardrail", facts), ("fidelity", fidelity)):
-            if f := reports.get(d["index"]):
-                typer.echo(f"  {name} {'passed' if f['passed'] else 'failed'}")
-                for p in f["problems"]:
+        typer.echo(d.text)
+        if d.grade:
+            for p in d.grade.problems:
+                typer.echo(f"  - {p}")
+            for w in d.grade.warnings:
+                typer.echo(f"  ? {w}")
+        for name, report in (("guardrail", d.facts), ("fidelity", d.fidelity)):
+            if report:
+                typer.echo(f"  {name} {'passed' if report.passed else 'failed'}")
+                for p in report.problems:
                     typer.echo(f"  - {p}")
 
 

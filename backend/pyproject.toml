@@ -5,6 +5,7 @@ description = "Japanese Daily Digest: one adapted Japanese text a day from openl
 requires-python = ">=3.15"
 license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
+    "fastapi>=0.168,<1",
     "google-genai>=3.11,<4",
     "httpx>=0.28",
     "langfuse>=5.3,<6",
@@ -18,6 +19,7 @@ dependencies = [
     "sudachipy>=0.7,<0.8",
     "typer>=0.20",
     "tzdata>=2025.2",
+    "uvicorn>=0.58",
 ]
 
 [project.scripts]
@@ -39,6 +41,11 @@ packages = ["digest"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# An unclosed connection, file or socket fails the test that left it.
+filterwarnings = [
+    "error::ResourceWarning",
+    "error::pytest.PytestUnraisableExceptionWarning",
+]
 
 [tool.ruff]
 line-length = 100

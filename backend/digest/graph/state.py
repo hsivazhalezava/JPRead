@@ -6,6 +6,7 @@ checkpoint serialises without custom type registration and resumes across code c
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
@@ -42,6 +43,19 @@ class LessonState(TypedDict, total=False):
     result: dict | None  # digest.models.Lesson as JSON
     error: str | None
     status: Status
+
+
+def published_on(state: LessonState) -> date | None:
+    """Publication date of the article.
+
+    Args:
+        state: Graph state.
+
+    Returns:
+        The date, or None if the source has none.
+    """
+    value = state["article"].get("published_on")
+    return date.fromisoformat(value) if value else None
 
 
 # --- structured outputs -------------------------------------------------------------------------

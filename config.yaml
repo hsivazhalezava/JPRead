@@ -34,6 +34,16 @@ speech:
   url: http://127.0.0.1:50021  # VOICEVOX Engine, see docker-compose.yml
   speaker: 21  # style id from GET /speakers. 21 is Kenzaki Mesuo, normal style
 
+app:
+  # Off by default: lessons are started by hand (Today screen or `digest run`). When true, the
+  # server creates today's lesson if it is missing, on start and then every schedule_minutes,
+  # and resumes an interrupted run or a quota pause after the reset (SPEC section 10). Each
+  # run uses LLM requests.
+  schedule: false
+  schedule_minutes: 60
+  # Download and import the pinned Wikinews dump and JMdict on start if they are missing.
+  auto_download: true
+
 sources:
   wikinews:
     dump_date: "20261201"

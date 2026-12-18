@@ -27,6 +27,21 @@ class ReadingFix(BaseModel):
     accent_type: int = 0
 
 
+class Voice(BaseModel):
+    speaker: int  # style id, as used by /audio_query and /synthesis
+    character: str
+    style: str
+
+    @property
+    def credit(self) -> str:
+        """Credit line the voice's terms ask for (D22).
+
+        Returns:
+            For example "VOICEVOX:剣崎雌雄".
+        """
+        return f"VOICEVOX:{self.character}"
+
+
 @dataclass(frozen=True)
 class Spoken:
     path: Path
@@ -172,6 +187,22 @@ class Voicevox:
             ):
                 self._request("PUT", f"/user_dict_word/{uuid}", params=fix.model_dump())
 
+    def voices(self) -> list[Voice]:
+        """Every style the engine offers.
+
+        Returns:
+            The voices, in the engine's order.
+
+        Raises:
+            SpeechUnavailable: If the engine does not answer.
+        """
+        with _unexpected_answer("/speakers"):
+            return [
+                Voice(speaker=style["id"], character=character["name"], style=style["name"])
+                for character in self._json("GET", "/speakers")
+                for style in character["styles"]
+            ]
+
     def credit(self) -> str:
         """See SpeechEngine.credit.
 
@@ -181,10 +212,9 @@ class Voicevox:
         Raises:
             SpeechUnavailable: If the engine does not answer or has no such voice.
         """
-        with _unexpected_answer("/speakers"):
-            for character in self._json("GET", "/speakers"):
-                if any(style["id"] == self.speaker for style in character["styles"]):
-                    return f"VOICEVOX:{character['name']}"
+        for voice in self.voices():
+            if voice.speaker == self.speaker:
+                return voice.credit
         raise SpeechUnavailable(f"VOICEVOX has no voice with style id {self.speaker}.")
 
     def speak(self, text: str) -> Spoken:

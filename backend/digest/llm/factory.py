@@ -57,6 +57,10 @@ class LLMClient(Protocol):
         """
         ...
 
+    def close(self) -> None:
+        """Release the HTTP connections."""
+        ...
+
 
 def _validate(
     schema: type[pydantic.BaseModel],
@@ -132,6 +136,10 @@ class GeminiClient:
                 ),
             )
         self._client = sdk_client
+
+    def close(self) -> None:
+        """Close the SDK client's HTTP connections."""
+        self._client.close()
 
     def generation_config(
         self, *, system: str, schema: type[pydantic.BaseModel], max_output_tokens: int

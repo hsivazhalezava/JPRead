@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS lessons (
     data          TEXT NOT NULL,      -- digest.models.Lesson as JSON
     created_at    TEXT NOT NULL
 );
+
+-- Learner settings changed in the app, such as the level. Values are JSON.
+CREATE TABLE IF NOT EXISTS settings (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
 """
 
 
@@ -509,3 +516,151 @@ def get_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson | None:
     """
     row = conn.execute("SELECT data FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
     return Lesson.model_validate_json(row["data"]) if row else None
+
+
+def list_lessons(
+    conn: sqlite3.Connection, *, source: str | None = None, level: str | None = None
+) -> list[tuple[str, Lesson]]:
+    """Saved lessons, newest first.
+
+    Args:
+        conn: Database connection.
+        source: Only lessons from this source.
+        level: Only lessons with this target level.
+
+    Returns:
+        (source, lesson) pairs.
+    """
+    rows = conn.execute(
+        """
+        SELECT source, data FROM lessons
+        WHERE (:source IS NULL OR source = :source) AND (:level IS NULL OR target_level = :level)
+        ORDER BY lesson_date DESC, created_at DESC
+        """,
+        {"source": source, "level": level},
+    ).fetchall()
+    return [(r["source"], Lesson.model_validate_json(r["data"])) for r in rows]
+
+
+def lesson_source(conn: sqlite3.Connection, lesson_id: str) -> str | None:
+    """Source of a saved lesson.
+
+    Args:
+        conn: Database connection.
+        lesson_id: Lesson id.
+
+    Returns:
+        The source name, or None if there is no such lesson.
+    """
+    row = conn.execute("SELECT source FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+    return row["source"] if row else None
+
+
+def latest_lesson_for_date(conn: sqlite3.Connection, lesson_date: str) -> Lesson | None:
+    """The most recently created lesson for a date.
+
+    Args:
+        conn: Database connection.
+        lesson_date: ISO date.
+
+    Returns:
+        The lesson, or None if there is none for that date.
+    """
+    row = conn.execute(
+        "SELECT data FROM lessons WHERE lesson_date = ? ORDER BY created_at DESC LIMIT 1",
+        (lesson_date,),
+    ).fetchone()
+    return Lesson.model_validate_json(row["data"]) if row else None
+
+
+def latest_run_for_date(conn: sqlite3.Connection, lesson_date: str) -> sqlite3.Row | None:
+    """The most recently started run for a lesson date.
+
+    Args:
+        conn: Database connection.
+        lesson_date: ISO date.
+
+    Returns:
+        The run row, or None if no run has that date.
+    """
+    return conn.execute(
+        "SELECT * FROM runs WHERE lesson_date = ? ORDER BY started_at DESC, rowid DESC LIMIT 1",
+        (lesson_date,),
+    ).fetchone()
+
+
+def llm_calls_for_run(conn: sqlite3.Connection, run_id: str) -> list[sqlite3.Row]:
+    """Every LLM request a run made, in order.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        The llm_calls rows.
+    """
+    return conn.execute(
+        "SELECT * FROM llm_calls WHERE run_id = ? ORDER BY id", (run_id,)
+    ).fetchall()
+
+
+# --- settings ----------------------------------------------------------------------------------
+
+
+def get_setting(conn: sqlite3.Connection, key: str) -> object | None:
+    """A learner setting.
+
+    Args:
+        conn: Database connection.
+        key: Setting name.
+
+    Returns:
+        The stored value, or None if it was never set.
+    """
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return json.loads(row["value"]) if row else None
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: object) -> None:
+    """Store a learner setting.
+
+    Args:
+        conn: Database connection.
+        key: Setting name.
+        value: JSON-serialisable value.
+    """
+    conn.execute(
+        """
+        INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        """,
+        (key, json.dumps(value, ensure_ascii=False), utcnow()),
+    )
+
+
+def target_level(conn: sqlite3.Connection, default: str) -> str:
+    """The learner's level: the one set in the app, or the configured default.
+
+    Args:
+        conn: Database connection.
+        default: Level from config.yaml.
+
+    Returns:
+        The level.
+    """
+    level = get_setting(conn, "level")
+    return level if isinstance(level, str) else default
+
+
+def voice_speaker(conn: sqlite3.Connection, default: int) -> int:
+    """The VOICEVOX style used for new audio: the one chosen in the app, or the configured one.
+
+    Args:
+        conn: Database connection.
+        default: speech.speaker from config.yaml.
+
+    Returns:
+        The style id.
+    """
+    speaker = get_setting(conn, "speaker")
+    return speaker if isinstance(speaker, int) and not isinstance(speaker, bool) else default

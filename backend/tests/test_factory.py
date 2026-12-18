@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import closing
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from google.genai import errors as genai_errors
 from pydantic import BaseModel
@@ -62,20 +64,21 @@ def quota_body(quota_id: str, retry_delay: str | None = "17s") -> dict:
 def test_gemini_clients_have_retries_off(make_settings: Callable[..., Settings], mode: str) -> None:
     s = make_settings(LLM_MODE=mode)
     for role in ("main", "lite"):
-        client = build_client(s, role)
-        assert isinstance(client, GeminiClient)
-        assert client.model == s.target(role).model
-        assert client._client._api_client._http_options.retry_options.attempts == 1
+        with closing(build_client(s, role)) as client:
+            assert isinstance(client, GeminiClient)
+            assert client.model == s.target(role).model
+            assert client._client._api_client._http_options.retry_options.attempts == 1
 
 
 def test_dev_mode_builds_lite_model_for_main(make_settings: Callable[..., Settings]) -> None:
     s = make_settings(LLM_MODE="dev")
-    assert build_client(s, "main").model == "gemini-3.5-flash-lite"
+    with closing(build_client(s, "main")) as client:
+        assert client.model == "gemini-3.5-flash-lite"
 
 
 def test_gemini_request_has_no_sampling_parameters() -> None:
-    client = GeminiClient("gemini-3.8-flash", "k")
-    config = client.generation_config(system="s", schema=Out, max_output_tokens=100)
+    with closing(GeminiClient("gemini-3.8-flash", "k")) as client:
+        config = client.generation_config(system="s", schema=Out, max_output_tokens=100)
     for name in SAMPLING:
         assert getattr(config, name) is None
     assert config.response_mime_type == "application/json"
@@ -144,6 +147,46 @@ def test_gemini_5xx_is_transient_and_400_fatal() -> None:
         gemini_raising(genai_errors.ClientError(400, {"error": {"code": 400}})).generate(
             system="s", user="u", schema=Out, max_output_tokens=10
         )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("timed out"),
+        ConnectionResetError("reset by peer"),
+        httpx.ReadTimeout("timed out"),
+        httpx.ConnectError("no route to host"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+def test_gemini_timeouts_and_connection_errors_are_transient(error: Exception) -> None:
+    with pytest.raises(Transient, match=str(error)):
+        gemini_raising(error).generate(system="s", user="u", schema=Out, max_output_tokens=10)
+
+
+def test_gemini_bug_is_not_hidden_as_an_outage() -> None:
+    with pytest.raises(KeyError):
+        gemini_raising(KeyError("bug")).generate(
+            system="s", user="u", schema=Out, max_output_tokens=10
+        )
+
+
+@pytest.mark.parametrize(
+    ("candidates", "reason"),
+    [([SimpleNamespace(finish_reason="MAX_TOKENS")], "MAX_TOKENS"), ([], "")],
+)
+def test_gemini_empty_response_is_invalid_output_with_the_reason(
+    candidates: list[SimpleNamespace], reason: str
+) -> None:
+    response = SimpleNamespace(
+        text=None,
+        candidates=candidates,
+        usage_metadata=SimpleNamespace(prompt_token_count=12, candidates_token_count=0),
+    )
+    client = GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(response=response))
+    with pytest.raises(InvalidOutput, match=f"finish reason {reason}\\)") as e:
+        client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert e.value.raw == "" and e.value.input_tokens == 12
 
 
 def test_gemini_invalid_json_is_invalid_output() -> None:

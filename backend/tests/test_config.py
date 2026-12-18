@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -60,3 +61,33 @@ def test_loading_settings_leaves_the_environment_alone(
     s = make_settings(LANGFUSE_BASE_URL="http://localhost:3100")
     assert s.langfuse_base_url == "http://localhost:3100"
     assert dict(os.environ) == before
+
+
+@pytest.mark.parametrize("level", ["N5", "n3"])
+def test_default_level_must_be_one_a_lesson_can_have(
+    make_settings: Callable[..., Settings], tmp_path: Path, level: str
+) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        config.read_text().replace("default_level: N3", f"default_level: {level}"), encoding="utf-8"
+    )
+    with pytest.raises(ConfigError, match=f"one of N4, N3, N2, N1, not '{level}'"):
+        make_settings()
+
+
+def test_schedule_is_off_unless_turned_on(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    assert make_settings().schedule is False
+    config = tmp_path / "config.yaml"
+    config.write_text(config.read_text() + "app: {schedule: true}\n", encoding="utf-8")
+    assert make_settings().schedule is True
+
+
+def test_schedule_interval_must_be_positive(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(config.read_text() + "app: {schedule_minutes: 0}\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="schedule_minutes must be at least 1"):
+        make_settings()

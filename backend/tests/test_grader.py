@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
+import shutil
 from typing import Any
 
 import pytest
 
-from digest.grading.common import WordDataMissing
+from digest.config import REPO_ROOT, Settings
+from digest.grading.common import WordDataMissing, common_words_path
 from digest.grading.rules import GradeReport, grade_code, word_stats
-from digest.grading.wordlist import LIST_PATH, WordList, _affixes, _headwords, _variants
+from digest.grading.wordlist import WordList, _affixes, _headwords, _variants
 from digest.text import char_count
 from tests.conftest import EASY_SENTENCE, HARD_SENTENCE, SOURCE_TEXT, text_of_ratio
 
@@ -171,10 +172,29 @@ def test_affixes_are_read_from_the_word_list() -> None:
     assert _affixes("こす (みずを～)") == ([], [])
 
 
-@pytest.mark.skipif(not LIST_PATH.exists(), reason="the JLPT list is not in Git")
-def test_jlpt_list_has_affix_levels(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+@pytest.fixture
+def no_common_words(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """JMdict is there, but has no common words.
+
+    Args:
+        settings: Test settings.
+        monkeypatch: Pytest monkeypatch.
+    """
+    jmdict = common_words_path(settings.downloads_dir)
+    jmdict.parent.mkdir(parents=True)
+    jmdict.touch()
     monkeypatch.setattr("digest.grading.wordlist.load_common_words", lambda path: frozenset())
-    words = WordList.load(tmp_path)
+
+
+REPO_WORD_LIST = REPO_ROOT / "data" / "jlpt" / "jlpt_vocab.csv"
+
+
+@pytest.mark.skipif(not REPO_WORD_LIST.exists(), reason="the JLPT list is not in Git")
+@pytest.mark.usefixtures("no_common_words")
+def test_jlpt_list_has_affix_levels(settings: Settings) -> None:
+    settings.word_list_path.parent.mkdir()
+    shutil.copy(REPO_WORD_LIST, settings.word_list_path)
+    words = WordList.load(settings)
     stats = word_stats("16時に3回。3ヶ月。各選手。", words)
     assert stats.unlisted == {}
     assert set(stats.words_by_level["N5"]) == {"時", "回", "ヶ月"}
@@ -213,13 +233,15 @@ def test_unlisted_words_are_counted_once(words: WordList) -> None:
     assert padded.unlisted_share == round(3 / 21, 4) and not padded.passed
 
 
-def test_missing_jlpt_list_says_where_to_get_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr("digest.grading.wordlist.load_common_words", lambda path: frozenset())
-    monkeypatch.setattr("digest.grading.wordlist.LIST_PATH", tmp_path / "jlpt_vocab.csv")
-    with pytest.raises(WordDataMissing, match="README.md"):
-        WordList.load(tmp_path)
+@pytest.mark.usefixtures("no_common_words")
+def test_jlpt_list_is_read_from_the_data_directory(settings: Settings) -> None:
+    with pytest.raises(WordDataMissing, match="README.md") as e:
+        WordList.load(settings)
+    assert str(settings.data_dir) in str(e.value)
+
+    settings.word_list_path.parent.mkdir()
+    settings.word_list_path.write_text("Original,Furigana,JLPT Level\n町,まち,N5\n", "utf-8")
+    assert WordList.load(settings).level_of("町") == "N5"
 
 
 def test_too_many_unlisted_words_fail_with_the_words(words: WordList) -> None:
@@ -237,6 +259,13 @@ def test_unlisted_topic_words_are_not_counted(words: WordList) -> None:
     report = grade_unlisted("野球。サッカー。震源。", words, topic_words=["野球"])
     assert report.passed and report.unlisted_share == 0.1
     assert report.unlisted_words == ["サッカー", "震源"] and report.topic_words_used == ["野球"]
+
+
+def test_hard_topic_words_are_left_out_of_the_unlisted_share(words: WordList) -> None:
+    # 2 unlisted of 20 different words. 報道 (N1) is a topic word and does not count as a 21st.
+    report = grade_unlisted("野球。サッカー。報道。", words, topic_words=["報道"])
+    assert report.topic_words_used == ["報道"] and not report.offending_words
+    assert report.unlisted_share == 0.1
 
 
 def test_topic_word_covers_the_words_it_is_made_of(words: WordList) -> None:

@@ -9,14 +9,12 @@ from __future__ import annotations
 import csv
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from digest.config import REPO_ROOT
-from digest.grading.common import WordDataMissing, load_common_words
+from digest.config import Settings
+from digest.grading.common import WordDataMissing, load_common_words, require_jmdict
 from digest.grading.levels import LEVEL_NUM
 from digest.grading.tokeniser import normalized_form
 
-LIST_PATH = REPO_ROOT / "data" / "jlpt" / "jlpt_vocab.csv"
 COMMON_LEVEL = "N3"
 
 
@@ -30,6 +28,22 @@ def kanji_in(text: str) -> set[str]:
         The distinct characters.
     """
     return {ch for ch in text if "一" <= ch <= "鿿" or ch == "々"}
+
+
+def require_word_data(settings: Settings) -> None:
+    """Check that the files a word list is loaded from exist, without reading them.
+
+    Args:
+        settings: Settings, for the paths.
+
+    Raises:
+        WordDataMissing: If JMdict or the JLPT list has not been downloaded.
+    """
+    require_jmdict(settings.downloads_dir)
+    if not settings.word_list_path.exists():
+        raise WordDataMissing(
+            f"{settings.word_list_path} is missing. See data/jlpt/README.md for where to get it."
+        )
 
 
 @dataclass
@@ -133,11 +147,11 @@ class WordList:
         return cls(by_form=by_form, by_reading=by_reading, by_kanji=by_kanji)
 
     @classmethod
-    def load(cls, downloads_dir: Path) -> WordList:
-        """Load the list and common words.
+    def load(cls, settings: Settings) -> WordList:
+        """Load the list and common words. Builds the JMdict index first if it is missing.
 
         Args:
-            downloads_dir: Downloads directory, for JMdict.
+            settings: Settings, for the paths.
 
         Returns:
             The word list.
@@ -145,13 +159,12 @@ class WordList:
         Raises:
             WordDataMissing: If JMdict or the JLPT list has not been downloaded.
         """
-        common = load_common_words(downloads_dir)
-        if not LIST_PATH.exists():
-            raise WordDataMissing(f"{LIST_PATH} is missing. See README.md in that folder.")
+        require_word_data(settings)
+        common = load_common_words(settings.downloads_dir)
         entries: list[tuple[str, str, str]] = []
         suffixes: dict[str, str] = {}
         prefixes: dict[str, str] = {}
-        with LIST_PATH.open(encoding="utf-8-sig") as f:
+        with settings.word_list_path.open(encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 level = row["JLPT Level"].strip()
                 reading = next(iter(_headwords(row["Furigana"])), "")

@@ -17,7 +17,7 @@ This is also a public portfolio repo. The multi-agent workflow, tracing and eval
 | Tracing and evaluation | Langfuse, self-hosted in Docker Compose (optional profile `langfuse`, UI on `127.0.0.1:3100`), or Langfuse Cloud free tier by changing `LANGFUSE_BASE_URL` (D11). The app must also run with no Langfuse keys. |
 | Speech | VOICEVOX Engine, CPU Docker image |
 | Backend | Python 3.15, managed with uv. FastAPI, Pydantic, SQLite (D9) |
-| Frontend | React, TypeScript, Vite |
+| Frontend | React, TypeScript, Vite. Dev server on `127.0.0.1:3000` |
 
 Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud deployment, arbitrary web scraping.
 
@@ -28,9 +28,9 @@ Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud dep
 
 ## 2. Daily experience
 
-1. The learner opens the app. Today's lesson is ready, or is generated with visible progress.
+1. The learner opens the app and presses "Make today's lesson", or today's lesson is already there. Generation shows its progress.
 2. **Listen:** text hidden, play all or sentence by sentence, speed 0.75x / 1x / 1.25x.
-3. **Read:** text shown, furigana on/off, tap a word for reading and meaning, current sentence highlighted.
+3. **Read:** text shown, furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted.
 4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they submit or press "Reveal".
 5. **Coach feedback:** the coach comments on meaning, not exact wording.
 6. **Words:** add unknown words to your word list, and export it as CSV for Anki or another memorisation app.
@@ -196,9 +196,9 @@ LLM stage, only if the code stage passes: identify grammar above the target leve
 
 `GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar and length ratio. These thresholds are starting points, to be tuned with the evaluation set.
 
-Word list: Robin Pourtaud's Kaggle dataset, CC BY-NC 4.0, sourced from Jonathan Waller's tanos.co.uk lists. It is not committed for now; `data/jlpt/README.md` has the source and attribution (`docs/decisions.md`, D5). An N1 entry is the old JLPT level 1, so words in the top 2,000 of JMdict's newspaper frequency bands are capped at N3 by the code stage. No hand-written word levels.
+Word list: Robin Pourtaud's Kaggle dataset, CC BY-NC 4.0, sourced from Jonathan Waller's tanos.co.uk lists. It is not committed. The learner downloads it by hand from Kaggle (a Kaggle account is needed) and saves it as `data/jlpt/jlpt_vocab.csv`; `data/jlpt/README.md` has the link and attribution (`docs/decisions.md`, D5). Without it the app starts and says where to get the file, but cannot generate lessons. An N1 entry is the old JLPT level 1, so words in the top 2,000 of JMdict's newspaper frequency bands are capped at N3 by the code stage. No hand-written word levels.
 
-The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target. Tune both in M6, then decide whether either becomes a pass condition.
+The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target. Tune both in M7, then decide whether either becomes a pass condition.
 
 Dictionary meanings: JMdict (English, `JMdict_e`), CC BY-SA 4.0 (D13). Download it with a script and do not commit it. Acknowledge EDRDG on a sources screen and in CREDITS.md, and provide a way to update the data. Anything exported that contains JMdict text is CC BY-SA.
 
@@ -325,7 +325,7 @@ class Lesson(BaseModel):
     trace_id: str | None
 ```
 
-Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `llm_calls`, `settings`.
+Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `llm_calls`, `settings`.
 
 A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
@@ -335,11 +335,17 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/lessons/today` | Today's lesson, or its run status |
+| GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, mode, tracing |
+| GET | `/api/lessons/today` | Today's lesson, and the latest run for today |
 | GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
+| POST | `/api/lessons/{id}/audio` | Generate missing audio |
+| GET | `/api/audio/{file}` | A sentence's audio |
 | POST | `/api/runs` | Start or resume generation |
+| GET | `/api/runs/{id}` | Run status |
 | GET | `/api/runs/{id}/events` | Progress as server-sent events |
+| GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls |
 | POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call |
+| PUT | `/api/lessons/{id}/progress` | Last step opened, and whether the lesson is finished |
 | POST | `/api/lessons/{id}/rating` | Optional: too easy, right or too hard |
 | GET, POST | `/api/words` | List and add saved words |
 | DELETE | `/api/words/{id}` | Remove a saved word |
@@ -351,19 +357,33 @@ Bind services to `127.0.0.1` only.
 
 Screens:
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** past lessons, filter by source and level
+- **Library:** past lessons, filter by source and level. From M5, each shows New, Started or Done, and reopens at the last step (D27)
 - **Words:** all saved words, remove a word, export CSV
 - **Settings:** level, rotation, voice, content exclusions, remaining LLM budget
-- **How it was made:** per lesson, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen, so make it clear and attractive.
+- **How it was made:** per lesson, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M6.
 
-Use a Japanese-capable font stack, `<ruby>` for furigana, full keyboard control of the player, and a layout that works at phone width.
+Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
+
+### Two UI passes
+
+The UI is built twice (D25).
+
+- **M3, functional.** Every screen and flow in sections 2 and 10 works against the real API. Semantic HTML with browser defaults, and only the CSS a feature needs to work: furigana, the highlighted sentence, hidden text in Listen, a readable line length. No visual design, no component or style library. Requirements about behaviour still apply in M3: `<ruby>` furigana, `lang` attributes, keyboard control of the player, attribution and publication date, "about N3" levels, and the loading, progress, error and `paused_quota` states.
+- **M6, designed.** A visual design and UX for every screen, including the ones M4 and M5 add. The design is "A, Paper": `docs/design/HANDOFF.md`, with the corrections in D27. M6 decides the visual direction, typography for mixed Japanese and English, light and dark themes, navigation between screens and between lesson steps, and whether a UI dependency is added (`frontend/CLAUDE.md`: new dependencies are discussed first).
+
+### Running
+
+- Development: the backend runs with `uv run digest serve` on `127.0.0.1:8000`, the frontend with `npm run dev` on `127.0.0.1:3000`. The Vite dev server forwards `/api` to the backend.
+- Docker Compose has three services. `frontend` is nginx serving the built React app on `127.0.0.1:8080` and forwarding `/api` to the backend. `backend` is FastAPI, reached only through the frontend. `voicevox` is unchanged.
+- `./data` is mounted into the backend, so the database, checkpoints, audio and the word list stay on the host and the CLI can still use them.
+- On first start the backend downloads and imports the pinned Wikinews dump and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
 
 ### Scheduling
-The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews`. A lock prevents duplicate runs.
 
 ## 11. Langfuse
 
-- Self-hosted Langfuse v3 runs from the `langfuse` Compose profile: web, worker, Postgres, ClickHouse, Redis and MinIO. Only the web port is published, on `127.0.0.1:3100`. `LANGFUSE_BASE_URL=http://localhost:3100` for the app on the host, `http://langfuse-web:3000` for the app inside Compose. Port 3000 on the host is not used by this project. Until the profile exists (M3), nothing from this repo listens on 3100. API keys are created in the local UI (or seeded with `LANGFUSE_INIT_*` variables); Cloud keys do not work against it.
+- Self-hosted Langfuse v3 runs from the `langfuse` Compose profile: web, worker, Postgres, ClickHouse, Redis and MinIO. Only the web port is published, on `127.0.0.1:3100`. `LANGFUSE_BASE_URL=http://localhost:3100` for the app on the host, `http://langfuse-web:3000` for the app inside Compose. Port 3000 on the host is the frontend dev server; Langfuse's container port 3000 is not published. Until the profile exists (M3), nothing from this repo listens on 3100. API keys are created in the local UI (or seeded with `LANGFUSE_INIT_*` variables); Cloud keys do not work against it.
 - One trace per lesson run, named `daily-lesson`, with one span per node. Tags: source, target level, model per role, LLM mode, prompt version.
 - Coach calls are separate traces, linked to the lesson id.
 - Keep prompts in `prompts/` in Git as the source of truth, and sync them to Langfuse with a command.
@@ -400,10 +420,16 @@ Store the set in `evals/` and sync it to a Langfuse dataset.
 - [ ] Planted wrong number in a draft is caught in a test
 - [ ] Stopping the process midway and rerunning resumes without repeating finished LLM calls
 
-**M3. App**
-- [ ] Today screen with Listen, Read and Translate steps
-- [ ] Library, Settings and "How it was made" screens
-- [ ] `docker compose up` starts everything on a clean machine with only a `.env` file added; `--profile langfuse` adds the local Langfuse on port 3100
+**M3a. API**
+- [ ] The endpoints the M3 screens use (section 10), tested with the fake LLM
+- [ ] A run started from the API streams its progress as server-sent events and saves the lesson
+- [ ] With the scheduler turned on, the server creates today's lesson on start and hourly, as in "Scheduling" (off by default)
+
+**M3b. Functional app**
+- [ ] Today screen with Listen, Read and Translate steps, working on a real lesson
+- [ ] A lesson can be started, and a paused or interrupted one resumed, from the Today screen
+- [ ] Library, Settings and "How it was made" screens, showing all their data without visual design (section 10, "Two UI passes")
+- [ ] `docker compose up` starts everything on a clean machine with only a `.env` file and the hand-downloaded word list (section 6) added; `--profile langfuse` adds the local Langfuse on port 3100
 
 **M4. SCP and Tadoku**
 - [ ] Short Japanese Tales imported with author credit; excluded categories skipped
@@ -413,14 +439,22 @@ Store the set in `evals/` and sync it to a Langfuse dataset.
 **M5. Learning loop**
 - [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
 - [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki
+- [ ] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
 - [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
-**M6. Evaluation and release**
+**M6. Design and UX**
+- [ ] Design direction chosen from mockups and recorded in `docs/decisions.md`
+- [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M5
+- [ ] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
+- [ ] Works by keyboard alone; text contrast meets WCAG AA
+- [ ] "How it was made" shows drafts, grader reasons and retries clearly enough to feature in the README
+
+**M7. Evaluation and release**
 - [ ] All three evaluation sets run and produce reports
 - [ ] README with diagram, screen recording, setup, measured model comparison and credits
 - [ ] Licence check passes; no source archives, Tadoku files, audio or secrets in Git history
 
-Later: Wikivoyage adapter, N2 tuning, dictation exercise.
+Later: phone layout, Wikivoyage adapter, N2 tuning, dictation exercise.
 
 ## 14. Testing
 

@@ -368,9 +368,10 @@ def grade_code(
     for lemma in topic_used:
         too_hard.pop(lemma, None)
         stats.unlisted.pop(lemma, None)
-    # Each word counts once: 容疑者 after every name is still one word to learn.
+    # Each word counts once: 容疑者 after every name is still one word to learn. Topic words are
+    # left out of the share entirely, listed ones included.
     unlisted = len(stats.unlisted)
-    distinct = len(stats.word_counts.keys() | stats.unlisted.keys())
+    distinct = len((stats.word_counts.keys() - set(topic_used)) | stats.unlisted.keys())
 
     over_limit = len(too_hard) > hard_words
     offending: list[OffendingWord] = [

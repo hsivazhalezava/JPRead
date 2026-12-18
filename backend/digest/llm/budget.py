@@ -81,6 +81,13 @@ class Budget:
         self.settings = settings
         self.clock = clock
 
+    def _used(self, model: str, day: str) -> int:
+        """Requests recorded for a model on a Pacific day."""
+        (used,) = self.conn.execute(
+            "SELECT COUNT(*) FROM llm_calls WHERE model = ? AND budget_day = ?", (model, day)
+        ).fetchone()
+        return used
+
     def usage(self, model: str) -> Usage:
         """Today's request count for a model.
 
@@ -95,10 +102,7 @@ class Budget:
         """
         now = self.clock()
         limit = self.settings.limit_for(model)
-        (used,) = self.conn.execute(
-            "SELECT COUNT(*) FROM llm_calls WHERE model = ? AND budget_day = ?",
-            (model, budget_day(now)),
-        ).fetchone()
+        used = self._used(model, budget_day(now))
         return Usage(model=model, used=used, limit=limit.rpd, resets_at=next_reset(now))
 
     def reserve(
@@ -135,10 +139,7 @@ class Budget:
         day = budget_day(now)
         self.conn.execute("BEGIN IMMEDIATE")
         try:
-            (used,) = self.conn.execute(
-                "SELECT COUNT(*) FROM llm_calls WHERE model = ? AND budget_day = ?",
-                (model, day),
-            ).fetchone()
+            used = self._used(model, day)
             if used >= limits.rpd:
                 self.conn.execute("ROLLBACK")
                 raise DailyLimitReached(model, used, limits.rpd, next_reset(now), "local counter")

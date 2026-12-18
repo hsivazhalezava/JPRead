@@ -15,10 +15,12 @@ from typing import Literal
 import yaml
 from dotenv import load_dotenv
 
+from digest.grading.levels import LENGTH_BANDS
+
 Provider = Literal["gemini"]
 Role = Literal["main", "lite"]
 Mode = Literal["normal", "dev"]
-Level = Literal["N5", "N4", "N3", "N2", "N1"]
+Level = Literal["N4", "N3", "N2", "N1"]  # levels a lesson can have
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,6 +64,9 @@ class Settings:
     voicevox_speaker: int
     wikinews_dump_date: str
     user_agent: str
+    schedule: bool  # off by default: the server creates today's lesson on start and periodically
+    schedule_minutes: int
+    auto_download: bool  # the server downloads the Wikinews dump and JMdict if missing
     data_dir: Path
     prompts_dir: Path
     api_keys: dict[str, str] = field(default_factory=dict)
@@ -95,6 +100,15 @@ class Settings:
             The path under data_dir.
         """
         return self.data_dir / "downloads"
+
+    @property
+    def word_list_path(self) -> Path:
+        """The JLPT word list, downloaded by hand (data/jlpt/README.md).
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "jlpt" / "jlpt_vocab.csv"
 
     @property
     def audio_dir(self) -> Path:
@@ -190,7 +204,8 @@ def load_settings(
         The settings.
 
     Raises:
-        ConfigError: If a role has no model, or LLM_MODE or MAX_DAILY_REQUESTS is invalid.
+        ConfigError: If a role has no model, or LLM_MODE, MAX_DAILY_REQUESTS,
+            lesson.default_level or app.schedule_minutes is invalid.
     """
     if load_env_file and env is None:
         load_dotenv(REPO_ROOT / ".env", override=False)
@@ -201,6 +216,7 @@ def load_settings(
     llm = raw.get("llm", {})
     lesson = raw.get("lesson", {})
     speech = raw.get("speech", {})
+    server = raw.get("app", {})
 
     roles: dict[Role, ModelTarget] = {}
     for role in ("main", "lite"):
@@ -237,7 +253,17 @@ def load_settings(
                     f"MAX_DAILY_REQUESTS for {model} must be a number, not {rpd!r}."
                 ) from None
 
+    default_level = lesson.get("default_level", "N3")
+    if default_level not in LENGTH_BANDS:
+        raise ConfigError(
+            f"lesson.default_level must be one of {', '.join(LENGTH_BANDS)}, not {default_level!r}."
+        )
+
     data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
+
+    schedule_minutes = int(server.get("schedule_minutes", 60))
+    if schedule_minutes < 1:
+        raise ConfigError(f"app.schedule_minutes must be at least 1, not {schedule_minutes}.")
 
     return Settings(
         mode=mode,
@@ -248,7 +274,7 @@ def load_settings(
             "lite": int(llm.get("max_output_tokens", {}).get("lite", 8192)),
         },
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
-        default_level=lesson.get("default_level", "N3"),
+        default_level=default_level,
         stretch_words=int(lesson.get("stretch_words", 10)),
         hard_words=int(lesson.get("hard_words", 3)),
         max_unlisted_share=float(lesson.get("max_unlisted_share", 0.15)),
@@ -261,6 +287,9 @@ def load_settings(
         voicevox_speaker=int(speech.get("speaker", 21)),
         wikinews_dump_date=str(raw.get("sources", {}).get("wikinews", {}).get("dump_date")),
         user_agent=raw.get("user_agent", "JPReader/0.1"),
+        schedule=bool(server.get("schedule", False)),
+        schedule_minutes=schedule_minutes,
+        auto_download=bool(server.get("auto_download", True)),
         data_dir=data_dir,
         prompts_dir=REPO_ROOT / "prompts",
         api_keys={p: v for p in PROVIDER_KEY_ENV if (v := _env(PROVIDER_KEY_ENV[p], env))},

@@ -1,0 +1,521 @@
+"""Background work of the server: lesson runs, first-start downloads and the daily schedule.
+
+One generation runs at a time, on its own thread. The file lock in runner.run_lock also keeps
+the CLI and the server from running at the same time. Progress messages go into an event log
+per run, which GET /api/runs/{id}/events streams.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import sqlite3
+import threading
+from collections.abc import Callable
+from contextlib import ExitStack, closing
+from datetime import UTC, date, datetime
+from typing import Any, Literal
+
+from digest import db
+from digest.api.schemas import RunEvent, RunOut, RunStatus, SetupOut
+from digest.config import Settings
+from digest.grading.common import common_words_path
+from digest.grading.wordlist import WordList, require_word_data
+from digest.llm.budget import budget_day, next_reset
+from digest.runner import (
+    ResumeError,
+    checkpoint_values,
+    lock_held,
+    new_run_id,
+    run_lesson,
+    run_lock,
+)
+
+log = logging.getLogger(__name__)
+
+WORD_LIST_URL = "https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level"
+SOURCE = "wikinews"  # the only source until M4
+_NODE_PREFIX = re.compile(r"^([a-z_]+): ")
+
+SetupItem = Literal["wikinews", "jmdict", "word_list"]
+
+
+class EventLog:
+    """Events of one run, kept in memory so a client that connects late gets all of them."""
+
+    def __init__(self) -> None:
+        self.events: list[RunEvent] = []
+        self.done = False
+        self._cond = threading.Condition()
+        self._node: str | None = None
+
+    def add(self, type: Literal["progress", "status"], **fields: Any) -> None:
+        """Append an event and wake the readers.
+
+        Args:
+            type: Event type.
+            **fields: Other RunEvent fields.
+        """
+        with self._cond:
+            self.events.append(RunEvent(seq=len(self.events), type=type, **fields))
+            self._cond.notify_all()
+
+    def progress(self, message: str) -> None:
+        """Append a progress message. Lines without a node name belong to the last node.
+
+        Args:
+            message: Message from the graph.
+        """
+        if m := _NODE_PREFIX.match(message):
+            self._node = m[1]
+        log.info("%s", message)
+        self.add("progress", node=self._node, message=message)
+
+    def close(self) -> None:
+        """Mark the log complete. Readers stop after the last event."""
+        with self._cond:
+            self.done = True
+            self._cond.notify_all()
+
+    def wait(self, after: int, timeout: float) -> tuple[list[RunEvent], bool]:
+        """Events after a position, waiting up to timeout if there are none yet.
+
+        Args:
+            after: Number of events the reader has already seen.
+            timeout: Seconds to wait.
+
+        Returns:
+            The new events, and whether the log is complete.
+        """
+        with self._cond:
+            if len(self.events) <= after and not self.done:
+                self._cond.wait(timeout)
+            return self.events[after:], self.done
+
+
+class RunManager:
+    """Starts lesson runs on a background thread and keeps their event logs."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        check_words: Callable[[], None] | None = None,
+        load_words: Callable[[], WordList] | None = None,
+        run_options: Callable[[], dict[str, Any]] | None = None,
+    ) -> None:
+        """Create the manager.
+
+        Args:
+            settings: Settings.
+            check_words: Raises WordDataMissing if the word data is not there. Defaults to
+                checking that the downloaded files exist.
+            load_words: Loads the word list, on the run's thread. Defaults to the downloaded
+                data.
+            run_options: Extra keyword arguments for runner.run_lesson, for tests.
+        """
+        self.settings = settings
+        self._check_words = check_words or (lambda: require_word_data(settings))
+        self._load_words = load_words or (lambda: WordList.load(settings))
+        self._run_options = run_options or dict
+        self._logs: dict[str, EventLog] = {}
+        self._active: str | None = None
+        self._lock = threading.Lock()
+        self._threads: list[threading.Thread] = []
+
+    @property
+    def active(self) -> str | None:
+        """Id of the run this server is generating, if any."""
+        return self._active
+
+    def event_log(self, run_id: str) -> EventLog | None:
+        """Event log of a run started by this server.
+
+        Args:
+            run_id: Run id.
+
+        Returns:
+            The log, or None if this server has not run it.
+        """
+        return self._logs.get(run_id)
+
+    def start(self, *, lesson_date: date, resume_run_id: str | None = None) -> str:
+        """Start a new run, or resume one, on a background thread.
+
+        Args:
+            lesson_date: Lesson date of a new run.
+            resume_run_id: Run to resume instead.
+
+        Returns:
+            The run id. Its row is in the runs table already.
+
+        Raises:
+            ConfigError: If an LLM key, model or limit is wrong.
+            WordDataMissing: If the word data is missing.
+            RunLocked: If a run is in progress here or in the CLI.
+            LookupError: If resume_run_id does not exist.
+        """
+        self.settings.require_llm()
+        self._check_words()  # loaded on the run's thread: it can take seconds the first time
+        stack = ExitStack()
+        stack.enter_context(run_lock(self.settings.data_dir / "run.lock"))
+        try:
+            with closing(db.connect(self.settings.db_path)) as conn:
+                level = db.target_level(conn, self.settings.default_level)
+                if resume_run_id is None:
+                    # Stored before the thread starts, so no failure there can lose the run.
+                    run_id = new_run_id()
+                    db.create_run(
+                        conn,
+                        run_id=run_id,
+                        source=SOURCE,
+                        lesson_date=lesson_date.isoformat(),
+                        target_level=level,
+                        mode=self.settings.mode,
+                    )
+                elif db.get_run(conn, resume_run_id) is None:
+                    raise LookupError(f"No run {resume_run_id}.")
+                else:
+                    run_id = resume_run_id
+            events = EventLog()
+            with self._lock:
+                self._logs[run_id] = events
+                self._active = run_id
+            thread = threading.Thread(
+                target=self._work,
+                kwargs={
+                    "stack": stack,
+                    "events": events,
+                    "run_id": run_id,
+                    "lesson_date": lesson_date,
+                    "level": level,
+                },
+                name=f"run-{run_id}",
+                daemon=True,  # a stopped server leaves the run "interrupted", resumable later
+            )
+            self._threads.append(thread)
+            thread.start()
+        except BaseException:
+            with self._lock:
+                self._active = None
+            stack.close()
+            raise
+        return run_id
+
+    def end_streams(self) -> None:
+        """End every open event stream, because the server is stopping. A stream waits for the
+        next event on a worker thread, which would keep the process alive until the run ends."""
+        with self._lock:
+            logs = list(self._logs.values())
+        for events in logs:
+            events.close()
+
+    def join(self, timeout: float | None = None) -> None:
+        """Wait for the started runs to end. For tests and shutdown.
+
+        Args:
+            timeout: Seconds to wait for each run.
+        """
+        for thread in self._threads:
+            thread.join(timeout)
+
+    def _work(
+        self,
+        *,
+        stack: ExitStack,
+        events: EventLog,
+        run_id: str,
+        lesson_date: date,
+        level: str,
+    ) -> None:
+        """Body of a run's thread. Whatever fails, the lock is released and the stream ends."""
+        events.add("status", status="running")
+        try:
+            with closing(db.connect(self.settings.db_path)) as conn:
+                self._generate(conn, events, run_id, lesson_date, level)
+        except ResumeError as e:
+            events.add("status", status="failed", error=str(e))
+        except Exception as e:
+            log.exception("Run %s failed", run_id)
+            events.add("status", status="failed", error=f"{type(e).__name__}: {e}")
+        finally:
+            with self._lock:
+                self._active = None
+            stack.close()
+            events.close()
+
+    def _generate(
+        self,
+        conn: sqlite3.Connection,
+        events: EventLog,
+        run_id: str,
+        lesson_date: date,
+        level: str,
+    ) -> None:
+        try:
+            outcome = run_lesson(
+                self.settings,
+                conn,
+                source=SOURCE,
+                lesson_date=lesson_date,
+                target_level=level,
+                resume_run_id=run_id,
+                progress=events.progress,
+                words=self._load_words(),
+                **self._run_options(),
+            )
+        except ResumeError:
+            raise  # the stored run keeps its status
+        except Exception as e:
+            # run_lesson records failures of the graph, but not of what it needs before that.
+            db.update_run(conn, run_id, status="failed", error=f"{type(e).__name__}: {e}")
+            raise
+        events.add(
+            "status",
+            status=outcome.status,
+            error=outcome.error or (str(outcome.paused) if outcome.paused else None),
+            resets_at=outcome.paused.resets_at if outcome.paused else None,
+        )
+
+
+def article_failed(settings: Settings, conn: sqlite3.Connection, run_id: str) -> bool:
+    """Whether the run's article was given up on, so that new runs skip it.
+
+    Args:
+        settings: Settings.
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        True if it was. Resuming the run would try the same article again.
+    """
+    item_id = (checkpoint_values(settings, run_id) or {}).get("catalog_item_id")
+    item = db.get_catalog_item(conn, item_id) if item_id else None
+    return item is not None and item.status == "failed"
+
+
+def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut:
+    """API view of a run, with what the stored status leaves out.
+
+    Args:
+        settings: Settings.
+        row: Row of the runs table.
+        manager: Run manager.
+
+    Returns:
+        The run.
+    """
+    status: RunStatus = row["status"]
+    active = manager.active == row["id"]
+    if status == "running" and not active:
+        # Either the CLI is running it, or the process stopped without updating the row.
+        active = manager.active is None and lock_held(settings.data_dir / "run.lock")
+        if not active:
+            status = "interrupted"
+    if row["mode"] != settings.mode:
+        resumable = False  # runner._stored_run refuses it: one run, one LLM mode
+    elif status in ("paused_quota", "interrupted"):
+        resumable = not active
+    elif status == "failed":
+        values = checkpoint_values(settings, row["id"])
+        resumable = values is not None and values.get("status") != "failed"
+    else:
+        resumable = False
+    updated_at = datetime.fromisoformat(row["updated_at"])
+    return RunOut(
+        id=row["id"],
+        source=row["source"],
+        lesson_date=row["lesson_date"],
+        target_level=row["target_level"],
+        mode=row["mode"],
+        status=status,
+        error=row["error"],
+        active=active,
+        resumable=resumable,
+        resets_at=next_reset(updated_at) if status == "paused_quota" else None,
+        trace_url=row["trace_url"],
+        started_at=row["started_at"],
+        updated_at=updated_at,
+    )
+
+
+def _download(settings: Settings, item: SetupItem) -> None:
+    from digest.grading import common
+    from digest.sources import wikinews
+
+    if item == "jmdict":
+        common.fetch_jmdict(settings.downloads_dir, settings.user_agent)
+        return
+    path = wikinews.ensure_dump(
+        settings.downloads_dir, settings.wikinews_dump_date, settings.user_agent
+    )
+    conn = db.connect(settings.db_path)
+    try:
+        wikinews.import_dump(conn, path)
+    finally:
+        conn.close()
+
+
+class Setup:
+    """Checks for the data a run needs, and downloads what can be downloaded."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        download: Callable[[Settings, SetupItem], None] = _download,
+    ) -> None:
+        """Create the setup check.
+
+        Args:
+            settings: Settings.
+            download: Downloads one item. Replaced in tests.
+        """
+        self.settings = settings
+        self._download = download
+        self.state: Literal["idle", "running", "done", "failed"] = "idle"
+        self.message: str | None = None
+
+    def missing(self) -> list[SetupItem]:
+        """Data that is not there yet.
+
+        Returns:
+            The missing items.
+        """
+        conn = db.connect(self.settings.db_path)
+        try:
+            imported = bool(db.catalog_counts(conn, SOURCE))
+        finally:
+            conn.close()
+        out: list[SetupItem] = []
+        if not imported:
+            out.append("wikinews")
+        if not common_words_path(self.settings.downloads_dir).exists():
+            out.append("jmdict")
+        if not self.settings.word_list_path.exists():
+            out.append("word_list")
+        return out
+
+    def run(self) -> None:
+        """Download and import what is missing, if auto_download is on. Never raises."""
+        todo = [i for i in self.missing() if i != "word_list"]
+        if not todo or not self.settings.auto_download:
+            return
+        self.state = "running"
+        try:
+            for item in todo:
+                self.message = f"Downloading {item}"
+                log.info("Setup: downloading %s", item)
+                self._download(self.settings, item)
+        except Exception as e:
+            log.exception("Setup failed")
+            self.state, self.message = "failed", f"{self.message} failed: {e}"
+            return
+        self.state, self.message = "done", None
+
+    def out(self) -> SetupOut:
+        """API view.
+
+        Returns:
+            The setup status.
+        """
+        return SetupOut(
+            state=self.state,
+            message=self.message,
+            missing=self.missing(),
+            word_list_url=WORD_LIST_URL,
+        )
+
+
+class Scheduler:
+    """Only when app.schedule is on (it is off by default): on start, and then every
+    schedule_minutes, makes sure today's lesson exists (SPEC section 10). It starts a run when
+    today has none, and resumes an interrupted run or one paused on quota once the quota has
+    reset. A failed run is left for the learner to retry, so a broken article or an outage does
+    not use up the day's requests."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        manager: RunManager,
+        setup: Setup,
+        *,
+        today: Callable[[], date] = date.today,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        """Create the scheduler. Nothing runs until start.
+
+        Args:
+            settings: Settings.
+            manager: Run manager.
+            setup: Setup check, run first.
+            today: Today's lesson date.
+            now: Current time, for quota resets.
+        """
+        self.settings = settings
+        self.manager = manager
+        self.setup = setup
+        self.today = today
+        self.now = now
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        """Run the setup, then the schedule if it is on, on a background thread."""
+        self._thread = threading.Thread(target=self._loop, name="scheduler", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        """Stop after the current step and wait for it. A running lesson continues.
+
+        Args:
+            timeout: Seconds to wait. A download that takes longer is left to end with the
+                process, as the thread is a daemon.
+        """
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+    def _loop(self) -> None:
+        self.setup.run()
+        if not self.settings.schedule:
+            return
+        while not self._stop.is_set():
+            try:
+                self.tick()
+            except Exception:
+                log.exception("Scheduled check failed")
+            self._stop.wait(self.settings.schedule_minutes * 60)
+
+    def tick(self) -> str | None:
+        """Make sure today's lesson exists or is being made.
+
+        Returns:
+            Id of the run started or resumed, or None if nothing was needed or possible.
+        """
+        if self.manager.active or self.setup.missing():
+            return None
+        day = self.today()
+        conn = db.connect(self.settings.db_path)
+        try:
+            if db.latest_lesson_for_date(conn, day.isoformat()):
+                return None
+            row = db.latest_run_for_date(conn, day.isoformat())
+            run = run_out(self.settings, row, self.manager) if row else None
+        finally:
+            conn.close()
+        if run is None:
+            resume = None
+        elif run.status == "interrupted" or (
+            run.status == "paused_quota" and budget_day(self.now()) > budget_day(run.updated_at)
+        ):
+            resume = run.id
+        else:
+            return None
+        try:
+            run_id = self.manager.start(lesson_date=day, resume_run_id=resume)
+        except Exception as e:
+            log.warning("Scheduled run not started: %s", e)
+            return None
+        log.info("Scheduled run %s %s", "resumed" if resume else "started", run_id)
+        return run_id

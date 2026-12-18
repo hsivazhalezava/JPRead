@@ -30,6 +30,16 @@ def test_added_or_changed_names_fail() -> None:
     assert [p.split(" is not")[0] for p in problems] == ["The name 大阪", "The name スミス"]
 
 
+def test_a_number_is_not_taken_for_a_name() -> None:
+    problems = check("月三千から一万二千人の患者が出た。")
+    assert [p.split(" is not")[0] for p in problems] == ["The number 三千"]
+
+
+def test_malformed_number_is_reported_once_and_says_how_to_fix_it() -> None:
+    [problem] = check("二〇〇十九年に患者が増えた。")
+    assert problem.startswith("二〇〇十九 is not a correct number") and "in digits" in problem
+
+
 def test_wrong_number_fails() -> None:
     assert check("患者は1万3000人になった。") == [
         "The number 1万3000 is not in the source. Use the number the source gives, or leave it out."

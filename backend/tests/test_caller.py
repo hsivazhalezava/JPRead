@@ -3,12 +3,12 @@ from __future__ import annotations
 import contextlib
 import sqlite3
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from pydantic import BaseModel
 
-from digest import db
 from digest.config import Settings
 from digest.llm.budget import Budget
 from digest.llm.caller import CallResult, LLMCaller, Validator
@@ -186,9 +186,33 @@ def test_fatal_is_not_retried(settings: Settings, conn: sqlite3.Connection) -> N
     assert rows(conn) == [("call", "fatal_error")]
 
 
-def test_local_limit_stops_before_sending(make_settings: Callable[..., Settings]) -> None:
+def test_local_per_minute_limit_waits_and_then_sends(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    now = datetime(2026, 12, 17, 20, 0, tzinfo=UTC)
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        sleeps.append(seconds)
+        now += timedelta(seconds=seconds)
+
+    caller, client, _ = make_caller(settings, conn, {"Out": [{"text": "a"}] * 6})
+    caller.budget = Budget(conn, settings, lambda: now)
+    caller.sleep = sleep
+    for _ in range(5):
+        call(caller)
+    assert sleeps == []
+    call(caller)
+    assert sleeps == [61.0] and len(client.calls) == 6
+    assert len(rows(conn)) == 6  # the wait itself is not recorded as a request
+
+
+def test_local_limit_stops_before_sending(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     caller, client, _ = make_caller(settings, conn, {"Out": [{"text": "a"}, {"text": "b"}]})
     call(caller)
     with pytest.raises(DailyLimitReached, match="local counter"):
@@ -196,9 +220,11 @@ def test_local_limit_stops_before_sending(make_settings: Callable[..., Settings]
     assert len(client.calls) == 1  # the second request was never sent
 
 
-def test_dev_mode_records_lite_model_for_main_role(make_settings: Callable[..., Settings]) -> None:
+def test_dev_mode_records_lite_model_for_main_role(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(LLM_MODE="dev")
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     caller, _, _ = make_caller(settings, conn, {"Out": [{"text": "a"}]})
     call(caller)
     row = conn.execute("SELECT model, role, mode FROM llm_calls").fetchone()

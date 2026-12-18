@@ -8,10 +8,11 @@ is, and the next one if that fails (D21).
 
 from __future__ import annotations
 
+from digest.grading.dates import date_notes
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
 from digest.graph.nodes.guardrail import facts_passed
-from digest.graph.state import FidelityCheck, FidelityReport, LessonState
+from digest.graph.state import FidelityCheck, FidelityReport, LessonState, published_on
 from digest.prompts import fence
 
 
@@ -114,6 +115,7 @@ def fidelity(state: LessonState, deps: Deps) -> dict:
     draft, source, article = drafts[index]["text"], state["source_text"], state["article"]
     system, user = deps.prompts.fidelity_check.render(
         published_on=article.get("published_on") or "unknown",
+        relative_dates=date_notes(f"{article['title']}\n{source}", published_on(state)),
         title=fence(article["title"]),
         source_text=fence(source),
         draft=fence(draft),

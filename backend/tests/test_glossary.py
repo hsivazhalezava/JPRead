@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
-from digest.grading.common import parse_meanings
+import pytest
+
+from digest.grading.common import build_index, meanings
 from digest.grading.glossary import GlossaryWord, glossary_words, meaning_from_parts, word_parts
 from digest.grading.wordlist import WordList
 from tests.conftest import WORDS
@@ -43,17 +46,32 @@ JMDICT = """<JMdict>
 </JMdict>""".encode()
 
 
-def test_meanings_use_up_to_three_senses_of_the_entry_with_the_reading() -> None:
+@pytest.fixture
+def jmdict(tmp_path: Path) -> Path:
+    """Index of the JMDICT sample.
+
+    Args:
+        tmp_path: Test directory.
+
+    Returns:
+        The index file.
+    """
+    index = tmp_path / "jmdict.sqlite"
+    build_index(io.BytesIO(JMDICT), index, "test")
+    return index
+
+
+def test_meanings_use_up_to_three_senses_of_the_entry_with_the_reading(jmdict: Path) -> None:
     wanted = {"住民": "じゅうみん", "方": "ほう", "無い": "ない"}
-    assert parse_meanings(io.BytesIO(JMDICT), wanted) == {
+    assert meanings(jmdict, wanted) == {
         "住民": "citizens, inhabitants; population",
         "方": "direction, way; side; area",
     }
 
 
-def test_kana_entry_wins_and_restricted_senses_are_skipped() -> None:
+def test_kana_entry_wins_and_restricted_senses_are_skipped(jmdict: Path) -> None:
     wanted = {"けが": "けが", "上手": "じょうず"}
-    assert parse_meanings(io.BytesIO(JMDICT), wanted) == {
+    assert meanings(jmdict, wanted) == {
         "けが": "kana-only entry",
         "上手": "skillful",
     }

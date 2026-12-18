@@ -1,14 +1,16 @@
-"""Graph tests with a fake LLM for every M1 branch (SPEC section 14). No network."""
+"""Graph tests with a fake LLM for every branch (SPEC section 14). No network. How runs stop and
+resume is in test_runner.py."""
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import math
 import sqlite3
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date
-from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,88 +20,57 @@ from digest.grading.common import common_words_path
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
-from digest.llm.errors import RateLimited, Transient
 from digest.models import Licence
-from digest.runner import ResumeError, RunOutcome, run_lesson
+from digest.runner import ResumeError
 from digest.text import char_count
-from digest.tracing import Tracer
+from digest.tracing import TraceHandle, Tracer
 from tests.conftest import (
     CLEAN_GRAMMAR,
     EASY_SENTENCE,
     FAITHFUL,
     HARD_SENTENCE,
     SOURCE_TEXT,
-    FakeClient,
     FakeSpeech,
     add_article,
     pick_first_candidate,
     text_of_ratio,
     translate_all,
 )
-
-EASY = {"text": text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.78), "topic_words": []}
-HARD = {"text": text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.6) + HARD_SENTENCE, "topic_words": []}
+from tests.graph_helpers import EASY, HARD, run
 
 
-def run(
-    settings: Settings,
-    conn: sqlite3.Connection,
-    words: WordList,
-    main_script: dict[str, list[object]],
-    lite_script: dict[str, list[object]],
-    *,
-    level: str = "N3",
-    resume: str | None = None,
-    cp: sqlite3.Connection | None = None,
-    speech: FakeSpeech | None = None,
-) -> tuple[RunOutcome, FakeClient, FakeClient, list[str]]:
-    """Run or resume a lesson with fake clients.
+class RecordingTracer(Tracer):
+    """No-op tracer that keeps the arguments of each run's root span, and the scores."""
 
-    Unless scripted, every fidelity check passes and the translator answers for every sentence.
+    def __init__(self) -> None:
+        super().__init__()
+        self.runs: list[dict[str, Any]] = []
+        self.scores: dict[str, float] = {}
 
-    Args:
-        settings: Test settings.
-        conn: Database connection.
-        words: Word list.
-        main_script: Scripted responses of the main client.
-        lite_script: Scripted responses of the lite client.
-        level: Target level.
-        resume: Run id to resume.
-        cp: Checkpoint connection. In memory by default.
-        speech: Speech engine. Down by default.
+    def score(self, trace: TraceHandle | None, name: str, value: float, comment: str = "") -> None:
+        """Record a score.
 
-    Returns:
-        The outcome, main client, lite client and progress messages.
-    """
-    # The budget waits for the per-minute window on the real clock; test_budget covers it.
-    settings = replace(
-        settings, limits={m: replace(lim, rpm=None) for m, lim in settings.limits.items()}
-    )
-    main = FakeClient(
-        "gemini",
-        settings.target("main").model,
-        script=main_script,
-        defaults={"FidelityCheck": FAITHFUL, "Translation": translate_all},
-    )
-    lite = FakeClient("gemini", settings.target("lite").model, script=lite_script)
-    messages: list[str] = []
-    outcome = run_lesson(
-        settings,
-        conn,
-        source="wikinews",
-        lesson_date=date(2026, 12, 17),
-        target_level=level,
-        resume_run_id=resume,
-        progress=messages.append,
-        clients={"main": main, "lite": lite},
-        tracer=Tracer(),
-        words=words,
-        speech=speech or FakeSpeech(settings.audio_dir, up=False),
-        # LangGraph runs nodes on a worker thread.
-        checkpoint_conn=cp or sqlite3.connect(":memory:", check_same_thread=False),
-        sleep=lambda s: None,
-    )
-    return outcome, main, lite, messages
+        Args:
+            trace: Ignored.
+            name: Score name.
+            value: Score value.
+            comment: Ignored.
+        """
+        self.scores[name] = value
+
+    @contextlib.contextmanager
+    def run(self, **kwargs: Any) -> Iterator[TraceHandle]:
+        """Record the run, then behave like the no-op tracer.
+
+        Args:
+            **kwargs: Arguments of Tracer.run.
+
+        Yields:
+            The trace handle.
+        """
+        self.runs.append(kwargs)
+        with super().run(**kwargs) as handle:
+            yield handle
 
 
 def test_pass_first_time(settings: Settings, conn: sqlite3.Connection, words: WordList) -> None:
@@ -245,38 +216,6 @@ def test_length_note_goes_along_when_a_draft_is_sent_back(
     assert outcome.result.drafts_used == 2 and outcome.result.length_off_target is False
 
 
-def test_quota_pause_then_resume_without_repeating_finished_calls(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, tmp_path: Path
-) -> None:
-    add_article(conn)
-    cp = sqlite3.connect(tmp_path / "cp.sqlite", check_same_thread=False)
-    outcome, main, lite, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [RateLimited("day", None, "429 per day")]},
-        {"CuratorChoice": [pick_first_candidate]},
-        cp=cp,
-    )
-    assert outcome.status == "paused_quota"
-    assert db.get_run(conn, outcome.run_id)["status"] == "paused_quota"
-    assert outcome.paused.resets_at is not None
-
-    resumed, main2, lite2, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
-        {"GrammarCheck": [CLEAN_GRAMMAR]},  # no CuratorChoice: the curator must not run again
-        resume=outcome.run_id,
-        cp=cp,
-    )
-    assert resumed.status == "ready" and resumed.run_id == outcome.run_id
-    assert [c[0] for c in lite2.calls] == ["GrammarCheck"]
-    curator_calls = conn.execute("SELECT COUNT(*) FROM llm_calls WHERE node = 'curator'")
-    assert curator_calls.fetchone()[0] == 1
-
-
 def test_n1_target_skips_simplifier(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
@@ -309,21 +248,28 @@ def test_licence_without_adaptation_is_packaged_unmodified(
 
 
 def test_dev_mode_runs_main_role_on_lite_model(
-    make_settings: Callable[..., Settings], words: WordList
+    make_settings: Callable[..., Settings],
+    open_db: Callable[[Settings], sqlite3.Connection],
+    words: WordList,
 ) -> None:
     settings = make_settings(LLM_MODE="dev")
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     add_article(conn)
+    tracer = RecordingTracer()
     outcome, _, _, _ = run(
         settings,
         conn,
         words,
         {"SimplifiedText": [EASY]},
         {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+        tracer=tracer,
     )
     assert outcome.result.generated_in_dev_mode is True
     rows = conn.execute("SELECT DISTINCT model, mode FROM llm_calls").fetchall()
     assert [tuple(r) for r in rows] == [("gemini-3.5-flash-lite", "dev")]
+    [trace] = tracer.runs
+    assert trace["name"] == "daily-lesson" and trace["metadata"]["mode"] == "dev"
+    assert {"mode:dev", "main:gemini-3.5-flash-lite"} <= set(trace["tags"])
 
 
 def test_multi_part_text_continues_without_curator(
@@ -352,41 +298,6 @@ def test_multi_part_text_continues_without_curator(
     assert second.result.part == 2
     assert "CuratorChoice" not in [c[0] for c in lite.calls]
     assert db.get_catalog_item(conn, "wikinews:1").status == "used"
-
-
-def test_no_candidates_fails_the_run(
-    settings: Settings, conn: sqlite3.Connection, words: WordList
-) -> None:
-    outcome, _, _, _ = run(settings, conn, words, {}, {})
-    assert outcome.status == "failed" and "No unused wikinews items" in outcome.error
-    assert db.get_run(conn, outcome.run_id)["status"] == "failed"
-
-
-def test_failed_run_resumes_from_checkpoint(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, tmp_path: Path
-) -> None:
-    add_article(conn)
-    cp = sqlite3.connect(tmp_path / "cp.sqlite", check_same_thread=False)
-    failed, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [Transient("503") for _ in range(3)]},
-        {"CuratorChoice": [pick_first_candidate]},
-        cp=cp,
-    )
-    assert failed.status == "failed" and "503" in failed.error
-    resumed, _, lite, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
-        {"GrammarCheck": [CLEAN_GRAMMAR]},
-        resume=failed.run_id,
-        cp=cp,
-    )
-    assert resumed.status == "ready"
-    assert "CuratorChoice" not in [c[0] for c in lite.calls]
 
 
 # --- grading decisions --------------------------------------------------------------------------
@@ -532,137 +443,141 @@ def test_fewer_unlisted_words_win_when_every_draft_has_too_many(
     assert outcome.result.chosen_draft == 2
 
 
-# --- runs and catalog ---------------------------------------------------------------------------
+# --- answers that break the rules ---------------------------------------------------------------
 
 
-@pytest.fixture
-def cp() -> Iterator[sqlite3.Connection]:
-    """Checkpoint database shared by the runs of a test.
-
-    Yields:
-        The connection.
-    """
-    c = sqlite3.connect(":memory:", check_same_thread=False)
-    yield c
-    c.close()
-
-
-def pause_at_simplifier(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
-) -> str:
-    """Start a run that pauses on quota before the first draft.
+def repaired_nodes(conn: sqlite3.Connection) -> list[str]:
+    """Nodes whose answer was sent back for a repair.
 
     Args:
-        settings: Test settings.
         conn: Database connection.
-        words: Word list.
-        cp: Checkpoint connection.
 
     Returns:
-        The run id.
+        Node names, in order.
     """
-    outcome, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [RateLimited("day", None, "429 per day")]},
-        {"CuratorChoice": [pick_first_candidate]},
-        cp=cp,
-    )
-    assert outcome.status == "paused_quota"
-    return outcome.run_id
+    rows = conn.execute("SELECT node FROM llm_calls WHERE purpose = 'repair' ORDER BY id")
+    return [r["node"] for r in rows]
 
 
-def test_article_the_model_cannot_process_does_not_block_new_runs(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+def test_curator_choosing_an_unknown_article_is_repaired(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
-    add_article(conn, article_id="wikinews:1")
-    add_article(conn, article_id="wikinews:2")
-    failed, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": ["", ""]},  # unusable answer and repair
-        {"CuratorChoice": [pick_first_candidate]},
-        cp=cp,
-    )
-    assert failed.status == "failed"
-    (bad_id,) = conn.execute("SELECT id FROM catalog_items WHERE status = 'failed'").fetchone()
-
-    lite = {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]}
-    after, _, _, _ = run(settings, conn, words, {"SimplifiedText": [EASY]}, lite)
-    assert after.status == "ready" and after.result.article_id != bad_id
-
-    retried, _, _, _ = run(
+    add_article(conn)
+    unknown = {"candidate_id": "wikinews:404", "reason": "Nice.", "content_tags": []}
+    outcome, _, lite, _ = run(
         settings,
         conn,
         words,
         {"SimplifiedText": [EASY]},
-        {"GrammarCheck": [CLEAN_GRAMMAR]},
-        resume=failed.run_id,
-        cp=cp,
+        {"CuratorChoice": [unknown, pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
     )
-    assert retried.result.article_id == bad_id
-    assert db.get_catalog_item(conn, bad_id).status == "used"
+    assert repaired_nodes(conn) == ["curator"]
+    assert "'wikinews:404' is not one of the listed ids" in lite.calls[1][2]
+    assert outcome.status == "ready" and outcome.result.article_id == "wikinews:1"
 
 
-def test_outage_does_not_mark_the_article_failed(
+def test_translation_with_a_missing_sentence_is_repaired(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
+    def skip_the_last(system: str, user: str, schema: type) -> dict:
+        answer = translate_all(system, user, schema)
+        return {**answer, "sentences": answer["sentences"][:-1]}
+
     add_article(conn)
-    outcome, _, _, _ = run(
+    outcome, main, _, _ = run(
         settings,
         conn,
         words,
-        {"SimplifiedText": [Transient("503") for _ in range(3)]},
-        {"CuratorChoice": [pick_first_candidate]},
-    )
-    assert outcome.status == "failed"
-    assert db.get_catalog_item(conn, "wikinews:1").status == "in_progress"
-
-
-def test_resume_is_refused_when_newer_runs_finished_the_part(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
-) -> None:
-    add_article(conn, text="\n\n".join(SOURCE_TEXT for _ in range(8)))  # 2 parts
-    old = pause_at_simplifier(settings, conn, words, cp)
-    part = {"text": text_of_ratio(EASY_SENTENCE, "\n\n".join([SOURCE_TEXT] * 4), 0.78)}
-    newer, _, _, _ = run(
-        settings, conn, words, {"SimplifiedText": [part]}, {"GrammarCheck": [CLEAN_GRAMMAR]}
-    )
-    assert newer.result.part == 1
-
-    with pytest.raises(ResumeError, match="finished by another run"):
-        run(settings, conn, words, {}, {}, resume=old, cp=cp)
-    item = db.get_catalog_item(conn, "wikinews:1")
-    assert (item.status, item.parts_done) == ("in_progress", 1)
-
-
-def test_lesson_of_an_unknown_article_is_not_saved(
-    settings: Settings, conn: sqlite3.Connection, words: WordList
-) -> None:
-    add_article(conn)
-    outcome, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
+        {"SimplifiedText": [EASY], "Translation": [skip_the_last, translate_all]},
         {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
     )
-    orphan = outcome.result.model_copy(update={"id": "other", "article_id": "wikinews:404"})
-    with pytest.raises(LookupError, match="wikinews:404 is not stored"):
-        db.save_lesson(conn, orphan)
-    assert db.get_lesson(conn, "other") is None
+    sentences = outcome.result.sentences
+    assert repaired_nodes(conn) == ["translator"]
+    assert f"each number from 1 to {len(sentences)}" in main.calls[-1][2]
+    assert all(s.en for s in sentences)
 
 
-def test_finish_part_never_goes_backwards(conn: sqlite3.Connection) -> None:
+def test_grammar_phrase_that_is_not_in_the_draft_is_repaired(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
     add_article(conn)
-    for done, expected in ((2, ("in_progress", 2)), (1, ("in_progress", 2)), (3, ("used", 3))):
-        db.finish_part(conn, "wikinews:1", parts_done=done, parts_total=3)
-        item = db.get_catalog_item(conn, "wikinews:1")
-        assert (item.status, item.parts_done) == expected
-    db.finish_part(conn, "wikinews:1", parts_done=1, parts_total=3)
-    assert db.get_catalog_item(conn, "wikinews:1").status == "used"
+    made_up = grammar_issue("N1")
+    made_up["offending_grammar"][0]["phrase"] = "行かざるを得ない"
+    outcome, _, lite, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [made_up, CLEAN_GRAMMAR]},
+    )
+    assert repaired_nodes(conn) == ["grammar_check"]
+    assert "'行かざるを得ない' does not appear in the draft" in lite.calls[2][2]
+    assert outcome.result.drafts_used == 1  # the made-up problem did not cost a draft
+
+
+def test_a_run_gets_two_repairs_in_total(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": ["not json", EASY]},
+        {
+            "CuratorChoice": ["not json", pick_first_candidate],
+            "GrammarCheck": ["not json", CLEAN_GRAMMAR],
+        },
+    )
+    assert repaired_nodes(conn) == ["curator", "simplifier"]
+    assert outcome.status == "failed" and "InvalidOutput" in outcome.error
+
+
+# --- scores -------------------------------------------------------------------------------------
+
+
+def test_scores_describe_the_published_draft(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    one_hard = {"text": text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.7) + "報道によると電車が来た。"}
+    tracer = RecordingTracer()
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [HARD, one_hard, dict(HARD)]},
+        {"CuratorChoice": [pick_first_candidate]},
+        tracer=tracer,
+    )
+    assert outcome.result.chosen_draft == 2
+    coverage = tracer.scores.pop("vocab_coverage")
+    assert 0.9 < coverage < 1  # one N1 word
+    assert tracer.scores == {
+        "level_pass": 0.0,
+        "length_ratio": outcome.result.length_ratio,
+        "fidelity_pass": 1.0,
+        "drafts_used": 3.0,
+    }
+
+
+def test_scores_of_a_run_without_a_faithful_draft(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    tracer = RecordingTracer()
+    run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY] * 3, "FidelityCheck": unfaithful(3)},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR] * 3},
+        tracer=tracer,
+    )
+    assert tracer.scores == {"fidelity_pass": 0.0, "drafts_used": 3.0}
+
+
+# --- catalog ------------------------------------------------------------------------------------
 
 
 def test_crash_before_split_leaves_the_article_unused(
@@ -679,93 +594,6 @@ def test_crash_before_split_leaves_the_article_unused(
     with pytest.raises(RuntimeError, match="killed"):
         run(settings, conn, words, {}, {"CuratorChoice": [pick_first_candidate]})
     assert db.get_catalog_item(conn, "wikinews:1").status == "unused"
-
-
-def test_unsplit_item_does_not_hide_one_with_parts_left(conn: sqlite3.Connection) -> None:
-    add_article(conn, article_id="wikinews:1")
-    add_article(conn, article_id="wikinews:2")
-    db.update_catalog_item(conn, "wikinews:1", status="in_progress")  # left by older versions
-    db.update_catalog_item(conn, "wikinews:2", status="in_progress", parts_total=3)
-    conn.execute("UPDATE catalog_items SET updated_at = '2026-01-01' WHERE id = 'wikinews:1'")
-    assert db.in_progress_item(conn, "wikinews").id == "wikinews:2"
-
-
-def test_ctrl_c_is_recorded_and_the_run_resumes(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
-) -> None:
-    def interrupt(*args: object) -> None:
-        raise KeyboardInterrupt
-
-    add_article(conn)
-    with pytest.raises(KeyboardInterrupt):
-        run(
-            settings,
-            conn,
-            words,
-            {"SimplifiedText": [interrupt]},
-            {"CuratorChoice": [pick_first_candidate]},
-            cp=cp,
-        )
-    (run_id, status) = conn.execute("SELECT id, status FROM runs").fetchone()
-    assert status == "interrupted"
-    resumed, _, _, messages = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
-        {"GrammarCheck": [CLEAN_GRAMMAR]},
-        resume=run_id,
-        cp=cp,
-    )
-    assert resumed.status == "ready"
-    assert messages[0] == f"Run {run_id}"  # shown before any work, so it is known if interrupted
-
-
-def test_resume_in_another_mode_is_refused(
-    make_settings: Callable[..., Settings],
-    conn: sqlite3.Connection,
-    words: WordList,
-    cp: sqlite3.Connection,
-) -> None:
-    add_article(conn)
-    paused = pause_at_simplifier(make_settings(), conn, words, cp)
-    with pytest.raises(ResumeError, match="LLM_MODE=normal"):
-        run(make_settings(LLM_MODE="dev"), conn, words, {}, {}, resume=paused, cp=cp)
-    assert db.get_run(conn, paused)["status"] == "paused_quota"
-
-
-def test_resuming_a_finished_run_returns_its_lesson(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
-) -> None:
-    add_article(conn)
-    done, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
-        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
-        cp=cp,
-    )
-    db.update_run(conn, done.run_id, status="running")  # died before recording "ready"
-    resumed, _, _, _ = run(settings, conn, words, {}, {}, resume=done.run_id, cp=cp)
-    assert resumed.result == done.result
-
-
-def test_run_that_died_inside_finalize_can_be_resumed(
-    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
-) -> None:
-    def crash(*args: object) -> None:
-        raise RuntimeError("killed")
-
-    add_article(conn)
-    lite = {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]}
-    with pytest.MonkeyPatch.context() as mp, pytest.raises(RuntimeError, match="killed"):
-        mp.setattr(Tracer, "score", crash)  # after finalize has updated the catalog
-        run(settings, conn, words, {"SimplifiedText": [EASY]}, lite, cp=cp)
-    (run_id,) = conn.execute("SELECT id FROM runs").fetchone()
-    assert db.get_catalog_item(conn, "wikinews:1").status == "used"
-    resumed, _, _, _ = run(settings, conn, words, {}, {}, resume=run_id, cp=cp)
-    assert resumed.status == "ready" and resumed.result.text == EASY["text"]
 
 
 # --- fidelity, translation, speech (M2) ---------------------------------------------------------
@@ -821,6 +649,27 @@ def test_the_model_cannot_overrule_the_guardrail(
     assert outcome.status == "failed" and "is faithful to the source" in outcome.error
     assert "FidelityCheck" not in [c[0] for c in main.calls]
     assert db.get_catalog_item(conn, "wikinews:1").status == "failed"
+
+
+def test_relative_date_is_listed_for_the_model_and_accepted(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn, text=SOURCE_TEXT + "会社は昨年できた。")  # published on 2012-10-21
+    draft = {
+        "text": text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.7)
+        + "駅は静か。町の人が多い。電車は2011年に作った。"
+    }
+    outcome, main, _, messages = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [draft]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    prompts = {schema: user for schema, _, user in main.calls}
+    assert "Relative dates: 昨年 = 2011年\n" in prompts["SimplifiedText"]
+    assert "Relative dates: 昨年 = 2011年\n" in prompts["FidelityCheck"]
+    assert "guardrail: draft 1 passed" in messages and outcome.result.chosen_draft == 1
 
 
 def test_added_name_is_sent_back(
@@ -889,7 +738,7 @@ def unfaithful(n: int) -> list[dict]:
         The answers.
     """
     issue = {"kind": "added", "source_quote": "", "draft_quote": "電車", "explanation": "Added."}
-    return [{"issues": [issue], "numbers": []} for _ in range(n)]
+    return [{"issues": [issue]} for _ in range(n)]
 
 
 def test_no_faithful_draft_fails_the_run_and_skips_the_article(
@@ -956,47 +805,6 @@ def test_a_draft_that_failed_fidelity_is_not_checked_again(
     assert outcome.status == "failed"
 
 
-@pytest.mark.parametrize("stop_in", ["Translation", "speech"])
-def test_stopped_run_resumes_without_repeating_llm_calls(
-    stop_in: str,
-    settings: Settings,
-    conn: sqlite3.Connection,
-    words: WordList,
-    cp: sqlite3.Connection,
-) -> None:
-    def interrupt(*args: object) -> None:
-        raise KeyboardInterrupt
-
-    add_article(conn)
-    main_script: dict[str, list[object]] = {"SimplifiedText": [EASY]}
-    down = FakeSpeech(settings.audio_dir)
-    if stop_in == "Translation":
-        main_script["Translation"] = [interrupt]
-    else:
-        down.speak = interrupt  # type: ignore[method-assign]
-    with pytest.raises(KeyboardInterrupt):
-        run(
-            settings,
-            conn,
-            words,
-            main_script,
-            {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
-            cp=cp,
-            speech=down,
-        )
-    (run_id,) = conn.execute("SELECT id FROM runs").fetchone()
-    before = conn.execute("SELECT node FROM llm_calls ORDER BY id").fetchall()
-
-    speech = FakeSpeech(settings.audio_dir)
-    resumed, main, lite, _ = run(settings, conn, words, {}, {}, resume=run_id, cp=cp, speech=speech)
-    assert resumed.status == "ready"
-    after = [r["node"] for r in conn.execute("SELECT node FROM llm_calls ORDER BY id")]
-    new_calls = after[len(before) :]
-    assert new_calls == (["translator"] if stop_in == "Translation" else [])
-    assert lite.calls == []
-    assert all(s.audio_path for s in resumed.result.sentences)
-
-
 def test_speech_adds_audio_credit_and_reading_marker(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
@@ -1032,13 +840,6 @@ def test_lesson_is_saved_without_audio_when_voicevox_is_down(
     assert outcome.status == "ready" and r.voice_credit is None
     assert not any(s.audio_path for s in r.sentences)
     assert any("connection refused" in m for m in messages)
-
-    from digest.graph.nodes.speech import add_audio
-
-    sentences, credit = add_audio(
-        r.sentences, FakeSpeech(settings.audio_dir), settings.data_dir, messages.append
-    )
-    assert credit == "VOICEVOX:ずんだもん" and all(s.audio_path for s in sentences)
 
 
 def test_glossary_takes_meanings_in_context_and_lists_hard_words(

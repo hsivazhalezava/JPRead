@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
 import threading
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -36,9 +37,11 @@ class Clock:
         return self.now
 
 
-def test_stops_at_configured_limit(make_settings: Callable[..., Settings]) -> None:
+def test_stops_at_configured_limit(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 3}')
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     clock = Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC))
     budget = Budget(conn, settings, clock)
     for minute in range(3):
@@ -50,9 +53,11 @@ def test_stops_at_configured_limit(make_settings: Callable[..., Settings]) -> No
     assert budget.usage("gemini-3.8-flash").remaining == 0
 
 
-def test_limits_are_per_model(make_settings: Callable[..., Settings]) -> None:
+def test_limits_are_per_model(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
     reserve(budget)
     with pytest.raises(DailyLimitReached):
@@ -61,9 +66,11 @@ def test_limits_are_per_model(make_settings: Callable[..., Settings]) -> None:
     assert reserve(budget, model="gemini-3.5-flash-lite", role="lite").call_id is not None
 
 
-def test_failed_calls_count(make_settings: Callable[..., Settings]) -> None:
+def test_failed_calls_count(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
     r = reserve(budget)
     budget.finish(r.call_id, outcome="transient_error", error="503")
@@ -84,9 +91,11 @@ def test_day_resets_at_midnight_pacific() -> None:
     )
 
 
-def test_counter_resets_on_new_pacific_day(make_settings: Callable[..., Settings]) -> None:
+def test_counter_resets_on_new_pacific_day(
+    make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
+) -> None:
     settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
-    conn = db.connect(settings.db_path)
+    conn = open_db(settings)
     clock = Clock(datetime(2026, 12, 18, 7, 59, tzinfo=UTC))
     budget = Budget(conn, settings, clock)
     reserve(budget)
@@ -96,10 +105,31 @@ def test_counter_resets_on_new_pacific_day(make_settings: Callable[..., Settings
     assert reserve(budget).call_id is not None
 
 
-def test_unknown_model_is_refused(settings: Settings) -> None:
+def test_per_minute_limit_asks_to_wait_until_the_oldest_request_is_a_minute_old(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    start = datetime(2026, 12, 17, 20, 0, tzinfo=UTC)
+    clock = Clock(start)
+    budget = Budget(conn, settings, clock)
+    for i in range(5):  # the limit of the main model
+        clock.now = start + timedelta(seconds=i)
+        assert reserve(budget).call_id is not None
+
+    clock.now = start + timedelta(seconds=10)
+    refused = reserve(budget)
+    assert refused.call_id is None and refused.wait_seconds == 51
+    assert budget.usage("gemini-3.8-flash").used == 5  # a refused request is not counted
+    # The lite model has its own window.
+    assert reserve(budget, model="gemini-3.5-flash-lite", role="lite").call_id is not None
+
+    clock.now += timedelta(seconds=refused.wait_seconds)
+    assert reserve(budget).call_id is not None
+
+
+def test_unknown_model_is_refused(settings: Settings, conn: sqlite3.Connection) -> None:
     from digest.config import ConfigError
 
-    budget = Budget(db.connect(settings.db_path), settings)
+    budget = Budget(conn, settings)
     with pytest.raises(ConfigError):
         reserve(budget, model="gemini-unknown")
 

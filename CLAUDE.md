@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1 and M2 are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI. Lessons are saved in the `lessons` table. No API, frontend, SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` has only VOICEVOX so far.
+M1, M2 and M3a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. No frontend, SCP or Tadoku yet, though the spec describes them. `docker-compose.yml` has only VOICEVOX so far.
 
 ## Commands
 
@@ -26,6 +26,7 @@ uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
+uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 
 VOICEVOX: `docker compose up -d` from the repo root (port 50021). Without it lessons are saved without audio.
@@ -45,30 +46,6 @@ Local Langfuse (optional): `docker compose up -d` from `langfuse/`, UI on port 3
 - There are no DB migrations. `db.py` uses `CREATE TABLE IF NOT EXISTS`, so a changed column does not reach an existing `data/digest.sqlite`.
 - Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` says where to get the word list.
 
-## Coding Conventions for backend
-
-- Type hints on all function signatures — parameters and return types
-- Use `from __future__ import annotations` at the top of every module that has type annotations
-- Pydantic models for all API input/output — never pass raw dicts across boundaries
-- Use `pathlib.Path` instead of `os.path`
-- f-strings for string formatting (no .format() or % formatting)
-- Docstrings on public functions using Google style
-
-```python
-def get_item(item_id: int, db: Session) -> Item:
-    """Fetch a single item by ID.
-
-    Args:
-        item_id: The item's primary key.
-        db: Database session.
-
-    Returns:
-        The matching Item.
-
-    Raises:
-        NotFoundError: If no item matches the ID.
-    """
-```
 
 ## LLM calls cost real quota
 

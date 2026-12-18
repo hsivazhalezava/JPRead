@@ -26,6 +26,15 @@ class Token:
     surface_reading: str = ""  # hiragana reading as written: いっ for 行っ
 
     @property
+    def is_unknown_katakana(self) -> bool:
+        """Whether this is a katakana word Sudachi does not know, mostly a foreign name.
+
+        Returns:
+            True if it is.
+        """
+        return self.unknown and _KATAKANA.match(self.surface) is not None
+
+    @property
     def is_content_word(self) -> bool:
         """Whether the token counts towards the level.
 
@@ -37,7 +46,7 @@ class Token:
             return False
         if self.pos[0] == "名詞" and self.pos[1] in ("固有名詞", "数詞"):
             return False
-        if self.unknown and _KATAKANA.match(self.surface):
+        if self.is_unknown_katakana:
             return False
         return not _LATIN_OR_DIGIT.match(self.surface)
 

@@ -173,7 +173,6 @@ Date: 2026-12-17. Status: decided by the owner (base URL set to `localhost:3100`
 
 - Langfuse runs locally instead of Cloud. The code needs no change: `config.py` already reads `LANGFUSE_BASE_URL`. Cloud stays possible by pointing it at `https://cloud.langfuse.com`.
 - Nothing listens on 3100 until a Compose service maps `3100:3000` for `langfuse-web`. Langfuse v3 also needs a worker, Postgres, ClickHouse, Redis and MinIO. Put them behind the `langfuse` Compose profile so the base `docker compose up` stays small.
-- A separate `langfuse-selfhosted` checkout (outside this repo) was running on port 3000 on 2026-12-17, and nothing from it on 3100. An M1 report mentioned a trace on 3000. With `LANGFUSE_BASE_URL=http://localhost:3100`, traces arrive only once something listens there, so the M1 trace criterion needs rechecking on 3100.
 - Keys from Cloud do not work locally. Create an org and project in the local UI and copy the new keys into `.env`.
 - Change the default secrets (`NEXTAUTH_SECRET`, `SALT`, `ENCRYPTION_KEY`, database passwords) and bind every published port to `127.0.0.1`. Take the compose file and versions from the current official Langfuse self-hosting docs, not from memory.
 - Traces then stay on the owner's machine, which also removes Langfuse Cloud from the privacy notes. The Gemini free-tier notice is unchanged.
@@ -205,6 +204,7 @@ Date: 2026-12-17. Status: **Verified** on EDRDG's pages.
 - Non-English glosses have separate copyright holders. Use English only.
 - Download: <https://www.edrdg.org/pub/Nihongo/JMdict_e.gz>, regenerated daily. The page gives no checksum. (`ftp.edrdg.org` failed the certificate check on 2026-12-17.)
 - Already used by the grader for common words (D5). `digest wordlist fetch --refresh` updates it.
+- Update, 2026-12-18 (owner asked that lookups read only what they need): parsing the whole file took about 1.4 s, twice per run (common words, glossary meanings). It is now parsed once into an SQLite index, `data/downloads/jmdict/jmdict.sqlite` (about 56 MB, 3 s to build), at `digest wordlist fetch` or on first use. It is rebuilt when the download's size or time changes, or when `INDEX_VERSION` in `grading/common.py` is bumped. Loading the word list takes 0.04 s after that. On the real file the index gives the same common words and the same meanings for 3,000 sampled words as the full parse did.
 - Alternative: [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) offers the same data as JSON, CC BY-SA 4.0, released weekly. Its releases can be pinned by tag.
 
 For M2:
@@ -341,3 +341,89 @@ The fidelity check asked the model about numbers the code could not find in the 
 - Numbers: 3 real errors, a wrong year (二〇〇一年 for 2007年), a wrong count (1万717人 for 1717人) and a broken year (二〇年 for 2000年). The first two are from M1 runs, which had no fidelity check, so they were published. One false alarm, 百分の一 for 1%, in two drafts; one of them was the published draft. The proportion rule above fixes it, and the guardrail now flags exactly the 3 errors.
 - Names: no flags. The worry that the simplifier adds 日本 or writes アメリカ for 米 did not show; the check stays and is measured again with the M6 fidelity set.
 - Topic words: one flag, 訴え declared while the source says 訴訟 and 提訴. Not a fact error, which is why topic words moved to the grader.
+
+Update, 2026-12-18 (owner), from two drafts of real runs:
+- A number that mixes two ways of writing fails the draft: 二〇〇十八 (it was read as 2008 and passed) or 二〇0七. Pairs of neighbours such as 二三十 (twenty or thirty) are allowed, and so is a number the source writes the same way. None of the 3,094 stored articles has such a number.
+- Sudachi takes some numbers for names (月三 and 千 in 月三千), which failed a draft as unknown names. Proper nouns made of number and date characters only are now checked as numbers. Other words wrongly taken for names stay a known limit.
+- Dates of relative words are worked out in code (`grading/dates.py`): 昨年, 来月, 昨日 and similar, from the publication date. 313 of the stored articles use one that needs a calculation, and the guardrail used to reject the correct date (昨年 to 2009年). The simplifier (version 8) and fidelity (version 3) prompts list the dates, so the model copies them. The guardrail accepts a value only before its own 年, 月 or 日: 昨日 allows 20日, not 20人.
+- Not resolved: 今日 (also "nowadays"), 先週 and 来週 (no exact date), fiscal years (来年度), and words that count from a date in the text (前日, 翌年). The simplifier is told to keep 先週, 来週, 前日, 翌日, 前年 and 翌年.
+
+## D25. UI built in two passes
+
+Date: 2026-12-18. Status: decided by the owner.
+
+The spec listed screens and functional UI requirements but no visual design or UX, and M3 asked for an "attractive" portfolio screen without saying what that means.
+
+- M3 builds a functional app: every screen and flow works, with browser defaults and minimal CSS (SPEC section 10, "Two UI passes").
+- A new M6, "Design and UX", follows M5. Evaluation and release moves to M7, so the README screen recording shows the finished UI. In entries before this one, "M6" means what is now M7.
+- After M5 rather than after M4, because M5 adds three UI flows (coach feedback, saved words, rating) that would otherwise be designed separately.
+- The owner drafts mockups outside the repo before M6 (prompt in `docs/design/mockup-prompt.md`). The chosen direction goes here, with screenshots, before building.
+
+## D26. API server (M3a)
+
+Date: 2026-12-18. Status: decided during M3a.
+
+- **FastAPI 0.168** has server-sent events built in (`fastapi.sse.EventSourceResponse`, with keep-alive pings), so no SSE package was added. New dependencies: fastapi, uvicorn. Both have Python 3.15 wheels for Linux amd64 and arm64, as do all M1-M2 dependencies, and `python:3.15-slim` exists for both (closes the open part of D9).
+- **Runs on a thread.** `digest serve` starts runs on a background thread, one at a time, with the same file lock as the CLI. `POST /api/runs` writes the run's row before it returns the id, so a failure on the thread is always recorded. Progress messages go to an in-memory event log per run, so a page that connects late, or reconnects with `Last-Event-ID`, gets every event. A run started by the CLI or another server process gets one status event.
+- **Runs cut off by a crash.** If the process dies mid-run, nothing updates the database, so it still says "running". The API then checks the run lock, which the system releases when a process dies. If no process holds it, the run is reported as "interrupted" and can be resumed.
+- **Scheduler** (SPEC section 10): starts a run when today has none, resumes an interrupted run, and resumes a quota pause only once a Pacific day has passed since the pause. It never retries a failed run: in M1-M2, failures were outages or articles with no faithful draft, and retrying either hourly would use up the day's requests. The learner retries from the Today screen; `POST /api/runs` resumes the latest run for the day if it can, else starts a new one.
+- **Level** is stored in a new `settings` table when changed in the app. `digest run` uses it too, before `default_level` in `config.yaml`.
+- **"How it was made"** reads drafts and reports from the run's last checkpoint, as `digest show --drafts` does, plus the run's `llm_calls` rows. Checkpoints from an older graph whose reports no longer validate show the draft without them.
+- **First start** downloads and imports the pinned Wikinews dump and JMdict if missing (`app.auto_download`). The word list is downloaded by hand; `GET /api/status` lists it as missing with the Kaggle link.
+
+Updates after review, 2026-12-18 (owner):
+- **The scheduler is off by default** (`app.schedule: false`). Lessons are started by hand, from the Today screen or `digest run`, and nothing is resumed automatically. Turning it on gives the behaviour above. SPEC section 10 "Scheduling" describes the scheduler when it is on. `app.schedule_minutes` must be at least 1.
+- **Several lessons a day are allowed.** `POST /api/runs` starts a new run when today's latest run is finished, so the learner can make more than one lesson.
+- **Runs in another LLM mode are not resumed automatically.** The runner refuses them (D10), so the API no longer reports them as resumable, and `POST /api/runs` starts a new run instead of retrying the refused one.
+- **The run lock waits up to 2 s.** The API tests the lock by taking it for a moment, which could make a real start fail. A start now retries for 2 s; the test itself never waits.
+- **The event stream ends for good.** A browser's EventSource reconnects on its own when a stream ends. A reconnect after the last event (by `Last-Event-ID`) gets 204, which stops it, so the page does not have to close the stream. After a server restart the old event ids mean nothing, so a reconnect gets the run's current status ("interrupted") once, then 204.
+- **A start does not go back to an article that was given up on.** `POST /api/runs` starts a new run when the latest one failed on an article the model could not process. `new_run: true` starts a new run in any case, at the level set now; `resume_run_id` still resumes any resumable run.
+- **A run without a checkpoint starts from the beginning when resumed.** It stopped before its first step, so nothing is repeated.
+- **Audio of a saved lesson is made again as a whole** ("Generate audio" and `digest speech`). If a sentence fails, the stored lesson is unchanged, because one voice credit covers the lesson. Finished sentences stay in the cache.
+- **The server stops within about 2 s** even with a progress stream open. The lesson being made stops too, is reported as "interrupted" and can be resumed.
+- **The word list path follows `DIGEST_DATA_DIR`**, like the rest of the data.
+- **Voice is chosen in Settings**, from the voices VOICEVOX offers (`GET /api/settings`, `voice.available`), and stored with the level. It applies to new runs, "Generate audio" and `digest speech`; `speech.speaker` in `config.yaml` is the default. The credit follows the chosen voice. Only 剣崎雌雄 and ずんだもん have had their terms checked (D22): check a voice's terms before using it for published samples.
+
+## D27. Design direction: A, Paper
+
+Date: 2026-12-18. Status: direction chosen by the owner. Corrections follow from the spec and the code, and were reviewed by the owner the same day.
+
+The handoff is `docs/design/HANDOFF.md`, with prototype sources in `docs/design/prototype/` and screenshots in `docs/design/screenshots/`. The prototype's runtime was not in the export, so the screenshots come from a small script that expands the templates; details may differ slightly from the canvas. The sample article is invented, not a real Wikinews text.
+
+**Corrections: the handoff does not match the app**
+- Wikinews is CC BY 4.0 (D4), not 2.5. The mistake came from our mockup prompt, now fixed. Show `attribution` from the API, never a fixed text. The same goes for the voice credit, which follows the chosen voice (D26).
+- How it was made: Split and Fact check are code, with no model (D24). Level check is code, then Flash-Lite for grammar. Fidelity check uses the main model, so "the main model is kept for writing" is wrong. Fill the table from `llm_calls`.
+- Every draft gets both the fact check and the level check, so a draft can fail both. Tabs and progress rows need room for two verdicts.
+- Today has no state for "no lesson yet". Lessons are started by hand by default (D26), so it needs a "Make today's lesson" button, and a way to make another one. "A new lesson arrives tomorrow" is wrong.
+- Paused: with the scheduler off nothing continues at 09:00 by itself. It needs a Resume button, enabled after `resets_at`. The time comes from the API. An `interrupted` run also needs Resume.
+- Failed: also covers outages and other errors, not only drafts with wrong facts. Show `error`.
+- Also missing: no LLM key, VOICEVOX still down after "Generate audio", a failed coach request, empty Library and Words, and the `length_off_target` label.
+- First start also downloads the Wikinews dump. The word list never downloads by itself, so it is "Missing", not "Waiting". Its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
+- Words CSV has three columns and no source sentence, so that no article text is exported (SPEC section 9).
+- Original text is offered from N3 up only (SPEC section 3).
+
+**Corrections: layout and interaction**
+- The word card sits below the whole text, so in a real lesson it opens off screen. Use a small card over the word instead: hovering shows it, and a click or Enter keeps it open so that "Save word" can be reached. Escape closes it.
+- The dotted underline is a border on a tall line, so it sits nearer the next line's furigana than its own word. Use `text-decoration` with an offset.
+- Translate: feedback needs every reference revealed first, and "Next: Rate" appears only after feedback. Allow feedback on any sentences the learner has filled in, and always show Next.
+- The white switch knob on the dark accent has a contrast of 1.8:1. Use `onAccent`. The other text and control pairs checked pass WCAG AA.
+- Serve the fonts from the app, not from Google Fonts, so it works offline and makes no outside requests.
+
+**Needs backend work**
+- M3b: a meaning for tapped words that are not in the glossary. SPEC section 9 says JMdict, but the API returns only the reading and level.
+- Not available, left out unless asked for: times for steps without an LLM call, download percentages, progress while audio is made, "Play a sample".
+
+**Decided by the owner**
+- **No phone layout for now.** It moves from M6 to "Later". Known problems in the phone mockups, for when it is picked up: the player and navigation cover a third of a 360 x 740 screen in Read, the step tabs are cut off at "4 Rate", and in How it was made the loop bracket ends up under Audio and the requests table scrolls sideways.
+- **No scheduling for now.** Today needs the "Make today's lesson" button, and Resume for paused and interrupted runs. The scheduler code stays, turned off (D26).
+- **Title:** the original Japanese title. An English translation can be added as something the learner opens, which needs a title field in the translator's output. M3b shows the Japanese title only.
+- **How it was made shows only data that exists.** Each draft lists the problems the next draft no longer has, worked out from the reports. Original and final are side by side without highlights.
+
+**Lesson progress in Library** (decided by the owner)
+
+Nothing recorded what the learner has done: the existing statuses are about runs and articles.
+- Three states: New (never opened), Started, Done. Done is set by a "Finish lesson" button, not guessed from the steps visited, since steps can be skipped.
+- The last step is stored too, so a lesson reopens where the learner left it.
+- Failed runs stay out of Library, because there is no lesson to open. Today shows them.
+- A new `lesson_progress` table (lesson id, last step, started, finished), one endpoint to update it, and a status field in the lesson list.
+- Built in M5, with the rest of the learning loop.

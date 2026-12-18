@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 from digest.grading.facts import check_facts
 from digest.graph.deps import Deps
-from digest.graph.state import LessonState
+from digest.graph.state import LessonState, published_on
 
 
 def facts_passed(state: LessonState, index: int) -> bool:
@@ -38,13 +36,12 @@ def guardrail(state: LessonState, deps: Deps) -> dict:
     """
     draft = state["drafts"][-1]
     article = state["article"]
-    published = article.get("published_on")
     report = check_facts(
         draft["text"],
         draft_number=draft["index"],
         source=state["source_text"],
         title=article["title"],
-        published_on=date.fromisoformat(published) if published else None,
+        published_on=published_on(state),
     )
     deps.progress(f"guardrail: draft {draft['index']} {'passed' if report.passed else 'failed'}")
     for problem in report.problems:

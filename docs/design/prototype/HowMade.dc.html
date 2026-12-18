@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How it was made</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.jp-a :focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+</style>
+</helmet>
+<div class="jp-a" style="min-height: 100%; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, serif; font-size: 16px; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: {{L.head}}; border-bottom: 1px solid {{t.rule}}">
+<a href="Main.dc.html" style="font-weight: 700; font-size: {{L.brand}}; letter-spacing: -0.01em; color: inherit; text-decoration: none">Japanese Daily Digest</a>
+<sc-if value="{{notPhone}}" hint-placeholder-val="{{ true }}"><nav aria-label="Main" style="display: flex; gap: 28px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 6px 0; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 14px; color: {{t.text}}; background: transparent; border: 1px solid {{t.rule}}; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer">{{themeLabel}}</button>
+</header>
+<main style="flex: 1 0 auto; width: 100%; max-width: 1120px; margin: 0 auto; padding: {{L.main}}; box-sizing: border-box">
+
+<a href="Main.dc.html" style="font-size: 15px; color: {{t.accent}}; text-underline-offset: 3px">← Back to the lesson</a>
+<h1 style="margin: 0; font-size: {{L.h1}}; font-weight: 700; line-height: 1.25; margin-top: 14px">How this lesson was made</h1>
+<p lang="ja" style="margin: 6px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 18px; color: {{t.muted}}">東京都、公園のごみ分別ルールを変更</p>
+<p style="margin: 16px 0 0; font-size: 17px; line-height: 1.6; max-width: 680px">AI agents picked a news article, rewrote it at about N3, and checked each draft for facts, level and meaning. A draft that failed a check went back to be rewritten, up to 3 times.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 20px; font-size: 15px; align-items: baseline">
+<span><strong style="font-size: 22px">2 min 20 s</strong> total</span><span><strong style="font-size: 22px">3</strong> drafts</span><span><strong style="font-size: 22px">5 of 20</strong> main-model requests</span>
+<a href="#langfuse-trace" style="color: {{t.accent}}; text-underline-offset: 3px">View trace in Langfuse ↗</a>
+</div>
+
+<h2 style="margin: 44px 0 6px; font-size: 22px">The pipeline</h2>
+<p style="margin: 0 0 16px; font-size: 15px; color: {{t.muted}}">Each step, what it produced, and how long it took.</p>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: {{pipeCols}}; gap: 8px">
+<sc-for list="{{pipe}}" as="s" hint-placeholder-count="9"><li style="background: {{s.bg}}; border: 1px solid {{s.ring}}; border-radius: 10px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-size: 12px; color: {{t.muted}}">{{s.n}}</span><strong style="font-size: 15px; line-height: 1.3">{{s.name}}</strong><span style="font-size: 14px; line-height: 1.4">{{s.result}}</span><span style="margin-top: auto; padding-top: 6px; font-size: 12px; color: {{t.muted}}; font-variant-numeric: tabular-nums">{{s.time}}</span></li></sc-for>
+</ol>
+<div style="display: grid; grid-template-columns: {{pipeCols}}; gap: 8px; margin-top: 2px">
+<div style="grid-column: {{loopSpan}}; border: 2px dashed {{t.accent}}; border-top: 0; border-radius: 0 0 12px 12px; padding: 10px 14px 12px; font-size: 14px; line-height: 1.5"><strong style="color: {{t.accent}}">↺ Loop, 3 drafts:</strong> draft 1 failed the level check, draft 2 failed the fact check, draft 3 passed.</div>
+</div>
+
+<h2 style="margin: 48px 0 6px; font-size: 22px">The drafts</h2>
+<p style="margin: 0 0 16px; font-size: 15px; color: {{t.muted}}">What was wrong with each, and how the next one fixed it. Problems are underlined.</p>
+<div role="tablist" aria-label="Drafts" style="display: flex; gap: 4px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3"><button type="button" role="tab" id="{{tb.id}}" aria-selected="{{tb.sel}}" aria-controls="draft-panel" onClick="{{tb.pick}}" style="font: inherit; font-size: 15px; color: {{tb.color}}; font-weight: {{tb.fw}}; background: none; border: 0; border-bottom: 2px solid {{tb.line}}; padding: 12px 14px 10px; min-height: 44px; cursor: pointer">{{tb.label}} <span style="font-size: 13px; color: {{tb.vcolor}}">{{tb.verdict}}</span></button></sc-for></div>
+<div id="draft-panel" role="tabpanel" aria-labelledby="{{tabId}}" style="display: grid; grid-template-columns: {{L.cols2}}; gap: 20px 32px; padding-top: 20px">
+<p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: {{L.jp}}; line-height: 2"><sc-for list="{{draft}}" as="p" hint-placeholder-count="5"><span style="background: {{p.bg}}; color: {{p.color}}; border-radius: 3px; padding: 1px 0; font-weight: {{p.fw}}; text-decoration: {{p.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 5px">{{p.x}}</span></sc-for></p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="background: {{vBg}}; border-radius: 10px; padding: 14px 16px"><strong style="color: {{vColor}}">{{vTitle}}</strong><p style="margin: 6px 0 0; line-height: 1.6">{{vText}}</p></div>
+<sc-if value="{{hasFix}}" hint-placeholder-val="{{ true }}"><div style="border: 1px solid {{t.rule}}; border-radius: 10px; padding: 14px 16px"><strong>Fixed in the next draft</strong><p style="margin: 6px 0 0; line-height: 1.6">{{fix}}</p></div></sc-if>
+</div>
+</div>
+
+<h2 style="margin: 48px 0 6px; font-size: 22px">Original and final</h2>
+<p style="margin: 0 0 16px; font-size: 15px; color: {{t.muted}}">Changed parts are highlighted.</p>
+<div style="display: grid; grid-template-columns: {{L.cols2}}; gap: 16px">
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 20px 22px"><h3 style="margin: 0 0 10px; font-size: 15px; color: {{t.muted}}">Original · Wikinews, 2011</h3><p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 18px; line-height: 2"><sc-for list="{{orig}}" as="p" hint-placeholder-count="9"><span style="background: {{p.bg}}; color: {{p.color}}; border-radius: 3px; padding: 1px 0; font-weight: {{p.fw}}; text-decoration: {{p.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 5px">{{p.x}}</span></sc-for></p></section>
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 20px 22px"><h3 style="margin: 0 0 10px; font-size: 15px; color: {{t.muted}}">Final · about N3</h3><p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 18px; line-height: 2"><sc-for list="{{fin}}" as="p" hint-placeholder-count="9"><span style="background: {{p.bg}}; color: {{p.color}}; border-radius: 3px; padding: 1px 0; font-weight: {{p.fw}}; text-decoration: {{p.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 5px">{{p.x}}</span></sc-for></p></section>
+</div>
+
+<h2 style="margin: 48px 0 6px; font-size: 22px">Models and requests</h2>
+<p style="margin: 0 0 16px; font-size: 15px; color: {{t.muted}}">The main model is kept for writing; checks use the cheaper one or no model.</p>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 520px; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 15px">
+<thead><tr><th scope="col" style="width: 26%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.text}}">Step</th><th scope="col" style="width: 42%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Model</th><th scope="col" style="width: 16%; text-align: right; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Requests</th><th scope="col" style="width: 16%; text-align: right; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.text}}">Time</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Pick article</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">Gemini 3.5 Flash-Lite</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">1</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">4 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Split</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">Gemini 3.5 Flash-Lite</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">1</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">1 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Simplify</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}"><strong>Gemini 3.8 Flash</strong></td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">3</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">51 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Fact check</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">Gemini 3.5 Flash-Lite</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">3</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">22 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Level check</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">JLPT word list, no model</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">0</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">8 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Fidelity check</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}"><strong>Gemini 3.8 Flash</strong></td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">1</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">7 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Translate</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}"><strong>Gemini 3.8 Flash</strong></td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">1</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">13 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Furigana</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">JMdict, no model</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">0</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">3 s</td></tr>
+<tr><th scope="row" style="text-align: left; font-weight: 400; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">Audio</th><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">VOICEVOX, no model</td><td style="text-align: right; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">0</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}; font-variant-numeric: tabular-nums">28 s</td></tr>
+</tbody>
+<tfoot><tr><th scope="row" style="text-align: left; padding: 12px 12px 0 0">Total</th><td style="padding: 12px 12px 0">5 main-model requests, 5 Flash-Lite</td><td style="text-align: right; padding: 12px 12px 0; font-weight: 700">10</td><td style="text-align: right; padding: 12px 0 0 12px; font-weight: 700">2:17</td></tr></tfoot>
+</table>
+</div>
+
+</main>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}"><nav aria-label="Main" style="position: sticky; bottom: 0; display: flex; justify-content: space-around; background: {{t.card}}; border-top: 1px solid {{t.rule}}"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; font-size: 14px; color: {{item.color}}; font-weight: {{item.fw}}; padding: 12px 8px; border-top: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phone": {"editor": "boolean", "default": false}, "dark": {"editor": "boolean", "default": false}, "tab": {"editor": "int", "default": 0}, "$preview": {"width": 1280, "height": 2300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({ dark: null }, (function (props) { return { tab: props.tab ?? 0 }; })(props));
+  }
+
+  renderVals() {
+    const st = this.state;
+    const phone = !!this.props.phone;
+    const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', track: '#8C8577', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', soft: '#EFEADD' },
+  dark: { bg: '#1B1A17', card: '#24221E', text: '#ECE7DC', muted: '#ABA597', rule: '#3A3730', accent: '#A9C1F0', onAccent: '#1B1A17', hl: '#3E3626', selBg: '#2F3B57', track: '#7A7468', warn: '#F0B56E', warnBg: '#3A2E1C', ok: '#8FD19E', okBg: '#1F3324', bad: '#F29A85', badBg: '#3D221D', soft: '#2A2824' } };
+    const t = dark ? T.dark : T.light;
+    const L = phone
+      ? { head: '14px 20px', brand: '17px', main: '24px 20px 48px', h1: '26px', cols2: 'minmax(0, 1fr)', cols3: 'minmax(0, 1fr)', jp: '20px' }
+      : { head: '18px 40px', brand: '20px', main: '40px 32px 72px', h1: '34px', cols2: 'repeat(2, minmax(0, 1fr))', cols3: 'repeat(3, minmax(0, 1fr))', jp: '22px' };
+    const set = (o) => this.setState(o);
+    const navHref = ['Main.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
+      color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
+    const V = (() => { 
+const pipeData = [
+  ['Pick article', '1 Wikinews article from 2011', '0:04'], ['Split', '1 part, 3 sentences', '0:01'],
+  ['Simplify', '3 drafts', '0:51', 1], ['Fact check', 'Passed on draft 3', '0:22', 1], ['Level check', '93% at N3 or below', '0:08', 1],
+  ['Fidelity check', 'Meaning kept', '0:07', 1], ['Translate', '3 sentences', '0:13'], ['Furigana', '14 readings', '0:03'], ['Audio', '3 clips', '0:28']];
+const pipe = pipeData.map((p, i) => ({ n: String(i + 1), name: p[0], result: p[1], time: p[2], bg: p[3] ? t.card : 'transparent', ring: p[3] ? t.accent : t.rule }));
+const DR = [
+  { verdict: 'level check failed', ok: false,
+    parts: [['東京都は、来年の春から公園でごみの'], ['分別', 1], ['のルールを'], ['施行', 1], ['すると発表しました。公園には、燃えるごみとプラスチックを入れる箱が置かれます。都の'], ['担当者', 1], ['は「みんなできれいな公園を守りたい」と話しています。']],
+    title: 'Level check failed', text: 'Words too hard: 施行 (N1), 分別 (N1), 担当者 (N2). 81% of words are at N3 or below; it needs 85%.',
+    fix: '分別 became 分ける and 施行 became 始める. 担当者 stayed: the level check now passed without changing it.' },
+  { verdict: 'fact check failed', ok: false,
+    parts: [['東京都は、来年の春から公園でごみを分ける新しいルールを始めると発表しました。公園には、燃えるごみとプラスチックを入れる箱が'], ['2万', 1], ['個置かれます。都の担当者は「みんなできれいな公園を守りたい」と話しています。']],
+    title: 'Fact check failed', text: '“2万” (20,000 boxes) is not in the source. The model added a number.',
+    fix: 'The number was removed. Draft 3 says only that boxes will be placed.' },
+  { verdict: 'passed', ok: true,
+    parts: [['東京都は、来年の春から公園でごみを分ける新しいルールを始めると発表しました。公園には、燃えるごみとプラスチックを入れる箱が置かれます。都の担当者は「みんなできれいな公園を守りたい」と話しています。']],
+    title: 'Passed every check', text: 'Level check 93% (needs 85%), facts match the source, and the fidelity check found the meaning unchanged.', fix: '' }
+];
+const d = DR[st.tab];
+const mk = (arr, kind) => arr.map((p) => ({ x: p[0], bg: p[1] && kind === 'hl' ? t.hl : 'transparent', color: t.text,
+  fw: p[1] && kind === 'err' ? '700' : 'inherit', ul: p[1] && kind === 'err' ? 'underline wavy' : 'none' }));
+const tabs = DR.map((x, i) => { const on = st.tab === i; return { id: 'draft-tab-' + (i + 1), label: 'Draft ' + (i + 1), verdict: x.verdict, vcolor: x.ok ? t.ok : t.bad,
+  sel: on ? 'true' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ tab: i }) }; });
+const O = [['東京都は、'], ['来年春より都立公園において', 1], ['ごみの'], ['分別に関する新たな', 1], ['ルールを'], ['施行する', 1], ['と'], ['発表した', 1], ['。'], ['各公園', 1], ['には、'], ['可燃ごみ', 1], ['と'], ['プラスチック類の回収箱が設置される', 1], ['。都の担当者は「'], ['皆で美しい', 1], ['公園を'], ['守っていきたい', 1], ['」と'], ['話している', 1], ['。']];
+const F = [['東京都は、'], ['来年の春から公園で', 1], ['ごみを'], ['分ける新しい', 1], ['ルールを'], ['始める', 1], ['と'], ['発表しました', 1], ['。'], ['公園', 1], ['には、'], ['燃えるごみ', 1], ['と'], ['プラスチックを入れる箱が置かれます', 1], ['。都の担当者は「'], ['みんなできれいな', 1], ['公園を'], ['守りたい', 1], ['」と'], ['話しています', 1], ['。']];
+return { pipe, pipeCols: phone ? 'repeat(2, minmax(0, 1fr))' : 'repeat(9, minmax(0, 1fr))', loopSpan: phone ? '1 / 3' : '3 / 7',
+  tabs, tabId: 'draft-tab-' + (st.tab + 1), draft: mk(d.parts, 'err'), vTitle: d.title, vText: d.text, vColor: d.ok ? t.ok : t.bad, vBg: d.ok ? t.okBg : t.badBg,
+  hasFix: !!d.fix, fix: d.fix, orig: mk(O, 'hl'), fin: mk(F, 'hl') };
+ })();
+    return Object.assign({ t, L, phone, notPhone: !phone, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+  }
+}
+</script>
+</body>
+</html>
