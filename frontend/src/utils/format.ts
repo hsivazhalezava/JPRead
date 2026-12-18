@@ -1,4 +1,4 @@
-import { Source } from '../api/types';
+import { RunStatus, Source, type UnfinishedRun } from '../api/types';
 
 const SOURCES: Record<Source, string> = {
   [Source.WIKINEWS]: 'Wikinews',
@@ -9,6 +9,11 @@ const SOURCES: Record<Source, string> = {
 
 export const sourceLabel = (source: Source): string => {
   return SOURCES[source];
+};
+
+/** Of the button that continues a stopped run. A failed one may start over. */
+export const resumeLabel = (status: UnfinishedRun['status']): string => {
+  return status === RunStatus.FAILED ? 'Try again' : 'Resume';
 };
 
 // From https://tadoku.org/japanese/levels/. It gives none for level 0.
@@ -46,6 +51,11 @@ export const yearsBefore = (from: string, to: string): string => {
   if (monthDay(b) < monthDay(a)) years -= 1;
   if (years < 1) return 'less than a year ago';
   return years === 1 ? '1 year ago' : `${years} years ago`;
+};
+
+/** Japanese words in a row. */
+export const joinWords = (words: string[]): string => {
+  return words.join('、');
 };
 
 export const percent = (share: number): string => {

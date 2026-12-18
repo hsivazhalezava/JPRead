@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 LEVELS = ("N5", "N4", "N3", "N2", "N1")
+UNADAPTED_LEVEL = "N1"  # its lessons keep the original text
 LEVEL_NUM = {"N5": 5, "N4": 4, "N3": 3, "N2": 2, "N1": 1}
 
 # Target length as a share of source characters for the whole text, per target level.

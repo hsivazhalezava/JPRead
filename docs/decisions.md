@@ -189,7 +189,7 @@ These remain **VERIFY** in SPEC.md and will be checked before the milestone that
 
 ## D12. Anthropic removed
 
-Date: 2026-12-17. Status: decided by the owner.
+Date: 2026-12-17. Status: decided by the owner. Other providers are allowed again since D31.
 
 - The app runs on the Gemini free tier only. The `anthropic` provider, `ANTHROPIC_API_KEY`, `claude-haiku-5-5` limits, `anthropic_effort` and the `anthropic` dependency are gone. D6 and D7 remain correct for Gemini; their Claude parts are historical.
 - `llm/factory.py` is still the single place for provider code, so a provider can be added back there.
@@ -459,3 +459,13 @@ Date: 2026-12-18. Status: terms and dataset **Verified**; decided by the owner. 
 - For the importer: the `text` column of some pages includes script code, credit boxes and rating widgets. None of the short Tales has a tag for sexual content or self-harm, so `content.exclude` needs a check of the full text.
 - Rejected: [yuiseki/scp-jp-plain](https://huggingface.co/datasets/yuiseki/scp-jp-plain). It has only SCP-001-JP to SCP-999-JP and no author column.
 - Pasted text (SPEC 4.4) had no milestone and is now in M5 (owner).
+
+## D31. Code cleanup and evals come next, and other LLM providers are allowed
+
+Date: 2026-12-18. Status: decided by the owner. The working plan in SPEC section 13 is a draft until the owner has reviewed it.
+
+- A new M5, "Code cleanup and evals", is done before M4b. M4b stays open and unchanged, for later.
+- The later milestones move by one: the learning loop is M6, design and UX M7, evaluation and release M8. In D25 to D30, "M5", "M6" and "M7" mean what are now M6, M7 and M8. In entries before D25, "M6" means what is now M8.
+- Why now: the simplifier prompt is at version 8 and the fidelity prompt at version 3, with no repeatable measurement. SCP texts (M4b) and the coach prompt (M6) will need a baseline to compare with.
+- The fidelity set moves here from the release milestone, and a simplifier set is added. The level and end-to-end sets stay in M8.
+- **Other providers are allowed** (owner). Anthropic was removed only for development (D12). Gemini stays the default, provider code stays in `llm/factory.py`, and the app never switches provider or model by itself.

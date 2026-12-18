@@ -252,29 +252,16 @@ def _droppable(node: object) -> bool:
     return False
 
 
-def clean_wikitext(text: str) -> str:
-    """Article body as plain text: paragraphs separated by blank lines, list items on their
-    own lines.
-
-    Removes templates (infoboxes, sources, status, categories), images, references,
-    comments, tables, magic words and everything from the sources/links section on.
-
-    Args:
-        text: Wikitext.
-
-    Returns:
-        Plain text.
-    """
-    code = mwparserfromhell.parse(text)
-
-    # Cut the tail: the first sources/related/links heading and everything after it.
+def _cut_tail(code: mwparserfromhell.wikicode.Wikicode) -> None:
+    """Remove the first sources/related/links heading and everything after it."""
     for heading in code.filter_headings(recursive=False):
         if str(heading.title).strip().startswith(TAIL_HEADINGS):
-            idx = code.index(heading)
-            for node in list(code.nodes[idx:]):
+            for node in list(code.nodes[code.index(heading) :]):
                 code.remove(node)
-            break
+            return
 
+
+def _drop_nodes(code: mwparserfromhell.wikicode.Wikicode) -> None:
     for node in list(code.nodes):
         if isinstance(node, Heading) or _droppable(node):
             code.remove(node)
@@ -284,16 +271,9 @@ def clean_wikitext(text: str) -> str:
             with contextlib.suppress(ValueError):  # already removed with its parent
                 code.remove(node)
 
-    for tag in code.filter_tags(recursive=True, matches=lambda t: str(t.tag) in ("li", "dt", "dd")):
-        if tag.wiki_markup:
-            code.replace(tag, _LIST_ITEM)
 
-    plain = code.strip_code(normalize=True, collapse=True, keep_template_params=False)
-    plain = _MAGIC_WORD.sub("", plain)
-    removed = 1
-    while removed:  # brackets can be nested
-        plain, removed = _EMPTY_BRACKETS.subn("", plain)
-
+def _join_lines(plain: str) -> str:
+    """Join the lines of a paragraph, and keep list items on their own lines."""
     paragraphs = [""]
     after_item = False
     for line in plain.splitlines():
@@ -310,6 +290,35 @@ def clean_wikitext(text: str) -> str:
             paragraphs[-1] += line
         after_item = is_item
     return "\n\n".join(p for p in paragraphs if p)
+
+
+def clean_wikitext(text: str) -> str:
+    """Article body as plain text: paragraphs separated by blank lines, list items on their
+    own lines.
+
+    Removes templates (infoboxes, sources, status, categories), images, references,
+    comments, tables, magic words and everything from the sources/links section on.
+
+    Args:
+        text: Wikitext.
+
+    Returns:
+        Plain text.
+    """
+    code = mwparserfromhell.parse(text)
+
+    _cut_tail(code)
+    _drop_nodes(code)
+    for tag in code.filter_tags(recursive=True, matches=lambda t: str(t.tag) in ("li", "dt", "dd")):
+        if tag.wiki_markup:
+            code.replace(tag, _LIST_ITEM)
+
+    plain = code.strip_code(normalize=True, collapse=True, keep_template_params=False)
+    plain = _MAGIC_WORD.sub("", plain)
+    removed = 1
+    while removed:  # brackets can be nested
+        plain, removed = _EMPTY_BRACKETS.subn("", plain)
+    return _join_lines(plain)
 
 
 def page_url(title: str) -> str:

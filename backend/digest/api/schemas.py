@@ -7,15 +7,16 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, model_validator
 
-from digest.config import Mode, Role
+from digest.config import Level, Mode, Role
+from digest.grading.glossary import DictionarySource
 from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
-from digest.models import Lesson, RunSource, Sentence, Source
+from digest.models import Lesson, RunSource, RunStatus, Sentence, Source
 from digest.speech.voicevox import Voice
 
-LessonLevel = Literal["N4", "N3", "N2", "N1"]
-# "interrupted": the process stopped mid-run, so the stored status is still "running".
-RunStatus = Literal["running", "paused_quota", "failed", "ready", "interrupted"]
+AudioState = Literal["all", "some", "none"]  # how many sentences have audio, or the book
+SetupItem = Literal["wikinews", "jmdict", "word_list"]
+SetupState = Literal["idle", "running", "done", "failed"]
 
 
 class SentenceOut(Sentence):
@@ -38,7 +39,7 @@ class MeaningOut(BaseModel):
     word: str
     reading: str
     meaning: str | None  # None if JMdict has none
-    meaning_source: Literal["jmdict", "jmdict_parts"] | None  # as in GlossaryItem
+    meaning_source: DictionarySource | None
 
 
 class LessonSummary(BaseModel):
@@ -55,7 +56,7 @@ class LessonSummary(BaseModel):
     harder_than_requested: bool
     length_off_target: bool
     generated_in_dev_mode: bool
-    audio: Literal["all", "some", "none"]  # how many sentences have audio, or the book
+    audio: AudioState
 
 
 class RunOut(BaseModel):
@@ -122,7 +123,7 @@ class RunEvent(BaseModel):
     seq: int
     type: Literal["node", "progress", "status"]
     node: str | None = None  # the graph node, or the one a progress message comes from
-    state: NodeState | None = None  # for "node"
+    state: NodeState | None = None  # for a node event
     message: str | None = None
     status: RunStatus | None = None
     error: str | None = None
@@ -181,8 +182,8 @@ class VoiceOut(BaseModel):
 
 
 class SettingsOut(BaseModel):
-    level: LessonLevel
-    levels: list[LessonLevel]
+    level: Level
+    levels: list[Level]
     default_level: str
     voice: VoiceOut
     mode: Mode
@@ -194,14 +195,14 @@ class SettingsOut(BaseModel):
 class SettingsIn(BaseModel):
     """Settings to change. A field left out keeps its value."""
 
-    level: LessonLevel | None = None
+    level: Level | None = None
     speaker: int | None = None  # a style id from voice.available
 
 
 class SetupOut(BaseModel):
-    state: Literal["idle", "running", "done", "failed"]
+    state: SetupState
     message: str | None
-    missing: list[Literal["wikinews", "jmdict", "word_list"]]
+    missing: list[SetupItem]
     word_list_url: str
 
 

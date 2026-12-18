@@ -12,7 +12,7 @@ This is also a public portfolio repo. The multi-agent workflow, tracing and eval
 | Where it runs | Locally, with Docker Compose. No hosted version. |
 | Sources in v1 | Japanese Wikinews, SCP Foundation Japan (Tales), Tadoku |
 | Source after v1 | Japanese Wikivoyage |
-| LLM | Gemini API free tier by default: Gemini 3.8 Flash for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. No other provider (D12). |
+| LLM | Gemini API free tier by default: Gemini 3.8 Flash for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. Other providers are allowed (D31). |
 | Orchestration | LangGraph (Python) |
 | Tracing and evaluation | Langfuse, optional: your own server or Langfuse Cloud, set by `LANGFUSE_BASE_URL` (D11, D28). The app must also run with no Langfuse keys. |
 | Speech | VOICEVOX Engine, CPU Docker image |
@@ -23,7 +23,7 @@ Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud dep
 
 **Instructions for the implementer**
 - Work one milestone at a time (section 13). Stop after each one and show the acceptance criteria passing.
-- Check current official docs for LangGraph, Langfuse, the Gemini integration, and VOICEVOX before coding against them. Do not rely on remembered APIs.
+- Check current official docs for LangGraph, Langfuse, the LLM provider SDKs, and VOICEVOX before coding against them. Do not rely on remembered APIs.
 - Items marked **VERIFY** are assumptions. Check them before building on them, and record the result in `docs/decisions.md`.
 
 ## 2. Daily experience
@@ -116,7 +116,7 @@ Rules for all adapters:
 - Never commit or export Tadoku files.
 
 ### 4.4 Pasted text
-A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported. Built in M5.
+A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported. Built in M6.
 
 ## 5. Agent workflow
 
@@ -205,7 +205,7 @@ LLM stage, only if the code stage passes: identify grammar above the target leve
 
 Word list: Robin Pourtaud's Kaggle dataset, CC BY-NC 4.0, sourced from Jonathan Waller's tanos.co.uk lists. It is not committed. The learner downloads it by hand from Kaggle (a Kaggle account is needed) and saves it as `data/jlpt/jlpt_vocab.csv`; `data/jlpt/README.md` has the link and attribution (`docs/decisions.md`, D5). Without it the app starts and says where to get the file, but cannot generate lessons. An N1 entry is the old JLPT level 1, so words in the top 2,000 of JMdict's newspaper frequency bands are capped at N3 by the code stage. No hand-written word levels.
 
-The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target. Tune both in M7, then decide whether either becomes a pass condition.
+The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target. Tune both in M8, then decide whether either becomes a pass condition.
 
 Dictionary meanings: JMdict (English, `JMdict_e`), CC BY-SA 4.0 (D13). Download it with a script and do not commit it. Acknowledge EDRDG on a sources screen and in CREDITS.md, and provide a way to update the data. Anything exported that contains JMdict text is CC BY-SA.
 
@@ -223,7 +223,7 @@ Two roles, set by environment variables:
 | `LLM_LITE_PROVIDER` | `gemini` | |
 | `LLM_MODE` | `dev` in `config.yaml` | `normal` or `dev`. Stays `dev` until M2 is stable |
 
-- The only provider is `gemini` (needs `GEMINI_API_KEY`). Claude support was removed (D12).
+- `gemini` is the default provider (needs `GEMINI_API_KEY`) and the only one built so far. Others are allowed and are added in `llm/factory.py` (D31). Claude support was removed during development (D12) and can come back the same way.
 - At startup the app rejects a model that does not belong to its provider, and a provider whose key is missing.
 
 ### Dev mode
@@ -275,7 +275,7 @@ One lesson a day fits within 20 main-model requests, with room for one full reru
 - Never switch provider or model automatically.
 - Provider differences stay in one module, `llm/factory.py`. Send no sampling parameters (`temperature`, `top_p`, `top_k`) (D7).
 
-**Privacy:** Google may use free-tier content to improve its products. State this in the README and beside the translation and paste boxes.
+**Privacy:** Google may use free-tier content to improve its products. Check the same for any provider that is added. State this in the README and beside the translation and paste boxes.
 
 ## 8. Speech
 
@@ -368,10 +368,10 @@ Bind services to `127.0.0.1` only.
 
 Screens:
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** past lessons, filter by source and level. From M5, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
+- **Library:** past lessons, filter by source and level. From M6, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
 - **Words:** all saved words, remove a word, export CSV
 - **Settings:** level, rotation, voice, content exclusions, remaining LLM budget. Rotation and exclusions are disabled placeholders until M4b
-- **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M6.
+- **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M7.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
 
@@ -380,7 +380,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 The UI is built twice (D25).
 
 - **M3, functional.** Every screen and flow in sections 2 and 10 works against the real API. Semantic HTML with browser defaults, and only the CSS a feature needs to work: furigana, the highlighted sentence, hidden text in Listen, a readable line length. No visual design, no component or style library. Requirements about behaviour still apply in M3: `<ruby>` furigana, `lang` attributes, keyboard control of the player, attribution and publication date, "about N3" levels, and the loading, progress, error and `paused_quota` states.
-- **M6, designed.** A visual design and UX for every screen, including the ones M4 and M5 add. The design is "A, Paper": `docs/design/HANDOFF.md`, with the corrections in D27. M6 decides the visual direction, typography for mixed Japanese and English, light and dark themes, navigation between screens and between lesson steps, and whether a UI dependency is added (`frontend/CLAUDE.md`: new dependencies are discussed first).
+- **M7, designed.** A visual design and UX for every screen, including the ones M4 and M6 add. The design is "A, Paper": `docs/design/HANDOFF.md`, with the corrections in D27. M7 decides the visual direction, typography for mixed Japanese and English, light and dark themes, navigation between screens and between lesson steps, and whether a UI dependency is added (`frontend/CLAUDE.md`: new dependencies are discussed first).
 
 ### Running
 
@@ -403,18 +403,23 @@ Off for now (`app.schedule: false` in `config.yaml`): the learner starts and res
 
 ## 12. Evaluation
 
-Store the set in `evals/` and sync it to a Langfuse dataset.
+The cases are in `evals/`, in Git. Files are the source of truth; they are synced to a Langfuse dataset in M8.
 
-| Set | Size | Checks |
-|---|---|---|
-| Level | 30 short texts labelled N4-N1 by the repo owner | Grader's exact and within-one-level agreement |
-| Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms |
-| End to end | 10 articles (5 Wikinews, 5 SCP) | Pass rate, drafts used, length ratio, cost, time |
+| Set | Size | Checks | Built in |
+|---|---|---|---|
+| Simplifier | 15 fixed source parts, first draft only | Share passing the fact guardrail and the code stage of the grader, length ratio | M5 |
+| Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms | M5 |
+| Coach | 10 translations | Correct paraphrases accepted, real errors flagged | M6 |
+| Level | 30 short texts labelled N4-N1 by the repo owner | Grader's exact and within-one-level agreement | M8 |
+| End to end | 10 articles (5 Wikinews, 5 SCP) | Pass rate, drafts used, length ratio, cost, time | M8 |
 
 - Do not copy official JLPT questions into the repo.
-- `digest eval --set level --model <id>` writes a Markdown report to `evals/reports/`.
-- Evaluation must respect the daily budget, stop cleanly, and resume the next day. The end-to-end set will not fit in one day on the main free-tier model.
-- The README shows Gemini 3.8 Flash against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
+- Every case made from an article states its source, author, URL, licence and changes, like a sample lesson (section 15).
+- `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`.
+- Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.
+- Evaluation is run by hand. It is not part of pytest or CI, which make no real LLM calls.
+- A prompt change is compared with the committed baseline before it is accepted.
+- The README shows Gemini 3.8 Flash against Gemini 3.5 Flash-Lite on the same sets, and any other provider that was measured. Do not state results that have not been measured.
 
 ## 13. Milestones
 
@@ -450,27 +455,84 @@ Store the set in `evals/` and sync it to a Langfuse dataset.
 - [ ] Original Japanese Tales and SCP articles imported with author credit, the shortest picked first; excluded categories skipped
 - [ ] Weekly rotation works, including multi-part texts
 
-**M5. Learning loop**
+**M5. Code cleanup and evals**
+
+Done before M4b (D31). Working plan: end of this section.
+- [ ] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
+- [ ] Simplifier and fidelity sets run on Flash-Lite and 3.8 Flash, with reports and committed baselines
+- [ ] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases
+- [ ] A prompt made worse on purpose is reported as a regression, with the cases that changed
+- [ ] One model from another provider runs both sets. Gemini stays the default
+
+**M6. Learning loop**
 - [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
 - [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki; a test proves nothing from a Tadoku lesson is exported
 - [ ] Pasted text can be made into a private lesson, and is never exported (section 4.4)
 - [ ] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
 - [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
-**M6. Design and UX**
+**M7. Design and UX**
 - [ ] Design direction chosen from mockups and recorded in `docs/decisions.md`
-- [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M5
+- [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M6
 - [ ] Tadoku books open in our own reader instead of the browser's PDF viewer: scroll, move between pages, zoom, and the page fills the container. No print, edit or download controls. Needs pdf.js, a new dependency
 - [ ] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
 - [ ] Works by keyboard alone; text contrast meets WCAG AA
 - [ ] "How it was made" shows drafts, grader reasons and retries clearly enough to feature in the README
 
-**M7. Evaluation and release**
-- [ ] All three evaluation sets run and produce reports
+**M8. Evaluation and release**
+- [ ] The level and end-to-end sets run too, and every set has a current report
 - [ ] README with diagram, screen recording, setup, measured model comparison and credits
 - [ ] Licence check passes; no source archives, Tadoku files, audio or secrets in Git history
 
 Later: phone layout, Wikivoyage adapter, N2 tuning, dictation exercise.
+
+### Working plan for M5 (draft, waiting for the owner's review)
+
+Evals start after step 1 is committed, so that the baselines measure the cleaned-up code.
+
+**1. Code cleanup**
+- Finish the refactoring already in the working tree. No new features and no prompt changes.
+- Review the whole diff for bugs and changed behaviour. Run states must stay plain strings in checkpoints, so that old runs still resume.
+- Update the milestone number in the comment in `frontend/src/features/lesson/useTranslationWork.ts` (M5 is now M6).
+- Done when pytest, ruff, and the frontend tests, lint and build pass, and one dev-mode lesson runs from start to finish.
+
+**2. Runner, with the simplifier set**
+- New module `digest/evals/` and command `digest eval --set <name> --model <id> [--provider <name>] [--max-requests N]`. `--model` is used for both roles.
+- It calls the real node functions (`simplifier`, then `guardrail` and `grade_code`) with a state built from the case, so the prompt, schema, validators and repair are tested together.
+- Cases: 15 parts of stored Wikinews articles, N4 and N3, chosen to cover numbers, relative dates, quotes, many names, and short and long texts.
+- Each finished case is saved in `data/evals/` (not in Git) with the model output. The key is the set, case, repeat number, provider, model and a hash of the rendered prompt and output schema, so a forgotten `version:` bump cannot reuse an old result.
+- Scores are computed from the saved output. Changing a grader threshold re-scores old outputs without any requests.
+- Output that is still invalid after the repair counts as a failed case. Outages and quota stops are not saved, so the case runs again next time.
+- It leaves 10 requests a day of each model unused by default, enough for one worst-case lesson.
+- Tests use the fake client: resume, changed prompt, request limit, invalid output, outage.
+
+**3. Fidelity set**
+- 10 faithful pairs and 10 with one planted error, starting from real drafts in the checkpoints and Langfuse traces. The owner confirms every label.
+- Planted errors are ones only the model can catch: a lost negation, a changed cause, another speaker, a guess stated as fact, an added fact, a missing main fact, and a name or date moved to the wrong event. Numbers and names that are not in the source are left out, because the guardrail catches them in code (D24).
+- An error counts as caught only if a reported issue points at it. A draft failed for another reason is listed separately.
+
+**4. Baselines and comparison**
+- `--save-baseline` writes `evals/baselines/<set>.<model>.json`: scores, the result of each case and the prompt version. No article text.
+- Reports show the change from the baseline and list the cases that changed. One case is 5 to 7 points in sets this small, so a changed case is repeated 3 times, and counts as changed only if most repeats agree.
+- Baselines for Flash-Lite first, then 3.8 Flash. Both sets need at least 35 requests per model, which is about 4 days of 3.8 Flash at 10 a day.
+- Check it by removing a rule from a prompt and confirming that the report shows the regression.
+
+**5. Another provider**
+- A new client class in `llm/factory.py` with its own error and quota mapping, and SDK retries off. `config.py` gets its key and model name check, and `config.yaml` its request limits.
+- **VERIFY** in the provider's docs: structured output, rate-limit errors, terms for submitted content.
+- Run both sets on it. Switching stays a manual setting.
+
+**6. Documents**
+- Commands in `CLAUDE.md`, results and choices in `docs/decisions.md`.
+
+**For the owner to decide**
+
+| Question | Suggestion |
+|---|---|
+| Which provider in step 5? | One with an OpenAI-compatible API. One client with a configurable address could then also reach local servers, which have no daily quota |
+| Use Pydantic Evals as the runner? | No. Its docs describe no way to resume a partial run (read 2026-12-18), and that matters most with 20 requests a day |
+| Sync to Langfuse in M5? | No, in M8. Files and reports are enough to catch regressions |
+| Are 15 and 20 cases enough? | Yes to start. Add a case whenever a real lesson goes wrong |
 
 ## 14. Testing
 
@@ -494,7 +556,7 @@ backend/
   tests/
 frontend/
 prompts/
-evals/
+evals/            # cases, baselines, reports
 data/             # small curated YAML files only
 samples/          # 2-3 finished lessons with full credits
 scripts/          # download scripts for data that is not committed

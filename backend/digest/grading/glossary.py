@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 from digest.grading.common import lookup_meanings
-from digest.grading.levels import steps_above
+from digest.grading.levels import UNADAPTED_LEVEL, steps_above
 from digest.grading.rules import MAX_TOPIC_WORDS, token_levels, topic_forms
 from digest.grading.tokeniser import tokenize
 from digest.grading.wordlist import WordList, kanji_in
@@ -40,7 +40,7 @@ def glossary_words(
         Words in the order they appear, each once.
     """
     topic = topic_forms(text, topic_words[:MAX_TOPIC_WORDS])
-    lowest_step = 0 if target == "N1" else 1
+    lowest_step = 0 if target == UNADAPTED_LEVEL else 1
     found: dict[str, GlossaryWord] = {}
     unlisted = 0
     for token, level in token_levels(tokenize(text), words):

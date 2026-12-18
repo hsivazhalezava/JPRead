@@ -9,7 +9,7 @@ from typing import TypeVar
 
 import pydantic
 
-from digest.config import Role, Settings
+from digest.config import Mode, ModelTarget, Role, Settings
 from digest.llm.budget import Budget
 from digest.llm.errors import (
     DailyLimitReached,
@@ -40,6 +40,15 @@ class CallResult[M: pydantic.BaseModel]:
 def _usage_details(input_tokens: int | None, output_tokens: int | None) -> dict[str, int]:
     counts = {"input": input_tokens, "output": output_tokens}
     return {k: v for k, v in counts.items() if v is not None}
+
+
+def _check(result: LLMResult, validator: Validator | None) -> None:
+    """Raise InvalidOutput if the validator finds errors."""
+    errors = validator(result.parsed) if validator else []
+    if errors:
+        raise InvalidOutput(
+            "; ".join(errors), result.raw, result.input_tokens, result.output_tokens
+        )
 
 
 class LLMCaller:
@@ -74,7 +83,7 @@ class LLMCaller:
         """Make one logical call. Invalid output gets one repair attempt if any are left.
 
         Args:
-            role: "main" or "lite".
+            role: Role of the caller.
             node: Graph node making the call.
             run_id: Run the call belongs to.
             system: System prompt.
@@ -132,6 +141,19 @@ class LLMCaller:
             )
             self.sleep(reservation.wait_seconds)
 
+    def _pause_after(
+        self, error: RateLimited, target: ModelTarget, retries: int
+    ) -> DailyLimitReached | None:
+        """The error that pauses the run after a 429, or None if it is worth another try."""
+        if error.kind == "day":
+            reason = "provider reported the daily quota as exhausted"
+        elif retries == MAX_RATE_RETRIES:  # D8
+            reason = f"provider still rate limited after {MAX_RATE_RETRIES} retries"
+        else:
+            return None
+        usage = self.budget.usage(target.model)
+        return DailyLimitReached(target.model, usage.used, usage.limit, usage.resets_at, reason)
+
     def _attempt(
         self,
         role: Role,
@@ -146,7 +168,7 @@ class LLMCaller:
         client = self.clients[role]
         target = self.settings.target(role)
         max_tokens = self.settings.max_output_tokens[
-            "lite" if self.settings.mode == "dev" else role
+            Role.LITE if self.settings.mode == Mode.DEV else role
         ]
 
         rate_retries = transient_retries = 0
@@ -168,35 +190,12 @@ class LLMCaller:
                     result = client.generate(
                         system=system, user=user, schema=schema, max_output_tokens=max_tokens
                     )
-                    errors = validator(result.parsed) if validator else []
-                    if errors:
-                        raise InvalidOutput(
-                            "; ".join(errors),
-                            result.raw,
-                            result.input_tokens,
-                            result.output_tokens,
-                        )
+                    _check(result, validator)
                 except RateLimited as e:
                     self._finish(call_id, started, f"rate_limited_{e.kind}", e.detail)
                     gen.update(level="WARNING", status_message=str(e))
-                    usage = self.budget.usage(target.model)
-                    if e.kind == "day":
-                        raise DailyLimitReached(
-                            target.model,
-                            usage.used,
-                            usage.limit,
-                            usage.resets_at,
-                            "provider reported the daily quota as exhausted",
-                        ) from None
-                    if rate_retries == MAX_RATE_RETRIES:
-                        # D8: a 429 that still fails after 3 retries pauses the run.
-                        raise DailyLimitReached(
-                            target.model,
-                            usage.used,
-                            usage.limit,
-                            usage.resets_at,
-                            f"provider still rate limited after {MAX_RATE_RETRIES} retries",
-                        ) from None
+                    if pause := self._pause_after(e, target, rate_retries):
+                        raise pause from None
                     wait = e.retry_after or DEFAULT_MINUTE_WAIT
                     message = f"rate limited ({e.kind}), waiting {wait:.0f}s"
                     rate_retries += 1

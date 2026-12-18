@@ -29,7 +29,7 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 ## Architecture
 
 - `src/components/` - reusable UI components (Button, Modal, Player, etc.)
-- `src/features/` - one module per screen (today, library, settings, how-it-was-made; words in M5), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
+- `src/features/` - one module per screen (today, library, settings, how-it-was-made; words in M6), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
 - `src/hooks/` - shared custom hooks
 - `src/api/` - API client and typed request/response definitions
 - `src/types/` - shared TypeScript types and interfaces
@@ -37,14 +37,14 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 
 ## UI requirements
 
-From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M6 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; read D27 in `docs/decisions.md` first, it corrects the handoff. M3 can take its structure and wording, not its styling.
+From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M7 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; read D27 in `docs/decisions.md` first, it corrects the handoff. M3 can take its structure and wording, not its styling.
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota`, show when the limit resets.
-- **Library:** past lessons, filter by source and level. New / Started / Done status is M5 (D27).
+- **Library:** past lessons, filter by source and level. New / Started / Done status is M6 (D27).
 - **Words:** saved words, remove a word, export CSV.
 - **Settings:** level, rotation, voice, content exclusions, remaining LLM budget.
-- **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M6. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
+- **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M7. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
 
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
@@ -109,6 +109,9 @@ export const Button = ({ label, onClick, variant = 'primary' }: ButtonProps) => 
 - Discriminated unions for state machines and complex state (run status, lesson step)
 - API response types live in `src/api/types.ts` and match the backend's Pydantic models
 - Use type guards instead of casts
+- useEffect is only for side effects (fetching, web workers, e.t.c.)
+- useMemo and useCallback should be used only for expensive computations/functions, otherwise we will waste memory
+- Lower cyclomatic complexity is better
 
 ## Do not
 

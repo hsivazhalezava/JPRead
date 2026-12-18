@@ -1,6 +1,6 @@
 # Mockup prompt
 
-For Lovable, or Claude with artifacts. Paste everything below the line. The output is a design reference for M6 (D25); its code is not reused.
+For Lovable, or Claude with artifacts. Paste everything below the line. The output is a design reference for M7 (D25); its code is not reused.
 
 ---
 

@@ -140,7 +140,7 @@ Graded readers are shown unmodified:
 
 - Title, then **Paste text**, which opens an inline form: Title, Japanese text, the Gemini privacy note, then Make lesson / Cancel.
 - Source and Level filters (`<select>`) with a live count.
-- Desktop table: Date · Title (plus "Originally published …" for news) · Source · Level · Status chip (New, Started or Done, from M5). On phone, each row becomes a stacked list item.
+- Desktop table: Date · Title (plus "Originally published …" for news) · Source · Level · Status chip (New, Started or Done, from M6). On phone, each row becomes a stacked list item.
 - Titles open the lesson at the last step. Failed runs are not listed; Today shows them.
 
 ## Words

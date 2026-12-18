@@ -19,7 +19,7 @@ from typing import Any, Protocol
 import pydantic
 
 from digest.config import ModelTarget, Role, Settings
-from digest.llm.errors import Fatal, InvalidOutput, RateLimited, Transient
+from digest.llm.errors import Fatal, InvalidOutput, LimitWindow, RateLimited, Transient
 
 REQUEST_TIMEOUT_SECONDS = 180
 
@@ -86,7 +86,7 @@ def _parse_retry_delay(value: Any) -> float | None:
     return None
 
 
-def classify_gemini_429(details: Any) -> tuple[str, float | None]:
+def classify_gemini_429(details: Any) -> tuple[LimitWindow, float | None]:
     """Work out from a 429 body which quota window was exhausted.
 
     Google APIs report the exhausted quota in a QuotaFailure detail whose quotaId names the
@@ -97,7 +97,7 @@ def classify_gemini_429(details: Any) -> tuple[str, float | None]:
         details: Error body.
 
     Returns:
-        ("minute" | "day" | "unknown", retry_after_seconds).
+        The window, and the seconds to wait if the body says.
     """
     kind, retry_after = "unknown", None
     error = details.get("error", details) if isinstance(details, dict) else {}
@@ -236,7 +236,7 @@ def build_client(settings: Settings, role: Role) -> LLMClient:
 
     Args:
         settings: Settings.
-        role: "main" or "lite".
+        role: Role the client is for.
 
     Returns:
         The client.

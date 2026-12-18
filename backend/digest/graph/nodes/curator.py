@@ -4,6 +4,7 @@ text that is still in progress."""
 from __future__ import annotations
 
 from digest import db
+from digest.config import Role
 from digest.graph.deps import Deps
 from digest.graph.state import CuratorChoice, LessonState
 from digest.prompts import fence
@@ -62,7 +63,7 @@ def curator(state: LessonState, deps: Deps) -> dict:
         return []
 
     result = deps.caller.call(
-        role="lite",
+        role=Role.LITE,
         node="curator",
         run_id=state["run_id"],
         system=system,

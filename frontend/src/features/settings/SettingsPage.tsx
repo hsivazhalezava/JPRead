@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { put } from '../../api/client';
+import { apiPaths } from '../../api/paths';
 import type { Settings, SettingsChange } from '../../api/types';
+import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
-import { formatDateTime } from '../../utils/format';
+import { BudgetSection } from './BudgetSection';
 import { Credits } from './Credits';
 import { PlannedSettings } from './PlannedSettings';
 import styles from './SettingsPage.module.css';
+import { VoiceSection } from './VoiceSection';
 
 export const SettingsPage = () => {
-  const { data, error, reload, setData } = useGet<Settings>('/settings');
+  const { data, error, reload, setData } = useGet<Settings>(apiPaths.settings);
   const { busy, error: saveError, run } = useAction();
   const [saved, setSaved] = useState<string | null>(null);
   if (!data) return <LoadState error={error} onRetry={reload} />;
@@ -18,11 +21,10 @@ export const SettingsPage = () => {
   const save = (change: SettingsChange, what: string) => {
     setSaved(null);
     void run(async () => {
-      setData(await put<Settings>('/settings', change));
+      setData(await put<Settings>(apiPaths.settings, change));
       setSaved(`Saved. ${what}`);
     });
   };
-  const { voice } = data;
 
   return (
     <>
@@ -31,7 +33,7 @@ export const SettingsPage = () => {
       <p role="status" className={styles.status}>
         {busy ? 'Saving...' : saved}
       </p>
-      {saveError && <p role="alert">{saveError}</p>}
+      <ErrorText error={saveError} />
 
       <fieldset disabled={busy}>
         <legend>Level</legend>
@@ -48,69 +50,12 @@ export const SettingsPage = () => {
         ))}
       </fieldset>
 
-      <section>
-        <h2>Voice</h2>
-        {voice.available.length > 0 ? (
-          <label>
-            Voice{' '}
-            <select
-              value={voice.speaker}
-              disabled={busy}
-              onChange={(event) => {
-                const name = event.target.selectedOptions[0]?.text ?? 'The voice';
-                save({ speaker: Number(event.target.value) }, `New audio will use ${name}.`);
-              }}
-            >
-              {voice.credit === null && (
-                <option value={voice.speaker}>Style {voice.speaker} (not available)</option>
-              )}
-              {voice.available.map((v) => (
-                <option key={v.speaker} value={v.speaker} lang="ja">
-                  {v.character} ({v.style})
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <p>The audio service (VOICEVOX) does not answer, so the voice cannot be changed now.</p>
-        )}
-        {voice.credit && (
-          <p>
-            Credit: <span lang="ja">{voice.credit}</span>. Check a voice&apos;s terms before
-            publishing anything made with it.
-          </p>
-        )}
-      </section>
-
-      <section>
-        <h2>AI requests today</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col">Used for</th>
-              <th scope="col">Left today</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.budget.map((b) => (
-              <tr key={b.model}>
-                <th scope="row">{b.model}</th>
-                <td>{b.roles.length > 0 ? b.roles.join(', ') : 'not used in this mode'}</td>
-                <td>
-                  {b.remaining} of {b.limit}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p>
-          Resets at{' '}
-          <time dateTime={data.budget_resets_at}>{formatDateTime(data.budget_resets_at)}</time>.
-        </p>
-        {data.mode === 'dev' && <p>Dev mode: every step uses the cheaper model.</p>}
-      </section>
-
+      <VoiceSection
+        voice={data.voice}
+        disabled={busy}
+        onSpeakerChange={(speaker, name) => save({ speaker }, `New audio will use ${name}.`)}
+      />
+      <BudgetSection settings={data} />
       <PlannedSettings />
       <Credits />
     </>

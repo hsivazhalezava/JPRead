@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 from digest import db
+from digest.config import Mode
 from digest.grading import common
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState
-from digest.models import Article, GlossaryItem, Lesson, Sentence, Source
+from digest.models import (
+    Article,
+    GlossaryItem,
+    ItemStatus,
+    Lesson,
+    RunStatus,
+    Sentence,
+    Source,
+)
 from digest.sources.wikinews import attribution as wikinews_attribution
 from digest.text import length_ratio, split_sentences
 
@@ -41,6 +50,7 @@ def finalize(state: LessonState, deps: Deps) -> dict:
     harder = report is not None and report.too_hard
     length_off = report is not None and not report.length_ok
     glossary = [GlossaryItem.model_validate(g) for g in state.get("glossary", [])]
+    from_dictionary = any(g.meaning_source in ("jmdict", "jmdict_parts") for g in glossary)
 
     lesson = Lesson(
         id=state["run_id"],
@@ -67,11 +77,9 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         length_ratio=round(length_ratio(text, source_text), 4),
         # A translation is an adaptation too.
         attribution=_attribution(article, adapted="translation" in state),
-        dictionary_credit=common.CREDIT
-        if any(g.meaning_source in ("jmdict", "jmdict_parts") for g in glossary)
-        else None,
+        dictionary_credit=common.CREDIT if from_dictionary else None,
         voice_credit=state.get("voice_credit"),
-        generated_in_dev_mode=state["mode"] == "dev",
+        generated_in_dev_mode=state["mode"] == Mode.DEV,
         trace_id=deps.trace.trace_id if deps.trace else None,
     )
     # The lesson first: a crash in between must not mark the part done without a lesson.
@@ -91,7 +99,8 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         " [length off target]" if length_off else ""
     )
     deps.progress(f"finalize: using draft {lesson.chosen_draft or '-'} of {len(drafts)}{label}")
-    return {"result": lesson.model_dump(mode="json"), "status": "ready"}
+    # A plain string, see graph/state.py.
+    return {"result": lesson.model_dump(mode="json"), "status": RunStatus.READY.value}
 
 
 def reject(state: LessonState, deps: Deps) -> dict:
@@ -105,9 +114,10 @@ def reject(state: LessonState, deps: Deps) -> dict:
     Returns:
         State update with the status and error.
     """
-    db.update_catalog_item(deps.conn, state["catalog_item_id"], status="failed")
+    db.update_catalog_item(deps.conn, state["catalog_item_id"], status=ItemStatus.FAILED)
     deps.tracer.score(deps.trace, "fidelity_pass", 0.0)
     deps.tracer.score(deps.trace, "drafts_used", float(len(state["drafts"])))
     error = f'No draft of "{state["article"]["title"]}" is faithful to the source.'
     deps.progress(f"reject: {error} New runs will skip this article.")
-    return {"status": "failed", "error": error, "result": None}
+    # A plain string, see graph/state.py.
+    return {"status": RunStatus.FAILED.value, "error": error, "result": None}

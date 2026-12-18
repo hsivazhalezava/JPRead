@@ -1,3 +1,4 @@
+import { apiPaths } from '../../api/paths';
 import type { GlossaryItem, Meaning, MeaningSource, Token } from '../../api/types';
 import { useGet } from '../../hooks/useGet';
 
@@ -28,7 +29,7 @@ interface DictionaryMeaningProps {
 
 const DictionaryMeaning = ({ word, reading }: DictionaryMeaningProps) => {
   const query = new URLSearchParams({ word, reading });
-  const { data, error } = useGet<Meaning>(`/meanings?${query.toString()}`);
+  const { data, error } = useGet<Meaning>(`${apiPaths.meanings}?${query.toString()}`);
   if (error) return <span>{error}</span>;
   if (!data) return <span>Looking up...</span>;
   return <MeaningText meaning={data.meaning} source={data.meaning_source} />;

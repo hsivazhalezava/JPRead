@@ -7,7 +7,7 @@ from digest import db
 from digest.graph.deps import Deps
 from digest.graph.nodes.curator import NoCandidates
 from digest.graph.state import LessonState
-from digest.models import Article, Book, Lesson
+from digest.models import Article, Book, Lesson, RunStatus
 from digest.sources import tadoku
 
 
@@ -98,4 +98,5 @@ def package(state: LessonState, deps: Deps) -> dict:
     db.save_lesson(deps.conn, lesson)
     db.finish_part(deps.conn, state["catalog_item_id"], parts_done=1, parts_total=1)
     deps.progress("package: saved, unmodified")
-    return {"result": lesson.model_dump(mode="json"), "status": "ready"}
+    # A plain string, see graph/state.py.
+    return {"result": lesson.model_dump(mode="json"), "status": RunStatus.READY.value}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from digest import db
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
+from digest.models import ItemStatus
 from digest.text import char_count, split_parts
 
 
@@ -22,7 +23,10 @@ def split(state: LessonState, deps: Deps) -> dict:
     parts = split_parts(text, deps.settings.part_chars)
     index = min(state.get("part_index", 0), len(parts) - 1)
     db.update_catalog_item(
-        deps.conn, state["catalog_item_id"], status="in_progress", parts_total=len(parts)
+        deps.conn,
+        state["catalog_item_id"],
+        status=ItemStatus.IN_PROGRESS,
+        parts_total=len(parts),
     )
     deps.progress(
         f"split: {char_count(text)} characters, {len(parts)} part(s); "

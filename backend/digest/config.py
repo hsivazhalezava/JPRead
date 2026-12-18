@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
@@ -18,9 +19,18 @@ from dotenv import load_dotenv
 from digest.grading.levels import LENGTH_BANDS
 
 Provider = Literal["gemini"]
-Role = Literal["main", "lite"]
-Mode = Literal["normal", "dev"]
 Level = Literal["N4", "N3", "N2", "N1"]  # levels a lesson can have
+
+
+class Role(StrEnum):
+    MAIN = "main"
+    LITE = "lite"
+
+
+class Mode(StrEnum):
+    NORMAL = "normal"
+    DEV = "dev"  # both roles use the lite model
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -134,13 +144,13 @@ class Settings:
         """Model used for a role. In dev mode both roles use the lite model.
 
         Args:
-            role: "main" or "lite".
+            role: Role of the caller.
 
         Returns:
             The provider and model to call.
         """
-        if self.mode == "dev":
-            return self.roles["lite"]
+        if self.mode == Mode.DEV:
+            return self.roles[Role.LITE]
         return self.roles[role]
 
     def limit_for(self, model: str) -> ModelLimits:
@@ -169,7 +179,7 @@ class Settings:
         Raises:
             ConfigError: On the first problem found.
         """
-        for role in ("main", "lite"):
+        for role in Role:
             t = self.target(role)
             prefix = PROVIDER_MODEL_PREFIX.get(t.provider)
             if prefix is None:
@@ -188,6 +198,54 @@ class Settings:
 def _env(name: str, env: dict[str, str]) -> str | None:
     value = env.get(name)
     return value.strip() if value and value.strip() else None
+
+
+def _model_target(role: Role, llm: dict, env: dict[str, str]) -> ModelTarget:
+    cfg = llm.get(role, {})
+    upper = role.upper()
+    provider = _env(f"LLM_{upper}_PROVIDER", env) or cfg.get("provider", "gemini")
+    model = _env(f"LLM_{upper}", env) or cfg.get("model")
+    if not model:
+        raise ConfigError(f"No model configured for role {role}.")
+    return ModelTarget(provider=provider, model=model)
+
+
+def _mode(llm: dict, env: dict[str, str]) -> Mode:
+    mode = _env("LLM_MODE", env) or llm.get("mode", Mode.NORMAL)
+    try:
+        return Mode(mode)
+    except ValueError:
+        raise ConfigError(f"LLM_MODE must be 'normal' or 'dev', not {mode!r}.") from None
+
+
+def _limits(llm: dict, env: dict[str, str]) -> dict[str, ModelLimits]:
+    """Limits from config.yaml, with the daily ones replaced by those in MAX_DAILY_REQUESTS."""
+    limits = {
+        model: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
+        for model, v in (llm.get("limits") or {}).items()
+    }
+    for model, rpd in _daily_overrides(env).items():
+        rpm = limits[model].rpm if model in limits else None
+        try:
+            limits[model] = ModelLimits(rpd=int(rpd), rpm=rpm)
+        except TypeError, ValueError:
+            raise ConfigError(
+                f"MAX_DAILY_REQUESTS for {model} must be a number, not {rpd!r}."
+            ) from None
+    return limits
+
+
+def _daily_overrides(env: dict[str, str]) -> dict:
+    override = _env("MAX_DAILY_REQUESTS", env)
+    if not override:
+        return {}
+    try:
+        parsed = json.loads(override)
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"MAX_DAILY_REQUESTS is not valid JSON: {e}") from None
+    if not isinstance(parsed, dict):
+        raise ConfigError("MAX_DAILY_REQUESTS must be a JSON object of model id to number.")
+    return parsed
 
 
 def load_settings(
@@ -220,41 +278,6 @@ def load_settings(
     speech = raw.get("speech", {})
     server = raw.get("app", {})
 
-    roles: dict[Role, ModelTarget] = {}
-    for role in ("main", "lite"):
-        cfg = llm.get(role, {})
-        upper = role.upper()
-        provider = _env(f"LLM_{upper}_PROVIDER", env) or cfg.get("provider", "gemini")
-        model = _env(f"LLM_{upper}", env) or cfg.get("model")
-        if not model:
-            raise ConfigError(f"No model configured for role {role}.")
-        roles[role] = ModelTarget(provider=provider, model=model)
-
-    mode = _env("LLM_MODE", env) or llm.get("mode", "normal")
-    if mode not in ("normal", "dev"):
-        raise ConfigError(f"LLM_MODE must be 'normal' or 'dev', not {mode!r}.")
-
-    limits = {
-        model: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
-        for model, v in (llm.get("limits") or {}).items()
-    }
-    override = _env("MAX_DAILY_REQUESTS", env)
-    if override:
-        try:
-            parsed = json.loads(override)
-        except json.JSONDecodeError as e:
-            raise ConfigError(f"MAX_DAILY_REQUESTS is not valid JSON: {e}") from None
-        if not isinstance(parsed, dict):
-            raise ConfigError("MAX_DAILY_REQUESTS must be a JSON object of model id to number.")
-        for model, rpd in parsed.items():
-            rpm = limits[model].rpm if model in limits else None
-            try:
-                limits[model] = ModelLimits(rpd=int(rpd), rpm=rpm)
-            except TypeError, ValueError:
-                raise ConfigError(
-                    f"MAX_DAILY_REQUESTS for {model} must be a number, not {rpd!r}."
-                ) from None
-
     default_level = lesson.get("default_level", "N3")
     if default_level not in LENGTH_BANDS:
         raise ConfigError(
@@ -273,12 +296,11 @@ def load_settings(
         raise ConfigError(f"app.schedule_minutes must be at least 1, not {schedule_minutes}.")
 
     return Settings(
-        mode=mode,
-        roles=roles,
-        limits=limits,
+        mode=_mode(llm, env),
+        roles={role: _model_target(role, llm, env) for role in Role},
+        limits=_limits(llm, env),
         max_output_tokens={
-            "main": int(llm.get("max_output_tokens", {}).get("main", 8192)),
-            "lite": int(llm.get("max_output_tokens", {}).get("lite", 8192)),
+            role: int(llm.get("max_output_tokens", {}).get(role, 8192)) for role in Role
         },
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
         default_level=default_level,

@@ -127,7 +127,13 @@ export type RunState =
 
 export type Run = RunInfo & RunState;
 export type RunStatus = Run['status'];
-export type RunningRun = Extract<Run, { status: 'running' }>;
+export const RunStatus = {
+  RUNNING: 'running',
+  READY: 'ready',
+  PAUSED_QUOTA: 'paused_quota',
+  FAILED: 'failed',
+  INTERRUPTED: 'interrupted',
+} as const;
 /** Stopped without a lesson. */
 export type UnfinishedRun = Exclude<Run, { status: 'running' | 'ready' }>;
 

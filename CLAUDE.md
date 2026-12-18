@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M6 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M4b is next: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
+M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M7 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M5 is next: code cleanup, then evals (D31, working plan in SPEC section 13). M4b is postponed until after it: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -39,7 +39,7 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 ## Overall Conventions
 - Use common characters for our english strings, do not use obscure or japanese ones unless needed
 - Every LLM request goes through `llm/caller.py`, which reserves budget and records it in `llm_calls`. SDK retries stay off.
-- Provider code lives only in `llm/factory.py`. Gemini is the only provider for now. No `temperature`, `top_p` or `top_k`.
+- Provider code lives only in `llm/factory.py`. Gemini is the default and the only one built so far; others are allowed (D31). No `temperature`, `top_p` or `top_k`.
 - Never switch model or provider automatically.
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose

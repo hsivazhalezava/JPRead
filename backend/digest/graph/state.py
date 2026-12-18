@@ -2,6 +2,10 @@
 
 The state holds plain JSON values (dicts, lists, strings), not Pydantic objects, so every
 checkpoint serialises without custom type registration and resumes across code changes.
+
+That includes enums: write RunStatus.READY.value, not RunStatus.READY. LangGraph stores a StrEnum
+member as a reference to its class instead of a string, and warns that a future version will
+refuse to load it. Comparing a stored string with a member works.
 """
 
 from __future__ import annotations
@@ -13,8 +17,6 @@ from pydantic import BaseModel, Field
 
 from digest.grading.rules import GrammarIssue
 from digest.models import GrammarNote
-
-Status = Literal["running", "paused_quota", "failed", "ready"]
 
 
 class LessonState(TypedDict, total=False):
@@ -43,7 +45,7 @@ class LessonState(TypedDict, total=False):
     repairs_used: int
     result: dict | None  # digest.models.Lesson as JSON
     error: str | None
-    status: Status
+    status: str  # value of a digest.models.RunStatus, see above
 
 
 def published_on(state: LessonState) -> date | None:

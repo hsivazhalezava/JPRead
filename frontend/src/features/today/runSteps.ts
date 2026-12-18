@@ -1,5 +1,4 @@
-import type { Run, RunEvent } from '../../api/types';
-import { Source } from '../../api/types';
+import { Source, type Run, type RunEvent } from '../../api/types';
 
 export interface PipelineStep {
   node: string;
@@ -7,7 +6,7 @@ export interface PipelineStep {
 }
 
 /** The graph's nodes in order (backend/digest/graph/build.py). */
-export const PIPELINE: PipelineStep[] = [
+const PIPELINE: PipelineStep[] = [
   { node: 'curator', name: 'Pick article' },
   { node: 'split', name: 'Split' },
   { node: 'simplifier', name: 'Simplify' },
@@ -24,7 +23,8 @@ const BOOK_PIPELINE: PipelineStep[] = [
   { node: 'pick_book', name: 'Pick book' },
   { node: 'package', name: 'Download' },
 ];
-const ADAPTATION = ['simplifier', 'guardrail', 'grader', 'fidelity']; // skipped at N1
+/** Skipped at N1, which keeps the original text. */
+const ADAPTATION = ['simplifier', 'guardrail', 'grader', 'fidelity'];
 
 export type StepState = 'done' | 'active' | 'pending';
 
@@ -32,23 +32,27 @@ export interface RunStep extends PipelineStep {
   state: StepState;
 }
 
+type RunKind = Pick<Run, 'source' | 'target_level'>;
+
+const pipelineOf = ({ source, target_level }: RunKind): PipelineStep[] => {
+  if (source === Source.TADOKU) return BOOK_PIPELINE;
+  if (target_level === 'N1') return PIPELINE.filter((s) => !ADAPTATION.includes(s.node));
+  return PIPELINE;
+};
+
+const stateAt = (position: number, active: number): StepState => {
+  if (position < active) return 'done';
+  return position === active ? 'active' : 'pending';
+};
+
 /** State of each step, from the events so far. A new draft sets the steps after it back. */
-export const runSteps = (
-  events: RunEvent[],
-  run: Pick<Run, 'source' | 'target_level'>,
-): RunStep[] => {
-  const steps =
-    run.source === Source.TADOKU
-      ? BOOK_PIPELINE
-      : PIPELINE.filter((s) => run.target_level !== 'N1' || !ADAPTATION.includes(s.node));
+export const runSteps = (events: RunEvent[], run: RunKind): RunStep[] => {
+  const steps = pipelineOf(run);
   let active = 0;
   for (const event of events) {
     if (event.type !== 'node') continue;
     const position = steps.findIndex((s) => s.node === event.node);
     if (position !== -1) active = event.state === 'done' ? position + 1 : position;
   }
-  return steps.map((step, i) => ({
-    ...step,
-    state: i < active ? 'done' : i === active ? 'active' : 'pending',
-  }));
+  return steps.map((step, i) => ({ ...step, state: stateAt(i, active) }));
 };

@@ -256,7 +256,7 @@ def estimate_level(stats: WordStats) -> str | None:
         )
         if _percent(covered / total) >= _percent(MIN_COVERAGE):
             return level
-    return "N1"
+    return LEVELS[-1]
 
 
 def sentence_warnings(text: str, target: str) -> list[str]:
@@ -320,6 +320,131 @@ def topic_warnings(not_in_source: list[str]) -> list[str]:
     return ["Topic words not in the source, graded like other words: " + ", ".join(not_in_source)]
 
 
+def _words_by_distance(
+    stats: WordStats, target: str
+) -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+    """Words one level above the target, as lemma -> surface, and the harder ones, as
+    lemma -> (surface, level)."""
+    next_level: dict[str, str] = {}
+    too_hard: dict[str, tuple[str, str]] = {}
+    for lvl, lemmas in stats.words_by_level.items():
+        steps = steps_above(lvl, target)
+        if steps == 1:
+            next_level |= lemmas
+        elif steps >= 2:
+            too_hard |= {lemma: (surface, lvl) for lemma, surface in lemmas.items()}
+    return next_level, too_hard
+
+
+def _words_above(stats: WordStats, target: str, topic: list[str]) -> list[HardWord]:
+    return [
+        HardWord(
+            word=lemma,
+            surface=surface,
+            level=lvl,
+            steps=steps_above(lvl, target),
+            topic=lemma in topic,
+        )
+        for lvl in reversed(LEVELS)  # hardest first
+        if steps_above(lvl, target) > 0
+        for lemma, surface in sorted(stats.words_by_level.get(lvl, {}).items())
+    ]
+
+
+def _over_hard_limit(
+    too_hard: dict[str, tuple[str, str]], stats: WordStats, target: str, limit: int
+) -> tuple[list[OffendingWord], list[str]]:
+    """Words over the limit for two or more levels above the target, and the problem."""
+    if len(too_hard) <= limit:
+        return [], []
+    ordered = sorted(too_hard.items())
+    offending = [
+        OffendingWord(
+            word=lemma,
+            surface=surface,
+            level=lvl,
+            count=stats.word_counts[lemma],
+            reason="two_or_more_above",
+        )
+        for lemma, (surface, lvl) in ordered[limit:]
+    ]
+    problem = (
+        f"Too many words two or more levels above {target}: {len(too_hard)} distinct, "
+        f"at most {limit} allowed. Replace at least {len(too_hard) - limit} of: "
+        + ", ".join(f"{surface} ({lvl})" for _, (surface, lvl) in ordered)
+    )
+    return offending, [problem]
+
+
+def _over_stretch_limit(
+    next_level: dict[str, str], stats: WordStats, target: str, limit: int
+) -> tuple[list[OffendingWord], list[str]]:
+    """Words over the limit for one level above the target, and the problem."""
+    if len(next_level) <= limit:
+        return [], []
+    ordered = sorted(next_level.items())
+    level = next(lvl for lvl in LEVELS if steps_above(lvl, target) == 1)
+    offending = [
+        OffendingWord(
+            word=lemma,
+            surface=surface,
+            level=level,
+            count=stats.word_counts[lemma],
+            reason="next_level_over_limit",
+        )
+        for lemma, surface in ordered[limit:]
+    ]
+    problem = (
+        f"Too many words from the next level up: {len(next_level)} distinct, "
+        f"at most {limit} allowed. Replace at least {len(next_level) - limit} of: "
+        + ", ".join(surface for _, surface in ordered)
+    )
+    return offending, [problem]
+
+
+def _coverage_problems(report: GradeReport, target: str) -> list[str]:
+    if report.coverage_ok:
+        return []
+    return [
+        f"Only {report.coverage:.0%} of listed content words are at or below {target}; "
+        f"at least {MIN_COVERAGE:.0%} is required."
+    ]
+
+
+def _unlisted_problems(report: GradeReport, unlisted: int, distinct: int) -> list[str]:
+    if report.unlisted_ok:
+        return []
+    allowed = report.max_unlisted_share
+    needed = next(
+        n
+        for n in range(1, unlisted + 1)
+        if _percent((unlisted - n) / distinct) <= _percent(allowed)
+    )
+    return [
+        f"Too many words that are not in the JLPT lists: {report.unlisted_share:.0%} of "
+        f"different words, at most {allowed:.0%} allowed. Replace at least {needed} "
+        "of the words below, the hardest ones, and leave the rest. Do not replace names or "
+        "words the story is about: " + ", ".join(report.unlisted_words)
+    ]
+
+
+def _length_note(draft: str, source: str, band: tuple[float, float]) -> str:
+    """What to do about the length, in characters: the model cannot do much with a percentage.
+    Not a problem (D23)."""
+    chars = char_count(draft)
+    shortest, longest = length_range(band, char_count(source))
+    size = f"{chars} characters, but it must have {shortest} to {longest}"
+    if chars < shortest:
+        return (
+            f"Too short: the text has {size}. Add at least {shortest - chars} characters: "
+            "put back facts from the source that you left out, in easy words."
+        )
+    return (
+        f"Too long: the text has {size}. Remove at least {chars - longest} characters "
+        "of minor detail."
+    )
+
+
 def grade_code(
     draft: str,
     source: str,
@@ -358,16 +483,7 @@ def grade_code(
     at_or_below = sum(n for lvl, n in stats.level_counts.items() if steps_above(lvl, target) <= 0)
     coverage = at_or_below / total if total else 1.0
 
-    next_level: dict[str, str] = {}
-    too_hard: dict[str, tuple[str, str]] = {}  # lemma -> (surface, level)
-    for lvl, lemmas in stats.words_by_level.items():
-        steps = steps_above(lvl, target)
-        for lemma, surface in lemmas.items():
-            if steps == 1:
-                next_level[lemma] = surface
-            elif steps >= 2:
-                too_hard[lemma] = (surface, lvl)
-
+    next_level, too_hard = _words_by_distance(stats, target)
     declared = (topic_words or [])[:MAX_TOPIC_WORDS]
     original = unicodedata.normalize("NFKC", source)
     not_in_source = [w for w in declared if unicodedata.normalize("NFKC", w) not in original]
@@ -384,107 +500,34 @@ def grade_code(
     unlisted = len(stats.unlisted)
     distinct = len((stats.word_counts.keys() - set(topic_used)) | stats.unlisted.keys())
 
-    words_above = [
-        HardWord(
-            word=lemma,
-            surface=surface,
-            level=lvl,
-            steps=steps_above(lvl, target),
-            topic=lemma in topic_used,
-        )
-        for lvl in reversed(LEVELS)  # hardest first
-        if steps_above(lvl, target) > 0
-        for lemma, surface in sorted(stats.words_by_level.get(lvl, {}).items())
-    ]
+    hard, hard_problems = _over_hard_limit(too_hard, stats, target, hard_words)
+    stretch, stretch_problems = _over_stretch_limit(next_level, stats, target, stretch_words)
 
-    over_limit = len(too_hard) > hard_words
-    offending: list[OffendingWord] = [
-        OffendingWord(
-            word=lemma,
-            surface=surface,
-            level=lvl,
-            count=stats.word_counts[lemma],
-            reason="two_or_more_above",
-        )
-        for lemma, (surface, lvl) in sorted(too_hard.items())[hard_words:]
-    ]
-    problems: list[str] = []
-    if over_limit:
-        problems.append(
-            f"Too many words two or more levels above {target}: {len(too_hard)} distinct, "
-            f"at most {hard_words} allowed. Replace at least {len(too_hard) - hard_words} of: "
-            + ", ".join(f"{surface} ({lvl})" for _, (surface, lvl) in sorted(too_hard.items()))
-        )
-    if len(next_level) > stretch_words:
-        extra = sorted(next_level.items())[stretch_words:]
-        for lemma, surface in extra:
-            offending.append(
-                OffendingWord(
-                    word=lemma,
-                    surface=surface,
-                    level=next(lvl for lvl in LEVELS if steps_above(lvl, target) == 1),
-                    count=stats.word_counts[lemma],
-                    reason="next_level_over_limit",
-                )
-            )
-        problems.append(
-            f"Too many words from the next level up: {len(next_level)} distinct, "
-            f"at most {stretch_words} allowed. Replace at least "
-            f"{len(next_level) - stretch_words} of: "
-            + ", ".join(surface for _, surface in sorted(next_level.items()))
-        )
-
-    low, high = length_band(target, char_count(source), full_length_chars)
     report = GradeReport(
         passed=False,
         stage="code",
         estimated_level=estimate_level(stats),
         coverage=round(coverage, 4),
         length_ratio=round(length_ratio(draft, source), 4),
-        length_band=(low, high),
+        length_band=length_band(target, char_count(source), full_length_chars),
         unlisted_share=round(unlisted / distinct, 4) if distinct else 0.0,
         max_unlisted_share=max_unlisted_share,
         next_level_words=sorted(next_level.values()),
-        words_above=words_above,
-        offending_words=offending,
+        words_above=_words_above(stats, target, topic_used),
+        offending_words=hard + stretch,
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,
         warnings=sentence_warnings(draft, target)
         + kanji_warnings(draft, target, words, topic)
         + topic_warnings(not_in_source),
     )
-    if not report.coverage_ok:
-        problems.append(
-            f"Only {report.coverage:.0%} of listed content words are at or below {target}; "
-            f"at least {MIN_COVERAGE:.0%} is required."
-        )
-    if not report.unlisted_ok:
-        needed = next(
-            n
-            for n in range(1, unlisted + 1)
-            if _percent((unlisted - n) / distinct) <= _percent(max_unlisted_share)
-        )
-        problems.append(
-            f"Too many words that are not in the JLPT lists: {report.unlisted_share:.0%} of "
-            f"different words, at most {max_unlisted_share:.0%} allowed. Replace at least {needed} "
-            "of the words below, the hardest ones, and leave the rest. Do not replace names or "
-            "words the story is about: " + ", ".join(report.unlisted_words)
-        )
+    report.problems = [
+        *hard_problems,
+        *stretch_problems,
+        *_coverage_problems(report, target),
+        *_unlisted_problems(report, unlisted, distinct),
+    ]
+    report.passed = not report.problems
     if not report.length_ok:
-        # In characters: the model cannot do much with a percentage. Not a problem (D23).
-        chars = char_count(draft)
-        shortest, longest = length_range(report.length_band, char_count(source))
-        size = f"{chars} characters, but it must have {shortest} to {longest}"
-        if chars < shortest:
-            report.length_note = (
-                f"Too short: the text has {size}. Add at least {shortest - chars} characters: "
-                "put back facts from the source that you left out, in easy words."
-            )
-        else:
-            report.length_note = (
-                f"Too long: the text has {size}. Remove at least {chars - longest} characters "
-                "of minor detail."
-            )
-    report.problems = problems
-    report.passed = not problems
+        report.length_note = _length_note(draft, source, report.length_band)
     return report

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from digest.models import Article, CatalogItem, Lesson, Licence, ListedBook, Source
+from digest.models import Article, CatalogItem, ItemStatus, Lesson, Licence, ListedBook, Source
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -347,7 +347,7 @@ def update_catalog_item(
     conn: sqlite3.Connection,
     item_id: str,
     *,
-    status: str,
+    status: ItemStatus,
     parts_total: int | None = None,
 ) -> None:
     """Set an item's status and, when given, its part count.

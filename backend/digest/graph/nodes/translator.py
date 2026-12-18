@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from digest.config import Role
 from digest.grading.glossary import glossary_words
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, Translation
@@ -64,7 +65,7 @@ def translator(state: LessonState, deps: Deps) -> dict:
         return []
 
     result = deps.caller.call(
-        role="main",
+        role=Role.MAIN,
         node="translator",
         run_id=state["run_id"],
         system=system,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 export const SPEEDS = [0.75, 1, 1.25];
 
@@ -17,50 +17,47 @@ export interface PlayerActions {
   faster: () => void;
 }
 
+const KEY_ACTIONS: Record<string, keyof PlayerActions> = {
+  ' ': 'toggle',
+  ArrowLeft: 'back',
+  ArrowRight: 'forward',
+  '-': 'slower',
+  '+': 'faster',
+  '=': 'faster',
+};
+
+const isShortcut = (event: KeyboardEvent): boolean => {
+  return event.ctrlKey || event.metaKey || event.altKey;
+};
+
 /** Space, the arrows, - and + anywhere on the page, except where the learner types. */
 export const usePlayerKeys = (actions: PlayerActions): void => {
   // A clicked button keeps the focus, but Space should still play. Only for someone who moves
   // through the page with Tab does Space belong to the focused button.
   const tabbing = useRef(false);
-  useEffect(() => {
-    const onPointerDown = () => {
-      tabbing.current = false;
-    };
-    window.addEventListener('pointerdown', onPointerDown, true);
-    return () => window.removeEventListener('pointerdown', onPointerDown, true);
-  }, []);
+  const belongsToButton = ({ key, target }: KeyboardEvent) =>
+    key === ' ' && tabbing.current && within(target, USES_SPACE);
+
+  const onPointerDown = useEffectEvent(() => {
+    tabbing.current = false;
+  });
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Tab') tabbing.current = true;
+    const action = KEY_ACTIONS[event.key];
+    if (!action || isShortcut(event) || within(event.target, TYPING)) return;
+    if (belongsToButton(event)) return;
+    actions[action]();
+    event.preventDefault();
+    event.stopPropagation();
+  });
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') tabbing.current = true;
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (within(event.target, TYPING)) return;
-      switch (event.key) {
-        case ' ':
-          if (tabbing.current && within(event.target, USES_SPACE)) return;
-          actions.toggle();
-          break;
-        case 'ArrowLeft':
-          actions.back();
-          break;
-        case 'ArrowRight':
-          actions.forward();
-          break;
-        case '-':
-          actions.slower();
-          break;
-        case '+':
-        case '=':
-          actions.faster();
-          break;
-        default:
-          return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    };
     // Capture: before the focused word or the position slider handles the key itself.
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [actions]);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
 };

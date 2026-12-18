@@ -16,13 +16,20 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from digest import db
-from digest.api.schemas import RunEvent, RunOut, RunStatus, SetupOut, UnfinishedRun
+from digest.api.schemas import (
+    RunEvent,
+    RunOut,
+    SetupItem,
+    SetupOut,
+    SetupState,
+    UnfinishedRun,
+)
 from digest.config import Settings
 from digest.grading.common import common_words_path
 from digest.grading.wordlist import WordList, require_word_data
 from digest.graph.deps import NodeState
 from digest.llm.budget import budget_day, next_reset
-from digest.models import Source
+from digest.models import DEFAULT_SOURCE, ItemStatus, RunStatus, Source
 from digest.runner import (
     ResumeError,
     checkpoint_values,
@@ -37,11 +44,8 @@ from digest.runner import (
 log = logging.getLogger(__name__)
 
 WORD_LIST_URL = "https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level"
-DEFAULT_SOURCE = Source.WIKINEWS
 FAILED_SHOWN_FOR = timedelta(days=2)
 KEPT_LOGS = 5  # event logs kept for browsers that reconnect; older runs show their stored status
-
-SetupItem = Literal["wikinews", "jmdict", "word_list"]
 
 
 class EventLog:
@@ -258,15 +262,16 @@ class RunManager:
         level: str,
     ) -> None:
         """Body of a run's thread. Whatever fails, the lock is released and the stream ends."""
-        events.add("status", status="running")
+        events.add("status", status=RunStatus.RUNNING)
         try:
             with closing(db.connect(self.settings.db_path)) as conn:
                 self._generate(conn, events, run_id, source, lesson_date, level)
         except ResumeError as e:
-            events.add("status", status="failed", error=str(e))
+            events.add("status", status=RunStatus.FAILED, error=str(e))
         except Exception as e:
             log.exception("Run %s failed", run_id)
-            events.add("status", status="failed", error=f"{type(e).__name__}: {e}")
+            error = f"{type(e).__name__}: {e}"
+            events.add("status", status=RunStatus.FAILED, error=error)
         finally:
             with self._lock:
                 self._active = None
@@ -299,7 +304,7 @@ class RunManager:
             raise  # the stored run keeps its status
         except Exception as e:
             # run_lesson records failures of the graph, but not of what it needs before that.
-            db.update_run(conn, run_id, status="failed", error=f"{type(e).__name__}: {e}")
+            db.update_run(conn, run_id, status=RunStatus.FAILED, error=f"{type(e).__name__}: {e}")
             raise
         events.add(
             "status",
@@ -322,7 +327,7 @@ def article_failed(settings: Settings, conn: sqlite3.Connection, run_id: str) ->
     """
     item_id = (checkpoint_values(settings, run_id) or {}).get("catalog_item_id")
     item = db.get_catalog_item(conn, item_id) if item_id else None
-    return item is not None and item.status == "failed"
+    return item is not None and item.status == ItemStatus.FAILED
 
 
 def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut:
@@ -336,24 +341,24 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
     Returns:
         The run.
     """
-    status: RunStatus = row["status"]
+    status = RunStatus(row["status"])
     error: str | None = row["error"]
     active = manager.active == row["id"]
     if active:
         # A resumed run keeps its old status until the word list is loaded, which takes seconds.
-        status, error = "running", None
-    elif status == "running":
+        status, error = RunStatus.RUNNING, None
+    elif status == RunStatus.RUNNING:
         # Either the CLI is running it, or the process stopped without updating the row.
         active = manager.active is None and lock_held(settings.data_dir / "run.lock")
         if not active:
-            status = "interrupted"
+            status = RunStatus.INTERRUPTED
     if row["mode"] != settings.mode and needs_llm(row["source"]):
         resumable = False  # runner._stored_run refuses it: one run, one LLM mode
-    elif status in ("paused_quota", "interrupted"):
+    elif status in (RunStatus.PAUSED_QUOTA, RunStatus.INTERRUPTED):
         resumable = not active
-    elif status == "failed":
+    elif status == RunStatus.FAILED:
         values = checkpoint_values(settings, row["id"])
-        resumable = values is not None and values.get("status") != "failed"
+        resumable = values is not None and values.get("status") != RunStatus.FAILED
     else:
         resumable = False
     updated_at = datetime.fromisoformat(row["updated_at"])
@@ -367,7 +372,7 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         error=error,
         active=active,
         resumable=resumable,
-        resets_at=next_reset(updated_at) if status == "paused_quota" else None,
+        resets_at=next_reset(updated_at) if status == RunStatus.PAUSED_QUOTA else None,
         trace_url=row["trace_url"],
         started_at=row["started_at"],
         updated_at=updated_at,
@@ -395,7 +400,7 @@ def unfinished_runs(
         run = run_out(settings, row, manager)
         values = checkpoint_values(settings, run.id) or {}
         finished = part_finished(conn, values)
-        if run.status == "running" or (run.status != "failed" and finished):
+        if run.status == RunStatus.RUNNING or (run.status != RunStatus.FAILED and finished):
             continue
         found.append(
             UnfinishedRun(
@@ -440,7 +445,7 @@ class Setup:
         """
         self.settings = settings
         self._download = download
-        self.state: Literal["idle", "running", "done", "failed"] = "idle"
+        self.state: SetupState = "idle"
         self.message: str | None = None
 
     def missing(self) -> list[SetupItem]:
@@ -564,15 +569,17 @@ class Scheduler:
             if db.latest_lesson_for_date(conn, day.isoformat()):
                 return None
             row = db.latest_run_for_date(conn, day.isoformat())
-            if row and run_out(self.settings, row, self.manager).status in ("failed", "running"):
+            if row and run_out(self.settings, row, self.manager).status in (
+                RunStatus.FAILED,
+                RunStatus.RUNNING,
+            ):
                 return None
             unfinished = unfinished_runs(self.settings, conn, self.manager, self.now())
-        waiting = next(
-            (u.run for u in unfinished if u.run.status != "failed" and u.run.resumable), None
-        )
+        resumable = (u.run for u in unfinished if u.run.resumable)
+        waiting = next((r for r in resumable if r.status != RunStatus.FAILED), None)
         if (
             waiting
-            and waiting.status == "paused_quota"
+            and waiting.status == RunStatus.PAUSED_QUOTA
             and budget_day(self.now()) <= budget_day(waiting.updated_at)
         ):
             return None

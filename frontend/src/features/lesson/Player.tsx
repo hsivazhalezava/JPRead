@@ -55,7 +55,7 @@ export const Player = ({ sentences, current, onCurrentChange, credit }: PlayerPr
             checked={single}
             onChange={(event) => setSingle(event.target.checked)}
           />{' '}
-          One sentence at a time
+          Stop after each sentence
         </label>
       }
       notes={

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { errorText } from '../api/client';
 
 export interface ActionState {
@@ -11,7 +11,7 @@ export interface ActionState {
 export const useAction = (): ActionState => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback(async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
@@ -21,6 +21,6 @@ export const useAction = (): ActionState => {
     } finally {
       setBusy(false);
     }
-  }, []);
+  };
   return { busy, error, run };
 };

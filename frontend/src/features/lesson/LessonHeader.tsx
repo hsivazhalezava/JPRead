@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { TextLesson } from '../../api/types';
 import { LessonLabels } from '../../components/LessonLabels';
 import { formatDate, sourceLabel, yearsBefore } from '../../utils/format';
+import { makingRoute } from '../../utils/routes';
 import { LevelInfo } from './LevelInfo';
 
 interface LessonHeaderProps {
@@ -26,7 +27,7 @@ export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
       <LessonLabels lesson={lesson} />
       <LevelInfo lesson={lesson} />
       <p>
-        <Link to={`/runs/${lesson.id}`}>How it was made</Link>
+        <Link to={makingRoute(lesson.id)}>How it was made</Link>
       </p>
     </header>
   );

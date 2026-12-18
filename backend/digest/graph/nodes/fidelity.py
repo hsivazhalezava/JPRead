@@ -8,6 +8,7 @@ is, and the next one if that fails (D21).
 
 from __future__ import annotations
 
+from digest.config import Role
 from digest.grading.dates import date_notes
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
@@ -121,7 +122,7 @@ def fidelity(state: LessonState, deps: Deps) -> dict:
         draft=fence(draft),
     )
     result = deps.caller.call(
-        role="main",
+        role=Role.MAIN,
         node="fidelity_check",
         run_id=state["run_id"],
         system=system,

@@ -16,6 +16,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from digest.grading.levels import UNADAPTED_LEVEL
 from digest.graph.deps import Deps
 from digest.graph.nodes.annotate import annotate
 from digest.graph.nodes.book import package, pick_book
@@ -51,30 +52,28 @@ def _traced(name: str, fn: NodeFn, deps: Deps) -> Callable[[LessonState], dict]:
     return node
 
 
+# State lists that grow with each draft, and the name their newest entry gets in a span.
+_NEWEST = {
+    "drafts": "draft",
+    "fact_reports": "fact_report",
+    "grade_reports": "grade_report",
+    "fidelity_reports": "fidelity_report",
+}
+_WHOLE = (
+    "result",
+    "catalog_item_id",
+    "curator_reason",
+    "parts_total",
+    "part_index",
+    "translation",
+    "glossary",
+)
+
+
 def _summary(update: dict) -> dict:
     """Small, readable span output: the newest draft or report rather than the whole state."""
-    out: dict = {}
-    if "drafts" in update:
-        out["draft"] = update["drafts"][-1]
-    if "fact_reports" in update:
-        out["fact_report"] = update["fact_reports"][-1]
-    if "grade_reports" in update:
-        out["grade_report"] = update["grade_reports"][-1]
-    if "fidelity_reports" in update:
-        out["fidelity_report"] = update["fidelity_reports"][-1]
-    if "result" in update:
-        out["result"] = update["result"]
-    for key in (
-        "catalog_item_id",
-        "curator_reason",
-        "parts_total",
-        "part_index",
-        "translation",
-        "glossary",
-    ):
-        if key in update:
-            out[key] = update[key]
-    return out
+    out = {name: update[key][-1] for key, name in _NEWEST.items() if key in update}
+    return out | {key: update[key] for key in _WHOLE if key in update}
 
 
 def route_source(state: LessonState) -> str:
@@ -101,7 +100,7 @@ def route_after_split(state: LessonState) -> str:
     licence = state["article"]["licence"]
     if not licence["allow_adapt"]:
         return "finalize"  # packaged unmodified
-    if state["target_level"] == "N1":
+    if state["target_level"] == UNADAPTED_LEVEL:
         return "translator"  # no adaptation at N1
     return "simplifier"
 

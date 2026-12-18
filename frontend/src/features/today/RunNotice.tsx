@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
-import type { RunRequest, UnfinishedRun } from '../../api/types';
+import { RunStatus, type RunRequest, type UnfinishedRun } from '../../api/types';
 import { useHasPassed } from '../../hooks/useHasPassed';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, resumeLabel } from '../../utils/format';
+import { makingRoute } from '../../utils/routes';
 
 interface RunNoticeProps {
   run: UnfinishedRun;
@@ -17,9 +18,32 @@ interface RunNoticeProps {
 export const RunNotice = ({ run, reason, disabled, newDisabled, onStart }: RunNoticeProps) => {
   const quotaBack = useHasPassed(run.resets_at);
   const error = run.error ?? reason;
+  const retry = run.status === RunStatus.FAILED ? {} : { resume_run_id: run.id };
   return (
     <section aria-label="Unfinished lesson">
-      {run.status === 'paused_quota' && (
+      <WhatHappened run={run} />
+      {error && <p>{error}</p>}
+      {run.resumable ? (
+        <button type="button" disabled={disabled || !quotaBack} onClick={() => onStart(retry)}>
+          {resumeLabel(run.status)}
+        </button>
+      ) : (
+        <p>This one cannot be continued.</p>
+      )}{' '}
+      <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
+        Make a new lesson
+      </button>
+      <p>
+        <Link to={makingRoute(run.id)}>See how far it got</Link>
+      </p>
+    </section>
+  );
+};
+
+const WhatHappened = ({ run }: Pick<RunNoticeProps, 'run'>) => {
+  switch (run.status) {
+    case RunStatus.PAUSED_QUOTA:
+      return (
         <>
           <h2>The lesson is paused</h2>
           <p>
@@ -30,32 +54,15 @@ export const RunNotice = ({ run, reason, disabled, newDisabled, onStart }: RunNo
             <time dateTime={run.resets_at}>{formatDateTime(run.resets_at)}</time>.
           </p>
         </>
-      )}
-      {run.status === 'interrupted' && (
+      );
+    case RunStatus.INTERRUPTED:
+      return (
         <>
           <h2>The lesson was interrupted</h2>
           <p>The app stopped while making it. Finished steps are kept.</p>
         </>
-      )}
-      {run.status === 'failed' && <h2>The lesson could not be made</h2>}
-      {error && <p>{error}</p>}
-      {run.resumable ? (
-        <button
-          type="button"
-          disabled={disabled || !quotaBack}
-          onClick={() => onStart(run.status === 'failed' ? {} : { resume_run_id: run.id })}
-        >
-          {run.status === 'failed' ? 'Try again' : 'Resume'}
-        </button>
-      ) : (
-        <p>This one cannot be continued.</p>
-      )}{' '}
-      <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
-        Make a new lesson
-      </button>
-      <p>
-        <Link to={`/runs/${run.id}`}>See how far it got</Link>
-      </p>
-    </section>
-  );
+      );
+    case RunStatus.FAILED:
+      return <h2>The lesson could not be made</h2>;
+  }
 };

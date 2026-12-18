@@ -23,7 +23,7 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from digest import db
-from digest.models import Article, CatalogItem, Licence, ListedBook, Source
+from digest.models import Article, CatalogItem, ItemStatus, Licence, ListedBook, Source
 
 SOURCE = Source.TADOKU
 PUBLISHER = "NPO多言語多読"
@@ -312,7 +312,7 @@ def choose(
             "The layout of tadoku.org may have changed."
         )
     for bad in skipped:
-        db.update_catalog_item(conn, _store(conn, bad).id, status="failed")
+        db.update_catalog_item(conn, _store(conn, bad).id, status=ItemStatus.FAILED)
     return chosen
 
 

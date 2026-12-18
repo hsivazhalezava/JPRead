@@ -1,5 +1,7 @@
 import { post } from '../../api/client';
+import { apiPaths } from '../../api/paths';
 import type { Lesson } from '../../api/types';
+import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 
 interface MissingAudioProps {
@@ -11,7 +13,7 @@ interface MissingAudioProps {
 export const MissingAudio = ({ lessonId, partial, onLessonChange }: MissingAudioProps) => {
   const { busy, error, run } = useAction();
   const generate = () =>
-    run(async () => onLessonChange(await post<Lesson>(`/lessons/${lessonId}/audio`)));
+    run(async () => onLessonChange(await post<Lesson>(apiPaths.lessonAudio(lessonId))));
   return (
     <section aria-label="Player">
       <p>
@@ -22,7 +24,7 @@ export const MissingAudio = ({ lessonId, partial, onLessonChange }: MissingAudio
       <button type="button" disabled={busy} onClick={() => void generate()}>
         {busy ? 'Making audio...' : 'Generate audio'}
       </button>
-      {error && <p role="alert">{error}</p>}
+      <ErrorText error={error} />
     </section>
   );
 };

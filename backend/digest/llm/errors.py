@@ -10,12 +10,15 @@ class LLMError(Exception):
     pass
 
 
+LimitWindow = Literal["minute", "day", "unknown"]  # which quota a 429 is about
+
+
 class RateLimited(LLMError):
     """HTTP 429 from the provider."""
 
     def __init__(
         self,
-        kind: Literal["minute", "day", "unknown"],
+        kind: LimitWindow,
         retry_after: float | None,
         detail: str,
     ) -> None:

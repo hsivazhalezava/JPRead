@@ -34,20 +34,7 @@ export const SetupNotice = ({ status, onCheck }: SetupNoticeProps) => {
       {setup.state === 'failed' && (
         <p role="alert">{setup.message} Restart the app to try the download again.</p>
       )}
-      {missing.includes('word_list') && (
-        <>
-          <p>The JLPT word list has to be added by hand:</p>
-          <ol>
-            <li>
-              Download it from <a href={setup.word_list_url}>Kaggle</a> (a free account is needed).
-            </li>
-            <li>
-              Save it as <code>data/jlpt/jlpt_vocab.csv</code> in the app folder.
-            </li>
-            <li>Press Check again.</li>
-          </ol>
-        </>
-      )}
+      {missing.includes('word_list') && <WordListSteps url={setup.word_list_url} />}
       {!status.llm_ready && (
         <p>
           {status.llm_error} Set it in <code>.env</code> and restart the app.
@@ -58,5 +45,26 @@ export const SetupNotice = ({ status, onCheck }: SetupNoticeProps) => {
         Check again
       </button>
     </section>
+  );
+};
+
+interface WordListStepsProps {
+  url: string;
+}
+
+const WordListSteps = ({ url }: WordListStepsProps) => {
+  return (
+    <>
+      <p>The JLPT word list has to be added by hand:</p>
+      <ol>
+        <li>
+          Download it from <a href={url}>Kaggle</a> (a free account is needed).
+        </li>
+        <li>
+          Save it as <code>data/jlpt/jlpt_vocab.csv</code> in the app folder.
+        </li>
+        <li>Press Check again.</li>
+      </ol>
+    </>
   );
 };

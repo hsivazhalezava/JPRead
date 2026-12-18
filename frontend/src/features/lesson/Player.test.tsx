@@ -42,7 +42,7 @@ it('plays every sentence, then goes back to the start', async () => {
 
 it('stops after each sentence in the one-sentence mode', async () => {
   render(<Wrapper />);
-  await userEvent.click(screen.getByRole('checkbox', { name: 'One sentence at a time' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Stop after each sentence' }));
   await userEvent.click(screen.getByRole('button', { name: 'Play' }));
   fireEvent.ended(audio());
   expect(screen.getByText('Sentence 1 of 2')).toBeVisible();

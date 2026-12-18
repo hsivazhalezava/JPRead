@@ -21,12 +21,12 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from digest import db
 from digest.api.context import AppContext
-from digest.api.jobs import DEFAULT_SOURCE, EventLog, article_failed, run_out, unfinished_runs
+from digest.api.jobs import EventLog, article_failed, run_out, unfinished_runs
 from digest.api.schemas import (
     ArticleOut,
+    AudioState,
     BookOut,
     BudgetOut,
-    LessonLevel,
     LessonOut,
     LessonSummary,
     LLMCallOut,
@@ -44,14 +44,14 @@ from digest.api.schemas import (
     UnfinishedRun,
     VoiceOut,
 )
-from digest.config import ConfigError
+from digest.config import ConfigError, Level, Role
 from digest.grading.common import WordDataMissing
 from digest.grading.glossary import dictionary_meaning
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
-from digest.models import Article, Book, Lesson
+from digest.models import DEFAULT_SOURCE, Article, Book, Lesson, RunStatus
 from digest.runner import RunLocked, checkpoint_values
 from digest.sources import tadoku
 from digest.speech.voicevox import SpeechUnavailable, Voice
@@ -94,11 +94,13 @@ def _lesson_out(lesson: Lesson, source: str) -> LessonOut:
     return LessonOut(**{**lesson.model_dump(), **changed})
 
 
-def _audio(lesson: Lesson) -> Literal["all", "some", "none"]:
+def _audio(lesson: Lesson) -> AudioState:
     if lesson.book is not None:
         return "all"
     have = [s.audio_path is not None for s in lesson.sentences]
-    return "none" if not any(have) else "all" if all(have) else "some"
+    if not any(have):
+        return "none"
+    return "all" if all(have) else "some"
 
 
 def _run_row(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row:
@@ -170,7 +172,7 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
     usage = []
     for model in s.limits:
         u = budget.usage(model)
-        roles = [r for r in ("main", "lite") if s.target(r).model == model]
+        roles = [r for r in Role if s.target(r).model == model]
         usage.append(
             BudgetOut(model=model, roles=roles, used=u.used, limit=u.limit, remaining=u.remaining)
         )
@@ -249,7 +251,7 @@ def today(ctx: Ctx, conn: Conn) -> TodayOut:
 
 @router.get("/lessons")
 def lessons(
-    conn: Conn, source: str | None = None, level: LessonLevel | None = None
+    conn: Conn, source: str | None = None, level: Level | None = None
 ) -> list[LessonSummary]:
     """Saved lessons, newest first.
     \f
@@ -463,7 +465,7 @@ def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
     resume, source = body.resume_run_id, body.source
     if resume is None and not body.new_run:
         row = db.latest_run_for_date(conn, day.isoformat())
-        if row and source is None and row["status"] != "ready":
+        if row and source is None and row["status"] != RunStatus.READY:
             source = row["source"]
         if (
             row

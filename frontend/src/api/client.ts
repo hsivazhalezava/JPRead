@@ -1,3 +1,6 @@
+import { isRecord } from '../utils/guards';
+import { API_ROOT } from './paths';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -9,7 +12,7 @@ export class ApiError extends Error {
 }
 
 const detailOf = (body: unknown): string | null => {
-  if (typeof body !== 'object' || body === null || !('detail' in body)) return null;
+  if (!isRecord(body) || !('detail' in body)) return null;
   // FastAPI sends a list instead of a string for a request that fails validation.
   return typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
 };
@@ -17,7 +20,7 @@ const detailOf = (body: unknown): string | null => {
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   let response: Response;
   try {
-    response = await fetch(new URL(`/api${path}`, window.location.origin), init);
+    response = await fetch(new URL(API_ROOT + path, window.location.origin), init);
   } catch (error) {
     if (init?.signal?.aborted) throw error;
     throw new ApiError('The server does not answer. Is the backend running?', 0);

@@ -1,6 +1,8 @@
 import type { LLMCall } from '../../api/types';
 import { seconds } from '../../utils/format';
 
+const OK = 'ok'; // outcome in llm_calls
+
 interface PipelineRow {
   name: string;
   node: string | null; // as in llm_calls; null for steps that make no LLM request
@@ -83,7 +85,7 @@ const RequestCells = ({ calls }: RequestTableProps) => {
   return (
     <>
       <td>{calls.length}</td>
-      <td>{calls.filter((call) => call.outcome !== 'ok').length}</td>
+      <td>{calls.filter((call) => call.outcome !== OK).length}</td>
       <td>
         {total(calls, 'input_tokens')} / {total(calls, 'output_tokens')}
       </td>

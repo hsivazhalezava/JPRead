@@ -25,7 +25,7 @@ from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
 from digest.llm.factory import LLMClient, build_client
-from digest.models import Lesson, Source
+from digest.models import ItemStatus, Lesson, RunStatus, Source
 from digest.prompts import Prompts
 from digest.sources.tadoku import SourceError
 from digest.speech.voicevox import SpeechEngine, Voicevox, load_reading_fixes
@@ -136,7 +136,7 @@ def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
 @dataclass
 class RunOutcome:
     run_id: str
-    status: str
+    status: RunStatus
     result: Lesson | None
     trace_url: str | None
     paused: DailyLimitReached | None = None
@@ -209,8 +209,8 @@ def run_lesson(
     """
     if resume_run_id:
         row = _stored_run(conn, resume_run_id, settings.mode)
-        if row["status"] == "ready":
-            return RunOutcome(resume_run_id, "ready", None, row["trace_url"])
+        if row["status"] == RunStatus.READY:
+            return RunOutcome(resume_run_id, RunStatus.READY, None, row["trace_url"])
         run = _Run(row["id"], row["source"], lesson_date.isoformat(), row["target_level"])
     else:
         run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
@@ -229,7 +229,7 @@ def run_lesson(
             clients = {}
             if adapted:
                 settings.require_llm()
-            for role in ("main", "lite") if adapted else ():
+            for role in Role if adapted else ():
                 clients[role] = build_client(settings, role)
                 stack.callback(clients[role].close)
         words = words or (WordList.load(settings) if adapted else WordList.from_entries([]))
@@ -261,7 +261,13 @@ def run_lesson(
         if resume_run_id:
             _check_can_resume(conn, graph, run)
             run = replace(run, has_checkpoint=graph.get_state(run.config).created_at is not None)
-            db.update_run(conn, run.id, status="running", error=None, lesson_date=run.lesson_date)
+            db.update_run(
+                conn,
+                run.id,
+                status=RunStatus.RUNNING,
+                error=None,
+                lesson_date=run.lesson_date,
+            )
         else:
             db.create_run(
                 conn,
@@ -298,7 +304,7 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row
     row = db.get_run(conn, run_id)
     if row is None:
         raise ResumeError(f"No run {run_id}.")
-    if row["status"] != "ready" and row["mode"] != mode and needs_llm(row["source"]):
+    if row["status"] != RunStatus.READY and row["mode"] != mode and needs_llm(row["source"]):
         # The dev flag and the trace tags describe the whole run, so one run uses one mode.
         raise ResumeError(
             f"Run {run_id} was started in {row['mode']} mode, but the mode is now {mode}. "
@@ -311,7 +317,7 @@ def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: 
     """Stop if the run ended for good, or before spending requests on a part that a newer run
     has already finished."""
     snapshot = graph.get_state(run.config)
-    if snapshot.values.get("status") == "failed":
+    if snapshot.values.get("status") == RunStatus.FAILED:
         raise ResumeError(f"{snapshot.values['error']} Start a new run.")
     if not set(snapshot.next) - _NODES_WITHOUT_LLM:
         return  # no LLM work left
@@ -335,7 +341,7 @@ def part_finished(conn: sqlite3.Connection, values: dict) -> bool:
     item_id = values.get("catalog_item_id")
     item = db.get_catalog_item(conn, item_id) if item_id else None
     return item is not None and (
-        item.status == "used" or item.parts_done > values.get("part_index", 0)
+        item.status == ItemStatus.USED or item.parts_done > values.get("part_index", 0)
     )
 
 
@@ -344,8 +350,8 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
     tags = [
         f"source:{run.source}",
         f"level:{run.target_level}",
-        f"main:{settings.target('main').model}",
-        f"lite:{settings.target('lite').model}",
+        f"main:{settings.target(Role.MAIN).model}",
+        f"lite:{settings.target(Role.LITE).model}",
         f"mode:{settings.mode}",
         *(f"prompt:{t}" for t in deps.prompts.tags),
     ]
@@ -375,50 +381,52 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
     """Run the graph and record how it ended."""
     graph_input = None  # continue from the checkpoint
     if not run.has_checkpoint:
+        # Plain strings instead of enum members, see graph/state.py.
         graph_input = {
             "run_id": run.id,
             "lesson_date": run.lesson_date,
-            "source": str(run.source),  # plain string in checkpoints
+            "source": str(run.source),
             "target_level": run.target_level,
-            "mode": deps.settings.mode,
+            "mode": str(deps.settings.mode),
             "drafts": [],
             "grade_reports": [],
             "repairs_used": 0,
-            "status": "running",
+            "status": RunStatus.RUNNING.value,
         }
     try:
         final = graph.invoke(graph_input, run.config)
     except DailyLimitReached as e:
-        db.update_run(deps.conn, run.id, status="paused_quota", error=str(e))
-        return RunOutcome(run.id, "paused_quota", None, trace_url, paused=e)
+        db.update_run(deps.conn, run.id, status=RunStatus.PAUSED_QUOTA, error=str(e))
+        return RunOutcome(run.id, RunStatus.PAUSED_QUOTA, None, trace_url, paused=e)
     except (LLMError, NoCandidates, SourceError) as e:
         # Expected failures: recorded, and resumable from the last checkpoint.
         if isinstance(e, InvalidOutput) or (isinstance(e, SourceError) and e.gone):
             _mark_item_failed(deps, graph, run)
         error = f"{type(e).__name__}: {e}"
-        db.update_run(deps.conn, run.id, status="failed", error=error)
-        return RunOutcome(run.id, "failed", None, trace_url, error=error)
+        db.update_run(deps.conn, run.id, status=RunStatus.FAILED, error=error)
+        return RunOutcome(run.id, RunStatus.FAILED, None, trace_url, error=error)
     except KeyboardInterrupt:
-        db.update_run(deps.conn, run.id, status="interrupted", error="Stopped by the user")
+        db.update_run(deps.conn, run.id, status=RunStatus.INTERRUPTED, error="Stopped by the user")
         deps.progress(f"Interrupted. Resume with: digest run --resume {run.id}")
         raise
     except Exception as e:
-        db.update_run(deps.conn, run.id, status="failed", error=f"{type(e).__name__}: {e}")
+        db.update_run(deps.conn, run.id, status=RunStatus.FAILED, error=f"{type(e).__name__}: {e}")
         raise
 
-    if final["status"] == "failed":
-        db.update_run(deps.conn, run.id, status="failed", error=final["error"])
-        return RunOutcome(run.id, "failed", None, trace_url, error=final["error"], resumable=False)
+    if final["status"] == RunStatus.FAILED:
+        error = final["error"]
+        db.update_run(deps.conn, run.id, status=RunStatus.FAILED, error=error)
+        return RunOutcome(run.id, RunStatus.FAILED, None, trace_url, error=error, resumable=False)
 
     result = Lesson.model_validate(final["result"])
     db.update_run(
         deps.conn,
         run.id,
-        status="ready",
+        status=RunStatus.READY,
         article_id=result.article_id,
         part_index=final["part_index"],
     )
-    return RunOutcome(run.id, "ready", result, trace_url)
+    return RunOutcome(run.id, RunStatus.READY, result, trace_url)
 
 
 def _mark_item_failed(deps: Deps, graph: CompiledStateGraph, run: _Run) -> None:
@@ -430,5 +438,5 @@ def _mark_item_failed(deps: Deps, graph: CompiledStateGraph, run: _Run) -> None:
     item_id = graph.get_state(run.config).values.get("catalog_item_id")
     if item_id is None:
         return
-    db.update_catalog_item(deps.conn, item_id, status="failed")
+    db.update_catalog_item(deps.conn, item_id, status=ItemStatus.FAILED)
     deps.progress("New runs will skip this article. Resuming this run tries it again.")

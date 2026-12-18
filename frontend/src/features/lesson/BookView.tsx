@@ -1,8 +1,12 @@
-import { useSearchParams } from 'react-router';
 import type { BookLesson } from '../../api/types';
 import { bookLevel, formatDate, sourceLabel } from '../../utils/format';
 import { BookPlayer } from './BookPlayer';
 import styles from './BookView.module.css';
+import { LessonFooter } from './LessonFooter';
+import { NextStep, STEP_NAMES, StepNav } from './StepNav';
+import { useStep, type Step } from './useStep';
+
+const STEPS: Step[] = ['listen', 'read'];
 
 // Fit the width: the first is for Chrome, the second for Firefox.
 const FIT_WIDTH = '#view=FitH&zoom=page-width';
@@ -13,9 +17,7 @@ interface BookViewProps {
 
 /** A Tadoku book with its own narration, shown unmodified: no furigana, lookup or translation. */
 export const BookView = ({ lesson }: BookViewProps) => {
-  const [params, setParams] = useSearchParams();
-  const reading = params.get('step') === 'read';
-  const goTo = (step: 'listen' | 'read') => void setParams({ step }, { replace: true });
+  const [step, goTo] = useStep(STEPS);
   const { book } = lesson;
 
   return (
@@ -27,56 +29,28 @@ export const BookView = ({ lesson }: BookViewProps) => {
         </p>
         <p>{bookLevel(book.level)}. The levels are the publisher&apos;s own.</p>
       </header>
-      <nav aria-label="Lesson steps">
-        <button
-          type="button"
-          aria-current={reading ? undefined : 'step'}
-          disabled={!reading}
-          onClick={() => goTo('listen')}
-        >
-          1. Listen
-        </button>
-        <button
-          type="button"
-          aria-current={reading ? 'step' : undefined}
-          disabled={reading}
-          onClick={() => goTo('read')}
-        >
-          2. Read
-        </button>
-      </nav>
+      <StepNav steps={STEPS} step={step} onStepChange={goTo} />
       <BookPlayer url={book.audio_url} />
-      {reading ? (
-        <section aria-label="Read">
-          <iframe
-            className={styles.pdf}
-            src={book.pdf_url + FIT_WIDTH}
-            title={`${lesson.title} (PDF)`}
-          />
-          <p>
-            <a href={book.pdf_url} target="_blank" rel="noreferrer">
-              Open the book in a new tab
-            </a>
-          </p>
-        </section>
-      ) : (
-        <section aria-label="Listen">
+      <section aria-label={STEP_NAMES[step]}>
+        {step === 'read' ? (
+          <>
+            <iframe
+              className={styles.pdf}
+              src={book.pdf_url + FIT_WIDTH}
+              title={`${lesson.title} (PDF)`}
+            />
+            <p>
+              <a href={book.pdf_url} target="_blank" rel="noreferrer">
+                Open the book in a new tab
+              </a>
+            </p>
+          </>
+        ) : (
           <p>Listen first. The book opens in the Read step.</p>
-          <p>
-            <button type="button" onClick={() => goTo('read')}>
-              Next: Read
-            </button>
-          </p>
-        </section>
-      )}
-      <footer>
-        <p>{lesson.attribution}</p>
-        {lesson.url && (
-          <p>
-            <a href={lesson.url}>The book on tadoku.org</a>
-          </p>
         )}
-      </footer>
+      </section>
+      <NextStep steps={STEPS} step={step} onStepChange={goTo} />
+      <LessonFooter lesson={lesson} linkText="The book on tadoku.org" />
     </article>
   );
 };

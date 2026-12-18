@@ -1,21 +1,17 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
 import type { Lesson, TextLesson } from '../../api/types';
 import { BookView } from './BookView';
+import { LessonFooter } from './LessonFooter';
 import { LessonHeader } from './LessonHeader';
 import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
 import { ReadStep } from './ReadStep';
+import { NextStep, STEP_NAMES, StepNav } from './StepNav';
 import { TranslateStep } from './TranslateStep';
+import { useStep, type Step } from './useStep';
 import { useTranslationWork } from './useTranslationWork';
 
-const STEPS = ['listen', 'read', 'translate'] as const;
-type Step = (typeof STEPS)[number];
-const STEP_NAMES: Record<Step, string> = { listen: 'Listen', read: 'Read', translate: 'Translate' };
-
-const isStep = (value: string | null): value is Step => {
-  return STEPS.some((step) => step === value);
-};
+const STEPS: Step[] = ['listen', 'read', 'translate'];
 
 interface LessonViewProps {
   lesson: Lesson;
@@ -33,33 +29,17 @@ interface TextLessonViewProps extends LessonViewProps {
 }
 
 const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
-  const [params, setParams] = useSearchParams();
+  const [step, goTo] = useStep(STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
   const [work, setWork] = useTranslationWork(lesson.id);
 
-  const fromUrl = params.get('step');
-  const step: Step = isStep(fromUrl) ? fromUrl : 'listen';
-  const next = STEPS[STEPS.indexOf(step) + 1];
-  const goTo = (to: Step) => void setParams({ step: to }, { replace: true });
   const hasAudio = lesson.sentences.length > 0 && lesson.sentences.every((s) => s.audio_url);
 
   return (
     <article>
       <LessonHeader lesson={lesson} />
-      <nav aria-label="Lesson steps">
-        {STEPS.map((s, i) => (
-          <button
-            key={s}
-            type="button"
-            aria-current={s === step ? 'step' : undefined}
-            disabled={s === step}
-            onClick={() => goTo(s)}
-          >
-            {i + 1}. {STEP_NAMES[s]}
-          </button>
-        ))}
-      </nav>
+      <StepNav steps={STEPS} step={step} onStepChange={goTo} />
       {hasAudio ? (
         <Player
           sentences={lesson.sentences}
@@ -93,22 +73,8 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
           />
         )}
       </section>
-      {next && (
-        <p>
-          <button type="button" onClick={() => goTo(next)}>
-            Next: {STEP_NAMES[next]}
-          </button>
-        </p>
-      )}
-      <footer>
-        <p>{lesson.attribution}</p>
-        {lesson.url && (
-          <p>
-            <a href={lesson.url}>Original article</a>
-          </p>
-        )}
-        {lesson.dictionary_credit && <p>Dictionary: {lesson.dictionary_credit}</p>}
-      </footer>
+      <NextStep steps={STEPS} step={step} onStepChange={goTo} />
+      <LessonFooter lesson={lesson} linkText="Original article" />
     </article>
   );
 };

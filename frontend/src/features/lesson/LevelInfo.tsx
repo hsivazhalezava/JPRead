@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { apiPaths } from '../../api/paths';
 import type { GradeReport, Making, TextLesson } from '../../api/types';
+import { ErrorText } from '../../components/ErrorText';
 import { useGet } from '../../hooks/useGet';
-import { count, percent } from '../../utils/format';
+import { count, joinWords, percent } from '../../utils/format';
 
 interface LevelInfoProps {
   lesson: Pick<TextLesson, 'id' | 'target_level' | 'estimated_level'>;
@@ -22,8 +24,8 @@ export const LevelInfo = ({ lesson }: LevelInfoProps) => {
 };
 
 const Reasons = ({ lesson }: LevelInfoProps) => {
-  const { data, error } = useGet<Making>(`/runs/${lesson.id}/making`);
-  if (error) return <p role="alert">{error}</p>;
+  const { data, error } = useGet<Making>(apiPaths.making(lesson.id));
+  if (error) return <ErrorText error={error} />;
   if (!data) return <p role="status">Loading...</p>;
   const grade = data.drafts.find((draft) => draft.chosen)?.grade;
   if (!grade) return <p>No level check is stored for this lesson.</p>;
@@ -48,13 +50,13 @@ const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
       </li>
       {above.length > 0 && (
         <li>
-          {count(above.length, 'word')} above {level}: <span lang="ja">{above.join('、')}</span>
+          {count(above.length, 'word')} above {level}: <span lang="ja">{joinWords(above)}</span>
         </li>
       )}
       {grade.unlisted_words.length > 0 && (
         <li>
           {count(grade.unlisted_words.length, 'word')} not in the JLPT word list:{' '}
-          <span lang="ja">{grade.unlisted_words.join('、')}</span>
+          <span lang="ja">{joinWords(grade.unlisted_words)}</span>
         </li>
       )}
       {grade.offending_grammar.map((issue) => (

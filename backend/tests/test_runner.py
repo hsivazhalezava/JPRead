@@ -9,10 +9,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from digest import db
 from digest.config import Settings
 from digest.grading.wordlist import WordList
+from digest.graph.state import LessonState
 from digest.llm.errors import RateLimited, Transient
 from digest.runner import ResumeError, RunLocked, lock_held, run_lock
 from digest.tracing import Tracer
@@ -126,6 +128,40 @@ def test_failed_run_resumes_from_checkpoint(
     )
     assert resumed.status == "ready"
     assert "CuratorChoice" not in [c[0] for c in lite.calls]
+
+
+def types_in(value: object) -> set[type]:
+    """Every type in a nested value.
+
+    Args:
+        value: JSON-like value.
+
+    Returns:
+        The exact types, so a StrEnum member does not pass for a str.
+    """
+    if type(value) is dict:
+        return {dict}.union(*map(types_in, value), *map(types_in, value.values()))
+    if type(value) is list:
+        return {list}.union(*map(types_in, value))
+    return {type(value)}
+
+
+def test_checkpoints_hold_plain_json(
+    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+) -> None:
+    add_article(conn)
+    states: list[dict] = []
+    for main in ({"SimplifiedText": [EASY]}, {"SimplifiedText": [RateLimited("day", None, "")]}):
+        lite = {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]}
+        add_article(conn, article_id=f"wikinews:{len(states)}")
+        outcome, _, _, _ = run(settings, conn, words, main, lite, cp=cp)
+        saved = SqliteSaver(cp).list({"configurable": {"thread_id": outcome.run_id}})
+        states += [c.checkpoint["channel_values"] for c in saved]
+    assert any(state.get("status") == "ready" for state in states)
+    plain = {dict, list, str, int, float, bool, type(None)}
+    fields = LessonState.__annotations__
+    stored = [{k: v for k, v in state.items() if k in fields} for state in states]
+    assert types_in(stored) <= plain
 
 
 def pause_at_simplifier(

@@ -5,22 +5,25 @@ from __future__ import annotations
 import json
 from contextlib import closing
 from datetime import date
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import httpx
 import typer
 
 from digest import db
-from digest.config import ConfigError, Settings, load_settings
+from digest.config import ConfigError, Role, Settings, load_settings
 from digest.grading.common import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
-from digest.models import Lesson, RubySpan, RunSource
+from digest.llm.errors import DailyLimitReached
+from digest.models import DEFAULT_SOURCE, Book, Lesson, RubySpan, RunSource, RunStatus
 from digest.runner import (
     ResumeError,
     RunLocked,
+    RunOutcome,
     build_speech,
     checkpoint_values,
     needs_llm,
@@ -118,7 +121,7 @@ def _check_models(settings: Settings) -> None:
     except ConfigError as e:
         _fail(f"Configuration error: {e}", 2)
 
-    main_t, lite_t = settings.target("main"), settings.target("lite")
+    main_t, lite_t = settings.target(Role.MAIN), settings.target(Role.LITE)
     typer.secho(
         f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
         f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
@@ -129,7 +132,7 @@ def _check_models(settings: Settings) -> None:
 
 @app.command()
 def run(
-    source: Annotated[RunSource, typer.Option(help="Where the lesson comes from")] = "wikinews",
+    source: Annotated[RunSource, typer.Option(help="Where the lesson comes from")] = DEFAULT_SOURCE,
     level: Annotated[str | None, typer.Option(help="Target JLPT level")] = None,
     lesson_date: Annotated[
         str | None, typer.Option("--date", help="Lesson date, YYYY-MM-DD (default today)")
@@ -160,10 +163,7 @@ def run(
                 "(--level, the level in the app's settings, or default_level in config.yaml).",
                 2,
             )
-        try:
-            day = date.fromisoformat(lesson_date) if lesson_date else date.today()
-        except ValueError:
-            _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
+        day = _parse_day(lesson_date)
         if needs_llm(source):
             _check_models(settings)
         try:
@@ -182,59 +182,91 @@ def run(
         except (ResumeError, WordDataMissing) as e:
             _fail(str(e), 2)
 
-    if outcome.status == "paused_quota" and outcome.paused:
-        resets = outcome.paused.resets_at.astimezone()
-        typer.secho(f"\nPaused: {outcome.paused}", fg="yellow")
-        typer.secho(
-            f"Resets {resets:%Y-%m-%d %H:%M %Z}. Resume with: digest run --resume {outcome.run_id}",
-            fg="yellow",
-        )
+    if outcome.paused:
+        _report_pause(outcome.run_id, outcome.paused)
         raise typer.Exit(3)
-
-    if outcome.status == "failed":
-        typer.secho(f"\nRun {outcome.run_id} failed: {outcome.error}", fg="red")
-        if outcome.resumable:
-            typer.secho(
-                "Finished steps are checkpointed. "
-                f"Retry with: digest run --resume {outcome.run_id}",
-                fg="red",
-            )
+    if outcome.status == RunStatus.FAILED:
+        _report_failure(outcome)
         raise typer.Exit(1)
+    _report_success(outcome, settings.data_dir)
 
-    result = outcome.result
+
+def _parse_day(lesson_date: str | None) -> date:
+    try:
+        return date.fromisoformat(lesson_date) if lesson_date else date.today()
+    except ValueError:
+        _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
+
+
+def _report_pause(run_id: str, paused: DailyLimitReached) -> None:
+    resets = paused.resets_at.astimezone()
+    typer.secho(f"\nPaused: {paused}", fg="yellow")
+    typer.secho(
+        f"Resets {resets:%Y-%m-%d %H:%M %Z}. Resume with: digest run --resume {run_id}",
+        fg="yellow",
+    )
+
+
+def _report_failure(outcome: RunOutcome) -> None:
+    typer.secho(f"\nRun {outcome.run_id} failed: {outcome.error}", fg="red")
+    if outcome.resumable:
+        typer.secho(
+            f"Finished steps are checkpointed. Retry with: digest run --resume {outcome.run_id}",
+            fg="red",
+        )
+
+
+def _report_success(outcome: RunOutcome, data_dir: Path) -> None:
+    lesson = outcome.result
     typer.echo("")
     typer.secho(f"Run {outcome.run_id}: {outcome.status}", fg="green", bold=True)
-    if result and result.book:
-        typer.secho(f"{result.title}  (Tadoku level {result.book.level})", bold=True)
-        for path in filter(None, (result.book.pdf_path, result.book.audio_path)):
-            typer.echo(settings.data_dir / path)
-        typer.echo(result.attribution)
-    elif result:
-        label = "  [harder than requested]" if result.harder_than_requested else ""
-        if result.length_off_target:
-            label += "  [length off target]"
-        dev = "  [dev]" if result.generated_in_dev_mode else ""
-        typer.secho(f"{result.title}  ({result.published_on}){label}{dev}", bold=True)
-        typer.echo(
-            f"Target {result.target_level}, about {result.estimated_level}; "
-            f"drafts used {result.drafts_used}; length {result.length_ratio:.0%}; "
-            f"part {result.part}/{result.parts_total}"
-        )
+    if lesson and lesson.book:
+        _print_book(lesson, lesson.book, data_dir)
+    elif lesson:
+        _print_summary(lesson)
         typer.echo("")
-        _print_lesson(result)
+        _print_lesson(lesson)
     if outcome.trace_url:
         typer.echo(f"Trace: {outcome.trace_url}")
 
 
+def _print_book(lesson: Lesson, book: Book, data_dir: Path) -> None:
+    typer.secho(f"{lesson.title}  (Tadoku level {book.level})", bold=True)
+    for path in filter(None, (book.pdf_path, book.audio_path)):
+        typer.echo(data_dir / path)
+    typer.echo(lesson.attribution)
+
+
+def _print_summary(lesson: Lesson) -> None:
+    flags = {
+        "harder than requested": lesson.harder_than_requested,
+        "length off target": lesson.length_off_target,
+        "dev": lesson.generated_in_dev_mode,
+    }
+    labels = "".join(f"  [{name}]" for name, is_set in flags.items() if is_set)
+    typer.secho(f"{lesson.title}  ({lesson.published_on}){labels}", bold=True)
+    typer.echo(
+        f"Target {lesson.target_level}, about {lesson.estimated_level}; "
+        f"drafts used {lesson.drafts_used}; length {lesson.length_ratio:.0%}; "
+        f"part {lesson.part}/{lesson.parts_total}"
+    )
+
+
 def _print_lesson(lesson: Lesson) -> None:
     for s in lesson.sentences:
-        typer.echo(
-            f"{s.index:3} " + "".join(_plain_ruby(r) for t in s.tokens for r in t.ruby)
-            if s.tokens
-            else f"{s.index:3} {s.ja}"
-        )
+        # An unmodified text has no tokens.
+        text = "".join(_plain_ruby(r) for t in s.tokens for r in t.ruby) if s.tokens else s.ja
+        typer.echo(f"{s.index:3} {text}")
         if s.en:
             typer.echo(f"    {s.en}")
+    _print_notes(lesson)
+    typer.echo("")
+    _print_audio(lesson)
+    for line in filter(None, (lesson.attribution, lesson.dictionary_credit)):
+        typer.echo(line)
+
+
+def _print_notes(lesson: Lesson) -> None:
     if lesson.glossary:
         typer.secho("\nGlossary", bold=True)
         for g in lesson.glossary:
@@ -244,17 +276,15 @@ def _print_lesson(lesson: Lesson) -> None:
         typer.secho("\nGrammar", bold=True)
         for n in lesson.grammar_notes:
             typer.echo(f"  {n.pattern} (sentence {n.sentence}): {n.explanation}")
-    typer.echo("")
+
+
+def _print_audio(lesson: Lesson) -> None:
+    total = len(lesson.sentences)
     with_audio = sum(s.audio_path is not None for s in lesson.sentences)
     if with_audio:
-        typer.echo(
-            f"Audio: {with_audio} of {len(lesson.sentences)} sentences. {lesson.voice_credit}"
-        )
-    if with_audio < len(lesson.sentences):
+        typer.echo(f"Audio: {with_audio} of {total} sentences. {lesson.voice_credit}")
+    if with_audio < total:
         typer.echo(f"Generate missing audio with: digest speech {lesson.id}")
-    for line in (lesson.attribution, lesson.dictionary_credit):
-        if line:
-            typer.echo(line)
 
 
 def _plain_ruby(span: RubySpan) -> str:
@@ -330,7 +360,7 @@ def budget() -> None:
     with closing(db.connect(settings.db_path)) as conn:
         b = Budget(conn, settings)
         typer.echo(f"Mode {settings.mode}")
-        for role in ("main", "lite"):
+        for role in Role:
             t = settings.target(role)
             typer.echo(f"  {role}: {t.provider}/{t.model}")
         for model, limits in settings.limits.items():

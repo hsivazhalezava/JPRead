@@ -1,14 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { get } from '../../api/client';
-import type { Run, RunEvent } from '../../api/types';
+import { API_ROOT, apiPaths } from '../../api/paths';
+import { RunStatus, type Run, type RunEvent } from '../../api/types';
+import { isRecord } from '../../utils/guards';
 
 const POLL_MS = 5000;
 
 const isRunEvent = (value: unknown): value is RunEvent => {
-  if (typeof value !== 'object' || value === null || !('type' in value)) return false;
-  if (value.type === 'node') return 'node' in value && 'state' in value;
-  if (value.type === 'progress') return 'message' in value && typeof value.message === 'string';
-  return value.type === 'status' && 'status' in value;
+  if (!isRecord(value)) return false;
+  switch (value.type) {
+    case 'node':
+      return 'node' in value && 'state' in value;
+    case 'progress':
+      return typeof value.message === 'string';
+    case 'status':
+      return 'status' in value;
+    default:
+      return false;
+  }
 };
 
 /**
@@ -18,31 +27,34 @@ const isRunEvent = (value: unknown): value is RunEvent => {
  * of the stream. A run started by the CLI has no stream of events: then its status is polled.
  *
  * @param runId - Give the component a key with this id, so that events do not carry over.
- * @param onEnd - Gets the reason if the run failed. Must be stable.
+ * @param onEnd - Gets the reason if the run failed.
  */
 export const useRunEvents = (runId: string, onEnd: (error: string | null) => void): RunEvent[] => {
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const reportEnd = useEffectEvent(onEnd);
 
   useEffect(() => {
     let ended = false;
     let final: { error: string | null } | null = null;
     let timer: number | undefined;
-    const source = new EventSource(`/api/runs/${runId}/events`);
+    const source = new EventSource(API_ROOT + apiPaths.runEvents(runId));
 
     const end = (error: string | null) => {
       if (ended) return;
       ended = true;
       source.close();
-      onEnd(error);
+      reportEnd(error);
     };
     const receive = (message: MessageEvent<string>) => {
       const event: unknown = JSON.parse(message.data);
       if (!isRunEvent(event)) return;
       setEvents((old) => [...old, event]);
-      if (event.type === 'status' && event.status !== 'running') final = { error: event.error };
+      if (event.type === 'status' && event.status !== RunStatus.RUNNING) {
+        final = { error: event.error };
+      }
     };
     const poll = () => {
-      get<Run>(`/runs/${runId}`).then(
+      get<Run>(apiPaths.run(runId)).then(
         (run) => {
           if (ended) return;
           if (run.active) timer = window.setTimeout(poll, POLL_MS);
@@ -67,7 +79,7 @@ export const useRunEvents = (runId: string, onEnd: (error: string | null) => voi
       window.clearTimeout(timer);
       source.close();
     };
-  }, [runId, onEnd]);
+  }, [runId]);
 
   return events;
 };

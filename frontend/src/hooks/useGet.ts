@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorText, get } from '../api/client';
 
 interface Result<T> {
@@ -39,14 +39,12 @@ export const useGet = <T>(path: string): GetState<T> => {
     return () => abort.abort();
   }, [path, version]);
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
-  const setData = useCallback((data: T) => setResult({ path, data, error: null }), [path]);
   const current = result?.path === path ? result : null; // not the answer for an older path
   return {
     data: current?.data ?? null,
     error: current?.error ?? null,
     loading: current === null,
-    reload,
-    setData,
+    reload: () => setVersion((v) => v + 1),
+    setData: (data) => setResult({ path, data, error: null }),
   };
 };

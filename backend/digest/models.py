@@ -17,6 +17,26 @@ class Source(StrEnum):
 
 
 RunSource = Literal[Source.WIKINEWS, Source.TADOKU]  # what a run can be started with
+DEFAULT_SOURCE = Source.WIKINEWS
+
+
+class RunStatus(StrEnum):
+    """Stored in the runs table. In graph state use .value, see graph/state.py."""
+
+    RUNNING = "running"
+    PAUSED_QUOTA = "paused_quota"
+    FAILED = "failed"
+    READY = "ready"
+    INTERRUPTED = "interrupted"  # the process stopped mid-run
+
+
+class ItemStatus(StrEnum):
+    """As in the CHECK on catalog_items (db.py)."""
+
+    UNUSED = "unused"
+    IN_PROGRESS = "in_progress"
+    USED = "used"
+    FAILED = "failed"
 
 
 class Licence(BaseModel):
@@ -46,7 +66,7 @@ class CatalogItem(BaseModel):
     article_id: str
     title: str
     opening: str  # first ~200 characters, shown to the curator
-    status: Literal["unused", "in_progress", "used", "failed"] = "unused"
+    status: ItemStatus = ItemStatus.UNUSED
     parts_total: int | None = None
     parts_done: int = 0
 
