@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
+from digest.models import Source
+
 _DELIMITER_TAGS = re.compile(
     r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted|sentences|words)\b[^<>]*>",
     re.IGNORECASE,
@@ -96,25 +98,25 @@ def load_prompt(path: Path) -> Prompt:
 class Prompts:
     def __init__(self, directory: Path) -> None:
         self.curator = load_prompt(directory / "curator.md")
+        self.curator_scp = load_prompt(directory / "curator_scp.md")
         self.simplifier = load_prompt(directory / "simplifier.md")
+        self.simplifier_scp = load_prompt(directory / "simplifier_scp.md")
         self.grammar_check = load_prompt(directory / "grammar_check.md")
         self.fidelity_check = load_prompt(directory / "fidelity_check.md")
         self.translator = load_prompt(directory / "translator.md")
 
-    @property
-    def tags(self) -> list[str]:
-        """Tags of all prompts.
+    def tags(self, source: str) -> list[str]:
+        """Tags of the prompts a lesson uses.
+
+        Args:
+            source: Source of the lesson.
 
         Returns:
             One "name@version" per prompt.
         """
-        return [
-            p.tag
-            for p in (
-                self.curator,
-                self.simplifier,
-                self.grammar_check,
-                self.fidelity_check,
-                self.translator,
-            )
-        ]
+        if source == Source.SCP_JP:
+            own = (self.curator_scp, self.simplifier_scp)
+        else:
+            own = (self.curator, self.simplifier)
+        shared = (self.grammar_check, self.fidelity_check, self.translator)
+        return [p.tag for p in (*own, *shared)]

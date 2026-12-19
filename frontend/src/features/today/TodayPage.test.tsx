@@ -129,6 +129,25 @@ it('opens a Tadoku book also when adapted lessons cannot be made yet', async () 
   expect(started).toEqual([{ source: 'tadoku' }]);
 });
 
+it.each([
+  { missing: 'scp', possible: 'Wikinews', blocked: 'SCP Foundation Japan' },
+  { missing: 'wikinews', possible: 'SCP Foundation Japan', blocked: 'Wikinews' },
+] as const)(
+  'without the $missing archive, lessons come from $possible only',
+  async ({ missing, possible, blocked }) => {
+    const { setup } = makeStatus();
+    const status = makeStatus({ setup: { ...setup, missing: [missing] } });
+    show(() => ({ date: DATE, lesson: null, run: null }), status);
+    const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+    const button = screen.getByRole('button', { name: "Make today's lesson" });
+
+    await userEvent.selectOptions(source, possible);
+    await expect.poll(() => button.hasAttribute('disabled')).toBe(false);
+    await userEvent.selectOptions(source, blocked);
+    expect(button).toBeDisabled();
+  },
+);
+
 it('makes the new lesson after a failed one from the chosen source', async () => {
   const started = accept('post', '/runs', { id: 'run1', resumed: false }, 202);
   answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));

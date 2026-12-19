@@ -11,12 +11,13 @@ import os
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import yaml
 from dotenv import load_dotenv
 
 from digest.grading.levels import LENGTH_BANDS
+from digest.models import Exclusion
 
 Provider = Literal["gemini"]
 Level = Literal["N4", "N3", "N2", "N1"]  # levels a lesson can have
@@ -73,6 +74,7 @@ class Settings:
     voicevox_url: str
     voicevox_speaker: int
     wikinews_dump_date: str
+    content_exclude: tuple[Exclusion, ...]  # left out of SCP stories, unless changed in the app
     tadoku_start_level: int  # lowest Tadoku level that lessons take, 0 to 5
     user_agent: str
     schedule: bool  # off by default: the server creates today's lesson on start and periodically
@@ -123,6 +125,15 @@ class Settings:
             The path under data_dir.
         """
         return self.data_dir / "jlpt" / "jlpt_vocab.csv"
+
+    @property
+    def scp_terms_path(self) -> Path:
+        """Glossary of SCP terms, in Git.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "scp_terms.yaml"
 
     @property
     def audio_dir(self) -> Path:
@@ -276,7 +287,8 @@ def load_settings(
 
     Raises:
         ConfigError: If a role has no model, or LLM_MODE, MAX_DAILY_REQUESTS,
-            lesson.default_level, app.schedule_minutes or sources.tadoku.start_level is invalid.
+            lesson.default_level, app.schedule_minutes, content.exclude or
+            sources.tadoku.start_level is invalid.
     """
     if load_env_file and env is None:
         load_dotenv(REPO_ROOT / ".env", override=False)
@@ -299,6 +311,12 @@ def load_settings(
     start_level = sources.get("tadoku", {}).get("start_level", 2)
     if start_level not in range(6):
         raise ConfigError(f"sources.tadoku.start_level must be 0 to 5, not {start_level!r}.")
+
+    exclude = raw.get("content", {}).get("exclude", list(get_args(Exclusion)))
+    if not isinstance(exclude, list) or not set(exclude) <= set(get_args(Exclusion)):
+        raise ConfigError(
+            f"content.exclude must be a list of {', '.join(get_args(Exclusion))}, not {exclude!r}."
+        )
 
     data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
 
@@ -326,6 +344,7 @@ def load_settings(
         voicevox_url=_env("VOICEVOX_URL", env) or speech.get("url", "http://127.0.0.1:50021"),
         voicevox_speaker=int(speech.get("speaker", 21)),
         wikinews_dump_date=str(sources.get("wikinews", {}).get("dump_date")),
+        content_exclude=tuple(exclude),
         tadoku_start_level=start_level,
         user_agent=raw.get("user_agent", "JPReader/0.1"),
         schedule=bool(server.get("schedule", False)),

@@ -33,6 +33,7 @@ from digest.runner import (
     run_lesson,
     run_lock,
 )
+from digest.sources.archive import ImportReport
 
 SHUTDOWN_SECONDS = 2  # how long the server waits for open requests when it stops
 
@@ -81,16 +82,38 @@ def import_wikinews(
     typer.echo(f"Dump: {path} (SHA-1 verified)")
     with closing(db.connect(settings.db_path)) as conn:
         report = wikinews.import_dump(conn, path)
-        typer.echo(f"Pages read: {report.pages_seen}")
-        typer.echo(
-            f"Articles: {report.imported} new, {report.updated} updated, "
-            f"{report.unchanged} unchanged"
-        )
-        typer.echo("Skipped:")
-        for reason, n in report.skipped.most_common():
-            typer.echo(f"  {reason:28} {n}")
-        counts = db.catalog_counts(conn, wikinews.SOURCE)
-        typer.echo(f"Catalog: {counts}")
+        _report_import(report, db.catalog_counts(conn, wikinews.SOURCE))
+
+
+@import_app.command("scp")
+def import_scp() -> None:
+    """Download the pinned SCP-JP dataset once and import its original Japanese works.
+    \f
+
+    Raises:
+        typer.Exit: Code 2 on a configuration error, 1 if the download fails.
+    """
+    from digest.sources import scp_jp
+
+    settings = _settings()
+    try:
+        path = scp_jp.ensure_dataset(settings.downloads_dir, settings.user_agent)
+    except (httpx.HTTPError, ValueError) as e:  # ValueError: checksum mismatch
+        _fail(f"Download failed: {e}", 1)
+    typer.echo(f"Dataset: {path} (SHA-256 verified)")
+    with closing(db.connect(settings.db_path)) as conn:
+        _report_import(scp_jp.import_dataset(conn, path), db.catalog_counts(conn, scp_jp.SOURCE))
+
+
+def _report_import(report: ImportReport, counts: dict[str, int]) -> None:
+    typer.echo(f"Pages read: {report.pages_seen}")
+    typer.echo(
+        f"Articles: {report.imported} new, {report.updated} updated, {report.unchanged} unchanged"
+    )
+    typer.echo("Skipped:")
+    for reason, n in report.skipped.most_common():
+        typer.echo(f"  {reason:28} {n}")
+    typer.echo(f"Catalog: {counts}")
 
 
 @wordlist_app.command("fetch")

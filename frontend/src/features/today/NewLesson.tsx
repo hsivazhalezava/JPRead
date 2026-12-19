@@ -2,7 +2,6 @@ import { get, post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import {
   RunStatus,
-  Source,
   type Run,
   type RunRequest,
   type RunSource,
@@ -24,8 +23,8 @@ interface NewLessonProps {
   /** Why it stopped, if the stored run does not say. */
   reason: string | null;
   hasLesson: boolean;
-  /** Whether adapted lessons can be made. A Tadoku book needs neither the models nor the word data. */
-  ready: boolean;
+  /** Whether everything a lesson from a source needs is there. */
+  canMake: (source: string) => boolean;
   source: RunSource;
   onSourceChange: (source: RunSource) => void;
   onStarted: (run: Run) => void;
@@ -36,13 +35,13 @@ export const NewLesson = ({
   run,
   reason,
   hasLesson,
-  ready,
+  canMake,
   source,
   onSourceChange,
   onStarted,
 }: NewLessonProps) => {
   const { busy, error, run: act } = useAction();
-  const canStart = (from: string) => !busy && (from === Source.TADOKU || ready);
+  const canStart = (from: string) => !busy && canMake(from);
   const start = (request: RunRequest) =>
     void act(async () => {
       const { id } = await post<RunStarted>(apiPaths.runs, request);

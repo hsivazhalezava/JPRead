@@ -459,6 +459,14 @@ Date: 2026-12-18. Status: terms and dataset **Verified**; decided by the owner. 
 - For the importer: the `text` column of some pages includes script code, credit boxes and rating widgets. None of the short Tales has a tag for sexual content or self-harm, so `content.exclude` needs a check of the full text.
 - Rejected: [yuiseki/scp-jp-plain](https://huggingface.co/datasets/yuiseki/scp-jp-plain). It has only SCP-001-JP to SCP-999-JP and no author column.
 - Pasted text (SPEC 4.4) had no milestone and is now in M5 (owner).
+- The curator picks from the shortest unused works and checks their full text for excluded content. A keyword list would miss things.
+- The importer reads the wikitext: the `text` column keeps credit boxes and template variables.
+- Skipped: works under 300 characters, artwork and manga (the pictures carry the story), jokes (owner: short, with broken or playful Japanese), and pages whose markup cannot be turned into text, such as `ListPages` page offsets.
+- `pyarrow` reads the Parquet files (owner).
+- The curator also rejects unreadable texts, such as lyrics or ciphers. Otherwise they would stay among the shortest candidates and crowd out the rest. The reason is narrow and needs a quote as evidence: with a broader one, Flash-Lite rejected nearly every story it did not pick.
+- What the curator rejects is kept as a content tag, not as a failed item, so that stories come back when the learner allows that content.
+- Stories have their own curator and simplifier prompts. The fidelity prompt is shared, with a few rules added for stories only (owner). What is sent for news is unchanged, so its baselines still hold. Words such as 昨年 stay as they are: in fiction they do not count from the publication date.
+- The wiki's terms (`data/scp_terms.yaml`) have an English name, which the translator uses.
 
 ## D31. Code cleanup and evals come next, and other LLM providers are allowed
 
@@ -485,3 +493,12 @@ Date: 2026-12-19. Status: decided by the owner. Replaces the main model in D1 an
 - Its free-tier limits are the same as for 3.8 Flash: 20 requests a day, 5 a minute, 250K tokens a minute (owner, AI Studio).
 - **Output limit of 32,768 tokens for the main role** (owner), because thinking tokens count towards it on [Gemini 4](https://aistudio.google.com/docs/whats-new-gemini-4-neon). The request timeout goes from 3 to 5 minutes (owner).
 - Evals use the output limit of the model being measured, so Flash-Lite keeps 8,192 and its baselines stay comparable.
+
+## D34. Only major fidelity problems fail a draft
+
+Date: 2026-12-19. Status: decided by the owner. Changes D21, where every reported problem failed the draft.
+
+- Why: run 37b90de0b9a4 rejected an SCP story over 薬の効果 for 副作用 and 画面 for ログ. The same two sentences in an earlier draft had not been reported.
+- The fidelity checker marks each problem major or minor (prompt version 5). Minor ones are stored and shown, and go to the simplifier only when the draft is retried anyway.
+- Pronouns count as N5 in the level check, so that the grader does not push the simplifier to replace 俺: one draft turned "I" into "we".
+- The SCP simplifier prompt (version 2) keeps a plot-critical hard word as a topic word, and keeps who is speaking.

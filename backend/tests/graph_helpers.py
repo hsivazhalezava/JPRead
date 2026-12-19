@@ -33,6 +33,7 @@ def run(
     lite_script: dict[str, list[object]],
     *,
     level: str = "N3",
+    source: str = "wikinews",
     resume: str | None = None,
     cp: sqlite3.Connection | None = None,
     speech: FakeSpeech | None = None,
@@ -49,6 +50,7 @@ def run(
         main_script: Scripted responses of the main client.
         lite_script: Scripted responses of the lite client.
         level: Target level.
+        source: Source of a new run.
         resume: Run id to resume.
         cp: Checkpoint connection. In memory by default.
         speech: Speech engine. Down by default.
@@ -77,7 +79,7 @@ def run(
         outcome = run_lesson(
             settings,
             conn,
-            source="wikinews",
+            source=source,
             lesson_date=date(2026, 12, 17),
             target_level=level,
             resume_run_id=resume,

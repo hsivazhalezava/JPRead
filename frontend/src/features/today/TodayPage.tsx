@@ -8,6 +8,7 @@ import {
   type Lesson,
   type Run,
   type RunSource,
+  type SetupItem,
   type Today,
 } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
@@ -20,8 +21,17 @@ import { RunProgress } from './RunProgress';
 import { SetupNotice } from './SetupNotice';
 import { useAppStatus } from './useAppStatus';
 
-const isReady = (status: AppStatus | null): boolean => {
-  return status !== null && status.llm_ready && status.setup.missing.length === 0;
+/** The archive of the other source is not needed. */
+const NOT_NEEDED: Record<string, SetupItem | undefined> = {
+  [Source.WIKINEWS]: 'scp',
+  [Source.SCP_JP]: 'wikinews',
+};
+
+/** A Tadoku book needs neither the models nor any of the data. */
+const canMake = (status: AppStatus | null, source: string): boolean => {
+  if (source === Source.TADOKU) return true;
+  if (!status?.llm_ready) return false;
+  return status.setup.missing.every((item) => item === NOT_NEEDED[source]);
 };
 
 export const TodayPage = () => {
@@ -58,7 +68,7 @@ export const TodayPage = () => {
           run={run}
           reason={endReason}
           hasLesson={lesson !== null}
-          ready={isReady(status)}
+          canMake={(from) => canMake(status, from)}
           source={source}
           onSourceChange={setSource}
           onStarted={onStarted}

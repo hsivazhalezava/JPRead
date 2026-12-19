@@ -8,6 +8,7 @@ import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 import { BudgetSection } from './BudgetSection';
 import { Credits } from './Credits';
+import { ExclusionSection } from './ExclusionSection';
 import { PlannedSettings } from './PlannedSettings';
 import styles from './SettingsPage.module.css';
 import { VoiceSection } from './VoiceSection';
@@ -54,6 +55,11 @@ export const SettingsPage = () => {
         voice={data.voice}
         disabled={busy}
         onSpeakerChange={(speaker, name) => save({ speaker }, `New audio will use ${name}.`)}
+      />
+      <ExclusionSection
+        settings={data}
+        disabled={busy}
+        onChange={(exclude) => save({ exclude }, 'It applies to the next story that is picked.')}
       />
       <BudgetSection settings={data} />
       <PlannedSettings />

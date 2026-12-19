@@ -9,8 +9,9 @@ from digest.config import Role
 from digest.grading.dates import date_notes
 from digest.grading.levels import length_band, length_range
 from digest.grading.rules import MAX_TOPIC_WORDS
+from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
-from digest.graph.state import LessonState, SimplifiedText, published_on
+from digest.graph.state import LessonState, SimplifiedText, is_story, published_on
 from digest.prompts import fence
 from digest.text import char_count, length_ratio, split_sentences
 
@@ -72,7 +73,9 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
     else:
         deps.progress(f"simplifier: draft 1 at {level}")
 
-    system, user = deps.prompts.simplifier.render(
+    prompts = deps.prompts
+    prompt = prompts.simplifier_scp if is_story(state) else prompts.simplifier
+    system, user = prompt.render(
         level=level,
         length_min=shortest,
         length_max=longest,
@@ -80,6 +83,7 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         source_sentences=len(split_sentences(source)),
         published_on=article.get("published_on") or "unknown",
         relative_dates=date_notes(f"{article['title']}\n{source}", published_on(state)),
+        terms=terms_note(source, deps.terms(state)),
         title=fence(article["title"]),
         source_text=fence(source),
         retry_block=block,

@@ -11,11 +11,11 @@ from digest.config import Level, Mode, Role
 from digest.grading.glossary import DictionarySource
 from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
-from digest.models import Lesson, RunSource, RunStatus, Sentence, Source
+from digest.models import Exclusion, Lesson, RunSource, RunStatus, Sentence, Source
 from digest.speech.voicevox import Voice
 
 AudioState = Literal["all", "some", "none"]  # how many sentences have audio, or the book
-SetupItem = Literal["wikinews", "jmdict", "word_list"]
+SetupItem = Literal["wikinews", "scp", "jmdict", "word_list"]
 SetupState = Literal["idle", "running", "done", "failed"]
 
 
@@ -186,6 +186,8 @@ class SettingsOut(BaseModel):
     levels: list[Level]
     default_level: str
     voice: VoiceOut
+    exclude: list[Exclusion]  # left out of SCP stories
+    exclude_options: list[Exclusion]
     mode: Mode
     budget: list[BudgetOut]
     budget_resets_at: datetime
@@ -197,6 +199,7 @@ class SettingsIn(BaseModel):
 
     level: Level | None = None
     speaker: int | None = None  # a style id from voice.available
+    exclude: list[Exclusion] | None = None  # the whole list; empty leaves nothing out
 
 
 class SetupOut(BaseModel):

@@ -384,13 +384,19 @@ CLEAN_GRAMMAR = {"offending_grammar": [], "hard_unlisted_words": [], "estimated_
 
 
 def add_article(
-    conn: sqlite3.Connection, *, article_id: str = "wikinews:1", text: str = SOURCE_TEXT, **kw: Any
+    conn: sqlite3.Connection,
+    *,
+    article_id: str = "wikinews:1",
+    source: str = "wikinews",
+    text: str = SOURCE_TEXT,
+    **kw: Any,
 ) -> Article:
     """Store an article and its catalog item.
 
     Args:
         conn: Database connection.
         article_id: Article id.
+        source: Source name.
         text: Article text.
         **kw: Overrides for title, published_on or licence.
 
@@ -399,7 +405,7 @@ def add_article(
     """
     article = Article(
         id=article_id,
-        source="wikinews",
+        source=source,
         title=kw.get("title", "新型電車を公開"),
         author="ウィキニュースの寄稿者 (Wikinews contributors)",
         url="https://ja.wikinews.org/wiki/test",
@@ -421,7 +427,7 @@ def add_article(
         conn,
         CatalogItem(
             id=article.id,
-            source="wikinews",
+            source=source,
             article_id=article.id,
             title=article.title,
             opening=text[:200],

@@ -1,9 +1,9 @@
 """Fidelity checker: does the draft say what the source says (LLM, main)?
 
-Model only: numbers and names are checked in code by the guardrail, and a draft
-that fails it never gets here (D24). Each draft is checked at most once. A draft that passed the
-grader and the guardrail is checked right away. After the last draft, the easiest unchecked one
-is, and the next one if that fails (D21).
+Only a major issue fails a draft (D34). Model only: numbers and names are checked in code by the
+guardrail, and a draft that fails it never gets here (D24). Each draft is checked at most once. A
+draft that passed the grader and the guardrail is checked right away. After the last draft, the
+easiest unchecked one is, and the next one if that fails (D21).
 """
 
 from __future__ import annotations
@@ -13,8 +13,25 @@ from digest.grading.dates import date_notes
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
 from digest.graph.nodes.guardrail import facts_passed
-from digest.graph.state import FidelityCheck, FidelityReport, LessonState, published_on
+from digest.graph.state import (
+    FidelityCheck,
+    FidelityReport,
+    LessonState,
+    is_story,
+    published_on,
+)
 from digest.prompts import fence
+
+# Added to the prompt for SCP works. For news the prompt is sent without it.
+STORY_RULES = """
+
+The source is fiction from the SCP Foundation wiki: a tale, or a report about a strange object. \
+Strange, impossible or unexplained things are not problems if the source has them too. These are \
+problems as well:
+- cause: events happen in another order
+- added: a redaction (██, [編集済]) is filled in, or something the source leaves open is explained
+- omission: an event the plot needs is missing, or the ending is missing or changed. The last \
+paragraphs of the source count as the ending, also a note or record that follows the story"""
 
 
 def _easiest(reports: dict[int, GradeReport]) -> int:
@@ -82,13 +99,19 @@ def ready_for_fidelity(state: LessonState) -> bool:
     )
 
 
+_LABELS = {
+    "major": "Not faithful to the source",
+    "minor": "Minor difference from the source",
+}
+
+
 def _problems(check: FidelityCheck) -> list[str]:
     problems = []
     for issue in check.issues:
         where = f'"{issue.draft_quote}"' if issue.draft_quote else "Missing from the text"
         said = f' (source: "{issue.source_quote}")' if issue.source_quote else ""
         problems.append(
-            f"Not faithful to the source, {issue.kind}: {where}{said}. {issue.explanation}"
+            f"{_LABELS[issue.severity]}, {issue.kind}: {where}{said}. {issue.explanation}"
         )
     return problems
 
@@ -115,11 +138,12 @@ def fidelity(state: LessonState, deps: Deps) -> dict:
 
     draft, source, article = drafts[index]["text"], state["source_text"], state["article"]
     system, user = deps.prompts.fidelity_check.render(
-        published_on=article.get("published_on") or "unknown",
+        published_on=published_on(state) or "unknown",
         relative_dates=date_notes(f"{article['title']}\n{source}", published_on(state)),
         title=fence(article["title"]),
         source_text=fence(source),
         draft=fence(draft),
+        story_rules=STORY_RULES if is_story(state) else "",
     )
     result = deps.caller.call(
         role=Role.MAIN,
@@ -132,7 +156,10 @@ def fidelity(state: LessonState, deps: Deps) -> dict:
     )
     problems = _problems(result.output)
     report = FidelityReport(
-        draft=index + 1, passed=not problems, issues=result.output.issues, problems=problems
+        draft=index + 1,
+        passed=all(i.severity == "minor" for i in result.output.issues),
+        issues=result.output.issues,
+        problems=problems,
     )
     deps.progress(f"fidelity: draft {index + 1} {'passed' if report.passed else 'failed'}")
     for problem in problems:

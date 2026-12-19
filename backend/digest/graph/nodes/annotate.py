@@ -8,7 +8,15 @@ from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState, Translation
 from digest.models import GlossaryItem, Sentence
-from digest.text import split_sentences
+from digest.text import show_readings, split_sentences, spoken_readings
+
+
+def _spoken(state: LessonState) -> dict[str, str]:
+    """What to say for the sentences of an unadapted text that have ruby readings."""
+    if state.get("chosen_draft") is not None:
+        return {}
+    marked = split_sentences(state.get("marked_text", ""))
+    return {show_readings(s): spoken_readings(s) for s in marked if spoken_readings(s) != s}
 
 
 def annotate(state: LessonState, deps: Deps) -> dict:
@@ -24,8 +32,15 @@ def annotate(state: LessonState, deps: Deps) -> dict:
     text, topic_words = lesson_text(state)
     translation = Translation.model_validate(state["translation"])
     english = {s.index: s.en.strip() for s in translation.sentences}
+    spoken = _spoken(state)
     sentences = [
-        Sentence(index=i, ja=ja, tokens=furigana.annotate(ja, deps.words), en=english[i])
+        Sentence(
+            index=i,
+            ja=ja,
+            spoken=spoken.get(ja) or None,
+            tokens=furigana.annotate(ja, deps.words),
+            en=english[i],
+        )
         for i, ja in enumerate(split_sentences(text), 1)
     ]
 

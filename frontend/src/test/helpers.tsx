@@ -270,6 +270,8 @@ export const makeSettings = (changes: Partial<Settings> = {}): Settings => {
         { speaker: 3, character: 'ずんだもん', style: 'ノーマル' },
       ],
     },
+    exclude: ['sexual_content', 'graphic_self_harm'],
+    exclude_options: ['sexual_content', 'graphic_self_harm'],
     mode: 'normal',
     budget: [{ model: 'gemini-4-hydrogen', roles: ['main'], used: 4, limit: 20, remaining: 16 }],
     budget_resets_at: '2026-12-19T08:00:00Z',

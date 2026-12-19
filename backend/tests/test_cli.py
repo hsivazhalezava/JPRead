@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from pathlib import Path
+from types import ModuleType
 
 import httpx
 import pytest
@@ -12,9 +14,10 @@ from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.models import Lesson, Sentence
 from digest.runner import RunOutcome
-from digest.sources import wikinews
+from digest.sources import scp_jp, wikinews
 from digest.speech.voicevox import SpeechUnavailable, Spoken
 from tests.conftest import FakeSpeech, add_article
+from tests.test_scp_jp import page, write_dataset
 
 
 @pytest.fixture(autouse=True)
@@ -45,13 +48,32 @@ def test_user_mistakes_exit_with_2_and_a_message(args: list[str], message: str) 
     assert message in result.stderr
 
 
-def test_failed_download_exits_with_1(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("source", "module", "function"),
+    [("wikinews", wikinews, "ensure_dump"), ("scp", scp_jp, "ensure_dataset")],
+)
+def test_failed_download_exits_with_1(
+    monkeypatch: pytest.MonkeyPatch, source: str, module: ModuleType, function: str
+) -> None:
     def offline(*args: object) -> None:
         raise httpx.ConnectError("no network")
 
-    monkeypatch.setattr(wikinews, "ensure_dump", offline)
-    result = CliRunner().invoke(cli.app, ["import", "wikinews"])
+    monkeypatch.setattr(module, function, offline)
+    result = CliRunner().invoke(cli.app, ["import", source])
     assert result.exit_code == 1 and "no network" in result.stderr
+
+
+def test_import_scp_stores_the_stories_and_reports_what_was_skipped(
+    tmp_path: Path, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_dataset(tmp_path / "data", page(), page(page_name="other", tags=["tale"]))
+    monkeypatch.setattr(scp_jp, "ensure_dataset", lambda *args: tmp_path / "data")
+
+    result = CliRunner().invoke(cli.app, ["import", "scp"])
+
+    assert result.exit_code == 0, result.exception
+    assert "1 new" in result.stdout and "not_original_japanese" in result.stdout
+    assert db.catalog_counts(conn, "scp_jp") == {"unused": 1}
 
 
 def test_bug_in_a_run_is_not_hidden_as_a_user_mistake(monkeypatch: pytest.MonkeyPatch) -> None:

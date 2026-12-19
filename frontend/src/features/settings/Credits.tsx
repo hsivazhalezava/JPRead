@@ -9,6 +9,14 @@ export const Credits = () => {
           its article.
         </li>
         <li>
+          Stories: <a href="http://scp-jp.wikidot.com/">SCP Foundation Japan</a>, by its authors,{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> (some 4.0),
+          from the <a href="https://huggingface.co/datasets/TeamDelta/scp-wiki-jp">scp-wiki-jp</a>{' '}
+          dataset by TeamDelta,{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Each lesson
+          names its author. The adapted lessons are CC BY-SA 4.0 too.
+        </li>
+        <li>
           Books: <a href="https://tadoku.org/japanese/free-books/">free Tadoku books</a> by{' '}
           <span lang="ja">NPO多言語多読</span>,{' '}
           <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>, shown

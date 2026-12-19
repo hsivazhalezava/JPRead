@@ -760,6 +760,29 @@ def test_fidelity_issue_goes_back_with_both_quotes(
     assert outcome.result.drafts_used == 2
 
 
+def test_a_minor_fidelity_issue_does_not_fail_the_draft(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    issue = {
+        "kind": "claim",
+        "source_quote": "公開した",
+        "draft_quote": "見せました",
+        "explanation": "Looser wording.",
+        "severity": "minor",
+    }
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "FidelityCheck": [{"issues": [issue]}]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+
+    assert outcome.status == "ready"
+    assert outcome.result.drafts_used == 1
+
+
 def unfaithful(n: int) -> list[dict]:
     """Fidelity answers that each report an added fact.
 

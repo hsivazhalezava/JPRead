@@ -150,7 +150,7 @@ export interface Today {
 }
 
 /** Sources a lesson can be made from. */
-export const RUN_SOURCES = [Source.WIKINEWS, Source.TADOKU] as const;
+export const RUN_SOURCES = [Source.WIKINEWS, Source.SCP_JP, Source.TADOKU] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 
 export interface RunRequest {
@@ -246,6 +246,7 @@ export interface FidelityIssue {
   source_quote: string;
   draft_quote: string;
   explanation: string;
+  severity: 'major' | 'minor';
 }
 
 export interface FidelityReport {
@@ -317,11 +318,15 @@ export interface BudgetUsage {
   remaining: number;
 }
 
+export type Exclusion = 'sexual_content' | 'graphic_self_harm';
+
 export interface Settings {
   level: Level;
   levels: Level[];
   default_level: string;
   voice: { speaker: number; credit: string | null; available: Voice[] };
+  exclude: Exclusion[]; // left out of SCP stories
+  exclude_options: Exclusion[];
   mode: Mode;
   budget: BudgetUsage[];
   budget_resets_at: string;
@@ -331,9 +336,10 @@ export interface Settings {
 export interface SettingsChange {
   level?: Level;
   speaker?: number;
+  exclude?: Exclusion[]; // the whole list
 }
 
-export type SetupItem = 'wikinews' | 'jmdict' | 'word_list';
+export type SetupItem = 'wikinews' | 'scp' | 'jmdict' | 'word_list';
 
 export interface AppStatus {
   setup: {

@@ -416,16 +416,19 @@ def unfinished_runs(
 
 def _download(settings: Settings, item: SetupItem) -> None:
     from digest.grading import common
-    from digest.sources import wikinews
+    from digest.sources import scp_jp, wikinews
 
+    downloads, user_agent = settings.downloads_dir, settings.user_agent
     if item == "jmdict":
-        common.fetch_jmdict(settings.downloads_dir, settings.user_agent)
-        return
-    path = wikinews.ensure_dump(
-        settings.downloads_dir, settings.wikinews_dump_date, settings.user_agent
-    )
-    with closing(db.connect(settings.db_path)) as conn:
-        wikinews.import_dump(conn, path)
+        common.fetch_jmdict(downloads, user_agent)
+    elif item == "scp":
+        dataset = scp_jp.ensure_dataset(downloads, user_agent)
+        with closing(db.connect(settings.db_path)) as conn:
+            scp_jp.import_dataset(conn, dataset)
+    else:
+        dump = wikinews.ensure_dump(downloads, settings.wikinews_dump_date, user_agent)
+        with closing(db.connect(settings.db_path)) as conn:
+            wikinews.import_dump(conn, dump)
 
 
 class Setup:
@@ -455,12 +458,15 @@ class Setup:
             The missing items.
         """
         with closing(db.connect(self.settings.db_path)) as conn:
-            imported = bool(db.catalog_counts(conn, Source.WIKINEWS))
+            news = bool(db.catalog_counts(conn, Source.WIKINEWS))
+            stories = bool(db.catalog_counts(conn, Source.SCP_JP))
         out: list[SetupItem] = []
-        if not imported:
+        if not news:
             out.append("wikinews")
         if not common_words_path(self.settings.downloads_dir).exists():
             out.append("jmdict")
+        if not stories:  # after what every lesson needs: it is the largest download
+            out.append("scp")
         if not self.settings.word_list_path.exists():
             out.append("word_list")
         return out
@@ -562,7 +568,8 @@ class Scheduler:
         Returns:
             Id of the run started or resumed, or None if nothing was needed or possible.
         """
-        if self.manager.active or self.setup.missing():
+        # It starts Wikinews lessons, which do not need the SCP works.
+        if self.manager.active or set(self.setup.missing()) - {"scp"}:
             return None
         day = self.today()
         with closing(db.connect(self.settings.db_path)) as conn:

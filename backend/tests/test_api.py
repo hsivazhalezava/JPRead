@@ -495,6 +495,17 @@ def test_settings_store_the_level_and_show_the_budget(client: ApiClient) -> None
     assert client.get(f"/api/runs/{run_id}").json()["target_level"] == "N2"
 
 
+def test_settings_store_what_is_left_out_of_stories(client: ApiClient) -> None:
+    both = ["sexual_content", "graphic_self_harm"]
+    s = client.get("/api/settings").json()
+    assert s["exclude"] == both and s["exclude_options"] == both
+
+    for exclude in (["sexual_content"], []):
+        assert client.put("/api/settings", json={"exclude": exclude}).json()["exclude"] == exclude
+    assert client.put("/api/settings", json={"exclude": ["horror"]}).status_code == 422
+    assert client.put("/api/settings", json={"level": "N2"}).json()["exclude"] == []
+
+
 def test_voice_is_chosen_from_what_voicevox_offers_and_used_for_new_audio(
     client: ApiClient, conn: sqlite3.Connection, speech: FakeSpeech
 ) -> None:
@@ -937,7 +948,7 @@ def test_setup_downloads_what_is_missing_but_never_the_word_list(
             raise OSError("disk full")
 
     setup = Setup(settings, download=download)
-    assert setup.out().missing == ["wikinews", "jmdict", "word_list"]
+    assert setup.out().missing == ["wikinews", "jmdict", "scp", "word_list"]
     add_article(conn)
     setup.run()
     assert downloaded == ["jmdict"]
@@ -947,7 +958,7 @@ def test_setup_downloads_what_is_missing_but_never_the_word_list(
     path.parent.mkdir(parents=True)
     path.write_bytes(b"")
     setup.run()
-    assert downloaded == ["jmdict"] and setup.out().missing == ["word_list"]
+    assert downloaded == ["jmdict", "scp"] and setup.out().missing == ["scp", "word_list"]
 
 
 JMDICT = """<JMdict>

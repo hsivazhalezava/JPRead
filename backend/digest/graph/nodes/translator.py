@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from digest.config import Role
 from digest.grading.glossary import glossary_words
+from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, Translation
 from digest.prompts import fence
@@ -28,6 +29,24 @@ def lesson_text(state: LessonState) -> tuple[str, list[str]]:
         return state["source_text"], []
     draft = state["drafts"][chosen]
     return draft["text"], draft.get("topic_words", [])
+
+
+def terms_block(text: str, terms: dict[str, str]) -> str:
+    """Prompt section with the usual English of the SCP terms in a text.
+
+    Args:
+        text: Lesson text.
+        terms: English by Japanese term.
+
+    Returns:
+        The section. Empty for news.
+    """
+    if not terms:
+        return ""
+    return (
+        "\nThis is a story from the SCP Foundation wiki. Keep redactions such as ██ as they are. "
+        f"Use this English for its terms: {terms_note(text, terms)}"
+    )
 
 
 def translator(state: LessonState, deps: Deps) -> dict:
@@ -53,6 +72,7 @@ def translator(state: LessonState, deps: Deps) -> dict:
         published_on=state["article"].get("published_on") or "unknown",
         sentences="\n".join(f"{i}. {fence(s)}" for i, s in enumerate(sentences, 1)),
         words="\n".join(w.word for w in glossary) or "(none)",
+        terms_block=terms_block(text, deps.terms(state)),
     )
 
     def validate(out: Translation) -> list[str]:

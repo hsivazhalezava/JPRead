@@ -36,6 +36,7 @@ from digest.evals.report import (
     write_report,
 )
 from digest.evals.sets import SETS, EvalSet, Score, SetName
+from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.llm.budget import Budget, Reservation
@@ -344,7 +345,9 @@ def run_set(
     )
     if words is None:
         words = WordList.load(settings) if eval_set.needs_words else WordList.from_entries([])
-    grading = grading_hash(settings, words) if eval_set.needs_words else ""
+    terms = load_terms(settings.scp_terms_path)
+    graded_terms = terms if eval_set.uses_terms else None
+    grading = grading_hash(settings, words, graded_terms) if eval_set.needs_words else ""
 
     with ExitStack() as stack:
         stack.callback(tracer.flush)
@@ -367,6 +370,7 @@ def run_set(
             tracer=tracer,
             speech=stack.enter_context(build_speech(settings)),  # required by Deps, not used
             lesson_date="",
+            scp_terms=terms,
         )
         store = AttemptStore(settings.eval_results_dir / f"{name}.{target.model}.jsonl")
         evaluation = _Evaluation(eval_set, deps, store, prompt, progress)

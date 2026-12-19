@@ -7,6 +7,48 @@ import re
 _SENTENCE_END = "。！？!?"
 _OPEN = "「『（(【"
 _CLOSE = "」』）)】"
+# A word with its ruby reading: \（地球|あたま\）. The escape tells the brackets from the author's.
+_RUBY = re.compile(r"\\（([^|]*?)\|(.*?)\\）", re.S)
+_KANA = re.compile(r"(?=.*[ぁ-ゖァ-ヺ])[ぁ-ゖァ-ヺー・\s]+")
+
+
+def escaped_ruby(word: str, reading: str) -> str:
+    """A word with its ruby reading, as it is stored in an article.
+
+    Args:
+        word: The word. Empty if it cannot be told where it starts.
+        reading: Its reading.
+
+    Returns:
+        Both in escaped brackets.
+    """
+    return f"\\（{word}|{reading}\\）"
+
+
+def show_readings(text: str) -> str:
+    """Text to read, with each ruby reading in plain brackets after its word: 地球（あたま）.
+
+    Args:
+        text: Text of an article.
+
+    Returns:
+        The text without escapes.
+    """
+    return _RUBY.sub(r"\1（\2）", text)
+
+
+def spoken_readings(text: str) -> str:
+    """Text to speak: a word with a kana reading is said as the author reads it.
+
+    A reading in other characters is more of a note, so the word is said as written.
+
+    Args:
+        text: Text of an article.
+
+    Returns:
+        The text with each word once. Brackets that the author wrote stay.
+    """
+    return _RUBY.sub(lambda m: m[2] if m[1] and _KANA.fullmatch(m[2]) else m[1], text)
 
 
 def char_count(text: str) -> int:

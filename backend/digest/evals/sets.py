@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from pathlib import Path
 from statistics import median
@@ -30,8 +30,9 @@ from digest.graph.nodes.grader import grade_latest
 from digest.graph.nodes.guardrail import guardrail
 from digest.graph.nodes.simplifier import simplifier
 from digest.graph.state import FidelityIssue, LessonState
+from digest.models import Source
 
-SetName = Literal["simplifier", "fidelity"]
+SetName = Literal["simplifier", "simplifier_scp", "fidelity"]
 
 
 class Score(BaseModel):
@@ -56,6 +57,7 @@ class EvalSet:
     score: Callable[[Any, LessonState, Deps], Score]
     # From the cases with all their attempts to the lines at the top of the report.
     summary: Callable[[list[tuple[Any, list[Score]]]], dict[str, str]]
+    uses_terms: bool = False  # whether the SCP terms are left out of the grading
 
 
 def majority_passed(scores: list[Score]) -> bool:
@@ -88,6 +90,11 @@ def _simplifier_state(case: SimplifierCase) -> LessonState:
         "article": _article(case.source),
         "source_text": case.source.text,
     }
+
+
+def _story_state(case: SimplifierCase) -> LessonState:
+    state = _simplifier_state(case)
+    return {**state, "article": {**state["article"], "source": Source.SCP_JP.value}}
 
 
 def _score_draft(case: SimplifierCase, state: LessonState, deps: Deps) -> Score:
@@ -195,17 +202,26 @@ def _fidelity_summary(results: list[tuple[FidelityCase, list[Score]]]) -> dict[s
     }
 
 
+_SIMPLIFIER = EvalSet(
+    name="simplifier",
+    prompt="simplifier",
+    needs_words=True,
+    checks_version=1,
+    load=load_simplifier_cases,
+    state=_simplifier_state,
+    node=simplifier,
+    score=_score_draft,
+    summary=_simplifier_summary,
+)
+
 SETS: dict[SetName, EvalSet] = {
-    "simplifier": EvalSet(
-        name="simplifier",
-        prompt="simplifier",
-        needs_words=True,
-        checks_version=1,
-        load=load_simplifier_cases,
-        state=_simplifier_state,
-        node=simplifier,
-        score=_score_draft,
-        summary=_simplifier_summary,
+    "simplifier": _SIMPLIFIER,
+    "simplifier_scp": replace(
+        _SIMPLIFIER,
+        name="simplifier_scp",
+        prompt="simplifier_scp",
+        state=_story_state,
+        uses_terms=True,
     ),
     "fidelity": EvalSet(
         name="fidelity",

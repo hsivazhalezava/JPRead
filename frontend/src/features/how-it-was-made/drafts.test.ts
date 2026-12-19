@@ -54,7 +54,13 @@ it('lists the hard words that are gone, not those the next draft keeps within th
 });
 
 it('claims nothing about a check the next draft did not get', () => {
-  const issue = { kind: 'date', source_quote: '2008年', draft_quote: '2018年', explanation: '' };
+  const issue = {
+    kind: 'date',
+    source_quote: '2008年',
+    draft_quote: '2018年',
+    explanation: '',
+    severity: 'major' as const,
+  };
   const grammar = { phrase: 'x', pattern: '〜べく', level: 'N1' as const, suggestion: '' };
   const first = makeDraft({
     grade: makeGrade({ offending_grammar: [grammar] }),

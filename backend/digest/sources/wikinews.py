@@ -8,23 +8,20 @@ from __future__ import annotations
 
 import bz2
 import contextlib
-import hashlib
 import re
 import sqlite3
-from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 from xml.etree.ElementTree import iterparse
 
-import httpx
 import mwparserfromhell
 from mwparserfromhell.nodes import Comment, Heading, Tag, Template, Wikilink
 
-from digest import db
-from digest.models import Article, CatalogItem, Licence, Source
+from digest.models import Article, Licence, Source
+from digest.sources.archive import ImportReport, SkipPage, SourcePage, download, import_pages
 from digest.text import char_count
 
 SOURCE = Source.WIKINEWS
@@ -97,38 +94,7 @@ class RawPage:
     text: str
 
 
-@dataclass
-class ImportReport:
-    pages_seen: int = 0
-    imported: int = 0
-    unchanged: int = 0
-    updated: int = 0
-    skipped: Counter[str] = field(default_factory=Counter)
-
-
-class SkipPage(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
-        self.reason = reason
-
-
 # --- download -----------------------------------------------------------------------------------
-
-
-def sha1_of(path: Path) -> str:
-    """SHA-1 of a file, read in chunks.
-
-    Args:
-        path: File to hash.
-
-    Returns:
-        Hex digest.
-    """
-    h = hashlib.sha1()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def ensure_dump(downloads_dir: Path, dump_date: str, user_agent: str) -> Path:
@@ -148,26 +114,10 @@ def ensure_dump(downloads_dir: Path, dump_date: str, user_agent: str) -> Path:
     """
     if dump_date not in DUMPS:
         raise ValueError(f"No pinned Wikinews dump for {dump_date}. Known: {sorted(DUMPS)}")
-    file_name, expected_sha1 = DUMPS[dump_date]
+    file_name, sha1 = DUMPS[dump_date]
     path = downloads_dir / file_name
-    if path.exists() and sha1_of(path) == expected_sha1:
-        return path
-
-    downloads_dir.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".part")
     url = f"{DUMP_URL}/{dump_date}/{file_name}"
-    with (
-        httpx.stream("GET", url, headers={"User-Agent": user_agent}, timeout=120) as r,
-        tmp.open("wb") as f,
-    ):
-        r.raise_for_status()
-        for chunk in r.iter_bytes(1 << 20):
-            f.write(chunk)
-    actual = sha1_of(tmp)
-    if actual != expected_sha1:
-        tmp.unlink()
-        raise ValueError(f"Checksum mismatch for {file_name}: {actual} != {expected_sha1}")
-    tmp.replace(path)
+    download(url, path, algorithm="sha1", checksum=sha1, user_agent=user_agent)
     return path
 
 
@@ -417,8 +367,7 @@ def attribution(article: Article, adapted: bool) -> str:
 
 
 def import_dump(conn: sqlite3.Connection, dump_path: Path) -> ImportReport:
-    """Import a dump in one transaction. Pages whose revision and cleaned text are unchanged
-    are left alone, so changes to the cleaning reach stored articles on the next import.
+    """Import a dump. See archive.import_pages.
 
     Args:
         conn: Database connection.
@@ -427,43 +376,8 @@ def import_dump(conn: sqlite3.Connection, dump_path: Path) -> ImportReport:
     Returns:
         Counts of imported, updated, unchanged and skipped pages.
     """
-    report = ImportReport()
-    conn.execute("BEGIN")
-    try:
-        for page in iter_pages(dump_path):
-            report.pages_seen += 1
-            try:
-                article = to_article(page)
-            except SkipPage as e:
-                report.skipped[e.reason] += 1
-                continue
-            known = db.article_version(conn, article.id)
-            if known == (page.revision_id, article.text):
-                report.unchanged += 1
-                continue
-            db.upsert_article(
-                conn,
-                article,
-                raw_text=page.text,
-                revision_id=page.revision_id,
-                revised_at=page.revised_at,
-            )
-            db.ensure_catalog_item(
-                conn,
-                CatalogItem(
-                    id=article.id,
-                    source=SOURCE,
-                    article_id=article.id,
-                    title=article.title,
-                    opening=(article.text or "")[:200],
-                ),
-            )
-            if known is None:
-                report.imported += 1
-            else:
-                report.updated += 1
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
-    return report
+    return import_pages(
+        conn,
+        iter_pages(dump_path),
+        lambda page: SourcePage(to_article(page), page.text, page.revision_id, page.revised_at),
+    )

@@ -16,8 +16,13 @@ class Source(StrEnum):
     PASTE = "paste"
 
 
-RunSource = Literal[Source.WIKINEWS, Source.TADOKU]  # what a run can be started with
+# What a run can be started with.
+RunSource = Literal[Source.WIKINEWS, Source.SCP_JP, Source.TADOKU]
 DEFAULT_SOURCE = Source.WIKINEWS
+
+# Kinds of content the learner can leave out of SCP stories (SPEC section 4.2). A story that has
+# one keeps it as a content tag.
+Exclusion = Literal["sexual_content", "graphic_self_harm"]
 
 
 class RunStatus(StrEnum):
@@ -87,6 +92,7 @@ class LessonToken(BaseModel):
 class Sentence(BaseModel):
     index: int  # from 1
     ja: str
+    spoken: str | None = None  # what to say for ja, if it has ruby readings
     tokens: list[LessonToken] = Field(default_factory=list)
     en: str | None = None
     audio_path: str | None = None  # relative to the data directory

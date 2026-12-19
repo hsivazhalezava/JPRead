@@ -347,3 +347,10 @@ def test_headwords_drop_usage_notes_and_affixes() -> None:
     assert _headwords("(花を〜) 生ける, 活ける") == ["生ける", "活ける"]
     assert _headwords("～画") == []
     assert _headwords("(お)茶") == ["(お)茶"]
+
+
+def test_pronouns_count_as_known_words(words: WordList) -> None:
+    stats = word_stats("俺は本を読みました。", words)
+
+    assert "俺" in stats.words_by_level["N5"]
+    assert "俺" not in stats.unlisted

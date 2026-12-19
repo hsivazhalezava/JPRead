@@ -38,6 +38,7 @@ def grade_latest(state: LessonState, deps: Deps) -> GradeReport:
         max_unlisted_share=deps.settings.max_unlisted_share,
         full_length_chars=deps.settings.full_length_chars,
         topic_words=draft.get("topic_words", []),
+        terms=deps.terms(state),
     )
 
 

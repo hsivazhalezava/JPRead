@@ -174,12 +174,13 @@ def load_baseline(evals_dir: Path, name: SetName, model: str) -> Baseline | None
     return Baseline.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def grading_hash(settings: Settings, words: WordList) -> str:
+def grading_hash(settings: Settings, words: WordList, terms: dict[str, str] | None = None) -> str:
     """Hash of everything outside the code that decides how a draft is graded.
 
     Args:
         settings: Settings, for the thresholds.
         words: The word list.
+        terms: SCP terms, for a set of stories.
 
     Returns:
         The hash.
@@ -196,6 +197,8 @@ def grading_hash(settings: Settings, words: WordList) -> str:
         words.suffixes,
         words.prefixes,
     ]
+    if terms:
+        graded_with.append(sorted(terms))
     return _hash(json.dumps(graded_with, sort_keys=True), 8)
 
 

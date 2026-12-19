@@ -13,7 +13,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -51,7 +51,7 @@ from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
-from digest.models import DEFAULT_SOURCE, Article, Book, Lesson, RunStatus
+from digest.models import DEFAULT_SOURCE, Article, Book, Exclusion, Lesson, RunStatus
 from digest.runner import RunLocked, checkpoint_values
 from digest.sources import tadoku
 from digest.speech.voicevox import SpeechUnavailable, Voice
@@ -181,6 +181,8 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
         levels=list(LENGTH_BANDS),
         default_level=s.default_level,
         voice=VoiceOut(speaker=speaker, credit=credit, available=available),
+        exclude=db.content_exclusions(conn, s.content_exclude),
+        exclude_options=list(get_args(Exclusion)),
         mode=s.mode,
         budget=usage,
         budget_resets_at=next_reset(datetime.now(UTC)),
@@ -190,7 +192,8 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
 
 @router.put("/settings")
 def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
-    """Change the level or the voice. Both apply to runs and audio made from now on.
+    """Change the level, the voice or what is left out of SCP stories. Changes apply to runs and
+    audio made from now on.
 
     A voice is checked against VOICEVOX first: 503 if it does not answer, 422 if it has no such
     voice. Nothing is changed then.
@@ -219,6 +222,8 @@ def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
         db.set_setting(conn, "speaker", body.speaker)
     if body.level is not None:
         db.set_setting(conn, "level", body.level)
+    if body.exclude is not None:
+        db.set_setting(conn, "exclude", body.exclude)
     return get_settings(ctx, conn)
 
 

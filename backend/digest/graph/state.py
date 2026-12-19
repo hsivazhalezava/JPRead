@@ -16,7 +16,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, Field
 
 from digest.grading.rules import GrammarIssue
-from digest.models import GrammarNote
+from digest.models import Exclusion, GrammarNote, Source
 
 
 class LessonState(TypedDict, total=False):
@@ -32,6 +32,7 @@ class LessonState(TypedDict, total=False):
     part_index: int
     parts_total: int
     source_text: str
+    marked_text: str  # source_text with its ruby readings marked, see digest.text
     drafts: list[dict]  # {"index", "text", "sentences", "length_ratio", "topic_words"}
     grade_reports: list[dict]  # digest.grading.rules.GradeReport as JSON
     fact_reports: list[dict]  # digest.grading.facts.FactReport as JSON, one per draft
@@ -48,15 +49,30 @@ class LessonState(TypedDict, total=False):
     status: str  # value of a digest.models.RunStatus, see above
 
 
-def published_on(state: LessonState) -> date | None:
-    """Publication date of the article.
+def is_story(state: LessonState) -> bool:
+    """Whether the article is fiction. News and stories have their own prompts.
 
     Args:
         state: Graph state.
 
     Returns:
-        The date, or None if the source has none.
+        True for SCP works.
     """
+    return state["article"].get("source") == Source.SCP_JP
+
+
+def published_on(state: LessonState) -> date | None:
+    """Publication date of the article, which words such as 昨年 count from.
+
+    Args:
+        state: Graph state.
+
+    Returns:
+        The date, or None if the source has none. None for a story too: its 昨年 is a year in
+        the story.
+    """
+    if is_story(state):
+        return None
     value = state["article"].get("published_on")
     return date.fromisoformat(value) if value else None
 
@@ -66,6 +82,27 @@ def published_on(state: LessonState) -> date | None:
 
 class CuratorChoice(BaseModel):
     candidate_id: str = Field(description="Id of the chosen candidate, exactly as listed")
+    reason: str = Field(description="One sentence in English")
+    content_tags: list[str] = Field(description="1-5 short English tags in lower case")
+
+
+RejectReason = Literal[Exclusion, "unreadable"]
+
+
+class RejectedStory(BaseModel):
+    candidate_id: str = Field(description="Id of the rejected candidate, exactly as listed")
+    reason: RejectReason
+    evidence: str = Field(description="Short quote from the text that shows the reason")
+
+
+class StoryChoice(BaseModel):
+    # First, so that the model does not reject the rest to justify its choice.
+    rejected: list[RejectedStory] = Field(
+        description="Candidates that clearly fit a listed reason. Empty if none does"
+    )
+    candidate_id: str = Field(
+        description="Id of the chosen candidate, exactly as listed. Empty if all are rejected"
+    )
     reason: str = Field(description="One sentence in English")
     content_tags: list[str] = Field(description="1-5 short English tags in lower case")
 
@@ -89,6 +126,10 @@ class FidelityIssue(BaseModel):
     source_quote: str = Field(description="Exact phrase from the source, empty for added")
     draft_quote: str = Field(description="Exact phrase from the draft, empty for omission")
     explanation: str = Field(description="One English sentence saying what to correct")
+    # Reports stored before this field existed failed on every issue.
+    severity: Literal["major", "minor"] = Field(
+        default="major", description="major if the draft must not be published like this"
+    )
 
 
 class FidelityCheck(BaseModel):

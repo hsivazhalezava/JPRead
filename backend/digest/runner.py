@@ -17,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from digest import db
 from digest.config import Role, Settings
+from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
 from digest.graph.build import build_graph
 from digest.graph.deps import Deps, NodeState
@@ -254,6 +255,7 @@ def run_lesson(
             tracer=tracer,
             speech=speech,
             lesson_date=run.lesson_date,
+            scp_terms=load_terms(settings.scp_terms_path),
             progress=progress,
             on_node=on_node,
         )
@@ -353,7 +355,7 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
         f"main:{settings.target(Role.MAIN).model}",
         f"lite:{settings.target(Role.LITE).model}",
         f"mode:{settings.mode}",
-        *(f"prompt:{t}" for t in deps.prompts.tags),
+        *(f"prompt:{t}" for t in deps.prompts.tags(run.source)),
     ]
     with deps.tracer.run(
         name="daily-lesson",

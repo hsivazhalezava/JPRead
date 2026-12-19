@@ -100,7 +100,7 @@ def test_no_candidates_fails_the_run(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
     outcome, _, _, _ = run(settings, conn, words, {}, {})
-    assert outcome.status == "failed" and "No unused wikinews items" in outcome.error
+    assert outcome.status == "failed" and "digest import wikinews" in outcome.error
     assert db.get_run(conn, outcome.run_id)["status"] == "failed"
 
 

@@ -18,6 +18,7 @@ from digest.models import (
     Sentence,
     Source,
 )
+from digest.sources.scp_jp import attribution as scp_attribution
 from digest.sources.wikinews import attribution as wikinews_attribution
 from digest.text import length_ratio, split_sentences
 
@@ -25,6 +26,8 @@ from digest.text import length_ratio, split_sentences
 def _attribution(article: Article, adapted: bool) -> str:
     if article.source == Source.WIKINEWS:
         return wikinews_attribution(article, adapted)
+    if article.source == Source.SCP_JP:
+        return scp_attribution(article, adapted)
     note = " Adapted." if adapted else ""
     return f"{article.title}, {article.author}, {article.url}, {article.licence.code}.{note}"
 

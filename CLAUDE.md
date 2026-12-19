@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M7 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M5 is in progress: the cleanup is done, evals are being built (`digest/evals/`, D31, D32, working plan in SPEC section 13). M4b is postponed until after it: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
+M1, M2, M3a, M3b, M4a, M4b and M5 are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M7 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). SCP lessons (`digest/sources/scp_jp.py`, from a Hugging Face dataset, never from Wikidot, D30) have their own curator and simplifier prompts (`prompts/*_scp.md`). Evals are in `digest/evals/` (D31, D32). `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -20,14 +20,16 @@ uv run ruff check .
 uv run ruff format --check .
 
 uv run digest import wikinews      # downloads the pinned dump once
+uv run digest import scp           # downloads the pinned SCP-JP dataset once
 uv run digest wordlist fetch       # JMdict, needed before a run
 uv run digest run --source wikinews
+uv run digest run --source scp_jp   # shortest unread stories first, the curator picks one
 uv run digest run --source tadoku   # next unread book from tadoku.org, no LLM calls
 uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
-uv run digest eval --set fidelity   # or --set simplifier; Flash-Lite unless --model is given; SPEC section 12
+uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp; Flash-Lite unless --model is given; SPEC section 12
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 

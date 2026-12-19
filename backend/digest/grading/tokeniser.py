@@ -15,6 +15,11 @@ _KATAKANA = re.compile(r"^[ァ-ヶー・]+$")
 _LATIN_OR_DIGIT = re.compile(r"^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.,%％\-ー]+$")
 
 
+# Text blacked out on purpose in SCP works. Sudachi would take it for a word, together with the
+# full stop before it.
+_REDACTION = re.compile(r"(█+)")
+
+
 @dataclass(frozen=True)
 class Token:
     surface: str
@@ -121,7 +126,7 @@ def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
 
 
 def tokenize(text: str) -> list[Token]:
-    """Tokenise in Sudachi mode C.
+    """Tokenise in Sudachi mode C. A redaction (██) is a symbol.
 
     Args:
         text: Japanese text.
@@ -129,6 +134,16 @@ def tokenize(text: str) -> list[Token]:
     Returns:
         Tokens, with mode A parts on compounds.
     """
+    out = []
+    for i, part in enumerate(_REDACTION.split(text)):
+        if i % 2:
+            out.append(Token(part, part, part, "", ("補助記号", "一般")))
+        elif part:
+            out += _tokenize(part)
+    return out
+
+
+def _tokenize(text: str) -> list[Token]:
     out = []
     for m in _tokenizer().tokenize(text):
         split = m.split(SplitMode.A)

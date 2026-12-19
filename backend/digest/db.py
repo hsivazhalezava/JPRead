@@ -5,10 +5,20 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from digest.models import Article, CatalogItem, ItemStatus, Lesson, Licence, ListedBook, Source
+from digest.models import (
+    Article,
+    CatalogItem,
+    Exclusion,
+    ItemStatus,
+    Lesson,
+    Licence,
+    ListedBook,
+    Source,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS articles (
@@ -341,6 +351,34 @@ def sample_unused(
     ).fetchall()
     rows = sorted(rows, key=lambda r: hashlib.sha256(f"{seed}:{r['id']}".encode()).hexdigest())
     return [_catalog_item(r) for r in rows[:limit]]
+
+
+def shortest_unused(
+    conn: sqlite3.Connection, source: str, limit: int, without_tags: Iterable[str]
+) -> list[CatalogItem]:
+    """The shortest unused items of a source.
+
+    Args:
+        conn: Database connection.
+        source: Source name.
+        limit: Maximum number of items.
+        without_tags: Articles with one of these content tags are left out.
+
+    Returns:
+        Up to limit items, the shortest first.
+    """
+    rows = conn.execute(
+        """
+        SELECT c.* FROM catalog_items c JOIN articles a ON a.id = c.article_id
+        WHERE c.source = ? AND c.status = 'unused' AND NOT EXISTS (
+            SELECT 1 FROM json_each(a.content_tags) tag
+            WHERE tag.value IN (SELECT value FROM json_each(?))
+        )
+        ORDER BY LENGTH(a.text), c.id LIMIT ?
+        """,
+        (source, json.dumps(list(without_tags)), limit),
+    ).fetchall()
+    return [_catalog_item(r) for r in rows]
 
 
 def update_catalog_item(
@@ -767,3 +805,17 @@ def voice_speaker(conn: sqlite3.Connection, default: int) -> int:
     """
     speaker = get_setting(conn, "speaker")
     return speaker if isinstance(speaker, int) and not isinstance(speaker, bool) else default
+
+
+def content_exclusions(conn: sqlite3.Connection, default: Iterable[Exclusion]) -> list[Exclusion]:
+    """What to leave out of SCP stories: as chosen in the app, or as configured.
+
+    Args:
+        conn: Database connection.
+        default: content.exclude from config.yaml.
+
+    Returns:
+        The kinds of content.
+    """
+    chosen = get_setting(conn, "exclude")
+    return chosen if isinstance(chosen, list) else list(default)

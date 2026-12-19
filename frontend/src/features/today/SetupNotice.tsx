@@ -2,6 +2,7 @@ import type { AppStatus, SetupItem } from '../../api/types';
 
 const ITEMS: Record<SetupItem, string> = {
   wikinews: 'Wikinews archive',
+  scp: 'SCP stories (only for lessons from them)',
   jmdict: 'JMdict dictionary',
   word_list: 'JLPT word list',
 };

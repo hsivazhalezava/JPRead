@@ -6,7 +6,7 @@ from digest import db
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
 from digest.models import ItemStatus
-from digest.text import char_count, split_parts
+from digest.text import char_count, show_readings, split_parts
 
 
 def split(state: LessonState, deps: Deps) -> dict:
@@ -32,4 +32,9 @@ def split(state: LessonState, deps: Deps) -> dict:
         f"split: {char_count(text)} characters, {len(parts)} part(s); "
         f"using part {index + 1} ({char_count(parts[index])} characters)"
     )
-    return {"parts_total": len(parts), "part_index": index, "source_text": parts[index]}
+    return {
+        "parts_total": len(parts),
+        "part_index": index,
+        "source_text": show_readings(parts[index]),
+        "marked_text": parts[index],
+    }

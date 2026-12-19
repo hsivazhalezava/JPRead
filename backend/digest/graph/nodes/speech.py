@@ -43,11 +43,12 @@ def add_audio(
     try:
         credit = engine.credit()
         for s in out:
-            spoken = engine.speak(s.ja)
+            text = s.spoken or s.ja
+            spoken = engine.speak(text)
             s.audio_path = spoken.path.relative_to(data_dir).as_posix()
-            s.check_reading = not same_reading(s.ja, spoken.reading)
+            s.check_reading = not same_reading(text, spoken.reading)
             if s.check_reading:
-                progress(f"speech: check reading of sentence {s.index}: {s.ja} -> {spoken.reading}")
+                progress(f"speech: check reading of sentence {s.index}: {text} -> {spoken.reading}")
             done += 1
     except SpeechUnavailable as e:
         progress(f"speech: {e}")

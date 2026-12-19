@@ -2,7 +2,7 @@
 
 A local app that turns one openly licensed Japanese article a day into a lesson at your JLPT level: adapted text with furigana, audio, a glossary and translations. For personal use.
 
-Work in progress. Wikinews lessons work from start to finish, and Tadoku graded books can be listened to and read as they are. The UI has no visual design yet, and SCP stories, saved words and translation feedback are planned ([docs/SPEC.md](docs/SPEC.md), section 13).
+Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. The UI has no visual design yet, and saved words and translation feedback are planned ([docs/SPEC.md](docs/SPEC.md), section 13).
 
 ## What you need
 
@@ -20,7 +20,9 @@ docker compose up -d --build
 
 Open http://127.0.0.1:8080 and press "Make today's lesson".
 
-On the first start the app downloads the Wikinews archive and the JMdict dictionary. The Today screen shows the progress and lists anything that is still missing. A lesson takes a few minutes to make.
+On the first start the app downloads the Wikinews archive, the JMdict dictionary and the SCP stories (200 MB). The Today screen shows the progress and lists anything that is still missing. A lesson takes a few minutes to make.
+
+For fiction, choose SCP Foundation Japan as the source. The app takes original Japanese works, the shortest first. Many are horror. Settings has what to leave out.
 
 To open a graded book instead, choose Tadoku as the source. Books need no API key or word list. The app takes the next unread one with narration from [tadoku.org](https://tadoku.org/japanese/free-books/), easiest first. Books are an exception: they do not follow the level in Settings, but start at `sources.tadoku.start_level` in `config.yaml` (2, about N4) and get harder.
 
@@ -56,7 +58,7 @@ Run these from `backend/`. With the Docker app, put `docker compose exec backend
 | Command | What it shows |
 |---|---|
 | `uv run digest show <run id> --drafts` | Every draft of a run, and why it was accepted or sent back |
-| `uv run digest run` | Makes a lesson in the terminal, with progress messages. `--source tadoku` for a book |
+| `uv run digest run` | Makes a lesson in the terminal, with progress messages. `--source scp_jp` for a story, `--source tadoku` for a book |
 | `uv run digest run --resume <run id>` | Continues a paused, failed or interrupted run |
 | `uv run digest speech <lesson id>` | Makes missing audio |
 | `uv run digest budget` | LLM requests used and left today |
@@ -94,6 +96,7 @@ Tracing with [Langfuse](https://langfuse.com/) is optional: set the keys in `.en
 The code is under PolyForm Noncommercial 1.0.0 ([LICENSE](LICENSE)). That does not cover lesson content or data, which keep their own licences:
 
 - Articles: [Japanese Wikinews](https://ja.wikinews.org/), CC BY 4.0. Each lesson credits its article.
+- Stories: [SCP Foundation Japan](http://scp-jp.wikidot.com/) by its authors, CC BY-SA 3.0 (some 4.0), from the [scp-wiki-jp](https://huggingface.co/datasets/TeamDelta/scp-wiki-jp) dataset by TeamDelta, CC BY-SA 4.0. Each lesson credits its author, and the adapted lesson is CC BY-SA 4.0. The texts in `evals/cases/simplifier_scp.yaml` are works from the wiki, credited there.
 - Books: [free Tadoku books](https://tadoku.org/japanese/free-books/) by NPO多言語多読, CC BY-NC-ND 4.0. Shown unmodified and not included in this repo. Each lesson names the authors.
 - Dictionary: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group, CC BY-SA 4.0.
 - Word levels: [JLPT vocabulary by level](https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level) by Robin Pourtaud, CC BY-NC 4.0, from the lists by Jonathan Waller.

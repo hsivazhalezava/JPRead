@@ -1,0 +1,78 @@
+{
+  "prompt": "simplifier_scp@1",
+  "grading_hash": "912b4370",
+  "created_at": "2026-12-19T11:20:20+00:00",
+  "summary": {
+    "First drafts that pass": "4 of 8",
+    "Attempts failing the fact check": "2 of 24",
+    "Attempts failing the level check": "9 of 24",
+    "Attempts in the length range": "23 of 24",
+    "Median length": "87%"
+  },
+  "cases": {
+    "grave-marbles": {
+      "id": "grave-marbles",
+      "case_hash": "3c51144041d32917",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "rain-piano": {
+      "id": "rain-piano",
+      "case_hash": "c9acb6c268a1dc38",
+      "passed": 1,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "urban-legends": {
+      "id": "urban-legends",
+      "case_hash": "e7bcd131f7ac2507",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "new-years-eve": {
+      "id": "new-years-eve",
+      "case_hash": "441fcf53d7cc62da",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "smoke-alarm": {
+      "id": "smoke-alarm",
+      "case_hash": "f6a16defe5cd232d",
+      "passed": 2,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "crying-door": {
+      "id": "crying-door",
+      "case_hash": "2458891de2b2d89f",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "watermelon": {
+      "id": "watermelon",
+      "case_hash": "7a495289a5330ca2",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "taco-dog": {
+      "id": "taco-dog",
+      "case_hash": "df2b8702ec7ea3f7",
+      "passed": 1,
+      "attempts": 3,
+      "label": "facts failed",
+      "details": []
+    }
+  }
+}

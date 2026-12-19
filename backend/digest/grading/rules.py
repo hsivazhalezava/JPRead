@@ -8,8 +8,8 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -179,19 +179,43 @@ def token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[Tok
         yield token, level
 
 
-def word_stats(text: str, words: WordList) -> WordStats:
-    """Look up the level of every content word.
+def graded_tokens(text: str, terms: Iterable[str] = ()) -> list[Token]:
+    """Tokens of a text, with those inside a term turned into symbols, which have no level.
+
+    Args:
+        text: Japanese text.
+        terms: Terms that are not graded.
+
+    Returns:
+        The tokens.
+    """
+    spans = [(m.start(), m.end()) for term in terms for m in re.finditer(re.escape(term), text)]
+    out = []
+    start = 0
+    for token in tokenize(text):
+        end = start + len(token.surface)
+        in_term = any(a <= start and end <= b for a, b in spans)
+        out.append(replace(token, pos=("記号", "一般")) if in_term else token)
+        start = end
+    return out
+
+
+def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordStats:
+    """Look up the level of every content word. A pronoun counts as N5 (D34).
 
     Args:
         text: Japanese text.
         words: Word list.
+        terms: Terms that are not graded.
 
     Returns:
         Counts per level and the unlisted words.
     """
     stats = WordStats()
-    for token, level in token_levels(tokenize(text), words):
+    for token, level in token_levels(graded_tokens(text, terms), words):
         lemma = token.dictionary_form
+        if token.pos[0] == "代名詞":
+            level = "N5"
         if level is None:
             stats.unlisted.setdefault(lemma, token.surface)
             continue
@@ -280,7 +304,9 @@ def sentence_warnings(text: str, target: str) -> list[str]:
     return out
 
 
-def kanji_warnings(text: str, target: str, words: WordList, exempt: set[str]) -> list[str]:
+def kanji_warnings(
+    text: str, target: str, words: WordList, exempt: set[str], terms: Iterable[str] = ()
+) -> list[str]:
     """Warn about kanji two or more levels above the target.
 
     Args:
@@ -288,12 +314,13 @@ def kanji_warnings(text: str, target: str, words: WordList, exempt: set[str]) ->
         target: Target level.
         words: Word list.
         exempt: Words whose kanji are not reported.
+        terms: Terms that are not graded.
 
     Returns:
         A list with one warning, or empty.
     """
     hard: dict[str, str] = {}  # kanji -> level
-    for token in tokenize(text):
+    for token in graded_tokens(text, terms):
         if not token.is_content_word or {token.surface, token.dictionary_form} & exempt:
             continue
         for k in sorted(kanji_in(token.surface)):
@@ -456,6 +483,7 @@ def grade_code(
     max_unlisted_share: float = 1.0,
     full_length_chars: int = 0,
     topic_words: list[str] | None = None,
+    terms: Iterable[str] = (),
 ) -> GradeReport:
     """Grade a draft without an LLM.
 
@@ -471,6 +499,7 @@ def grade_code(
         topic_words: Hard or unlisted words exempt from the limits, with the words they are
             made of. Only the first MAX_TOPIC_WORDS count, and only those the source uses: one
             the simplifier brought in is graded like any other word, with a warning.
+        terms: Recurring terms of the source (data/scp_terms.yaml), which are not graded.
 
     Returns:
         The report. passed is True when there are no problems.
@@ -478,7 +507,7 @@ def grade_code(
     Raises:
         KeyError: If the target level has no length band.
     """
-    stats = word_stats(draft, words)
+    stats = word_stats(draft, words, terms)
     total = sum(stats.level_counts.values())
     at_or_below = sum(n for lvl, n in stats.level_counts.items() if steps_above(lvl, target) <= 0)
     coverage = at_or_below / total if total else 1.0
@@ -518,7 +547,7 @@ def grade_code(
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,
         warnings=sentence_warnings(draft, target)
-        + kanji_warnings(draft, target, words, topic)
+        + kanji_warnings(draft, target, words, topic, terms)
         + topic_warnings(not_in_source),
     )
     report.problems = [

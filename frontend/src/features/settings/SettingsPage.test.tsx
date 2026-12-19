@@ -36,11 +36,28 @@ it('works without the audio service', async () => {
   expect(await screen.findByText(/VOICEVOX\) does not answer/)).toBeVisible();
 });
 
-it('shows the planned settings as disabled and credits JMdict', async () => {
+it('changes what is left out of stories', async () => {
+  answer('/settings', makeSettings());
+  const changed = makeSettings({ exclude: ['sexual_content'] });
+  const saved = accept('put', '/settings', changed);
+  render(<SettingsPage />);
+  const option = await screen.findByRole('checkbox', { name: 'Graphic self-harm' });
+  expect(option).toBeChecked();
+
+  await userEvent.click(option);
+  await expect.poll(() => saved).toEqual([{ exclude: ['sexual_content'] }]);
+  await expect
+    .poll(
+      () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Graphic self-harm' }).checked,
+    )
+    .toBe(false);
+  expect(screen.getByRole('checkbox', { name: 'Sexual content' })).toBeChecked();
+});
+
+it('shows the planned rotation as disabled and credits JMdict', async () => {
   answer('/settings', makeSettings());
   render(<SettingsPage />);
   expect(await screen.findByRole('combobox', { name: 'Sunday' })).toBeDisabled();
-  expect(screen.getByRole('checkbox', { name: 'Sexual content' })).toBeDisabled();
   expect(
     screen.getByRole('link', { name: /Electronic Dictionary Research and Development Group/ }),
   ).toBeVisible();

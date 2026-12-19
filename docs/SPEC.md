@@ -38,15 +38,7 @@ Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud dep
 
 Tadoku lessons use a shorter flow: listen and read only (section 4.3).
 
-### Default weekly rotation
-
-| Day | Source |
-|---|---|
-| Mon, Wed, Fri | Wikinews |
-| Tue, Thu, Sat | SCP Tale |
-| Sun | Tadoku |
-
-The rotation lives in config. An unfinished multi-part text takes the next slot for its source.
+The learner chooses the source of each lesson on the Today screen. An unfinished multi-part text is continued by the next lesson from its source.
 
 ## 3. Level and length
 
@@ -98,11 +90,12 @@ Rules for all adapters:
 - Use original Japanese works only: Tales and SCP articles. Skip translated works, because most do not name the original author.
 - Pick the shortest ones first.
 - Keep redactions (█) as they are. They are part of the SCP style.
-- Licence: the works are CC BY-SA 3.0, the dataset is CC BY-SA 4.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons are CC BY-SA 4.0, which 3.0 allows. Skip pages with another licence.
+- Licence: the works are CC BY-SA 3.0, or 4.0 where the credit box of the page says so. The dataset is CC BY-SA 4.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons are CC BY-SA 4.0, which 3.0 allows. Skip pages with another licence.
 - Text only. Do not download images: their licences vary and some are not CC BY-SA.
-- Remove ratings, navigation, collapsible controls and licence boxes from the text, but keep the attribution data.
-- Keep a small editable glossary of recurring terms in `data/scp_terms.yaml` (for example 財団, 収容, Dクラス職員). These do not count as level failures.
-- Horror is welcome. A content check tags each Tale and skips categories listed in `content.exclude`. Default: sexual content, graphic self-harm.
+- Remove ratings, navigation, collapsible controls and licence boxes from the text, but keep the attribution data. Remove hidden links. Show ruby readings in brackets after the word. They are stored marked (`\（灯|ひ\）`) to tell them from the author's brackets. The audio says a kana reading in place of the word, and otherwise the word.
+- Skip artwork, manga and jokes.
+- Keep a small editable glossary of recurring terms in `data/scp_terms.yaml` (for example 財団, 収容, Dクラス職員), with the wiki's English for each. These do not count as level failures.
+- Horror is welcome. The curator reads each candidate in full and rejects the categories listed in `content.exclude`, which can be changed in Settings. Default: sexual content, graphic self-harm. It also rejects unreadable texts, such as ciphers or song lyrics. A rejected work is not read again, unless its category is allowed later.
 
 ### 4.3 Tadoku
 - Graded books from tadoku.org, as PDF. Some have an MP3 narration.
@@ -146,11 +139,11 @@ flowchart TD
 |---|---|---|
 | Pick book | Code | Tadoku only: the next unread book, easiest first. |
 | Package | Code | Tadoku only: download the PDF and narration, and save the lesson unmodified. |
-| Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. Skipped when a multi-part text is in progress. |
+| Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. For SCP, it reads the 8 shortest works in full and may reject some, in at most 3 requests. Skipped when a multi-part text is in progress. |
 | Simplifier | LLM, Main | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
 | Level grader | Code, then LLM Lite | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
-| Fidelity checker | LLM, Main | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem. |
+| Fidelity checker | LLM, Main | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem, and mark it major or minor. Only a major one fails the draft (D34). |
 | Translator | LLM, Main | One call for the whole lesson: English per sentence, glossary meanings in context, and 2-4 grammar notes. |
 | Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary. |
 | Speech | Code | One audio file per sentence. |
@@ -258,7 +251,7 @@ Tokens a minute are recorded but not enforced: one lesson part of about 1,200 ch
 | Main: translator | 1 | 1 |
 | Main: repair attempts | 0 | 2 (hard cap per run) |
 | **Main total** | **3-4** | **9** |
-| Lite: curator, grammar check | 2-3 | 4 plus repairs |
+| Lite: curator, grammar check | 2-3 | 4 plus repairs (6 for SCP) |
 
 One lesson a day fits within 20 main-model requests, with room for one full rerun. In dev mode a worst-case lesson uses about 15 Flash-Lite requests out of 500.
 
@@ -362,7 +355,7 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for
 | DELETE | `/api/words/{id}` | Remove a saved word |
 | GET | `/api/words/export.csv` | Download the word list as CSV |
 | POST | `/api/paste` | Create a private article |
-| GET, PUT | `/api/settings` | Level, rotation, voice, exclusions |
+| GET, PUT | `/api/settings` | Level, voice, exclusions |
 
 Bind services to `127.0.0.1` only.
 
@@ -370,7 +363,7 @@ Screens:
 - **Today:** lesson with Listen, Read and Translate steps
 - **Library:** past lessons, filter by source and level. From M6, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
 - **Words:** all saved words, remove a word, export CSV
-- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget. Rotation and exclusions are disabled placeholders until M4b
+- **Settings:** level, voice, content exclusions, remaining LLM budget
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M7.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
@@ -387,10 +380,10 @@ The UI is built twice (D25).
 - Development: the backend runs with `uv run digest serve` on `127.0.0.1:8000`, the frontend with `pnpm dev` on `127.0.0.1:3000`. The Vite dev server forwards `/api` to the backend.
 - Docker Compose has three services. `frontend` is nginx serving the built React app on `127.0.0.1:8080` and forwarding `/api` to the backend. `backend` is FastAPI, reached only through the frontend. `voicevox` is unchanged.
 - `./data` is mounted into the backend, so the database, checkpoints, audio and the word list stay on the host. While the stack is up, use the CLI inside the container (`docker compose exec backend digest ...`), not on the host: the run lock does not work across the two (D28).
-- On first start the backend downloads and imports the pinned Wikinews dump and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
+- On first start the backend downloads and imports the pinned Wikinews dump, the SCP dataset and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
 
 ### Scheduling
-Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `tadoku`). A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `scp_jp`, `tadoku`). A lock prevents duplicate runs.
 
 ## 11. Langfuse
 
@@ -408,6 +401,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 | Set | Size | Checks | Built in |
 |---|---|---|---|
 | Simplifier | 15 fixed source parts, first draft only | Share passing the fact guardrail and the code stage of the grader, length ratio | M5 |
+| Simplifier, SCP | 8 original Tales and SCP articles, first draft only | Same as the simplifier set | M4b |
 | Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms | M5 |
 | Coach | 10 translations | Correct paraphrases accepted, real errors flagged | M6 |
 | Level | 30 short texts labelled N4-N1 by the repo owner | Grader's exact and within-one-level agreement | M8 |
@@ -452,23 +446,23 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 - [x] Tadoku books shown unmodified with their own audio; a test proves they never reach the simplifier
 - [x] The source of a new lesson can be chosen on the Today screen, in the API and in the CLI
 
-**M4b. SCP and rotation**
-- [ ] Original Japanese Tales and SCP articles imported with author credit, the shortest picked first; excluded categories skipped
-- [ ] Weekly rotation works, including multi-part texts
+**M4b. SCP**
+- [x] Original Japanese Tales and SCP articles imported with author credit, the shortest picked first; excluded categories skipped
 
 **M5. Code cleanup and evals**
 
 Done before M4b (D31). Working plan: end of this section.
-- [ ] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
-- [ ] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Hydrogen can be chosen, and is measured in M8
-- [ ] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases
-- [ ] A prompt made worse on purpose is reported as a regression, with the cases that changed
+- [x] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
+- [x] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Hydrogen can be chosen, and is measured in M8
+- [x] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases
+- [x] A prompt made worse on purpose is reported as a regression, with the cases that changed
 
 **M6. Learning loop**
 - [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
 - [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki; a test proves nothing from a Tadoku lesson is exported
 - [ ] Pasted text can be made into a private lesson, and is never exported (section 4.4)
 - [ ] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
+- [ ] Multi-part texts work from the first part to the last, for Wikinews and SCP: the next lesson from the source continues the text
 - [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
 **M7. Design and UX**
@@ -484,7 +478,7 @@ Done before M4b (D31). Working plan: end of this section.
 - [ ] README with diagram, screen recording, setup, measured model comparison and credits
 - [ ] Licence check passes; no source archives, Tadoku files, audio or secrets in Git history
 
-Later: phone layout, Wikivoyage adapter, N2 tuning, dictation exercise.
+Later: weekly rotation of sources (only useful with the scheduler on), phone layout, Wikivoyage adapter, N2 tuning, dictation exercise.
 
 ### Working plan for M5
 
@@ -551,7 +545,7 @@ data/             # small curated YAML files only
 samples/          # 2-3 finished lessons with full credits
 scripts/          # download scripts for data that is not committed
 docs/decisions.md
-config.yaml       # rotation, LLM limits, content exclusions
+config.yaml       # LLM limits, content exclusions
 docker-compose.yml
 .env.example
 README.md

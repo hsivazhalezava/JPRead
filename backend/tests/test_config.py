@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from digest.config import ConfigError, ModelTarget, Settings
+from digest.config import ConfigError, ModelTarget, Settings, load_settings
 
 
 def test_defaults_use_gemini_for_both_roles(settings: Settings) -> None:
@@ -105,3 +105,12 @@ def test_tadoku_start_level_is_2_unless_set_to_one_that_exists(
     config.write_text(text.replace("sources:", f"sources:\n  tadoku: {{start_level: {level}}}"))
     with pytest.raises(ConfigError, match="start_level must be 0 to 5"):
         make_settings()
+
+
+def test_content_exclude_is_checked(settings: Settings, tmp_path: Path) -> None:
+    assert settings.content_exclude == ("sexual_content", "graphic_self_harm")
+    config = tmp_path / "config.yaml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text + "content: {exclude: [horror]}\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="content.exclude"):
+        load_settings(config, env={}, load_env_file=False)
