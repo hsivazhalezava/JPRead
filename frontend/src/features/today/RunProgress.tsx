@@ -1,4 +1,5 @@
 import type { Run } from '../../api/types';
+import { Disclosure } from '../../components/Disclosure';
 import { runSteps, type StepState } from './runSteps';
 import { useRunEvents } from './useRunEvents';
 
@@ -28,14 +29,13 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
           </li>
         ))}
       </ol>
-      <details>
-        <summary>All messages</summary>
+      <Disclosure summary="All messages">
         <ul>
           {messages.map((event, i) => (
             <li key={i}>{event.message}</li>
           ))}
         </ul>
-      </details>
+      </Disclosure>
     </section>
   );
 };

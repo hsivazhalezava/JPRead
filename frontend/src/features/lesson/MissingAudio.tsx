@@ -1,6 +1,7 @@
 import { post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import type { Lesson } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 
@@ -21,9 +22,9 @@ export const MissingAudio = ({ lessonId, partial, onLessonChange }: MissingAudio
           ? 'Some sentences have no audio: the audio service stopped while it was made.'
           : 'This lesson has no audio: the audio service was off when it was made.'}
       </p>
-      <button type="button" disabled={busy} onClick={() => void generate()}>
+      <Button variant="primary" busy={busy} onClick={() => void generate()}>
         {busy ? 'Making audio...' : 'Generate audio'}
-      </button>
+      </Button>
       <ErrorText error={error} />
     </section>
   );

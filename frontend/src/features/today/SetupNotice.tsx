@@ -1,4 +1,5 @@
 import type { AppStatus, SetupItem } from '../../api/types';
+import { Button } from '../../components/Button';
 
 const ITEMS: Record<SetupItem, string> = {
   wikinews: 'Wikinews archive',
@@ -42,9 +43,7 @@ export const SetupNotice = ({ status, onCheck }: SetupNoticeProps) => {
         </p>
       )}
       <p>Tadoku books do not need any of this.</p>
-      <button type="button" onClick={onCheck}>
-        Check again
-      </button>
+      <Button onClick={onCheck}>Check again</Button>
     </section>
   );
 };

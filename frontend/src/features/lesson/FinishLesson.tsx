@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Lesson } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { sourceLabel } from '../../utils/format';
 import type { LessonProgress } from './useLessonProgress';
@@ -18,9 +19,9 @@ export const FinishLesson = ({ lesson, progress, children }: FinishLessonProps) 
       {progress.done ? (
         <p role="status">This lesson is done.</p>
       ) : (
-        <button type="button" disabled={progress.busy} onClick={progress.finish}>
+        <Button variant="primary" busy={progress.busy} onClick={progress.finish}>
           Finish lesson
-        </button>
+        </Button>
       )}
       {part < total && (
         <p>

@@ -1,20 +1,13 @@
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
+.options {
+  display: flex;
+  gap: var(--space-5);
 }
 
 .text {
   max-width: var(--width-reading);
   font-size: var(--text-ja-lg);
-  line-height: var(--leading-furigana);
   /* Closing a word card must not scroll the page: the click that closed it would miss. */
   overflow-anchor: none;
-}
-
-/* Hidden, not removed, so the lines do not jump. */
-.noFurigana rt {
-  visibility: hidden;
 }
 
 .original {

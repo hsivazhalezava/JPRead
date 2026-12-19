@@ -32,7 +32,7 @@ it('plays the narration first, then shows the PDF as it is', async () => {
 it('has no step or tool that changes or explains the text', () => {
   show(makeBook(), '/?step=read');
   expect(screen.queryByRole('button', { name: /Translate|Generate audio/ })).toBeNull();
-  expect(screen.queryByRole('checkbox', { name: 'Furigana' })).toBeNull();
+  expect(screen.queryByRole('switch', { name: 'Furigana' })).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull();
   expect(screen.queryByRole('radio')).toBeNull();
 });

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import { clock } from '../../utils/format';
 import { PlayerFrame } from './PlayerFrame';
 
@@ -59,15 +60,15 @@ export const BookPlayer = ({ url }: BookPlayerProps) => {
         failed && (
           <span role="alert">
             The narration could not be loaded.{' '}
-            <button
-              type="button"
+            <Button
+              variant="link"
               onClick={() => {
                 setFailed(false);
                 audio.current?.load();
               }}
             >
               Try again
-            </button>
+            </Button>
           </span>
         )
       }

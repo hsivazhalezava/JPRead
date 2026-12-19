@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { apiPaths } from '../../api/paths';
 import { RUN_SOURCES, type LessonStatus, type LessonSummary } from '../../api/types';
+import { Disclosure } from '../../components/Disclosure';
+import { Field } from '../../components/Field';
 import { LessonLabels } from '../../components/LessonLabels';
 import { LoadState } from '../../components/LoadState';
+import { Table } from '../../components/Table';
 import { useGet } from '../../hooks/useGet';
 import { bookLevel, count, formatDate, sourceLabel } from '../../utils/format';
 import { AppRoute, lessonRoute } from '../../utils/routes';
 import { PasteForm } from '../paste/PasteForm';
+import styles from './LibraryPage.module.css';
 import { UnfinishedLessons } from './UnfinishedLessons';
 
 const LEVELS = ['N4', 'N3', 'N2', 'N1'];
@@ -36,31 +40,34 @@ export const LibraryPage = () => {
   return (
     <>
       <h1>Library</h1>
-      <details>
-        <summary>Paste text</summary>
+      <Disclosure summary="Paste text">
         {/* Today shows the progress. */}
         <PasteForm onStarted={() => navigate(AppRoute.TODAY)} />
-      </details>
-      <label>
-        Source{' '}
-        <select value={source} onChange={(event) => setSource(event.target.value)}>
-          <option value="">All</option>
-          {RUN_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {sourceLabel(s)}
-            </option>
-          ))}
-        </select>
-      </label>{' '}
-      <label>
-        Level{' '}
-        <select value={level} onChange={(event) => setLevel(event.target.value)}>
-          <option value="">All</option>
-          {LEVELS.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
-        </select>
-      </label>
+      </Disclosure>
+      <div className={styles.filters}>
+        <Field label="Source">
+          {(control) => (
+            <select {...control} value={source} onChange={(event) => setSource(event.target.value)}>
+              <option value="">All</option>
+              {RUN_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {sourceLabel(s)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Level">
+          {(control) => (
+            <select {...control} value={level} onChange={(event) => setLevel(event.target.value)}>
+              <option value="">All</option>
+              {LEVELS.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
       {data ? (
         <Lessons lessons={data} filtered={query.size > 0} />
       ) : (
@@ -95,7 +102,7 @@ const NoLessons = ({ filtered }: Pick<LessonsProps, 'filtered'>) => {
 
 const LessonTable = ({ lessons }: LessonTableProps) => {
   return (
-    <table>
+    <Table>
       <thead>
         <tr>
           <th scope="col">Date</th>
@@ -130,7 +137,7 @@ const LessonTable = ({ lessons }: LessonTableProps) => {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 };
 

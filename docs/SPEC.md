@@ -556,17 +556,17 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] Softer dark theme, after the owner's review
 
 **2. Shared components**, in `src/components/`, each with a smoke test
-- [ ] `Button`: primary, secondary and link-like variants, with disabled and busy states. Replace every raw `<button>` except those in `PlayerFrame` (step 4). The theme button in `AppHeader` uses it too.
-- [ ] `Chip`: neutral, warn, ok, bad and dashed (dev). Use it in `LessonLabels`.
-- [ ] `Card`, and `Notice` in neutral, warn, ok and bad. Use them in `LoadState` and `ErrorText`, and keep the `alert` and `status` roles.
-- [ ] `Switch`: `role="switch"`, with the knob in `--on-accent`. For Furigana and Original text.
-- [ ] `SegmentedControl`: a group of buttons with `aria-pressed`, for speed and play mode. Not a radio group: in the player, Left and Right change the sentence.
-- [ ] `RadioGroup`, for the level in Settings and the rating. Real radio inputs, so that the player ignores keys pressed there.
-- [ ] `Field`: label, control and optional hint, for text inputs, textareas and selects
-- [ ] `Table`: horizontal rules only, with the header row in small muted text. Move the table rules out of `base.css`.
-- [ ] `Disclosure`, a styled `<details>`
-- [ ] One underlined tab style for the lesson steps and the draft tabs. The markup differs: `StepNav` stays a `nav` with `aria-current="step"`, the drafts are a real `tablist` (step 8).
-- [ ] Remove what is duplicated now: `.noFurigana` (Read and Translate) and `.columns` (Read and How it was made)
+- [x] `Button`: primary, secondary and link-like variants, with disabled and busy states. Replace every raw `<button>` except those in `PlayerFrame` (step 4). The theme button in `AppHeader` uses it too.
+- [x] `Chip`: neutral, warn, ok, bad and dashed (dev). Use it in `LessonLabels`.
+- [x] `Card`, and `Notice` in neutral, warn, ok and bad. Use them in `LoadState` and `ErrorText`, and keep the `alert` and `status` roles.
+- [x] `Switch`: `role="switch"`, with the knob in `--on-accent`. For Furigana and Original text.
+- [x] `SegmentedControl`: a group of buttons with `aria-pressed`, for speed and play mode. Not a radio group: in the player, Left and Right change the sentence.
+- [x] `RadioGroup`, for the level in Settings and the rating. Real radio inputs, so that the player ignores keys pressed there.
+- [x] `Field`: label, control and optional hint, for text inputs, textareas and selects
+- [x] `Table`: horizontal rules only, with the header row in small muted text. Move the table rules out of `base.css`.
+- [x] `Disclosure`, a styled `<details>`
+- [x] One underlined tab style for the lesson steps and the draft tabs. The markup differs: `StepNav` stays a `nav` with `aria-current="step"`, the drafts are a real `tablist` (step 8).
+- [x] Remove what is duplicated now: `.noFurigana` (Read and Translate) and `.columns` (Read and How it was made)
 
 **3. Words, Settings and Library**
 - [ ] Words: table, count, empty state, export section

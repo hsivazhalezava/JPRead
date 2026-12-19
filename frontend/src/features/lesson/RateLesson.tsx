@@ -3,12 +3,13 @@ import { post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import type { Lesson, Rating } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
+import { RadioGroup } from '../../components/RadioGroup';
 import { useAction } from '../../hooks/useAction';
 
-const RATINGS: [Rating, string][] = [
-  ['too_easy', 'Too easy'],
-  ['right', 'Right'],
-  ['too_hard', 'Too hard'],
+const RATINGS: { value: Rating; label: string }[] = [
+  { value: 'too_easy', label: 'Too easy' },
+  { value: 'right', label: 'Right' },
+  { value: 'too_hard', label: 'Too hard' },
 ];
 
 interface RateLessonProps {
@@ -27,24 +28,18 @@ export const RateLesson = ({ lesson }: RateLessonProps) => {
     });
 
   return (
-    <fieldset disabled={busy}>
-      <legend>How hard was it? (optional)</legend>
-      {RATINGS.map(([value, name]) => (
-        <label key={value}>
-          <input
-            type="radio"
-            name="rating"
-            checked={rating === value}
-            onChange={() => rate(value)}
-          />{' '}
-          {name}{' '}
-        </label>
-      ))}
+    <RadioGroup
+      legend="How hard was it? (optional)"
+      options={RATINGS}
+      value={rating}
+      disabled={busy}
+      onChange={rate}
+    >
       <p>
         This is development data for checking lesson quality. It does not change future lessons or
         your level.
       </p>
       <ErrorText error={error} />
-    </fieldset>
+    </RadioGroup>
   );
 };

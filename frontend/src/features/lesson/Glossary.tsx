@@ -1,5 +1,6 @@
 import type { GlossaryItem } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
+import { Table } from '../../components/Table';
 import { SaveWordButton } from './SaveWordButton';
 import type { SavedWords } from './useSavedWords';
 
@@ -14,7 +15,7 @@ export const Glossary = ({ items, savedWords }: GlossaryProps) => {
     <section>
       <h2>Glossary</h2>
       <ErrorText error={savedWords.error} />
-      <table>
+      <Table>
         <thead>
           <tr>
             <th scope="col">Word</th>
@@ -39,7 +40,7 @@ export const Glossary = ({ items, savedWords }: GlossaryProps) => {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 };

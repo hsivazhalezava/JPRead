@@ -1,0 +1,95 @@
+.field {
+  margin: var(--space-4) 0;
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.control {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  max-width: 100%;
+  border: 1px solid var(--track);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  line-height: var(--leading-normal);
+}
+
+.control:hover:enabled {
+  border-color: var(--accent);
+}
+
+/* On the edge of the box, not around it. */
+.control:focus-visible {
+  border-color: var(--accent);
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
+.control:disabled {
+  border-color: var(--rule);
+  background-color: var(--soft);
+  color: var(--muted);
+}
+
+input.control,
+textarea.control {
+  display: block;
+  width: 100%;
+}
+
+textarea.control {
+  resize: vertical;
+}
+
+/* Grows with the text, so it needs no handle. Here the browser ignores the rows attribute. */
+@supports (field-sizing: content) {
+  textarea.control {
+    field-sizing: content;
+    min-height: 5rem;
+    max-height: 70vh;
+    resize: none;
+  }
+}
+
+/* The arrow is drawn here, because the browser's own does not follow the theme. */
+.box:has(> select) {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.box:has(> select)::after {
+  position: absolute;
+  top: calc(50% - var(--space-1));
+  right: var(--space-4);
+  width: 0.375rem;
+  height: 0.375rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-25%) rotate(45deg);
+  pointer-events: none;
+  content: '';
+}
+
+select.control {
+  display: block;
+  appearance: none;
+  padding-right: var(--space-7);
+  cursor: pointer;
+}
+
+select.control:disabled {
+  cursor: not-allowed;
+}
+
+.hint {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

@@ -1,4 +1,6 @@
 import type { LessonStep } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Tab, TabBar } from '../../components/Tabs';
 
 export const STEP_NAMES: Record<LessonStep, string> = {
   listen: 'Listen',
@@ -15,17 +17,18 @@ interface StepNavProps {
 export const StepNav = ({ steps, step, onStepChange }: StepNavProps) => {
   return (
     <nav aria-label="Lesson steps">
-      {steps.map((s, i) => (
-        <button
-          key={s}
-          type="button"
-          aria-current={s === step ? 'step' : undefined}
-          disabled={s === step}
-          onClick={() => onStepChange(s)}
-        >
-          {i + 1}. {STEP_NAMES[s]}
-        </button>
-      ))}
+      <TabBar>
+        {steps.map((s, i) => (
+          <Tab
+            key={s}
+            aria-current={s === step ? 'step' : undefined}
+            disabled={s === step}
+            onClick={() => onStepChange(s)}
+          >
+            {i + 1}. {STEP_NAMES[s]}
+          </Tab>
+        ))}
+      </TabBar>
     </nav>
   );
 };
@@ -36,9 +39,7 @@ export const NextStep = ({ steps, step, onStepChange }: StepNavProps) => {
   if (!next) return null;
   return (
     <p>
-      <button type="button" onClick={() => onStepChange(next)}>
-        Next: {STEP_NAMES[next]}
-      </button>
+      <Button onClick={() => onStepChange(next)}>Next: {STEP_NAMES[next]}</Button>
     </p>
   );
 };

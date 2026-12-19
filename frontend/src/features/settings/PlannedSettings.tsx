@@ -1,3 +1,5 @@
+import { Field } from '../../components/Field';
+
 // Placeholder: the rotation is not in a milestone yet. It shows a default and saves nothing.
 const ROTATION = [
   ['Monday', 'Wikinews'],
@@ -15,14 +17,13 @@ export const PlannedSettings = () => {
       <legend>Weekly rotation (not available yet)</legend>
       <p>For now, choose the source of each lesson on the Today screen.</p>
       {ROTATION.map(([day, source]) => (
-        <div key={day}>
-          <label>
-            {day}{' '}
-            <select defaultValue={source}>
+        <Field key={day} label={day}>
+          {(control) => (
+            <select {...control} defaultValue={source}>
               <option>{source}</option>
             </select>
-          </label>
-        </div>
+          )}
+        </Field>
       ))}
     </fieldset>
   );

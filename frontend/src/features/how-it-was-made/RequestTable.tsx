@@ -1,4 +1,5 @@
 import type { LLMCall } from '../../api/types';
+import { Table } from '../../components/Table';
 import { seconds } from '../../utils/format';
 
 const OK = 'ok'; // outcome in llm_calls
@@ -35,7 +36,7 @@ interface RequestTableProps {
 
 export const RequestTable = ({ calls }: RequestTableProps) => {
   return (
-    <table>
+    <Table>
       <thead>
         <tr>
           <th scope="col">Step</th>
@@ -68,7 +69,7 @@ export const RequestTable = ({ calls }: RequestTableProps) => {
           <RequestCells calls={calls} />
         </tr>
       </tfoot>
-    </table>
+    </Table>
   );
 };
 

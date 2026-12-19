@@ -1,0 +1,27 @@
+.bar {
+  display: flex;
+  gap: var(--space-1);
+  box-shadow: inset 0 -1px var(--rule); /* not a border, so that the line of a tab covers it */
+}
+
+.tab {
+  min-height: var(--control-height);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-current='step'],
+.tab[aria-selected='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+  cursor: default;
+}

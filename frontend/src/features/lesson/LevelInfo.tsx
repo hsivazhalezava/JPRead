@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiPaths } from '../../api/paths';
 import type { GradeReport, Making, TextLesson } from '../../api/types';
+import { Disclosure } from '../../components/Disclosure';
 import { ErrorText } from '../../components/ErrorText';
 import { useGet } from '../../hooks/useGet';
 import { count, joinWords, percent } from '../../utils/format';
@@ -15,11 +16,10 @@ export const LevelInfo = ({ lesson }: LevelInfoProps) => {
     ? `About ${lesson.estimated_level}`
     : `Aimed at ${lesson.target_level}`;
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{level}, why?</summary>
+    <Disclosure summary={`${level}, why?`} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <p>An estimate, not an official JLPT level. The target was {lesson.target_level}.</p>
       {open && <Reasons lesson={lesson} />}
-    </details>
+    </Disclosure>
   );
 };
 

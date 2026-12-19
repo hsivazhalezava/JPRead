@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router';
 import { useTheme } from '../hooks/useTheme';
 import { AppRoute } from '../utils/routes';
+import { Button } from './Button';
 import styles from './AppHeader.module.css';
 
 export const AppHeader = () => {
@@ -16,9 +17,9 @@ export const AppHeader = () => {
         <NavLink to={AppRoute.WORDS}>Words</NavLink>
         <NavLink to={AppRoute.SETTINGS}>Settings</NavLink>
       </nav>
-      <button type="button" className={styles.theme} onClick={toggle}>
+      <Button className={styles.theme} onClick={toggle}>
         {theme === 'dark' ? 'Light theme' : 'Dark theme'}
-      </button>
+      </Button>
     </header>
   );
 };

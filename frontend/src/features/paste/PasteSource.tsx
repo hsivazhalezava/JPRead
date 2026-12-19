@@ -1,5 +1,6 @@
 import { apiPaths } from '../../api/paths';
 import type { NextPasted } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { useGet } from '../../hooks/useGet';
 import { PasteForm } from './PasteForm';
@@ -24,9 +25,9 @@ export const PasteSource = ({ disabled, onContinue, onStarted }: PasteSourceProp
             waiting.parts_total > 1 &&
             `, part ${waiting.part} of ${waiting.parts_total},`}{' '}
           is waiting.{' '}
-          <button type="button" disabled={disabled} onClick={onContinue}>
+          <Button disabled={disabled} onClick={onContinue}>
             Make its lesson
-          </button>
+          </Button>
         </p>
       )}
       <PasteForm disabled={disabled} onStarted={onStarted} />

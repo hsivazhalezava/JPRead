@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { RunStatus, type RunRequest, type UnfinishedRun } from '../../api/types';
+import { Button } from '../../components/Button';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { formatDateTime, resumeLabel } from '../../utils/format';
 import { makingRoute } from '../../utils/routes';
@@ -33,16 +34,16 @@ export const RunNotice = ({
       <WhatHappened run={run} />
       {error && <p>{error}</p>}
       {run.resumable ? (
-        <button type="button" disabled={disabled || !quotaBack} onClick={() => onStart(retry)}>
+        <Button variant="primary" disabled={disabled || !quotaBack} onClick={() => onStart(retry)}>
           {resumeLabel(run.status)}
-        </button>
+        </Button>
       ) : (
         <p>This one cannot be continued.</p>
       )}{' '}
       {offerNew && (
-        <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
+        <Button disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
           Make a new lesson
-        </button>
+        </Button>
       )}
       <p>
         <Link to={makingRoute(run.id)}>See how far it got</Link>

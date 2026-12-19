@@ -2,8 +2,10 @@ import { Link } from 'react-router';
 import { remove } from '../../api/client';
 import { API_ROOT, apiPaths } from '../../api/paths';
 import type { SavedWord } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
+import { Table } from '../../components/Table';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 import { count, formatDate } from '../../utils/format';
@@ -45,7 +47,7 @@ interface WordTableProps {
 
 const WordTable = ({ words, disabled, onRemove }: WordTableProps) => {
   return (
-    <table>
+    <Table>
       <thead>
         <tr>
           <th scope="col">Word</th>
@@ -71,19 +73,19 @@ const WordTable = ({ words, disabled, onRemove }: WordTableProps) => {
             </td>
             <td>{formatDate(word.saved_at)}</td>
             <td>
-              <button
-                type="button"
+              <Button
+                variant="link"
                 aria-label={`Remove ${word.word}`}
                 disabled={disabled}
                 onClick={() => onRemove(word)}
               >
                 Remove
-              </button>
+              </Button>
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 };
 

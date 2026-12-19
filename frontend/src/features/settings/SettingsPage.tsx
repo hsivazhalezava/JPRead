@@ -4,6 +4,7 @@ import { apiPaths } from '../../api/paths';
 import type { Settings, SettingsChange } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
+import { RadioGroup } from '../../components/RadioGroup';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 import { BudgetSection } from './BudgetSection';
@@ -36,20 +37,13 @@ export const SettingsPage = () => {
       </p>
       <ErrorText error={saveError} />
 
-      <fieldset disabled={busy}>
-        <legend>Level</legend>
-        {data.levels.map((level) => (
-          <label key={level}>
-            <input
-              type="radio"
-              name="level"
-              checked={data.level === level}
-              onChange={() => save({ level }, `New lessons will be at ${level}.`)}
-            />{' '}
-            {level}{' '}
-          </label>
-        ))}
-      </fieldset>
+      <RadioGroup
+        legend="Level"
+        options={data.levels.map((level) => ({ value: level, label: level }))}
+        value={data.level}
+        disabled={busy}
+        onChange={(level) => save({ level }, `New lessons will be at ${level}.`)}
+      />
 
       <VoiceSection
         voice={data.voice}

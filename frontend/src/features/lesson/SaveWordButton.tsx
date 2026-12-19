@@ -1,3 +1,4 @@
+import { Button } from '../../components/Button';
 import type { SavedWords } from './useSavedWords';
 
 interface SaveWordButtonProps {
@@ -9,13 +10,13 @@ interface SaveWordButtonProps {
 export const SaveWordButton = ({ word, reading, savedWords }: SaveWordButtonProps) => {
   const label = savedWords.isSaved(word, reading) ? 'Saved' : 'Save word';
   return (
-    <button
-      type="button"
+    <Button
+      variant="link"
       aria-label={`${label}: ${word}`}
       disabled={!savedWords.ready}
       onClick={() => savedWords.toggle(word, reading)}
     >
       {label}
-    </button>
+    </Button>
   );
 };

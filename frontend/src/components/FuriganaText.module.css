@@ -1,0 +1,8 @@
+.text {
+  line-height: var(--leading-furigana);
+}
+
+/* Hidden, not removed, so the lines do not jump. */
+.noFurigana rt {
+  visibility: hidden;
+}

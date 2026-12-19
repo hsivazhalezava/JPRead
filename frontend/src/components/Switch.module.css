@@ -1,0 +1,35 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.track {
+  display: flex;
+  box-sizing: border-box;
+  width: 2.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  padding: var(--space-1);
+}
+
+/* The knob. */
+.track::before {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--on-accent);
+  content: '';
+}
+
+.switch[aria-checked='true'] .track {
+  justify-content: flex-end;
+  background: var(--accent);
+}

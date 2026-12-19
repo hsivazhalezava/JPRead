@@ -1,4 +1,5 @@
 import type { Draft, GradeReport } from '../../api/types';
+import { Disclosure } from '../../components/Disclosure';
 import { joinWords, percent } from '../../utils/format';
 import { fixedInNext } from './drafts';
 import styles from './MakingPage.module.css';
@@ -33,12 +34,11 @@ export const DraftCard = ({ draft, next }: DraftCardProps) => {
         <Check name="Fidelity check" report={fidelity} />
       </ul>
       {next && <Fixed draft={draft} next={next} />}
-      <details>
-        <summary>Text of draft {draft.index}</summary>
+      <Disclosure summary={`Text of draft ${draft.index}`}>
         <p lang="ja" className={styles.text}>
           {draft.text}
         </p>
-      </details>
+      </Disclosure>
     </section>
   );
 };

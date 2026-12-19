@@ -44,13 +44,13 @@ it('hides and shows the furigana in Read and in Translate', async () => {
     within(screen.getByRole('region', { name: step })).getAllByText('かいしゃ')[0];
   expect(furigana('Read')).toBeVisible();
 
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Furigana' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Furigana' }));
   expect(furigana('Read')).not.toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
   expect(furigana('Translate')).not.toBeVisible();
 
   await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Furigana' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Furigana' }));
   expect(furigana('Read')).toBeVisible();
 });
 
@@ -140,6 +140,15 @@ it('stores a rating and says what it is for', async () => {
     .poll(() => screen.getByRole<HTMLInputElement>('radio', { name: 'Too hard' }).checked)
     .toBe(true);
   expect(rated).toEqual([{ rating: 'too_hard' }]);
+});
+
+it('leaves the arrow keys to the rating, not to the player', async () => {
+  const rated = accept('post', '/lessons/run1/rating', { rating: 'right' });
+  show(makeLesson({ rating: 'too_easy' }), '/?step=translate');
+  screen.getByRole('radio', { name: 'Too easy' }).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.poll(() => rated).toEqual([{ rating: 'right' }]);
+  expect(screen.getByText('Sentence 1 of 2')).toBeVisible();
 });
 
 it('asks for feedback on filled in sentences, without revealing the references', async () => {

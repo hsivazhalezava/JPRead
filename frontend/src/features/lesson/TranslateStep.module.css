@@ -1,15 +1,3 @@
 .japanese {
   font-size: var(--text-ja-md);
-  line-height: var(--leading-furigana);
-}
-
-.noFurigana rt {
-  visibility: hidden;
-}
-
-.input {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--width-reading);
 }

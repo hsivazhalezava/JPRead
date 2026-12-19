@@ -1,4 +1,6 @@
 import type { LessonSummary } from '../api/types';
+import { Chip, type ChipTone } from './Chip';
+import styles from './LessonLabels.module.css';
 
 interface LessonLabelsProps {
   lesson: Pick<
@@ -7,18 +9,35 @@ interface LessonLabelsProps {
   >;
 }
 
+interface Label {
+  text: string;
+  tone: ChipTone;
+  applies: boolean;
+}
+
 export const LessonLabels = ({ lesson }: LessonLabelsProps) => {
-  const labels = [
-    lesson.parts_total > 1 && `Part ${lesson.part} of ${lesson.parts_total}`,
-    lesson.harder_than_requested && 'Harder than requested',
-    lesson.length_off_target && 'Length off target',
-    lesson.generated_in_dev_mode && 'Dev: made with the cheaper model',
-  ].filter((label) => label !== false);
+  const all: Label[] = [
+    {
+      text: `Part ${lesson.part} of ${lesson.parts_total}`,
+      tone: 'neutral',
+      applies: lesson.parts_total > 1,
+    },
+    { text: 'Harder than requested', tone: 'warn', applies: lesson.harder_than_requested },
+    { text: 'Length off target', tone: 'warn', applies: lesson.length_off_target },
+    {
+      text: 'Dev: made with the cheaper model',
+      tone: 'dashed',
+      applies: lesson.generated_in_dev_mode,
+    },
+  ];
+  const labels = all.filter((label) => label.applies);
   if (labels.length === 0) return null;
   return (
-    <ul aria-label="Labels">
-      {labels.map((label) => (
-        <li key={label}>{label}</li>
+    <ul aria-label="Labels" className={styles.labels}>
+      {labels.map(({ text, tone }) => (
+        <li key={text}>
+          <Chip tone={tone}>{text}</Chip>
+        </li>
       ))}
     </ul>
   );

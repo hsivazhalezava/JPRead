@@ -8,6 +8,8 @@ import {
   type UnfinishedLesson,
   type UnfinishedRun,
 } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Disclosure } from '../../components/Disclosure';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
@@ -26,7 +28,7 @@ export const UnfinishedLessons = () => {
   const { data, error } = useGet<UnfinishedLesson[]>(apiPaths.unfinishedRuns);
   const { busy, error: startError, run: act } = useAction();
   const navigate = useNavigate();
-  if (error) return <p role="alert">Unfinished lessons: {error}</p>;
+  if (error) return <ErrorText error={`Unfinished lessons: ${error}`} />;
   if (!data || data.length === 0) return null;
 
   const resume = (id: string) =>
@@ -36,8 +38,7 @@ export const UnfinishedLessons = () => {
     });
 
   return (
-    <details>
-      <summary>Unfinished lessons ({data.length})</summary>
+    <Disclosure summary={`Unfinished lessons (${data.length})`}>
       <p>A resumed lesson becomes the lesson of today. Failed ones are listed for two days.</p>
       <ErrorText error={startError} />
       <ul>
@@ -45,7 +46,7 @@ export const UnfinishedLessons = () => {
           <UnfinishedItem key={lesson.run.id} lesson={lesson} disabled={busy} onResume={resume} />
         ))}
       </ul>
-    </details>
+    </Disclosure>
   );
 };
 
@@ -68,9 +69,9 @@ const UnfinishedItem = ({ lesson, disabled, onResume }: UnfinishedItemProps) => 
       {formatDate(run.lesson_date)}, {kindOf(run)}. <strong>{STATUS_NAMES[run.status]}</strong>
       <StatusDetail run={run} quotaBack={quotaBack} />{' '}
       {canContinue ? (
-        <button type="button" disabled={disabled || !quotaBack} onClick={() => onResume(run.id)}>
+        <Button disabled={disabled || !quotaBack} onClick={() => onResume(run.id)}>
           {resumeLabel(run.status)}
-        </button>
+        </Button>
       ) : (
         run.status !== RunStatus.FAILED &&
         'It was started in another LLM mode, so it cannot continue now.'

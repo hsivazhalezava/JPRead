@@ -37,12 +37,7 @@
 
 .theme {
   justify-self: end;
-  min-height: var(--control-height);
-  border: 1px solid var(--track);
   border-radius: var(--radius-pill);
-  background: transparent;
-  padding: 0 var(--space-4);
-  color: var(--text);
   font-size: var(--text-sm);
-  cursor: pointer;
+  font-weight: 400;
 }

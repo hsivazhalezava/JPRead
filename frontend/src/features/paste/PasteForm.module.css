@@ -1,7 +1,4 @@
-.text,
-.text textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--width-reading);
+textarea.text {
+  min-height: 16rem;
+  font-size: var(--text-lg);
 }

@@ -1,3 +1,6 @@
+import { Button } from './Button';
+import { Notice } from './Notice';
+
 interface LoadStateProps {
   error: string | null;
   onRetry: () => void;
@@ -5,13 +8,11 @@ interface LoadStateProps {
 
 /** What a screen shows until its data is there. */
 export const LoadState = ({ error, onRetry }: LoadStateProps) => {
-  if (error === null) return <p role="status">Loading...</p>;
+  if (error === null) return <Notice role="status">Loading...</Notice>;
   return (
-    <div role="alert">
+    <Notice tone="bad" role="alert">
       <p>{error}</p>
-      <button type="button" onClick={onRetry}>
-        Try again
-      </button>
-    </div>
+      <Button onClick={onRetry}>Try again</Button>
+    </Notice>
   );
 };

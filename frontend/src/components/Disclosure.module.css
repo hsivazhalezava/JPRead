@@ -1,0 +1,16 @@
+.disclosure {
+  margin: var(--space-3) 0;
+}
+
+.summary {
+  width: fit-content;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

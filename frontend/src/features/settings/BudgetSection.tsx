@@ -1,4 +1,5 @@
 import type { Settings } from '../../api/types';
+import { Table } from '../../components/Table';
 import { formatDateTime } from '../../utils/format';
 
 interface BudgetSectionProps {
@@ -10,7 +11,7 @@ export const BudgetSection = ({ settings }: BudgetSectionProps) => {
   return (
     <section>
       <h2>AI requests today</h2>
-      <table>
+      <Table>
         <thead>
           <tr>
             <th scope="col">Model</th>
@@ -29,7 +30,7 @@ export const BudgetSection = ({ settings }: BudgetSectionProps) => {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       <p>
         Resets at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
       </p>

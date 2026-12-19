@@ -1,0 +1,41 @@
+.group {
+  display: inline-flex;
+  border: 1px solid var(--track);
+  border-radius: var(--radius-md);
+}
+
+.option {
+  min-height: var(--control-height);
+  border: 0;
+  background: transparent;
+  padding: 0 var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* The ends are rounded one by one: overflow on the group would cut off the focus ring. */
+.option:first-child {
+  border-top-left-radius: var(--radius-md);
+  border-bottom-left-radius: var(--radius-md);
+}
+
+.option:last-child {
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+}
+
+.option:hover {
+  background: var(--soft);
+}
+
+.option[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.option:focus-visible {
+  z-index: 1;
+  position: relative;
+}

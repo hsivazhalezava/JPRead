@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TextLesson } from '../../api/types';
+import { Columns } from '../../components/Columns';
+import { FuriganaText } from '../../components/FuriganaText';
+import { Switch } from '../../components/Switch';
 import { Glossary } from './Glossary';
 import { GrammarNotes } from './GrammarNotes';
 import { ReadSentence } from './ReadSentence';
@@ -28,7 +31,7 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
   }, [current]);
 
   const text = (
-    <p lang="ja" className={furigana ? styles.text : `${styles.text} ${styles.noFurigana}`}>
+    <FuriganaText furigana={furigana} className={styles.text}>
       {lesson.sentences.map((sentence, position) => (
         <ReadSentence
           key={sentence.index}
@@ -40,29 +43,21 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
           savedWords={savedWords}
         />
       ))}
-    </p>
+    </FuriganaText>
   );
 
   return (
     <>
-      <label>
-        <input
-          type="checkbox"
-          checked={furigana}
-          onChange={(event) => onFuriganaChange(event.target.checked)}
-        />{' '}
-        Furigana
-      </label>{' '}
-      {canShowOriginal && (
-        <label>
-          <input
-            type="checkbox"
-            checked={original}
-            onChange={(event) => setOriginal(event.target.checked)}
-          />{' '}
-          Original text
-        </label>
-      )}
+      <div className={styles.options}>
+        <Switch checked={furigana} onChange={onFuriganaChange}>
+          Furigana
+        </Switch>
+        {canShowOriginal && (
+          <Switch checked={original} onChange={setOriginal}>
+            Original text
+          </Switch>
+        )}
+      </div>
       {lesson.sentences.some((s) => s.check_reading) && (
         <p>
           [check reading] means that the voice may read a word in that sentence differently from the
@@ -70,7 +65,7 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
         </p>
       )}
       {original && canShowOriginal ? (
-        <div className={styles.columns}>
+        <Columns>
           <section aria-label="Adapted text">
             <h2>Adapted</h2>
             {text}
@@ -81,7 +76,7 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
               {lesson.source_text}
             </p>
           </section>
-        </div>
+        </Columns>
       ) : (
         text
       )}

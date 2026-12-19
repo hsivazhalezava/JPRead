@@ -9,6 +9,7 @@ import {
   type RunStarted,
   type UnfinishedRun,
 } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { PasteSource } from '../paste/PasteSource';
@@ -54,9 +55,7 @@ export const NewLesson = ({
   const isPaste = source === Source.PASTE; // needs a text first, so it has its own buttons
   const sourceSelect = (
     <>
-      <p>
-        <SourceSelect source={source} disabled={busy} onSourceChange={onSourceChange} />
-      </p>
+      <SourceSelect source={source} disabled={busy} onSourceChange={onSourceChange} />
       {isPaste && (
         <PasteSource
           disabled={!canStart(source)}
@@ -85,13 +84,14 @@ export const NewLesson = ({
           {sourceSelect}
           {!isPaste && (
             <p>
-              <button
-                type="button"
+              <Button
+                variant={hasLesson ? 'secondary' : 'primary'}
+                busy={busy}
                 disabled={!canStart(source)}
                 onClick={() => start(hasLesson ? { new_run: true, source } : { source })}
               >
                 {hasLesson ? 'Make another lesson' : "Make today's lesson"}
-              </button>
+              </Button>
             </p>
           )}
         </>

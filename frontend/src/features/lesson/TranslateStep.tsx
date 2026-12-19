@@ -1,4 +1,5 @@
 import type { Sentence, SentenceFeedback } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
 import { count } from '../../utils/format';
 import { TranslateSentence } from './TranslateSentence';
@@ -56,22 +57,21 @@ export const TranslateStep = ({
           );
         })}
       </ol>
-      <button
-        type="button"
+      <Button
         disabled={allRevealed}
         onClick={() => onWorkChange({ ...work, revealed: sentences.map((s) => s.index) })}
       >
         Reveal all references
-      </button>{' '}
-      <button
-        type="button"
-        disabled={coach.busy || toSend.length === 0}
+      </Button>{' '}
+      <Button
+        busy={coach.busy}
+        disabled={toSend.length === 0}
         onClick={() => coach.ask(toSend, answers)}
       >
         {toSend.length > 0
           ? `Get feedback on ${count(toSend.length, 'translation')}`
           : 'Get feedback'}
-      </button>
+      </Button>
       {coach.busy && <p role="status">Getting feedback...</p>}
       <ErrorText error={coach.error} />
     </>

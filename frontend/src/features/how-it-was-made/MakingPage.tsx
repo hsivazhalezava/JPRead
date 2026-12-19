@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { apiPaths } from '../../api/paths';
 import { Source, type Making } from '../../api/types';
+import { Columns } from '../../components/Columns';
 import { LoadState } from '../../components/LoadState';
 import { useGet } from '../../hooks/useGet';
 import { lessonRoute } from '../../utils/routes';
@@ -88,7 +89,7 @@ const Comparison = ({ original, final }: ComparisonProps) => {
   return (
     <section>
       <h2>Original and final</h2>
-      <div className={styles.columns}>
+      <Columns>
         <section aria-label="Original">
           <h3>Original</h3>
           <p lang="ja" className={styles.text}>
@@ -101,7 +102,7 @@ const Comparison = ({ original, final }: ComparisonProps) => {
             {final}
           </p>
         </section>
-      </div>
+      </Columns>
     </section>
   );
 };

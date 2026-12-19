@@ -1,4 +1,7 @@
 import type { Sentence, SentenceFeedback } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Field } from '../../components/Field';
+import { FuriganaText } from '../../components/FuriganaText';
 import { RubyText } from '../../components/RubyText';
 import styles from './TranslateStep.module.css';
 
@@ -26,25 +29,23 @@ export const TranslateSentence = ({
   const { index } = sentence;
   return (
     <li>
-      <p
-        lang="ja"
-        className={furigana ? styles.japanese : `${styles.japanese} ${styles.noFurigana}`}
-      >
+      <FuriganaText furigana={furigana} className={styles.japanese}>
         {sentence.tokens.length === 0 && sentence.ja}
         {sentence.tokens.map((token, i) => (
           <RubyText key={i} spans={token.ruby} />
         ))}
-      </p>
-      <label>
-        Your translation of sentence {index}
-        <textarea
-          className={styles.input}
-          rows={2}
-          maxLength={MAX_LENGTH}
-          value={answer}
-          onChange={(event) => onAnswerChange(event.target.value)}
-        />
-      </label>
+      </FuriganaText>
+      <Field label={`Your translation of sentence ${index}`}>
+        {(control) => (
+          <textarea
+            {...control}
+            rows={2}
+            maxLength={MAX_LENGTH}
+            value={answer}
+            onChange={(event) => onAnswerChange(event.target.value)}
+          />
+        )}
+      </Field>
       {feedback && (
         <p>
           <strong>{feedback.meaning_ok ? 'Meaning correct.' : 'Meaning changed.'}</strong>{' '}
@@ -54,13 +55,13 @@ export const TranslateSentence = ({
       {revealed ? (
         <p>Reference: {sentence.en ?? 'none for this sentence'}</p>
       ) : (
-        <button
-          type="button"
+        <Button
+          variant="link"
           aria-label={`Reveal reference for sentence ${index}`}
           onClick={onReveal}
         >
           Reveal
-        </button>
+        </Button>
       )}
     </li>
   );

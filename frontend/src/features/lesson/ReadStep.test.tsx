@@ -57,11 +57,11 @@ it('opens a card from the keyboard and does not offer punctuation', async () => 
 
 it('shows the original text from N3 up only', async () => {
   const { unmount } = show();
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Original text' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Original text' }));
   expect(screen.getByText('元の記事。')).toBeVisible();
   unmount();
   show({ target_level: 'N4' });
-  expect(screen.queryByRole('checkbox', { name: 'Original text' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: 'Original text' })).not.toBeInTheDocument();
 });
 
 it('lists the glossary and the grammar notes', () => {

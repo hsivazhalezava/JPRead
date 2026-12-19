@@ -1,0 +1,55 @@
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  border: 1px solid var(--track);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  padding: 0 var(--space-5);
+  cursor: pointer;
+}
+
+/* Invisible but still there, so that the keyboard and screen readers get a real radio button. */
+.option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.option:hover {
+  background: var(--soft);
+}
+
+.option:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.option:has(:disabled) {
+  border-color: var(--rule);
+  background: var(--soft);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.option:has(:checked:disabled) {
+  border-color: var(--track);
+  background: var(--selected);
+}

@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import { Source, type RunRequest, type RunStarted } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ErrorText } from '../../components/ErrorText';
+import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
+import { classNames } from '../../utils/classNames';
 import styles from './PasteForm.module.css';
 
 // As in backend/digest/api/schemas.py and sources/paste.py.
@@ -42,36 +45,46 @@ export const PasteForm = ({ disabled = false, onStarted }: PasteFormProps) => {
     >
       <fieldset disabled={busy || stored}>
         <legend>Your text</legend>
-        <label>
-          Title{' '}
-          <input
-            type="text"
-            required
-            maxLength={MAX_TITLE}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </label>
-        <label className={styles.text}>
-          Japanese text
-          <textarea
-            lang="ja"
-            rows={8}
-            required
-            maxLength={MAX_TEXT}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-        </label>
+        <Field label="Title">
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              required
+              maxLength={MAX_TITLE}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Japanese text">
+          {(control) => (
+            <textarea
+              {...control}
+              className={classNames(control.className, styles.text)}
+              lang="ja"
+              rows={8}
+              required
+              maxLength={MAX_TEXT}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          )}
+        </Field>
       </fieldset>
       <p>
         For your own study only: the app never exports this text. To make the lesson, it is sent to
         Google Gemini&apos;s free tier, which may use it to improve its products, and to Langfuse if
         you use that. Do not paste anything confidential. A long text becomes several lessons.
       </p>
-      <button type="submit" disabled={disabled || busy || !title.trim() || !text.trim()}>
+      <Button
+        variant="primary"
+        type="submit"
+        busy={busy}
+        disabled={disabled || !title.trim() || !text.trim()}
+      >
         Make lesson from this text
-      </button>
+      </Button>
       {busy && <p role="status">Starting...</p>}
       <ErrorText error={error} />
       {error && stored && (
