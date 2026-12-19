@@ -1,6 +1,31 @@
 # Japanese Daily Digest: design handoff
 
-> Read `docs/decisions.md`, D27, first. It lists where this handoff does not match the app. D27 and SPEC.md win. The phone layouts are not being built for now.
+> This handoff does not match the app everywhere. "Corrections" below and SPEC.md win. The phone layouts are not being built for now.
+
+## Corrections
+
+Data and wording:
+- Credits: show `attribution` from the API, never a fixed text. The voice credit follows the chosen voice.
+- Today needs a state for "no lesson yet", with a "Make today's lesson" button, and a way to make another one. Lessons are started by hand, so do not promise that a new one arrives tomorrow.
+- Paused: nothing continues by itself while the scheduler is off. Show a Resume button, enabled after `resets_at` from the API. An `interrupted` run needs Resume too.
+- Failed: this also covers outages and other errors, not only drafts with wrong facts. Show `error`.
+- Every draft gets both the fact check and the level check, so progress rows need room for two verdicts.
+- Missing states: no LLM key, VOICEVOX still down after "Generate audio", a failed coach request, empty Library and Words, and the `length_off_target` label.
+- First start also downloads the Wikinews dump and the SCP dataset. The word list never downloads by itself, so it is "Missing", not "Waiting". Its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
+- The words CSV has three columns (word, reading, meaning) and no source sentence.
+- Original text is offered from N3 up only.
+- The lesson title is the original Japanese one. There is no English title yet.
+- Weekly rotation is not built.
+- Not available from the backend: times for steps without an LLM call, download percentages, progress while audio is made, and "Play a sample".
+
+Layout and interaction:
+- Word card: in a real lesson it would open off screen, below the whole text. Use a small card over the word instead. Hovering shows it, and a click or Enter keeps it open so that "Save word" can be reached. Escape closes it.
+- Dotted underline: use `text-decoration` with an offset. A border sits nearer the next line's furigana than its own word.
+- Translate: allow feedback on any sentences the learner has filled in, without revealing every reference first, and always show Next.
+- Switch knob: use `onAccent`. White on the dark accent has a contrast of 1.8:1.
+- Serve the fonts from the app, not from Google Fonts, so that it works offline and makes no outside requests.
+
+## Design
 
 Design direction: **A · Paper**, a calm e-reader. This folder holds the clickable prototype sources (`*.dc.html`) and this spec. Build the real UI from this spec. Read the `.dc.html` files for exact markup, copy and states. Their `<script>` blocks hold the mock data and the interaction logic.
 

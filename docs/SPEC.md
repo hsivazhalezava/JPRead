@@ -361,7 +361,7 @@ Bind services to `127.0.0.1` only.
 
 Screens:
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** past lessons, filter by source and level. From M6, each shows New, Started or Done, and reopens at the last step (D27). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D28)
+- **Library:** past lessons, filter by source and level. From M6, each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
 - **Words:** all saved words, remove a word, export CSV
 - **Settings:** level, voice, content exclusions, remaining LLM budget
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M7.
@@ -373,7 +373,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 The UI is built twice (D25).
 
 - **M3, functional.** Every screen and flow in sections 2 and 10 works against the real API. Semantic HTML with browser defaults, and only the CSS a feature needs to work: furigana, the highlighted sentence, hidden text in Listen, a readable line length. No visual design, no component or style library. Requirements about behaviour still apply in M3: `<ruby>` furigana, `lang` attributes, keyboard control of the player, attribution and publication date, "about N3" levels, and the loading, progress, error and `paused_quota` states.
-- **M7, designed.** A visual design and UX for every screen, including the ones M4 and M6 add. The design is "A, Paper": `docs/design/HANDOFF.md`, with the corrections in D27. M7 decides the visual direction, typography for mixed Japanese and English, light and dark themes, navigation between screens and between lesson steps, and whether a UI dependency is added (`frontend/CLAUDE.md`: new dependencies are discussed first).
+- **M7, designed.** A visual design and UX for every screen, including the ones M4 and M6 add. The design is "A, Paper": `docs/design/HANDOFF.md`, whose Corrections section lists where it does not match the app (D27). M7 decides the visual direction, typography for mixed Japanese and English, light and dark themes, navigation between screens and between lesson steps, and whether a UI dependency is added (`frontend/CLAUDE.md`: new dependencies are discussed first).
 
 ### Running
 
@@ -438,7 +438,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 
 **M3b. Functional app**
 - [x] Today screen with Listen, Read and Translate steps, working on a real lesson
-- [x] A lesson can be started, and a paused or interrupted one resumed, from the Today screen; on a later day it is resumed from Library (D28)
+- [x] A lesson can be started, and a paused or interrupted one resumed, from the Today screen; on a later day it is resumed from Library (D26)
 - [x] Library, Settings and "How it was made" screens, showing all their data without visual design (section 10, "Two UI passes")
 - [x] `docker compose up` starts everything on a clean machine with only a `.env` file and the hand-downloaded word list (section 6) added, without Langfuse
 
@@ -451,7 +451,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 
 **M5. Code cleanup and evals**
 
-Done before M4b (D31). Working plan: end of this section.
+Done before M4b. Working plan: end of this section.
 - [x] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
 - [x] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Hydrogen can be chosen, and is measured in M8
 - [x] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases

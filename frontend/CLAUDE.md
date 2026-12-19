@@ -37,11 +37,11 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 
 ## UI requirements
 
-From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M7 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; read D27 in `docs/decisions.md` first, it corrects the handoff. M3 can take its structure and wording, not its styling.
+From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M7 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; its Corrections section wins over the rest of it. M3 can take its structure and wording, not its styling.
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota`, show when the limit resets.
-- **Library:** past lessons, filter by source and level. New / Started / Done status is M6 (D27).
+- **Library:** past lessons, filter by source and level. New / Started / Done status is M6 (D16).
 - **Words:** saved words, remove a word, export CSV.
 - **Settings:** level, rotation, voice, content exclusions, remaining LLM budget.
 - **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M7. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
