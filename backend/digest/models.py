@@ -17,12 +17,18 @@ class Source(StrEnum):
 
 
 # What a run can be started with.
-RunSource = Literal[Source.WIKINEWS, Source.SCP_JP, Source.TADOKU]
+RunSource = Literal[Source.WIKINEWS, Source.SCP_JP, Source.TADOKU, Source.PASTE]
 DEFAULT_SOURCE = Source.WIKINEWS
 
-# Kinds of content the learner can leave out of SCP stories (SPEC section 4.2). A story that has
-# one keeps it as a content tag.
+# Topics the learner can leave out of lessons (SPEC section 4). A text that has one keeps it as a
+# content tag.
 Exclusion = Literal["sexual_content", "graphic_self_harm"]
+
+
+LessonStep = Literal["listen", "read", "translate"]
+LessonStatus = Literal["new", "started", "done"]
+Rating = Literal["too_easy", "right", "too_hard"]
+MeaningSource = Literal["llm", "jmdict", "jmdict_parts"]
 
 
 class RunStatus(StrEnum):
@@ -106,7 +112,7 @@ class GlossaryItem(BaseModel):
     # None when neither the translator nor JMdict has one; the word is kept for its reading.
     meaning: str | None
     # jmdict_parts: built from the meanings of the parts, e.g. 容疑 (suspicion) + 者 (person).
-    meaning_source: Literal["llm", "jmdict", "jmdict_parts"] | None
+    meaning_source: MeaningSource | None
 
 
 class GrammarNote(BaseModel):
@@ -114,6 +120,33 @@ class GrammarNote(BaseModel):
     phrase: str = Field(description="Exact phrase from that sentence")
     pattern: str = Field(description="Grammar pattern, e.g. 〜によると")
     explanation: str = Field(description="1-2 English sentences: meaning and use here")
+
+
+class SavedWord(BaseModel):
+    id: int
+    word: str  # dictionary form
+    reading: str
+    meaning: str | None
+    meaning_source: MeaningSource | None
+    lesson_id: str  # where it was saved first
+    lesson_title: str
+    saved_at: str  # UTC ISO timestamp
+
+
+class Progress(BaseModel):
+    """How far the learner got in a lesson."""
+
+    status: LessonStatus = "new"
+    last_step: LessonStep | None = None
+
+
+class SentenceFeedback(BaseModel):
+    """The coach's answer to the learner's translation of one sentence."""
+
+    sentence: int  # number of the sentence, from 1
+    translation: str  # what the learner wrote
+    meaning_ok: bool
+    comment: str
 
 
 class ListedBook(BaseModel):

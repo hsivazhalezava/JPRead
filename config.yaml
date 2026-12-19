@@ -54,8 +54,9 @@ sources:
     start_level: 2
 
 content:
-  # Left out of SCP stories, unless changed in Settings. The curator reads each candidate in full
-  # to find them. Known values: sexual_content, graphic_self_harm. [] leaves nothing out.
+  # Topics left out of lessons from every source but Tadoku, unless changed in Settings. A model
+  # reads each text in full to find them. Known values: sexual_content, graphic_self_harm. []
+  # leaves nothing out.
   exclude: [sexual_content, graphic_self_harm]
 
 # Sent with every download. Add contact details here if you want site operators to reach you.

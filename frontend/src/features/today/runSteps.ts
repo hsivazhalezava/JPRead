@@ -8,6 +8,7 @@ export interface PipelineStep {
 /** The graph's nodes in order (backend/digest/graph/build.py). */
 const PIPELINE: PipelineStep[] = [
   { node: 'curator', name: 'Pick article' },
+  { node: 'content_check', name: 'Topic check' },
   { node: 'split', name: 'Split' },
   { node: 'simplifier', name: 'Simplify' },
   { node: 'guardrail', name: 'Fact check' },

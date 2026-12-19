@@ -11,11 +11,20 @@ interface RunNoticeProps {
   disabled: boolean;
   /** For the new lesson, which can be from another source with other needs. */
   newDisabled: boolean;
+  /** False if the chosen source starts its lessons elsewhere. */
+  offerNew?: boolean;
   onStart: (request: RunRequest) => void;
 }
 
 /** A run that stopped without a lesson, and what can be done about it. */
-export const RunNotice = ({ run, reason, disabled, newDisabled, onStart }: RunNoticeProps) => {
+export const RunNotice = ({
+  run,
+  reason,
+  disabled,
+  newDisabled,
+  offerNew = true,
+  onStart,
+}: RunNoticeProps) => {
   const quotaBack = useHasPassed(run.resets_at);
   const error = run.error ?? reason;
   const retry = run.status === RunStatus.FAILED ? {} : { resume_run_id: run.id };
@@ -30,9 +39,11 @@ export const RunNotice = ({ run, reason, disabled, newDisabled, onStart }: RunNo
       ) : (
         <p>This one cannot be continued.</p>
       )}{' '}
-      <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
-        Make a new lesson
-      </button>
+      {offerNew && (
+        <button type="button" disabled={newDisabled} onClick={() => onStart({ new_run: true })}>
+          Make a new lesson
+        </button>
+      )}
       <p>
         <Link to={makingRoute(run.id)}>See how far it got</Link>
       </p>

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import type { TextLesson } from '../../api/types';
-import { answer, makeLesson } from '../../test/helpers';
+import { accept, answer, makeLesson, makeWord, server } from '../../test/helpers';
 import { ReadStep } from './ReadStep';
 
 const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => {
@@ -11,7 +12,10 @@ const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => 
   );
 };
 
-const word = (text: string) => screen.getByRole('button', { name: new RegExp(text) });
+// A word in the text, not its Save button.
+const word = (text: string) => {
+  return screen.getByRole('button', { name: (name) => name.includes(text) && !name.includes(':') });
+};
 
 it('marks the current sentence and the doubtful reading', () => {
   const { container } = show();
@@ -73,4 +77,37 @@ it('closes a kept card on a click outside, not on one inside', async () => {
   expect(screen.getByRole('status')).toBeVisible();
   await userEvent.click(screen.getByRole('heading', { name: 'Grammar' }));
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+it('saves a word from its card and removes it from the glossary', async () => {
+  const saved = accept('post', '/words', makeWord({ id: 7 }), 201);
+  const removed: string[] = [];
+  server.use(
+    http.delete('*/api/words/:id', ({ params }) => {
+      removed.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  show();
+  await userEvent.click(word('発表'));
+  const inCard = within(screen.getByRole('status'));
+  const save = inCard.getByRole('button', { name: 'Save word: 発表' });
+  await expect.poll(() => save.hasAttribute('disabled')).toBe(false);
+  await userEvent.click(save);
+  expect(await inCard.findByRole('button', { name: 'Saved: 発表' })).toBeVisible();
+  expect(saved).toEqual([{ lesson_id: 'run1', word: '発表', reading: 'はっぴょう' }]);
+
+  const inGlossary = within(screen.getByRole('table'));
+  await userEvent.click(inGlossary.getByRole('button', { name: 'Saved: 発表' }));
+  expect(await inGlossary.findByRole('button', { name: 'Save word: 発表' })).toBeVisible();
+  expect(removed).toEqual(['7']);
+});
+
+it('says why a word could not be saved', async () => {
+  accept('post', '/words', { detail: 'The lesson does not have the word.' }, 422);
+  show();
+  const save = within(screen.getByRole('table')).getByRole('button', { name: 'Save word: 発表' });
+  await expect.poll(() => save.hasAttribute('disabled')).toBe(false);
+  await userEvent.click(save);
+  expect(await screen.findByRole('alert')).toHaveTextContent('does not have the word');
 });

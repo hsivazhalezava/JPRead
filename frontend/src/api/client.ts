@@ -55,6 +55,10 @@ export const put = <T>(path: string, body: object): Promise<T> => {
   return send<T>('PUT', path, body);
 };
 
+export const remove = async (path: string): Promise<void> => {
+  await request<null>(path, { method: 'DELETE' });
+};
+
 export const errorText = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error);
 };

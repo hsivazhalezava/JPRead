@@ -1,14 +1,19 @@
 import type { GlossaryItem } from '../../api/types';
+import { ErrorText } from '../../components/ErrorText';
+import { SaveWordButton } from './SaveWordButton';
+import type { SavedWords } from './useSavedWords';
 
 interface GlossaryProps {
   items: GlossaryItem[];
+  savedWords: SavedWords;
 }
 
-export const Glossary = ({ items }: GlossaryProps) => {
+export const Glossary = ({ items, savedWords }: GlossaryProps) => {
   if (items.length === 0) return null;
   return (
     <section>
       <h2>Glossary</h2>
+      <ErrorText error={savedWords.error} />
       <table>
         <thead>
           <tr>
@@ -16,6 +21,7 @@ export const Glossary = ({ items }: GlossaryProps) => {
             <th scope="col">Reading</th>
             <th scope="col">Meaning</th>
             <th scope="col">Level</th>
+            <th scope="col">My words</th>
           </tr>
         </thead>
         <tbody>
@@ -27,6 +33,9 @@ export const Glossary = ({ items }: GlossaryProps) => {
               <td lang="ja">{item.reading}</td>
               <td>{item.meaning ?? 'No meaning found'}</td>
               <td>{item.level ? `about ${item.level}` : 'not listed'}</td>
+              <td>
+                <SaveWordButton word={item.word} reading={item.reading} savedWords={savedWords} />
+              </td>
             </tr>
           ))}
         </tbody>

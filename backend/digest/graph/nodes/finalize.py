@@ -12,15 +12,18 @@ from digest.graph.state import LessonState
 from digest.models import (
     Article,
     GlossaryItem,
-    ItemStatus,
     Lesson,
     RunStatus,
     Sentence,
     Source,
 )
+from digest.sources.paste import attribution as paste_attribution
 from digest.sources.scp_jp import attribution as scp_attribution
 from digest.sources.wikinews import attribution as wikinews_attribution
 from digest.text import length_ratio, split_sentences
+
+# How often a part of a longer text may fail before the rest of the text is given up.
+MAX_PART_FAILURES = 2
 
 
 def _attribution(article: Article, adapted: bool) -> str:
@@ -28,6 +31,8 @@ def _attribution(article: Article, adapted: bool) -> str:
         return wikinews_attribution(article, adapted)
     if article.source == Source.SCP_JP:
         return scp_attribution(article, adapted)
+    if article.source == Source.PASTE:
+        return paste_attribution(article, adapted)
     note = " Adapted." if adapted else ""
     return f"{article.title}, {article.author}, {article.url}, {article.licence.code}.{note}"
 
@@ -106,6 +111,28 @@ def finalize(state: LessonState, deps: Deps) -> dict:
     return {"result": lesson.model_dump(mode="json"), "status": RunStatus.READY.value}
 
 
+def give_up_part(state: LessonState, deps: Deps) -> None:
+    """Record that this run made no lesson from its part, and say what new runs will do.
+
+    Args:
+        state: Graph state.
+        deps: Node dependencies.
+    """
+    part = state.get("part_index", 0)
+    given_up = db.fail_part(
+        deps.conn,
+        state["catalog_item_id"],
+        part,
+        run_id=state["run_id"],
+        max_failures=MAX_PART_FAILURES,
+    )
+    deps.progress(
+        "New runs will skip this article."
+        if given_up
+        else f"The next lesson from this source tries part {part + 1} of this text again."
+    )
+
+
 def reject(state: LessonState, deps: Deps) -> dict:
     """End the run without a lesson, because every draft failed the guardrail or the fidelity
     check.
@@ -117,10 +144,10 @@ def reject(state: LessonState, deps: Deps) -> dict:
     Returns:
         State update with the status and error.
     """
-    db.update_catalog_item(deps.conn, state["catalog_item_id"], status=ItemStatus.FAILED)
     deps.tracer.score(deps.trace, "fidelity_pass", 0.0)
     deps.tracer.score(deps.trace, "drafts_used", float(len(state["drafts"])))
     error = f'No draft of "{state["article"]["title"]}" is faithful to the source.'
-    deps.progress(f"reject: {error} New runs will skip this article.")
+    deps.progress(f"reject: {error}")
+    give_up_part(state, deps)
     # A plain string, see graph/state.py.
     return {"status": RunStatus.FAILED.value, "error": error, "result": None}

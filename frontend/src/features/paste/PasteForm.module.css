@@ -1,0 +1,11 @@
+.text,
+.text textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48rem;
+}
+
+.text textarea {
+  font: inherit;
+}

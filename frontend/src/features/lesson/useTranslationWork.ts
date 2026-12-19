@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { SentenceFeedback } from '../../api/types';
 import { isRecord } from '../../utils/guards';
 
 /** What the learner typed and opened, by sentence index. */
@@ -21,12 +22,20 @@ const read = (key: string): TranslationWork => {
   return { answers: {}, revealed: [] };
 };
 
-/** The learner's work on a lesson, kept in this browser until M6 stores it on the server. */
+/**
+ * The learner's work on a lesson, kept in this browser. The server has only the translations that
+ * were sent to the coach. They fill the sentences this browser knows nothing about.
+ */
 export const useTranslationWork = (
   lessonId: string,
+  feedback: SentenceFeedback[],
 ): [TranslationWork, (work: TranslationWork) => void] => {
   const key = `translations:${lessonId}`;
-  const [work, setWork] = useState(() => read(key));
+  const [work, setWork] = useState(() => {
+    const stored = read(key);
+    const sent = Object.fromEntries(feedback.map((f) => [f.sentence, f.translation]));
+    return { ...stored, answers: { ...sent, ...stored.answers } };
+  });
   const save = (changed: TranslationWork) => {
     setWork(changed);
     try {

@@ -15,8 +15,11 @@ export const ExclusionSection = ({ settings, disabled, onChange }: ExclusionSect
   const { exclude, exclude_options: options } = settings;
   return (
     <fieldset disabled={disabled}>
-      <legend>Leave out of SCP stories</legend>
-      <p>Many of them are horror. An AI model checks each story for this, so it can miss some.</p>
+      <legend>Leave out these topics</legend>
+      <p>
+        An AI model reads each text before it becomes a lesson, also texts you paste. It can miss
+        some. Tadoku books are not checked.
+      </p>
       {options.map((option) => (
         <div key={option}>
           <label>

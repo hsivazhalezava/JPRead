@@ -9,15 +9,15 @@ Design decisions, and the facts and edge cases behind them. [SPEC.md](SPEC.md) s
 | Topic | Entries |
 |---|---|
 | [LLM](#llm) | D1, D2, D6, D7, D8, D12, D31, D33 |
-| [Sources and licences](#sources-and-licences) | D3, D4, D15, D29, D30 |
-| [Level and length](#level-and-length) | D5, D14, D17, D18, D19, D20, D23 |
+| [Sources and licences](#sources-and-licences) | D3, D4, D15, D29, D30, D36, D38 |
+| [Level and length](#level-and-length) | D5, D14, D17, D18, D19, D20, D23, D37 |
 | [Facts and meaning](#facts-and-meaning) | D21, D24, D34 |
 | [Dictionary and speech](#dictionary-and-speech) | D13, D22 |
 | [App and runs](#app-and-runs) | D9, D10, D11, D26, D28 |
-| [UI and learning](#ui-and-learning) | D16, D25, D27 |
+| [UI and learning](#ui-and-learning) | D16, D25, D27, D35 |
 | [Evaluation](#evaluation) | D32 |
 
-**Open:** the format of Gemini's 429 errors (D8), the level thresholds (D5, D14, D17) and wrong furigana, which cannot be corrected yet (D22).
+**Open:** the format of Gemini's 429 errors (D8), the level thresholds (D5, D14, D17), wrong furigana, which cannot be corrected yet (D22), and the prompts for pasted texts and for the content check, which have no evaluation set (D36, D38).
 
 ## LLM
 
@@ -72,6 +72,8 @@ The curator reads stories in full, shortest first, because tags and keywords mis
 
 Stories have their own curator and simplifier prompts. The fidelity prompt is shared, with extra rules added only for stories, so that what is sent for news stays the same. Relative dates such as 昨年 are left as they are, because in fiction they do not count from the publication date.
 
+Dialogue: at N2 and N1 every quoted line stays quoted. At N4 and N3 it may be retold where that is easier to read. This is version 3 of `simplifier_scp.md`, made in M5 and accepted by the owner. It passes 4 of 8 cases, as version 1 does in the baseline. Fact failures (4 of 24 attempts, was 2) and drafts in the length range (17 of 24, was 23) are known and accepted.
+
 ### D29. Tadoku: books shown unmodified
 
 - The licence is CC BY-NC-ND 4.0, and the [site's rules](https://tadoku.org/japanese/en/free-books-en/note-en/) also forbid adding translations, explanations or tests.
@@ -88,6 +90,24 @@ When something is wrong with the site:
 | Three unusable books in a row | Taken for a new page layout. The run fails and none of them is ruled out |
 | List page cannot be read | The stored list is used |
 | Any other download error | The run fails and can be tried again |
+
+### D36. Pasted texts are a source of their own
+
+- "Pasted text" is a source like the others, so runs, resuming and long texts need no second path. The text pasted last comes first, because the learner has just pasted it.
+- It has its own simplifier prompt. The news prompt forbids 今日 and turns 昨年 into a year, which is wrong in a diary.
+- There is no evaluation set for that prompt yet.
+- The licence code is `private`, with `allow_share` off. Nothing exports lesson text yet, so there is no check for it in code; it comes with the samples in M8 (SPEC section 15). The word list CSV holds single words only.
+- Like every lesson it goes to Gemini's free tier, and to Langfuse if that is on. The form says so.
+
+### D38. Topics left out apply to every source
+
+- They used to apply to SCP only, whose curator reads stories in full. The news curator sees only titles and openings, and a pasted text has no curator.
+- The check is a step of its own after the curator, not a rule in each curator prompt. It runs unless the curator has read the text in full, so a new source is covered by default. The existing prompts did not change.
+- It costs one Lite request for each new text, none for later parts or when nothing is left out.
+- A left-out text gets the topic as a content tag and stays unused, so it comes back when the topic is allowed. This is how SCP stories already worked.
+- A pasted text is refused too, although the learner chose it. The message names the topic, and allowing it in Settings and trying again continues the run.
+- A text that has been started is not checked again if the topics change.
+- There is no evaluation set for the check yet.
 
 ### D15. Code licence
 
@@ -131,6 +151,12 @@ Long sentences and hard kanji are reported, but do not fail a draft and are not 
 - The range is still given to the simplifier as a guide. A draft that goes back for another reason gets a length note with it.
 - Texts of up to 600 characters are not shortened. Asked to cut a 413-character article, the model dropped its last paragraph.
 - A lost main fact is caught by the fidelity check, not by length.
+
+### D37. Texts with several parts
+
+- Five of six unused SCP works have more than one part. Short ones come first, so this shows late.
+- A failed part used to end the whole text. The owner chose to try it once more. A second failure ends the text, so that it cannot block its source. A text with one part is still given up at once.
+- 58 stored texts had a part of over 2,400 characters, up to 30,000, because they have no blank lines. Such a paragraph is now cut at line breaks or between sentences.
 
 ## Facts and meaning
 
@@ -220,13 +246,33 @@ All dependencies have wheels for 3.15 on macOS arm64 and on Linux amd64 and arm6
 - The lesson title is the original Japanese one. An English title may be added later as something the learner opens.
 - "How it was made" shows only data that is stored, with nothing estimated. Tadoku books have no such page, because no model is used.
 
-### D16. Learning loop (M6)
+### D16. Learning loop
 
-- No spaced review in the app. Saved words are exported as CSV for Anki or another app. The file has words, readings and meanings but no source sentence, so that no article text is exported.
+- No spaced review in the app. Saved words are exported as CSV for Anki or another app. The file has words, readings and meanings but no source sentence, so that no article text is exported. An import with the `anki` library was checked (2026-12-19): the `#` header lines are read, and the learner matches the columns to the fields of a note type.
 - The rating is optional and is development data. It does not change the level, and the screen says so.
 - The translation coach is called "coach feedback" everywhere, not "review".
 - A lesson is New, Started or Done. Done is set by a "Finish lesson" button, not guessed from the steps visited, since steps can be skipped. The last step is stored, so that a lesson reopens there.
-- Until M6, typed translations stay in the browser.
+- Started means played, or another step opened. Being shown on Today is not enough, because a new lesson appears there by itself.
+- Typed translations stay in the browser until they are sent to the coach. Then they are stored with the feedback.
+- Tadoku books have progress but no rating: the app did not make them.
+
+### D35. Coach
+
+- On Flash-Lite (2026-12-19, prompt version 2, one attempt each) it accepted 5 of 5 right translations, flagged 5 of 5 errors and refused both other tasks. The cases are clear ones, so this does not show how it judges borderline translations.
+- It judges against the Japanese. The reference is sent as one possible translation, because it comes from a model too.
+- Two verdicts only, meaning right or wrong. The comment comes before the verdict in the answer, so that the model compares first.
+- Requests are recorded as `coach-<lesson id>`, so "How it was made" does not count them. The trace is in the same Langfuse session as the lesson.
+- The rating is a Langfuse score, `learner_rating`: -1 too easy, 0 right, 1 too hard.
+
+A translation or a pasted text can hold a prompt injection, such as asking for keys or environment variables. No model has tools, and keys are never put in a prompt, so none can be read. The guard is there to keep the models on their task. The coach has no tools and a fixed answer schema, and its comment is shown as plain text, so the worst case is a false verdict or an odd comment. Besides the prompt, code stops these (`llm/guard.py`, `coach.py`):
+
+- **A translation with a clear order to the model:** to ignore its instructions, to show its prompt, keys, tokens or environment, or to give a verdict. Nothing is sent and no request is used. If the reference has the same verb, it passes, because then the text is about an order. Every match is checked.
+- **An answer that is not feedback:** too long, with a link or markup, or repeating the prompt. It is thrown away.
+- **Another task** ("write a poem"). Patterns cannot tell it from a sentence that really says that, so the coach marks each text as a translation or not, in the same request. For one that is not, code drops the model's comment and shows a fixed one.
+
+Pasted texts pass the same patterns before they are stored, and the message names the phrase. Other tasks are not looked for there, since any text may contain a request. If the model did follow one, the draft would fail the fidelity check, except at N1, where there is no draft. A model check of pasted texts for orders was left out by the owner: the patterns are enough for now.
+
+The patterns are kept narrow. A wider list refused ordinary texts and translations about software or AI. So they find common phrasings only, in English and Japanese, and what they miss reaches the model. On 8,991 stored articles and 135 English sentences of lessons they had no false alarm.
 
 ## Evaluation
 

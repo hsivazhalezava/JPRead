@@ -5,13 +5,26 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from digest.config import Level, Mode, Role
 from digest.grading.glossary import DictionarySource
 from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
-from digest.models import Exclusion, Lesson, RunSource, RunStatus, Sentence, Source
+from digest.models import (
+    Exclusion,
+    Lesson,
+    LessonStatus,
+    LessonStep,
+    Progress,
+    Rating,
+    RunSource,
+    RunStatus,
+    Sentence,
+    SentenceFeedback,
+    Source,
+)
+from digest.sources.paste import MAX_CHARS
 from digest.speech.voicevox import Voice
 
 AudioState = Literal["all", "some", "none"]  # how many sentences have audio, or the book
@@ -33,6 +46,56 @@ class LessonOut(Lesson):
     source: Source
     sentences: list[SentenceOut]
     book: BookOut | None = None
+    progress: Progress
+    rating: Rating | None
+    feedback: list[SentenceFeedback]  # on the translations sent to the coach
+
+
+class ProgressIn(BaseModel):
+    """What the learner did. Any request makes a new lesson a started one."""
+
+    step: LessonStep | None = None  # the step that is open
+    finished: bool = False  # True marks the lesson as done; False never takes that back
+
+
+class RatingIn(BaseModel):
+    rating: Rating
+
+
+class TranslationIn(BaseModel):
+    sentence: int  # number of the sentence, from 1
+    translation: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
+class CoachRequest(BaseModel):
+    translations: list[TranslationIn] = Field(min_length=1, max_length=200)
+
+
+class WordIn(BaseModel):
+    """A word of a lesson. Its meaning is looked up, not sent."""
+
+    lesson_id: str
+    word: str  # dictionary form
+    reading: str
+
+
+class PasteIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    text: str = Field(min_length=1, max_length=MAX_CHARS, pattern=r"\S")
+
+
+class NextPasted(BaseModel):
+    """The pasted text that a run with the source "paste" would use now."""
+
+    title: str
+    part: int  # from 1
+    parts_total: int | None  # None until its first lesson is made
+
+
+class PastedOut(BaseModel):
+    """The text is stored. A run with the source "paste" makes the lesson."""
+
+    article_id: str
 
 
 class MeaningOut(BaseModel):
@@ -57,6 +120,7 @@ class LessonSummary(BaseModel):
     length_off_target: bool
     generated_in_dev_mode: bool
     audio: AudioState
+    status: LessonStatus
 
 
 class RunOut(BaseModel):
@@ -186,7 +250,7 @@ class SettingsOut(BaseModel):
     levels: list[Level]
     default_level: str
     voice: VoiceOut
-    exclude: list[Exclusion]  # left out of SCP stories
+    exclude: list[Exclusion]  # topics left out of lessons
     exclude_options: list[Exclusion]
     mode: Mode
     budget: list[BudgetOut]

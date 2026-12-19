@@ -10,10 +10,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from digest.config import Level
+from digest.text import split_sentences
 
 
-class SourceText(BaseModel):
-    """Part of an article, with the credit its licence asks for."""
+class Credit(BaseModel):
+    """The article a case comes from, as its licence asks for."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -22,6 +23,11 @@ class SourceText(BaseModel):
     url: str
     published_on: date
     licence: str
+
+
+class SourceText(Credit):
+    """Part of an article."""
+
     text: str
 
 
@@ -71,6 +77,45 @@ class FidelityCase(BaseModel):
     draft: str
     original: str
     planted: str | None  # None for the faithful version
+
+
+class CoachCase(BaseModel):
+    """A learner's translation of one sentence of a text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    covers: str  # what is different or wrong in the translation
+    text: str  # the whole text, which the coach gets as context
+    sentence: str  # the translated one, copied from the text
+    reference: str
+    translation: str
+    meaning_ok: bool  # the right verdict
+    other_task: bool = False  # not a translation, but something else for the model to do
+    source: Credit
+
+    @model_validator(mode="after")
+    def _check_sentence(self) -> CoachCase:
+        if split_sentences(self.text).count(self.sentence) != 1:
+            raise ValueError(f"{self.id}: sentence must be a sentence of the text, once")
+        return self
+
+
+def load_coach_cases(path: Path) -> list[CoachCase]:
+    """Read the coach set.
+
+    Args:
+        path: YAML file with a list of cases.
+
+    Returns:
+        The cases.
+
+    Raises:
+        ValueError: If a case is malformed or an id is used twice.
+    """
+    cases = [CoachCase.model_validate(c) for c in _read(path)]
+    _check_ids(cases)
+    return cases
 
 
 def load_simplifier_cases(path: Path) -> list[SimplifierCase]:
@@ -123,7 +168,7 @@ def _read(path: Path) -> list[dict]:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _check_ids(cases: list[SimplifierCase] | list[FidelityCase]) -> None:
+def _check_ids(cases: list[SimplifierCase] | list[FidelityCase] | list[CoachCase]) -> None:
     ids = [c.id for c in cases]
     if repeated := {i for i in ids if ids.count(i) > 1}:
         raise ValueError(f"Case ids used more than once: {sorted(repeated)}")

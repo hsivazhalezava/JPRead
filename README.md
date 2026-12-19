@@ -2,7 +2,7 @@
 
 A local app that turns one openly licensed Japanese article a day into a lesson at your JLPT level: adapted text with furigana, audio, a glossary and translations. For personal use.
 
-Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. The UI has no visual design yet, and saved words and translation feedback are planned ([docs/SPEC.md](docs/SPEC.md), section 13).
+Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. You can save words and export them for Anki, get feedback on your translations, and paste your own text. The UI has no visual design yet ([docs/SPEC.md](docs/SPEC.md), section 13).
 
 ## What you need
 
@@ -22,9 +22,13 @@ Open http://127.0.0.1:8080 and press "Make today's lesson".
 
 On the first start the app downloads the Wikinews archive, the JMdict dictionary and the SCP stories (200 MB). The Today screen shows the progress and lists anything that is still missing. A lesson takes a few minutes to make.
 
-For fiction, choose SCP Foundation Japan as the source. The app takes original Japanese works, the shortest first. Many are horror. Settings has what to leave out.
+For fiction, choose SCP Foundation Japan as the source. The app takes original Japanese works, the shortest first. Many are horror.
+
+Settings has topics to leave out of lessons, from any source except Tadoku: sexual content and graphic self-harm. A model checks each text for them, so it can miss some.
 
 To open a graded book instead, choose Tadoku as the source. Books need no API key or word list. The app takes the next unread one with narration from [tadoku.org](https://tadoku.org/japanese/free-books/), easiest first. Books are an exception: they do not follow the level in Settings, but start at `sources.tadoku.start_level` in `config.yaml` (2, about N4) and get harder.
+
+To study your own text, paste it on the Library screen. It is never exported, but it is sent to Gemini like any other lesson, and so are the translations you ask feedback on. Google may use free-tier content to improve its products, so do not paste anything confidential.
 
 ## Development
 

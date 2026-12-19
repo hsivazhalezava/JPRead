@@ -8,8 +8,10 @@ from datetime import date
 from typing import Protocol
 
 from digest.api.jobs import RunManager, Scheduler, Setup
-from digest.config import Settings
+from digest.config import Role, Settings
+from digest.llm.factory import LLMClient
 from digest.speech.voicevox import SpeechEngine, Voice
+from digest.tracing import Tracer
 
 
 class AppSpeech(SpeechEngine, Protocol):
@@ -37,3 +39,5 @@ class AppContext:
     scheduler: Scheduler
     today: Callable[[], date]
     speech: Callable[[int], AppSpeech]  # VOICEVOX style id -> engine; closed after use
+    client: Callable[[Role], LLMClient]  # for the coach; closed after use. Runs make their own
+    tracer: Tracer

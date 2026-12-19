@@ -8,6 +8,8 @@
   max-width: 48rem;
   font-size: 1.5rem;
   line-height: 2.3; /* room for furigana */
+  /* Closing a word card must not scroll the page: the click that closed it would miss. */
+  overflow-anchor: none;
 }
 
 /* Hidden, not removed, so the lines do not jump. */

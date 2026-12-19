@@ -36,6 +36,10 @@ class Fatal(LLMError):
     """Bad request, authentication, unknown model, refusal. Retrying will not help."""
 
 
+class Blocked(Fatal):
+    """The guardrail against prompt injection stopped the call (llm/guard.py)."""
+
+
 class InvalidOutput(LLMError):
     """The model answered, but the output did not parse or failed validation."""
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from digest.text import char_count, length_ratio, split_parts, split_sentences
 
 
@@ -38,6 +40,21 @@ def test_long_text_splits_at_paragraphs_into_even_parts() -> None:
     assert max(sizes) - min(sizes) <= 400
 
 
-def test_single_long_paragraph_is_never_cut() -> None:
+def test_a_paragraph_of_about_one_part_is_not_cut() -> None:
+    text = "駅は静か。" * 340  # 1,700 characters
+    assert split_parts(text, 1200) == [text]
+
+
+@pytest.mark.parametrize("separator", ["", "\n"])
+def test_a_longer_paragraph_is_cut_between_sentences_or_lines(separator: str) -> None:
+    sentences = [f"{n}番目の駅は「静か。きれい。」と言われた。" for n in range(200)]
+    text = separator.join(sentences)
+    parts = split_parts(text, 1200)
+    assert len(parts) == round(char_count(text) / 1200)
+    assert [s for part in parts for s in split_sentences(part)] == sentences  # nothing lost
+    assert max(map(char_count, parts)) < 1.5 * 1200
+
+
+def test_a_single_long_sentence_stays_whole() -> None:
     text = "あ" * 3000
     assert split_parts(text, 1200) == [text]

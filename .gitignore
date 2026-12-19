@@ -22,6 +22,7 @@ dist/
 
 # Node
 node_modules/
+*.tsbuildinfo
 
 # OS / editors
 .DS_Store

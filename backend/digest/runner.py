@@ -22,6 +22,7 @@ from digest.grading.wordlist import WordList
 from digest.graph.build import build_graph
 from digest.graph.deps import Deps, NodeState
 from digest.graph.nodes.curator import NoCandidates
+from digest.graph.nodes.finalize import give_up_part
 from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
@@ -216,12 +217,7 @@ def run_lesson(
     else:
         run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
 
-    tracer = tracer or Tracer(
-        settings.langfuse_public_key,
-        settings.langfuse_secret_key,
-        settings.langfuse_base_url,
-        settings.langfuse_public_url,
-    )
+    tracer = tracer or build_tracer(settings)
     # Everything this call opens is closed here, also when building the next part fails.
     with ExitStack() as stack:
         stack.callback(tracer.flush)
@@ -281,6 +277,23 @@ def run_lesson(
             )
         progress(f"Run {run.id}")
         return _traced_run(deps, graph, run)
+
+
+def build_tracer(settings: Settings) -> Tracer:
+    """Create the tracer. It does nothing without Langfuse keys.
+
+    Args:
+        settings: Settings.
+
+    Returns:
+        The tracer.
+    """
+    return Tracer(
+        settings.langfuse_public_key,
+        settings.langfuse_secret_key,
+        settings.langfuse_base_url,
+        settings.langfuse_public_url,
+    )
 
 
 def build_speech(settings: Settings, speaker: int | None = None) -> Voicevox:
@@ -433,12 +446,12 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
 
 def _mark_item_failed(deps: Deps, graph: CompiledStateGraph, run: _Run) -> None:
     """Take an article the model cannot process, or a book that is no longer online, out of
-    the way of new runs.
+    the way of new runs. A longer text gets a second try first.
 
     Other errors (outage, bad key) are not the article's fault and leave it alone.
     """
-    item_id = graph.get_state(run.config).values.get("catalog_item_id")
-    if item_id is None:
+    state = graph.get_state(run.config).values
+    if state.get("catalog_item_id") is None:
         return
-    db.update_catalog_item(deps.conn, item_id, status=ItemStatus.FAILED)
-    deps.progress("New runs will skip this article. Resuming this run tries it again.")
+    give_up_part(state, deps)
+    deps.progress("Resuming this run also tries it again.")

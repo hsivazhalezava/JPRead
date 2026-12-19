@@ -9,6 +9,7 @@ it('has links to the screens and a page for wrong addresses', () => {
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Today',
     'Library',
+    'Words',
     'Settings',
   ]);
 });

@@ -108,11 +108,32 @@ def split_sentences(text: str) -> list[str]:
     return [s for s in sentences if s]
 
 
+def _cut(paragraph: str, max_chars: int) -> list[str]:
+    """Pieces of a long paragraph, cut at line breaks, or between sentences in a long line.
+
+    A single long sentence stays whole.
+    """
+    pieces: list[str] = []
+    size = 0
+    for line in paragraph.split("\n"):
+        units = [line] if char_count(line) <= max_chars else split_sentences(line)
+        for i, unit in enumerate(units):
+            n = char_count(unit)
+            if pieces and size + n <= max_chars:
+                pieces[-1] += ("" if i else "\n") + unit
+                size += n
+            else:
+                pieces.append(unit)
+                size = n
+    return pieces
+
+
 def split_parts(text: str, target_chars: int) -> list[str]:
     """Split at paragraph boundaries into parts of about target_chars source characters.
 
     The number of parts is chosen first, then paragraphs are filled towards an even size,
-    so the last part is not a tiny remainder. A single long paragraph is never cut.
+    so the last part is not a tiny remainder. A paragraph that would need more than one part
+    is cut into smaller ones first.
 
     Args:
         text: Text with paragraphs separated by blank lines.
@@ -121,7 +142,16 @@ def split_parts(text: str, target_chars: int) -> list[str]:
     Returns:
         The parts.
     """
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    paragraphs = [
+        piece
+        for p in re.split(r"\n\s*\n", text)
+        if p.strip()
+        for piece in (
+            [p.strip()]
+            if round(char_count(p) / target_chars) <= 1
+            else _cut(p.strip(), target_chars // 2)
+        )
+    ]
     total = sum(char_count(p) for p in paragraphs)
     n_parts = max(1, round(total / target_chars))
     if n_parts == 1 or len(paragraphs) == 1:

@@ -4,6 +4,7 @@ import { generatePath } from 'react-router';
 export const AppRoute = {
   TODAY: '/',
   LIBRARY: '/library',
+  WORDS: '/words',
   LESSON: '/lessons/:lessonId',
   MAKING: '/runs/:runId',
   SETTINGS: '/settings',

@@ -41,7 +41,8 @@ def run(
 ) -> tuple[RunOutcome, FakeClient, FakeClient, list[str]]:
     """Run or resume a lesson with fake clients.
 
-    Unless scripted, every fidelity check passes and the translator answers for every sentence.
+    Unless scripted, the content check finds nothing, every fidelity check passes and the
+    translator answers for every sentence.
 
     Args:
         settings: Test settings.
@@ -70,7 +71,12 @@ def run(
         script=main_script,
         defaults={"FidelityCheck": FAITHFUL, "Translation": translate_all},
     )
-    lite = FakeClient("gemini", settings.target("lite").model, script=lite_script)
+    lite = FakeClient(
+        "gemini",
+        settings.target("lite").model,
+        script=lite_script,
+        defaults={"ContentCheck": {"found": []}},
+    )
     messages: list[str] = []
     # LangGraph runs nodes on a worker thread.
     own_cp = cp is None

@@ -1,6 +1,8 @@
-import type { Sentence } from '../../api/types';
-import { RubyText } from '../../components/RubyText';
-import styles from './TranslateStep.module.css';
+import type { Sentence, SentenceFeedback } from '../../api/types';
+import { ErrorText } from '../../components/ErrorText';
+import { count } from '../../utils/format';
+import { TranslateSentence } from './TranslateSentence';
+import type { Coach } from './useCoach';
 import type { TranslationWork } from './useTranslationWork';
 
 interface TranslateStepProps {
@@ -8,65 +10,70 @@ interface TranslateStepProps {
   furigana: boolean;
   work: TranslationWork;
   onWorkChange: (work: TranslationWork) => void;
+  coach: Coach;
 }
 
-export const TranslateStep = ({ sentences, furigana, work, onWorkChange }: TranslateStepProps) => {
-  const allRevealed = sentences.every((s) => work.revealed.includes(s.index));
+export const TranslateStep = ({
+  sentences,
+  furigana,
+  work,
+  onWorkChange,
+  coach,
+}: TranslateStepProps) => {
+  const { answers, revealed } = work;
+  const answerTo = (index: number) => answers[index] ?? '';
+  const feedback = new Map<number, SentenceFeedback | undefined>(
+    sentences.map(({ index }) => [index, coach.feedbackOn(index, answerTo(index))]),
+  );
+  const toSend = sentences
+    .map((s) => s.index)
+    .filter((index) => answerTo(index).trim() && !feedback.get(index));
+  const allRevealed = sentences.every((s) => revealed.includes(s.index));
+
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        onWorkChange({ ...work, revealed: sentences.map((s) => s.index) });
-      }}
-    >
-      <p>Type an English translation for each sentence. Your text is kept in this browser only.</p>
+    <>
+      <p>
+        Type an English translation for each sentence. It stays in this browser until you ask for
+        feedback. Then it is stored with the lesson and sent to Google Gemini&apos;s free tier,
+        which may use it to improve its products.
+      </p>
       <ol>
         {sentences.map((sentence) => {
           const { index } = sentence;
-          const revealed = work.revealed.includes(index);
           return (
-            <li key={index}>
-              <p
-                lang="ja"
-                className={furigana ? styles.japanese : `${styles.japanese} ${styles.noFurigana}`}
-              >
-                {sentence.tokens.length === 0 && sentence.ja}
-                {sentence.tokens.map((token, i) => (
-                  <RubyText key={i} spans={token.ruby} />
-                ))}
-              </p>
-              <label>
-                Your translation of sentence {index}
-                <textarea
-                  className={styles.input}
-                  rows={2}
-                  value={work.answers[index] ?? ''}
-                  onChange={(event) =>
-                    onWorkChange({
-                      ...work,
-                      answers: { ...work.answers, [index]: event.target.value },
-                    })
-                  }
-                />
-              </label>
-              {revealed ? (
-                <p>Reference: {sentence.en ?? 'none for this sentence'}</p>
-              ) : (
-                <button
-                  type="button"
-                  aria-label={`Reveal reference for sentence ${index}`}
-                  onClick={() => onWorkChange({ ...work, revealed: [...work.revealed, index] })}
-                >
-                  Reveal
-                </button>
-              )}
-            </li>
+            <TranslateSentence
+              key={index}
+              sentence={sentence}
+              furigana={furigana}
+              answer={answerTo(index)}
+              onAnswerChange={(answer) =>
+                onWorkChange({ ...work, answers: { ...answers, [index]: answer } })
+              }
+              revealed={revealed.includes(index)}
+              onReveal={() => onWorkChange({ ...work, revealed: [...revealed, index] })}
+              feedback={feedback.get(index)}
+            />
           );
         })}
       </ol>
-      <button type="submit" disabled={allRevealed}>
-        Submit and reveal all
+      <button
+        type="button"
+        disabled={allRevealed}
+        onClick={() => onWorkChange({ ...work, revealed: sentences.map((s) => s.index) })}
+      >
+        Reveal all references
+      </button>{' '}
+      <button
+        type="button"
+        disabled={coach.busy || toSend.length === 0}
+        onClick={() => coach.ask(toSend, answers)}
+      >
+        {toSend.length > 0
+          ? `Get feedback on ${count(toSend.length, 'translation')}`
+          : 'Get feedback'}
       </button>
-    </form>
+      {coach.busy && <p role="status">Getting feedback...</p>}
+      <ErrorText error={coach.error} />
+    </>
   );
 };

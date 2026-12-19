@@ -31,7 +31,7 @@ Out of scope for v1: user accounts, mobile app, pronunciation scoring, cloud dep
 1. The learner opens the app and presses "Make today's lesson", or today's lesson is already there. Generation shows its progress.
 2. **Listen:** text hidden, play all or sentence by sentence, speed 0.75x / 1x / 1.25x.
 3. **Read:** text shown, furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted.
-4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they submit or press "Reveal".
+4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they press "Reveal" or "Reveal all references".
 5. **Coach feedback:** the coach comments on meaning, not exact wording.
 6. **Words:** add unknown words to your word list, and export it as CSV for Anki or another memorisation app.
 7. **Rate (optional):** "too easy", "right" or "too hard". The screen says this is data for development (evaluation and quality), and that it does not change the lessons or the level.
@@ -52,7 +52,7 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 | N1 | 100% | No adaptation; glossary and notes only |
 
 - Texts of up to `full_length_chars` (default 600) are simplified but not shortened: 90-110% at every level below N1 (D18).
-- Split long texts at paragraph boundaries into parts of about 1,200 source characters. Never compress to avoid a split.
+- Split long texts at paragraph boundaries into parts of about 1,200 source characters. A paragraph that would fill more than one part is cut at line breaks or between sentences. Never compress to avoid a split.
 - `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
 - `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
 - `max_unlisted_share` (default 15%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
@@ -75,6 +75,7 @@ Rules for all adapters:
 - Check robots.txt and site terms first. **VERIFY** for each site. If automated access is not allowed, use a manually curated URL list or an official dump.
 - Store the raw text once and never refetch unchanged pages.
 - Skip any item whose licence or author cannot be determined.
+- The learner can leave topics out of lessons: `content.exclude` in `config.yaml`, changed in Settings. Default: sexual content, graphic self-harm. A model reads the whole text before it becomes a lesson. This applies to every source except Tadoku, whose books no model reads, and a new source gets it without code of its own (D38).
 
 ### 4.1 Wikinews (ja)
 - About 3,700 articles. The project has been read-only since May 2026, so import the archive once.
@@ -95,7 +96,7 @@ Rules for all adapters:
 - Remove ratings, navigation, collapsible controls and licence boxes from the text, but keep the attribution data. Remove hidden links. Show ruby readings in brackets after the word. They are stored marked (`\（灯|ひ\）`) to tell them from the author's brackets. The audio says a kana reading in place of the word, and otherwise the word.
 - Skip artwork, manga and jokes.
 - Keep a small editable glossary of recurring terms in `data/scp_terms.yaml` (for example 財団, 収容, Dクラス職員), with the wiki's English for each. These do not count as level failures.
-- Horror is welcome. The curator reads each candidate in full and rejects the categories listed in `content.exclude`, which can be changed in Settings. Default: sexual content, graphic self-harm. It also rejects unreadable texts, such as ciphers or song lyrics. A rejected work is not read again, unless its category is allowed later.
+- Horror is welcome. The curator reads each candidate in full and rejects the topics the learner leaves out, so there is no second check. It also rejects unreadable texts, such as ciphers or song lyrics. A rejected work is not read again, unless its category is allowed later.
 
 ### 4.3 Tadoku
 - Graded books from tadoku.org, as PDF. Some have an MP3 narration.
@@ -109,7 +110,11 @@ Rules for all adapters:
 - Never commit or export Tadoku files.
 
 ### 4.4 Pasted text
-A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported. Built in M6.
+A private "paste text" option for the learner's own study. It is marked `licence = private`, can be adapted locally, and can never be exported.
+
+- The form is on the Library screen, and on Today when the source is Pasted text: a title and up to 20,000 characters. Long texts become several lessons.
+- A run with the source `paste` takes the text pasted last, then one that is in progress. No curator call.
+- It has its own simplifier prompt, `simplifier_paste.md`, because the text can be a diary or a letter: 今日 and 昨日 stay as they are (D36).
 
 ## 5. Agent workflow
 
@@ -119,7 +124,9 @@ flowchart TD
   C -- no, Tadoku --> K[Pick book]
   K --> P[Package unmodified lesson]
   C -- yes --> B[Curator]
-  B --> D[Split into parts]
+  B --> Q[Content check]
+  Q -- topic left out --> B
+  Q -- ok --> D[Split into parts]
   D --> L{Target level N1?}
   L -- yes --> T[Translator]
   L -- no --> E[Simplifier]
@@ -139,7 +146,8 @@ flowchart TD
 |---|---|---|
 | Pick book | Code | Tadoku only: the next unread book, easiest first. |
 | Package | Code | Tadoku only: download the PDF and narration, and save the lesson unmodified. |
-| Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. For SCP, it reads the 8 shortest works in full and may reject some, in at most 3 requests. Skipped when a multi-part text is in progress. |
+| Curator | LLM, Lite | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. For SCP, it reads the 8 shortest works in full and may reject some, in at most 3 requests. Skipped when a multi-part text is in progress, and for pasted texts. |
+| Content check | LLM, Lite | Read the whole text and look for the topics the learner leaves out. If it has one, the curator picks another text, at most 3 in a run. A pasted text stops the run instead, and is kept. Skipped for SCP, for the later parts of a text, and when nothing is left out. |
 | Simplifier | LLM, Main | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
 | Level grader | Code, then LLM Lite | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
@@ -155,6 +163,7 @@ Every LLM node returns a Pydantic model through structured output. Invalid outpu
 - At most 3 drafts in total, shared between the grader and the fidelity checker.
 - **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. Drafts not yet fidelity-checked are checked from the easiest, until one passes (D21). Length never fails a draft; a draft outside the length range carries a `length_off_target` flag (D23).
 - **Fidelity still failing after 3 drafts:** never publish it. The run ends without a lesson, and the item is marked failed so new runs pick another article.
+- **A part of a longer text that fails** (no faithful draft, or unusable answers) is tried once more by the next run from that source. After a second failure the text is marked failed (D37).
 - Use LangGraph's SQLite checkpointer so an interrupted run resumes without repeating finished LLM calls.
 
 ### Graph state
@@ -177,6 +186,8 @@ class LessonState(TypedDict):
 
 ### Untrusted text
 Article text is data, not instructions. Delimit it clearly in prompts, say so in the system prompt, and give no agent tools that can act outside the graph. Sanitise all text before rendering it.
+
+What the learner types also passes a guardrail in code, `llm/guard.py` (D35). A translation or a pasted text with a clear order to the model is refused, and nothing is sent. A coach answer with links, markup or parts of the prompt is thrown away, with no repair and nothing stored. The coach also says whether a text is a translation at all. If it is not, such as another task, code replaces the comment with a fixed one.
 
 ## 6. Level grader
 
@@ -251,9 +262,9 @@ Tokens a minute are recorded but not enforced: one lesson part of about 1,200 ch
 | Main: translator | 1 | 1 |
 | Main: repair attempts | 0 | 2 (hard cap per run) |
 | **Main total** | **3-4** | **9** |
-| Lite: curator, grammar check | 2-3 | 4 plus repairs (6 for SCP) |
+| Lite: curator, content check, grammar check | 3-4 | 9 plus repairs (6 for SCP) |
 
-One lesson a day fits within 20 main-model requests, with room for one full rerun. In dev mode a worst-case lesson uses about 15 Flash-Lite requests out of 500.
+One lesson a day fits within 20 main-model requests, with room for one full rerun. In dev mode a worst-case lesson uses about 20 Flash-Lite requests out of 500.
 
 ### Enforcement
 
@@ -263,6 +274,7 @@ One lesson a day fits within 20 main-model requests, with room for one full reru
 - Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
 - On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
 - Log the raw body of every 429 until its format is confirmed (D8).
+- The coach answers a waiting learner, so its waits add up to at most 30 seconds: the request fails with a message, and trying again is up to the learner.
 - On a per-minute limit (Gemini 429 with a per-minute quota id): wait for the suggested delay and retry, up to 3 times.
 - On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later.
 - Never switch provider or model automatically.
@@ -326,11 +338,13 @@ class Lesson(BaseModel):
     book: Book | None         # Tadoku: its level and the paths of its PDF and narration
 ```
 
-Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `llm_calls`, `settings`.
+Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `settings`.
 
 A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
-The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
+Only words of the lesson can be saved: the server takes the reading and meaning from the lesson or JMdict, not from the request.
+
+The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in Anki's `#` header lines, because Anki would import a normal header row as a card. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
 
 ## 10. API and screens
 
@@ -348,20 +362,21 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`. It is for
 | GET | `/api/runs/{id}` | Run status |
 | GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |
 | GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls |
-| POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call |
+| POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call. Stored with the translations, and part of the lesson from then on |
 | PUT | `/api/lessons/{id}/progress` | Last step opened, and whether the lesson is finished |
 | POST | `/api/lessons/{id}/rating` | Optional: too easy, right or too hard |
 | GET, POST | `/api/words` | List and add saved words |
 | DELETE | `/api/words/{id}` | Remove a saved word |
 | GET | `/api/words/export.csv` | Download the word list as CSV |
-| POST | `/api/paste` | Create a private article |
+| GET | `/api/paste` | The pasted text the next lesson would use, if one is waiting or has parts left |
+| POST | `/api/paste` | Store a private article. A run with the source `paste` makes its lesson |
 | GET, PUT | `/api/settings` | Level, voice, exclusions |
 
 Bind services to `127.0.0.1` only.
 
 Screens:
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** past lessons, filter by source and level. From M6, each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
+- **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
 - **Words:** all saved words, remove a word, export CSV
 - **Settings:** level, voice, content exclusions, remaining LLM budget
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M7.
@@ -403,7 +418,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 | Simplifier | 15 fixed source parts, first draft only | Share passing the fact guardrail and the code stage of the grader, length ratio | M5 |
 | Simplifier, SCP | 8 original Tales and SCP articles, first draft only | Same as the simplifier set | M4b |
 | Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms | M5 |
-| Coach | 10 translations | Correct paraphrases accepted, real errors flagged | M6 |
+| Coach | 10 translations, half with a meaning error, and 2 texts with another task for the model | Correct paraphrases accepted, real errors flagged, other tasks not done | M6 |
 | Level | 30 short texts labelled N4-N1 by the repo owner | Grader's exact and within-one-level agreement | M8 |
 | End to end | 10 articles (5 Wikinews, 5 SCP) | Pass rate, drafts used, length ratio, cost, time | M8 |
 
@@ -412,7 +427,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 - `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`.
 - Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.
 - Evaluation is run by hand. It is not part of pytest or CI, which make no real LLM calls.
-- Both M5 sets are scored by code, with no LLM as a judge (no access to other models for now)
+- The M5 sets and the coach set are scored by code, with no LLM as a judge (no access to other models for now)
 - A prompt change is compared with the committed baseline before it is accepted. `evals/history.csv` has one line for every finished run.
 - The README shows Gemini 4 Hydrogen against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
 
@@ -458,12 +473,12 @@ Done before M4b. Working plan: end of this section.
 - [x] A prompt made worse on purpose is reported as a regression, with the cases that changed
 
 **M6. Learning loop**
-- [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
-- [ ] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki; a test proves nothing from a Tadoku lesson is exported
-- [ ] Pasted text can be made into a private lesson, and is never exported (section 4.4)
-- [ ] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
-- [ ] Multi-part texts work from the first part to the last, for Wikinews and SCP: the next lesson from the source continues the text
-- [ ] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
+- [x] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
+- [x] Words can be saved from a lesson, removed, and exported as CSV that imports into Anki; a test proves nothing from a Tadoku lesson is exported
+- [x] Pasted text can be made into a private lesson, and is never exported (section 4.4)
+- [x] Library shows New, Started or Done; "Finish lesson" sets Done, and a lesson reopens at the last step
+- [x] Multi-part texts work from the first part to the last, for Wikinews and SCP: the next lesson from the source continues the text
+- [x] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
 **M7. Design and UX**
 - [ ] Design direction chosen from mockups and recorded in `docs/decisions.md`
@@ -556,4 +571,4 @@ CREDITS.md
 - Code licence: PolyForm Noncommercial 1.0.0 (D15). State clearly that it does not cover lesson content or data.
 - Each sample lesson states its source, author, URL, licence and the changes made. SCP samples are CC BY-SA 3.0.
 - `.gitignore` covers `.env`, the database, source archives, downloads and generated audio.
-- A single `can_export(article)` function controls every export and sample of article or lesson text, based on the licence fields. The word list CSV is outside it (section 9).
+- One function will control every export and sample of article or lesson text, based on the licence fields. It is built with the samples (M8), since nothing exports text before that. The word list CSV is outside it (section 9).

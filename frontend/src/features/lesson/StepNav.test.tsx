@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import type { LessonStep } from '../../api/types';
 import { NextStep, StepNav } from './StepNav';
-import type { Step } from './useStep';
 
-const STEPS: Step[] = ['listen', 'read'];
+const STEPS: LessonStep[] = ['listen', 'read'];
 
 it('marks the open step and goes to another one', async () => {
   const onStepChange = vi.fn();

@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import type { Lesson, TextLesson } from '../../api/types';
+import type { Lesson, LessonStep, TextLesson } from '../../api/types';
 import { BookView } from './BookView';
+import { FinishLesson, ProgressError } from './FinishLesson';
 import { LessonFooter } from './LessonFooter';
 import { LessonHeader } from './LessonHeader';
 import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
+import { RateLesson } from './RateLesson';
 import { ReadStep } from './ReadStep';
 import { NextStep, STEP_NAMES, StepNav } from './StepNav';
 import { TranslateStep } from './TranslateStep';
-import { useStep, type Step } from './useStep';
+import { useCoach } from './useCoach';
+import { useLessonProgress } from './useLessonProgress';
 import { useTranslationWork } from './useTranslationWork';
 
-const STEPS: Step[] = ['listen', 'read', 'translate'];
+const STEPS: LessonStep[] = ['listen', 'read', 'translate'];
 
 interface LessonViewProps {
   lesson: Lesson;
@@ -29,17 +32,20 @@ interface TextLessonViewProps extends LessonViewProps {
 }
 
 const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
-  const [step, goTo] = useStep(STEPS);
+  const progress = useLessonProgress(lesson, STEPS);
+  const { step, goTo } = progress;
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
-  const [work, setWork] = useTranslationWork(lesson.id);
+  const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
+  const coach = useCoach(lesson);
 
   const hasAudio = lesson.sentences.length > 0 && lesson.sentences.every((s) => s.audio_url);
 
   return (
-    <article>
+    <article onPlayCapture={progress.onPlay}>
       <LessonHeader lesson={lesson} />
       <StepNav steps={STEPS} step={step} onStepChange={goTo} />
+      <ProgressError error={progress.error} />
       {hasAudio ? (
         <Player
           sentences={lesson.sentences}
@@ -70,10 +76,16 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             furigana={furigana}
             work={work}
             onWorkChange={setWork}
+            coach={coach}
           />
         )}
       </section>
       <NextStep steps={STEPS} step={step} onStepChange={goTo} />
+      {step === STEPS.at(-1) && (
+        <FinishLesson lesson={lesson} progress={progress}>
+          <RateLesson lesson={lesson} />
+        </FinishLesson>
+      )}
       <LessonFooter lesson={lesson} linkText="Original article" />
     </article>
   );

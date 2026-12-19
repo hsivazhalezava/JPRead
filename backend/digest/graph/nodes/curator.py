@@ -1,5 +1,5 @@
 """Curator: choose one of up to N unused candidates (LLM, lite). Skipped for a multi-part
-text that is still in progress.
+text that is still in progress, and for pasted texts, which the learner chose.
 
 News is sampled by date and chosen from the title and opening. SCP stories are taken shortest
 first and read in full, because the curator also finds what has to be left out (SPEC 4.2)."""
@@ -12,7 +12,7 @@ from digest import db
 from digest.config import Role
 from digest.graph.deps import Deps
 from digest.graph.state import CuratorChoice, LessonState, RejectReason, StoryChoice
-from digest.models import Article, CatalogItem, Source
+from digest.models import Article, CatalogItem, Exclusion, ItemStatus, Source
 from digest.prompts import fence
 from digest.text import show_readings
 
@@ -46,6 +46,21 @@ def curator(state: LessonState, deps: Deps) -> dict:
         LLMError: If the LLM call fails.
     """
     source = state["source"]
+    if source == Source.PASTE:
+        pasted = db.next_pasted(deps.conn, without_tags=_exclude(deps))
+        if pasted is None:
+            raise _no_candidates(source, deps)
+    else:
+        pasted = None
+    if pasted is not None and pasted.status == ItemStatus.UNUSED:
+        article = _article(deps, pasted)
+        deps.progress(f'curator: pasted text "{article.title}" (no LLM call)')
+        return {
+            "catalog_item_id": pasted.id,
+            "article": article.model_dump(mode="json"),
+            "curator_reason": "You pasted it.",
+            "part_index": 0,
+        }
     in_progress = db.in_progress_item(deps.conn, source)
     if in_progress is not None:
         article = db.get_article(deps.conn, in_progress.article_id)
@@ -63,7 +78,18 @@ def curator(state: LessonState, deps: Deps) -> dict:
     return _choose_story(state, deps) if source == Source.SCP_JP else _choose_news(state, deps)
 
 
+def _exclude(deps: Deps) -> list[Exclusion]:
+    return db.content_exclusions(deps.conn, deps.settings.content_exclude)
+
+
 def _no_candidates(source: str, deps: Deps) -> NoCandidates:
+    unused = db.catalog_counts(deps.conn, source).get(ItemStatus.UNUSED, 0)
+    if source == Source.PASTE:
+        if unused:
+            return NoCandidates(
+                "The pasted texts that are waiting have topics you leave out in Settings."
+            )
+        return NoCandidates("No pasted text is waiting. Paste one on the Library screen.")
     if not db.catalog_counts(deps.conn, source):
         command = "scp" if source == Source.SCP_JP else source
         return NoCandidates(f"No {source} items yet. Run `digest import {command}`.")
@@ -71,6 +97,8 @@ def _no_candidates(source: str, deps: Deps) -> NoCandidates:
         return NoCandidates(
             "No stories left: each one was used or left out. Settings has what to leave out."
         )
+    if unused:
+        return NoCandidates(f"The {source} items left have topics you leave out in Settings.")
     return NoCandidates(f"No unused {source} items left.")
 
 
@@ -128,7 +156,11 @@ def _ask[C: (CuratorChoice, StoryChoice)](
 def _choose_news(state: LessonState, deps: Deps) -> dict:
     source = state["source"]
     candidates = db.sample_unused(
-        deps.conn, source, deps.settings.curator_candidates, seed=state["lesson_date"]
+        deps.conn,
+        source,
+        deps.settings.curator_candidates,
+        seed=state["lesson_date"],
+        without_tags=_exclude(deps),
     )
     if not candidates:
         raise _no_candidates(source, deps)
@@ -173,7 +205,7 @@ def _choose_story(state: LessonState, deps: Deps) -> dict:
     """Choose among the shortest stories. A rejected one gets the reasons as content tags, so it
     is not read again, and comes back if the learner stops leaving that content out."""
     source = state["source"]
-    reasons = [*db.content_exclusions(deps.conn, deps.settings.content_exclude), UNREADABLE]
+    reasons = [*_exclude(deps), UNREADABLE]
     repairs_used = state.get("repairs_used", 0)
 
     for _ in range(MAX_ROUNDS):

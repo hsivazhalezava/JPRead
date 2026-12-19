@@ -21,17 +21,18 @@ import { RunProgress } from './RunProgress';
 import { SetupNotice } from './SetupNotice';
 import { useAppStatus } from './useAppStatus';
 
-/** The archive of the other source is not needed. */
-const NOT_NEEDED: Record<string, SetupItem | undefined> = {
-  [Source.WIKINEWS]: 'scp',
-  [Source.SCP_JP]: 'wikinews',
+/** The archives of the other sources are not needed. */
+const NOT_NEEDED: Partial<Record<string, SetupItem[]>> = {
+  [Source.WIKINEWS]: ['scp'],
+  [Source.SCP_JP]: ['wikinews'],
+  [Source.PASTE]: ['wikinews', 'scp'],
 };
 
 /** A Tadoku book needs neither the models nor any of the data. */
 const canMake = (status: AppStatus | null, source: string): boolean => {
   if (source === Source.TADOKU) return true;
   if (!status?.llm_ready) return false;
-  return status.setup.missing.every((item) => item === NOT_NEEDED[source]);
+  return status.setup.missing.every((item) => NOT_NEEDED[source]?.includes(item));
 };
 
 export const TodayPage = () => {

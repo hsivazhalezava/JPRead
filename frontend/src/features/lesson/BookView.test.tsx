@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { BookLesson } from '../../api/types';
-import { makeBook, renderAt } from '../../test/helpers';
+import { accept, makeBook, renderAt } from '../../test/helpers';
 import { LessonView } from './LessonView';
 
 const show = (lesson: BookLesson, url = '/') =>
@@ -34,4 +34,13 @@ it('has no step or tool that changes or explains the text', () => {
   expect(screen.queryByRole('button', { name: /Translate|Generate audio/ })).toBeNull();
   expect(screen.queryByRole('checkbox', { name: 'Furigana' })).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+});
+
+it('can be finished after reading', async () => {
+  const stored = accept('put', '/lessons/run1/progress', { status: 'done', last_step: 'read' });
+  show(makeBook(), '/?step=read');
+  await userEvent.click(screen.getByRole('button', { name: 'Finish lesson' }));
+  expect(await screen.findByText('This lesson is done.')).toBeVisible();
+  expect(stored).toEqual([{ step: 'read', finished: true }]);
 });

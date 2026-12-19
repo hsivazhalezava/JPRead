@@ -1,15 +1,15 @@
-import type { Step } from './useStep';
+import type { LessonStep } from '../../api/types';
 
-export const STEP_NAMES: Record<Step, string> = {
+export const STEP_NAMES: Record<LessonStep, string> = {
   listen: 'Listen',
   read: 'Read',
   translate: 'Translate',
 };
 
 interface StepNavProps {
-  steps: readonly Step[];
-  step: Step;
-  onStepChange: (step: Step) => void;
+  steps: readonly LessonStep[];
+  step: LessonStep;
+  onStepChange: (step: LessonStep) => void;
 }
 
 export const StepNav = ({ steps, step, onStepChange }: StepNavProps) => {

@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
-import type { Lesson } from '../../api/types';
-import { makeLesson, makeSentences, renderAt } from '../../test/helpers';
+import type { Lesson, ProgressChange } from '../../api/types';
+import { accept, makeLesson, makeSentences, renderAt, server } from '../../test/helpers';
 import { LessonView } from './LessonView';
 
 const show = (lesson: Lesson, url = '/') =>
@@ -33,7 +34,7 @@ it('keeps the translations when moving between steps', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Next: Translate' }));
   expect(screen.getByLabelText('Your translation of sentence 1')).toHaveValue('A company.');
 
-  await userEvent.click(screen.getByRole('button', { name: 'Submit and reveal all' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Reveal all references' }));
   expect(screen.getByText(/A train/)).toBeVisible();
 });
 
@@ -81,4 +82,94 @@ it('offers to finish the audio when only some sentences have it', () => {
   show(makeLesson({ sentences: [first, ...rest.map((s) => ({ ...s, audio_url: null }))] }));
   expect(screen.getByText(/Some sentences have no audio/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Generate audio' })).toBeVisible();
+});
+
+const STARTED = { status: 'started', last_step: 'listen' };
+const CORRECT = { sentence: 1, translation: 'A company.', meaning_ok: true, comment: 'Fine.' };
+
+it('reopens at the step it was left at, unless the address has one', () => {
+  const lesson = makeLesson({ progress: { status: 'started', last_step: 'translate' } });
+  const { unmount } = show(lesson);
+  expect(screen.getByRole('region', { name: 'Translate' })).toBeVisible();
+  unmount();
+  show(lesson, '/?step=read');
+  expect(screen.getByRole('region', { name: 'Read' })).toBeVisible();
+});
+
+it('is started by playing it, once, and by opening another step', async () => {
+  const stored = accept('put', '/lessons/run1/progress', STARTED);
+  show(makeLesson());
+  expect(stored).toEqual([]);
+  fireEvent.play(screen.getByTestId('audio'));
+  await expect.poll(() => stored).toEqual([{ step: 'listen' }]);
+  await userEvent.click(screen.getByRole('button', { name: 'Next: Read' }));
+  fireEvent.play(screen.getByTestId('audio'));
+  // A request sent by the second play would arrive before the one for this step.
+  await userEvent.click(screen.getByRole('button', { name: 'Next: Translate' }));
+  await expect.poll(() => stored).toContainEqual({ step: 'translate' });
+  expect(stored).toEqual([{ step: 'listen' }, { step: 'read' }, { step: 'translate' }]);
+});
+
+it('is done only when the learner finishes it, without a rating', async () => {
+  const stored: unknown[] = [];
+  server.use(
+    http.put('*/api/lessons/run1/progress', async ({ request }) => {
+      const change = (await request.json()) as ProgressChange;
+      stored.push(change);
+      return HttpResponse.json({
+        status: change.finished ? 'done' : 'started',
+        last_step: change.step,
+      });
+    }),
+  );
+  show(makeLesson({ part: 1, parts_total: 3 }), '/?step=read');
+  expect(screen.queryByRole('button', { name: 'Finish lesson' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Next: Translate' }));
+  expect(screen.getByText(/continues this text with part 2 of 3/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Finish lesson' }));
+  expect(await screen.findByText('This lesson is done.')).toBeVisible();
+  expect(stored.at(-1)).toEqual({ step: 'translate', finished: true });
+});
+
+it('stores a rating and says what it is for', async () => {
+  const rated = accept('post', '/lessons/run1/rating', { rating: 'too_hard' });
+  show(makeLesson(), '/?step=translate');
+  expect(screen.getByText(/development data/)).toHaveTextContent('does not change future lessons');
+  await userEvent.click(screen.getByRole('radio', { name: 'Too hard' }));
+  await expect
+    .poll(() => screen.getByRole<HTMLInputElement>('radio', { name: 'Too hard' }).checked)
+    .toBe(true);
+  expect(rated).toEqual([{ rating: 'too_hard' }]);
+});
+
+it('asks for feedback on filled in sentences, without revealing the references', async () => {
+  const asked = accept('post', '/lessons/run1/coach_feedback', [CORRECT]);
+  show(makeLesson(), '/?step=translate');
+  expect(screen.getByRole('button', { name: 'Get feedback' })).toBeDisabled();
+  const input = screen.getByLabelText('Your translation of sentence 1');
+  await userEvent.type(input, 'A company.');
+  await userEvent.click(screen.getByRole('button', { name: 'Get feedback on 1 translation' }));
+
+  expect(await screen.findByText('Meaning correct.')).toBeVisible();
+  expect(asked).toEqual([{ translations: [{ sentence: 1, translation: 'A company.' }] }]);
+  expect(screen.queryByText(/made an announcement/)).not.toBeInTheDocument();
+  // Nothing new to send. A changed translation has no feedback yet.
+  expect(screen.getByRole('button', { name: 'Get feedback' })).toBeDisabled();
+  await userEvent.type(input, ' No.');
+  expect(screen.queryByText('Meaning correct.')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Get feedback on 1 translation' })).toBeEnabled();
+});
+
+it('shows stored feedback again, and why a request failed', async () => {
+  const wrong = { ...CORRECT, meaning_ok: false, comment: '会社 is a company.' };
+  accept('post', '/lessons/run1/coach_feedback', { detail: 'No feedback this time.' }, 503);
+  show(makeLesson({ feedback: [wrong] }), '/?step=translate');
+  expect(screen.getByLabelText('Your translation of sentence 1')).toHaveValue('A company.');
+  expect(screen.getByText('Meaning changed.')).toBeVisible();
+  expect(screen.getByText(/会社 is a company/)).toBeVisible();
+
+  await userEvent.type(screen.getByLabelText('Your translation of sentence 2'), 'Train.');
+  await userEvent.click(screen.getByRole('button', { name: 'Get feedback on 1 translation' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No feedback this time.');
+  expect(screen.getByLabelText('Your translation of sentence 2')).toHaveValue('Train.');
 });

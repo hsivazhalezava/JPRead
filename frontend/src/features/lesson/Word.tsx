@@ -2,18 +2,20 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import type { GlossaryItem, Token } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
 import styles from './Word.module.css';
+import type { SavedWords } from './useSavedWords';
 import { WordCard } from './WordCard';
 
 interface WordProps {
   token: Token;
   glossaryItem: GlossaryItem | undefined;
+  savedWords: SavedWords;
   open: boolean;
   onHover: (inside: boolean) => void;
   onToggle: () => void;
 }
 
 /** A word in the text. Hovering shows its card; a click or Enter keeps the card open. */
-export const Word = ({ token, glossaryItem, open, onHover, onToggle }: WordProps) => {
+export const Word = ({ token, glossaryItem, savedWords, open, onHover, onToggle }: WordProps) => {
   const element = useRef<HTMLSpanElement>(null);
   const [alignRight, setAlignRight] = useState(false);
 
@@ -57,7 +59,7 @@ export const Word = ({ token, glossaryItem, open, onHover, onToggle }: WordProps
           lang="en"
           role="status"
         >
-          <WordCard token={token} glossaryItem={glossaryItem} />
+          <WordCard token={token} glossaryItem={glossaryItem} savedWords={savedWords} />
         </span>
       )}
     </span>

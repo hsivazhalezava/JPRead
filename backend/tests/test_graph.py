@@ -93,6 +93,7 @@ def test_pass_first_time(settings: Settings, conn: sqlite3.Connection, words: Wo
     calls = [(c["node"], c["model"]) for c in conn.execute("SELECT * FROM llm_calls ORDER BY id")]
     assert calls == [
         ("curator", "gemini-3.5-flash-lite"),
+        ("content_check", "gemini-3.5-flash-lite"),
         ("simplifier", "gemini-4-hydrogen"),
         ("grammar_check", "gemini-3.5-flash-lite"),
         ("fidelity_check", "gemini-4-hydrogen"),
@@ -178,7 +179,8 @@ def test_still_too_hard_after_three_drafts_publishes_easiest_with_label(
         "FidelityCheck",
         "Translation",
     ]
-    assert [c[0] for c in lite.calls] == ["CuratorChoice"]  # code stage never passed
+    # No grammar check: the code stage never passed.
+    assert [c[0] for c in lite.calls] == ["CuratorChoice", "ContentCheck"]
 
 
 def test_wrong_length_alone_does_not_cost_a_draft(
@@ -385,8 +387,8 @@ def test_hard_unlisted_words_warn_but_do_not_fail(
         {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [check]},
     )
     assert outcome.result.drafts_used == 1 and outcome.result.harder_than_requested is False
-    assert "<unlisted>\n野球\n</unlisted>" in lite.calls[1][2]
-    assert len(lite.calls) == 2  # the extra words did not cost a repair
+    assert "<unlisted>\n野球\n</unlisted>" in lite.calls[-1][2]
+    assert len(lite.calls) == 3  # the extra words did not cost a repair
     assert "  ? Hard words without a JLPT level: 野球" in messages
 
 
@@ -511,7 +513,7 @@ def test_grammar_phrase_that_is_not_in_the_draft_is_repaired(
         {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [made_up, CLEAN_GRAMMAR]},
     )
     assert repaired_nodes(conn) == ["grammar_check"]
-    assert "'行かざるを得ない' does not appear in the draft" in lite.calls[2][2]
+    assert "'行かざるを得ない' does not appear in the draft" in lite.calls[-1][2]
     assert outcome.result.drafts_used == 1  # the made-up problem did not cost a draft
 
 
@@ -598,6 +600,7 @@ def test_article_and_draft_text_cannot_close_their_block_in_any_prompt(
     prompts = [(schema, user) for schema, _, user in [*lite.calls, *main.calls]]
     assert {schema for schema, _ in prompts} == {
         "CuratorChoice",
+        "ContentCheck",
         "SimplifiedText",
         "GrammarCheck",
         "FidelityCheck",

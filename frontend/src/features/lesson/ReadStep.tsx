@@ -5,6 +5,7 @@ import { GrammarNotes } from './GrammarNotes';
 import { ReadSentence } from './ReadSentence';
 import styles from './ReadStep.module.css';
 import { useOpenCard } from './useOpenCard';
+import { useSavedWords } from './useSavedWords';
 
 interface ReadStepProps {
   lesson: TextLesson;
@@ -17,6 +18,7 @@ interface ReadStepProps {
 export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadStepProps) => {
   const [original, setOriginal] = useState(false);
   const card = useOpenCard();
+  const savedWords = useSavedWords(lesson.id);
   const currentSentence = useRef<HTMLSpanElement>(null);
   const glossary = new Map(lesson.glossary.map((item) => [item.word, item]));
   const canShowOriginal = lesson.target_level !== 'N4'; // from N3 up (SPEC section 3)
@@ -35,6 +37,7 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
           isCurrent={position === current}
           glossary={glossary}
           card={card}
+          savedWords={savedWords}
         />
       ))}
     </p>
@@ -82,7 +85,7 @@ export const ReadStep = ({ lesson, current, furigana, onFuriganaChange }: ReadSt
       ) : (
         text
       )}
-      <Glossary items={lesson.glossary} />
+      <Glossary items={lesson.glossary} savedWords={savedWords} />
       <GrammarNotes notes={lesson.grammar_notes} />
     </>
   );

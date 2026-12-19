@@ -22,7 +22,8 @@ from string import Template
 from digest.models import Source
 
 _DELIMITER_TAGS = re.compile(
-    r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted|sentences|words)\b[^<>]*>",
+    r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted|sentences|words"
+    r"|translations)\b[^<>]*>",
     re.IGNORECASE,
 )
 
@@ -101,9 +102,12 @@ class Prompts:
         self.curator_scp = load_prompt(directory / "curator_scp.md")
         self.simplifier = load_prompt(directory / "simplifier.md")
         self.simplifier_scp = load_prompt(directory / "simplifier_scp.md")
+        self.simplifier_paste = load_prompt(directory / "simplifier_paste.md")
+        self.content_check = load_prompt(directory / "content_check.md")
         self.grammar_check = load_prompt(directory / "grammar_check.md")
         self.fidelity_check = load_prompt(directory / "fidelity_check.md")
         self.translator = load_prompt(directory / "translator.md")
+        self.coach = load_prompt(directory / "coach.md")
 
     def tags(self, source: str) -> list[str]:
         """Tags of the prompts a lesson uses.
@@ -116,7 +120,9 @@ class Prompts:
         """
         if source == Source.SCP_JP:
             own = (self.curator_scp, self.simplifier_scp)
+        elif source == Source.PASTE:
+            own = (self.content_check, self.simplifier_paste)
         else:
-            own = (self.curator, self.simplifier)
+            own = (self.curator, self.content_check, self.simplifier)
         shared = (self.grammar_check, self.fidelity_check, self.translator)
         return [p.tag for p in (*own, *shared)]

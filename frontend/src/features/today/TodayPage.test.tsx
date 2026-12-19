@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { AppStatus, Today } from '../../api/types';
 import {
   accept,
@@ -19,6 +19,15 @@ import {
 import { TodayPage } from './TodayPage';
 
 const DATE = '2026-12-18';
+
+/** The stream is opened just after the progress appears on screen. */
+const openStream = () => {
+  return vi.waitFor(() => {
+    const source = FakeEventSource.instances.at(-1);
+    if (!source) throw new Error('No event stream was opened.');
+    return source;
+  });
+};
 
 const show = (today: () => Today, status: AppStatus = makeStatus(), url = '/') => {
   answer('/lessons/today', today);
@@ -40,9 +49,9 @@ it('makes the first lesson of the day and opens it', async () => {
   expect(started).toEqual([{ source: 'wikinews' }]);
 
   today = { date: DATE, lesson: makeLesson(), run: makeRun(READY) };
-  const source = FakeEventSource.instances.at(-1);
-  source?.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
-  source?.drop(FakeEventSource.CONNECTING);
+  const source = await openStream();
+  source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
+  source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByRole('heading', { name: '新しい電車' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Make another lesson' })).toBeVisible();
 });
@@ -66,9 +75,9 @@ it('shows the new lesson only, from its first step, when another one is made', a
     lesson: makeLesson({ id: 'run2', title: '古い駅' }),
     run: makeRun(READY, { id: 'run2' }),
   };
-  const source = FakeEventSource.instances.at(-1);
-  source?.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
-  source?.drop(FakeEventSource.CONNECTING);
+  const source = await openStream();
+  source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
+  source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByRole('heading', { name: '古い駅' })).toBeVisible();
   expect(screen.queryByText('新しい電車')).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Listen' })).toBeVisible();
@@ -103,9 +112,9 @@ it('keeps what is on screen when a reload fails, and offers to try again', async
   expect(await screen.findByRole('link', { name: '新しい電車' })).toBeVisible();
 
   server.use(http.get('*/api/lessons/today', () => HttpResponse.error()));
-  const source = FakeEventSource.instances.at(-1);
-  source?.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
-  source?.drop(FakeEventSource.CONNECTING);
+  const source = await openStream();
+  source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
+  source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByText(/The server does not answer/)).toBeVisible();
   expect(screen.getByRole('link', { name: '新しい電車' })).toBeVisible();
 
@@ -133,7 +142,7 @@ it.each([
   { missing: 'scp', possible: 'Wikinews', blocked: 'SCP Foundation Japan' },
   { missing: 'wikinews', possible: 'SCP Foundation Japan', blocked: 'Wikinews' },
 ] as const)(
-  'without the $missing archive, lessons come from $possible only',
+  'without the $missing archive, $possible lessons can be made and $blocked ones cannot',
   async ({ missing, possible, blocked }) => {
     const { setup } = makeStatus();
     const status = makeStatus({ setup: { ...setup, missing: [missing] } });
@@ -176,3 +185,49 @@ it.each([
     expect([resume.disabled, makeNew.disabled]).toEqual([!canResume, canResume]);
   },
 );
+
+const chooseSource = async (name: string) => {
+  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  await userEvent.selectOptions(source, name);
+};
+
+it.each([
+  { when: 'there is a lesson', run: makeRun(READY), lesson: makeLesson() },
+  { when: 'there is none yet', run: null, lesson: null },
+  { when: 'the last run failed', run: makeRun(stopped('failed')), lesson: null },
+])('asks for the text when Pasted text is chosen and $when', async ({ run, lesson }) => {
+  answer('/paste', () => null);
+  const pasted = accept('post', '/paste', { article_id: 'paste:1' }, 201);
+  const started = accept('post', '/runs', { id: 'run2', resumed: false }, 202);
+  answer('/runs/run2', makeRun(RUNNING, { id: 'run2', source: 'paste' }));
+  const { setup } = makeStatus();
+  // The archives of the other sources are not needed.
+  const status = makeStatus({ setup: { ...setup, missing: ['wikinews', 'scp'] } });
+  show(() => ({ date: DATE, lesson, run }), status);
+  await chooseSource('Pasted text');
+
+  // Without a text there is nothing to start.
+  expect(
+    screen.queryByRole('button', { name: /another lesson|today's lesson|a new lesson/ }),
+  ).toBeNull();
+  const make = screen.getByRole('button', { name: 'Make lesson from this text' });
+  expect(make).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Title'), '日記');
+  await userEvent.type(screen.getByLabelText('Japanese text'), '駅に行った。');
+  await userEvent.click(make);
+  expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
+  expect(pasted).toEqual([{ title: '日記', text: '駅に行った。' }]);
+  expect(started).toEqual([{ source: 'paste', new_run: true }]);
+});
+
+it('offers the pasted text that has parts left', async () => {
+  answer('/paste', { title: '長い話', part: 2, parts_total: 3 });
+  const started = accept('post', '/runs', { id: 'run2', resumed: false }, 202);
+  answer('/runs/run2', makeRun(RUNNING, { id: 'run2', source: 'paste' }));
+  show(() => ({ date: DATE, lesson: makeLesson(), run: makeRun(READY) }));
+  await chooseSource('Pasted text');
+  expect(await screen.findByText(/part 2 of 3, is waiting/)).toHaveTextContent('長い話');
+  await userEvent.click(screen.getByRole('button', { name: 'Make its lesson' }));
+  expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
+  expect(started).toEqual([{ source: 'paste', new_run: true }]);
+});

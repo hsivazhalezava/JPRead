@@ -2,6 +2,7 @@ export const API_ROOT = '/api';
 
 const RUNS = '/runs';
 const LESSONS = '/lessons';
+const WORDS = '/words';
 const run = (id: string) => `${RUNS}/${encodeURIComponent(id)}`;
 const lesson = (id: string) => `${LESSONS}/${encodeURIComponent(id)}`;
 
@@ -14,6 +15,13 @@ export const apiPaths = {
   today: `${LESSONS}/today`,
   lesson,
   lessonAudio: (id: string) => `${lesson(id)}/audio`,
+  lessonProgress: (id: string) => `${lesson(id)}/progress`,
+  lessonRating: (id: string) => `${lesson(id)}/rating`,
+  coachFeedback: (id: string) => `${lesson(id)}/coach_feedback`,
+  words: WORDS,
+  word: (id: number) => `${WORDS}/${id}`,
+  wordsExport: `${WORDS}/export.csv`,
+  paste: '/paste',
   runs: RUNS,
   unfinishedRuns: `${RUNS}/unfinished`,
   run,

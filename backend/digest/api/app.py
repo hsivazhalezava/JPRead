@@ -11,8 +11,10 @@ from fastapi import FastAPI
 from digest.api.context import AppContext, AppSpeech
 from digest.api.jobs import RunManager, Scheduler, Setup
 from digest.api.routes import router
-from digest.config import Settings, load_settings
-from digest.runner import build_speech
+from digest.config import Role, Settings, load_settings
+from digest.llm.factory import LLMClient, build_client
+from digest.runner import build_speech, build_tracer
+from digest.tracing import Tracer
 
 
 def create_app(
@@ -22,6 +24,8 @@ def create_app(
     setup: Setup | None = None,
     today: Callable[[], date] = date.today,
     speech: Callable[[int], AppSpeech] | None = None,
+    client: Callable[[Role], LLMClient] | None = None,
+    tracer: Tracer | None = None,
     background: bool = True,
 ) -> FastAPI:
     """Build the app. The arguments after settings replace real dependencies in tests.
@@ -32,6 +36,8 @@ def create_app(
         setup: Setup check.
         today: Today's lesson date.
         speech: Creates a speech engine for a VOICEVOX style id.
+        client: Creates the LLM client of a role, for the coach.
+        tracer: Tracer of the coach and the ratings.
         background: Start the setup downloads, and the schedule if it is on, with the app.
 
     Returns:
@@ -47,6 +53,8 @@ def create_app(
         scheduler=Scheduler(settings, manager, setup, today=today),
         today=today,
         speech=speech or (lambda speaker: build_speech(settings, speaker)),
+        client=client or (lambda role: build_client(settings, role)),
+        tracer=tracer or build_tracer(settings),
     )
 
     @asynccontextmanager

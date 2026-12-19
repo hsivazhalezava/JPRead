@@ -11,6 +11,7 @@ interface PipelineRow {
 
 const ROWS: PipelineRow[] = [
   { name: 'Pick article', node: 'curator', without: '' },
+  { name: 'Topic check', node: 'content_check', without: '' },
   { name: 'Split', node: null, without: 'code' },
   { name: 'Simplify', node: 'simplifier', without: '' },
   { name: 'Fact check', node: null, without: 'code' },

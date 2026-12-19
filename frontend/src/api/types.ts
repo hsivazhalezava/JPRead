@@ -63,6 +63,40 @@ export interface Book {
   audio_url: string;
 }
 
+export type LessonStep = 'listen' | 'read' | 'translate';
+export type LessonStatus = 'new' | 'started' | 'done';
+
+export interface Progress {
+  status: LessonStatus;
+  last_step: LessonStep | null;
+}
+
+export interface ProgressChange {
+  step?: LessonStep;
+  finished?: true;
+}
+
+export type Rating = 'too_easy' | 'right' | 'too_hard';
+
+/** The coach's answer to a translation, with the translation it is about. */
+export interface SentenceFeedback {
+  sentence: number; // its index
+  translation: string;
+  meaning_ok: boolean;
+  comment: string;
+}
+
+export interface SavedWord {
+  id: number;
+  word: string;
+  reading: string;
+  meaning: string | null;
+  meaning_source: MeaningSource | null;
+  lesson_id: string;
+  lesson_title: string;
+  saved_at: string;
+}
+
 export interface LessonSummary {
   id: string;
   lesson_date: string;
@@ -78,9 +112,13 @@ export interface LessonSummary {
   length_off_target: boolean;
   generated_in_dev_mode: boolean;
   audio: 'all' | 'some' | 'none'; // how many sentences have audio, or the book
+  status: LessonStatus;
 }
 
-interface LessonInfo extends Omit<LessonSummary, 'audio' | 'target_level' | 'book_level'> {
+interface LessonInfo extends Omit<
+  LessonSummary,
+  'audio' | 'status' | 'target_level' | 'book_level'
+> {
   url: string | null;
   text: string;
   source_text: string;
@@ -90,6 +128,9 @@ interface LessonInfo extends Omit<LessonSummary, 'audio' | 'target_level' | 'boo
   attribution: string;
   dictionary_credit: string | null;
   voice_credit: string | null;
+  progress: Progress;
+  rating: Rating | null;
+  feedback: SentenceFeedback[];
 }
 
 /** A text made for the learner's level. */
@@ -150,8 +191,15 @@ export interface Today {
 }
 
 /** Sources a lesson can be made from. */
-export const RUN_SOURCES = [Source.WIKINEWS, Source.SCP_JP, Source.TADOKU] as const;
+export const RUN_SOURCES = [Source.WIKINEWS, Source.SCP_JP, Source.TADOKU, Source.PASTE] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
+
+/** The pasted text that the next lesson from this source uses. */
+export interface NextPasted {
+  title: string;
+  part: number;
+  parts_total: number | null; // null until its first lesson is made
+}
 
 export interface RunRequest {
   resume_run_id?: string;
@@ -325,7 +373,7 @@ export interface Settings {
   levels: Level[];
   default_level: string;
   voice: { speaker: number; credit: string | null; available: Voice[] };
-  exclude: Exclusion[]; // left out of SCP stories
+  exclude: Exclusion[]; // topics left out of lessons
   exclude_options: Exclusion[];
   mode: Mode;
   budget: BudgetUsage[];

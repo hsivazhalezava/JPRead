@@ -29,6 +29,8 @@ class LessonState(TypedDict, total=False):
     article: dict  # digest.models.Article as JSON
     book: dict  # digest.sources.tadoku.TadokuBook as JSON, only for Tadoku
     curator_reason: str
+    left_out: bool  # the text has a topic the learner leaves out, so another one is picked
+    left_out_count: int  # texts left out so far in this run
     part_index: int
     parts_total: int
     source_text: str
@@ -105,6 +107,17 @@ class StoryChoice(BaseModel):
     )
     reason: str = Field(description="One sentence in English")
     content_tags: list[str] = Field(description="1-5 short English tags in lower case")
+
+
+class FoundTopic(BaseModel):
+    topic: Exclusion
+    evidence: str = Field(description="Short quote from the text that shows it")
+
+
+class ContentCheck(BaseModel):
+    found: list[FoundTopic] = Field(
+        default_factory=list, description="Listed topics the text clearly has. Empty if none"
+    )
 
 
 class SimplifiedText(BaseModel):

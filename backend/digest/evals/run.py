@@ -44,7 +44,7 @@ from digest.llm.caller import LLMCaller
 from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError, Transient
 from digest.llm.factory import LLMClient, build_client
 from digest.prompts import Prompt, Prompts
-from digest.runner import build_speech
+from digest.runner import build_speech, build_tracer
 from digest.tracing import Tracer
 
 # Requests a day that an evaluation leaves for lessons. A worst-case lesson needs 9 (SPEC 7).
@@ -337,12 +337,7 @@ def run_set(
     prompts = Prompts(settings.prompts_dir)
     prompt: Prompt = getattr(prompts, eval_set.prompt)
     baseline = load_baseline(settings.evals_dir, name, target.model)
-    tracer = tracer or Tracer(
-        settings.langfuse_public_key,
-        settings.langfuse_secret_key,
-        settings.langfuse_base_url,
-        settings.langfuse_public_url,
-    )
+    tracer = tracer or build_tracer(settings)
     if words is None:
         words = WordList.load(settings) if eval_set.needs_words else WordList.from_entries([])
     terms = load_terms(settings.scp_terms_path)

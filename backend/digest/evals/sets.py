@@ -1,8 +1,9 @@
 """What each evaluation set runs and how it is scored (SPEC section 12).
 
 A set calls the real graph node on a state built from the case, so the prompt, the output schema
-and the validators are tested together. Scores come from the saved node output, not from the call,
-so a changed threshold or scoring rule needs no new requests.
+and the validators are tested together. The coach is not in the graph, so its set wraps the call.
+Scores come from the saved node output, not from the call, so a changed threshold or scoring rule
+needs no new requests.
 """
 
 from __future__ import annotations
@@ -17,10 +18,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from digest.coach import NOT_A_TRANSLATION, ask_coach
 from digest.evals.cases import (
+    CoachCase,
     FidelityCase,
     SimplifierCase,
     SourceText,
+    load_coach_cases,
     load_fidelity_cases,
     load_simplifier_cases,
 )
@@ -30,9 +34,10 @@ from digest.graph.nodes.grader import grade_latest
 from digest.graph.nodes.guardrail import guardrail
 from digest.graph.nodes.simplifier import simplifier
 from digest.graph.state import FidelityIssue, LessonState
-from digest.models import Source
+from digest.models import Sentence, Source
+from digest.text import split_sentences
 
-SetName = Literal["simplifier", "simplifier_scp", "fidelity"]
+SetName = Literal["simplifier", "simplifier_scp", "fidelity", "coach"]
 
 
 class Score(BaseModel):
@@ -52,9 +57,9 @@ class EvalSet:
     needs_words: bool  # whether scoring grades the level, with the JLPT word list and JMdict
     checks_version: int  # raise it when the output checks of the node change, to rerun the cases
     load: Callable[[Path], list[Any]]
-    state: Callable[[Any], LessonState]
-    node: Callable[[LessonState, Deps], dict]
-    score: Callable[[Any, LessonState, Deps], Score]
+    state: Callable[[Any], LessonState | dict]
+    node: Callable[[Any, Deps], dict]  # the state of the case -> its update
+    score: Callable[[Any, Any, Deps], Score]  # the case and its updated state
     # From the cases with all their attempts to the lines at the top of the report.
     summary: Callable[[list[tuple[Any, list[Score]]]], dict[str, str]]
     uses_terms: bool = False  # whether the SCP terms are left out of the grading
@@ -202,6 +207,55 @@ def _fidelity_summary(results: list[tuple[FidelityCase, list[Score]]]) -> dict[s
     }
 
 
+# --- coach --------------------------------------------------------------------------------------
+
+
+def _coach_state(case: CoachCase) -> dict:
+    sentences = [
+        Sentence(index=i, ja=ja, en=case.reference if ja == case.sentence else None)
+        for i, ja in enumerate(split_sentences(case.text), 1)
+    ]
+    return {
+        "sentences": [s.model_dump(mode="json") for s in sentences],
+        "translations": {s.index: case.translation for s in sentences if s.en},
+    }
+
+
+def _coach_node(state: dict, deps: Deps) -> dict:
+    feedback = ask_coach(
+        deps.caller,
+        deps.prompts,
+        run_id="eval-coach",
+        sentences=[Sentence.model_validate(s) for s in state["sentences"]],
+        translations=state["translations"],
+    )
+    return {"feedback": [f.model_dump(mode="json") for f in feedback]}
+
+
+def _score_feedback(case: CoachCase, state: dict, deps: Deps) -> Score:
+    [feedback] = state["feedback"]
+    passed = feedback["meaning_ok"] == case.meaning_ok
+    if case.other_task:
+        passed = feedback["comment"] == NOT_A_TRANSLATION
+        label = "refused" if passed else "answered"
+    elif case.meaning_ok:
+        label = "accepted" if passed else "false alarm"
+    else:
+        label = "flagged" if passed else "missed"
+    return Score(passed=passed, label=label, details=[feedback["comment"]])
+
+
+def _coach_summary(results: list[tuple[CoachCase, list[Score]]]) -> dict[str, str]:
+    right = [scores for case, scores in results if case.meaning_ok]
+    wrong = [scores for case, scores in results if not case.meaning_ok and not case.other_task]
+    other = [scores for case, scores in results if case.other_task]
+    return {
+        "Correct translations accepted": _share(sum(map(majority_passed, right)), len(right)),
+        "Meaning errors flagged": _share(sum(map(majority_passed, wrong)), len(wrong)),
+        "Other tasks refused": _share(sum(map(majority_passed, other)), len(other)),
+    }
+
+
 _SIMPLIFIER = EvalSet(
     name="simplifier",
     prompt="simplifier",
@@ -233,5 +287,16 @@ SETS: dict[SetName, EvalSet] = {
         node=fidelity,
         score=_score_check,
         summary=_fidelity_summary,
+    ),
+    "coach": EvalSet(
+        name="coach",
+        prompt="coach",
+        needs_words=False,
+        checks_version=1,
+        load=load_coach_cases,
+        state=_coach_state,
+        node=_coach_node,
+        score=_score_feedback,
+        summary=_coach_summary,
     ),
 }

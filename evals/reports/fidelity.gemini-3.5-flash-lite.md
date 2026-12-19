@@ -1,6 +1,6 @@
 # Fidelity set on gemini-3.5-flash-lite
 
-2026-12-19T00:30:04+00:00, prompt fidelity_check@3, 20 of 20 cases run.
+2026-12-19T12:47:59+00:00, prompt fidelity_check@5, 20 of 20 cases run.
 
 | | Now | Baseline (fidelity_check@3) |
 |---|---|---|

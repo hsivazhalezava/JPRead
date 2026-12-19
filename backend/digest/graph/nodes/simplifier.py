@@ -12,7 +12,8 @@ from digest.grading.rules import MAX_TOPIC_WORDS
 from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, SimplifiedText, is_story, published_on
-from digest.prompts import fence
+from digest.models import Source
+from digest.prompts import Prompt, Prompts, fence
 from digest.text import char_count, length_ratio, split_sentences
 
 
@@ -33,6 +34,14 @@ def retry_block(previous_draft: str, problems: list[str]) -> str:
         f"<previous_draft>\n{fence(previous_draft)}\n</previous_draft>\n\n"
         f"<problems>\n{fence(lines)}\n</problems>"
     )
+
+
+def _prompt(state: LessonState, prompts: Prompts) -> Prompt:
+    if is_story(state):
+        return prompts.simplifier_scp
+    if state["article"].get("source") == Source.PASTE:
+        return prompts.simplifier_paste  # may be anything, such as a diary
+    return prompts.simplifier
 
 
 def simplifier(state: LessonState, deps: Deps) -> dict:
@@ -73,9 +82,7 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
     else:
         deps.progress(f"simplifier: draft 1 at {level}")
 
-    prompts = deps.prompts
-    prompt = prompts.simplifier_scp if is_story(state) else prompts.simplifier
-    system, user = prompt.render(
+    system, user = _prompt(state, deps.prompts).render(
         level=level,
         length_min=shortest,
         length_max=longest,

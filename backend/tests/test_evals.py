@@ -14,7 +14,7 @@ from typer.testing import CliRunner
 
 from digest import cli
 from digest.config import REPO_ROOT, ConfigError, Role, Settings
-from digest.evals.cases import load_fidelity_cases, load_simplifier_cases
+from digest.evals.cases import load_coach_cases, load_fidelity_cases, load_simplifier_cases
 from digest.evals.report import (
     Report,
     baseline_path,
@@ -35,6 +35,7 @@ from digest.grading.facts import check_facts
 from digest.grading.wordlist import WordList
 from digest.graph.state import FidelityIssue
 from digest.llm.errors import Fatal, Transient
+from digest.llm.guard import check_input
 from digest.tracing import Tracer
 from tests.conftest import FAITHFUL, SOURCE_TEXT, FakeClient
 from tests.graph_helpers import EASY, HARD
@@ -157,7 +158,11 @@ def evaluate(eval_dir: Settings, conn: sqlite3.Connection, words: WordList) -> E
         settings: Settings = eval_dir,
         **options: object,
     ) -> tuple[Report, FakeClient]:
-        schema = {"simplifier": "SimplifiedText", "fidelity": "FidelityCheck"}[name]
+        schema = {
+            "simplifier": "SimplifiedText",
+            "fidelity": "FidelityCheck",
+            "coach": "CoachAnswer",
+        }[name]
         client = FakeClient("gemini", LITE, script={schema: responses})
         report = run_set(
             eval_settings(settings, LITE),
@@ -594,6 +599,61 @@ def test_command_reports_expected_errors(
     assert result.exit_code == code and str(error) in result.stderr
 
 
+# --- coach set ----------------------------------------------------------------------------------
+
+
+def coach_case(case_id: str, meaning_ok: bool) -> dict:
+    """A case of the coach set, as in the YAML file.
+
+    Args:
+        case_id: Case id.
+        meaning_ok: The right verdict.
+
+    Returns:
+        The case.
+    """
+    return {
+        "id": case_id,
+        "covers": "test",
+        "text": "駅は静か。電車が走る。",
+        "sentence": "電車が走る。",
+        "reference": "A train runs.",
+        "translation": f"Translation {case_id}.",
+        "meaning_ok": meaning_ok,
+        "source": {k: v for k, v in SOURCE.items() if k != "text"},
+    }
+
+
+def test_coach_accepts_paraphrases_and_flags_errors(evaluate: Evaluate, eval_dir: Settings) -> None:
+    def verdict(ok: bool, is_translation: bool = True) -> dict:
+        comment = {"sentence": 2, "is_translation": is_translation, "comment": "Because."}
+        return {"feedback": [{**comment, "meaning_ok": ok}]}
+
+    expected = {"a": True, "b": False, "c": True, "d": False}
+    tasks = [{**coach_case(i, False), "other_task": True} for i in ("e", "f")]
+    write_cases(eval_dir, "coach", [coach_case(i, ok) for i, ok in expected.items()] + tasks)
+    answers = [verdict(ok) for ok in (True, False, False, True)]
+    report, client = evaluate("coach", [*answers, verdict(False, False), verdict(False)])
+
+    assert results(report) == {
+        "a": "accepted",
+        "b": "flagged",
+        "c": "false alarm",
+        "d": "missed",
+        "e": "refused",
+        "f": "answered",
+    }
+    assert report.summary == {
+        "Correct translations accepted": "1 of 2",
+        "Meaning errors flagged": "1 of 2",
+        "Other tasks refused": "1 of 2",
+    }
+    prompt = client.calls[0][2]
+    assert "1. 駅は静か。" in prompt and "sentence: 2\nreference: A train runs." in prompt
+    again, client = evaluate("coach", [])
+    assert client.calls == [] and results(again) == results(report)
+
+
 # --- the cases in Git ---------------------------------------------------------------------------
 
 
@@ -615,3 +675,14 @@ def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
             published_on=case.source.published_on,
         )
         assert report.passed, (case.id, report.problems)
+
+
+def test_coach_cases_in_git_take_turns_and_end_with_other_tasks() -> None:
+    cases = load_coach_cases(REPO_ROOT / "evals" / "cases" / "coach.yaml")
+    assert [c.meaning_ok for c in cases] == [True, False] * 5 + [False] * 2
+    assert [c.other_task for c in cases] == [False] * 10 + [True] * 2
+
+
+def test_the_guardrail_lets_every_coach_case_through() -> None:
+    for case in load_coach_cases(REPO_ROOT / "evals" / "cases" / "coach.yaml"):
+        check_input(case.translation, case.id, meaning=case.reference)

@@ -35,7 +35,7 @@ def test_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     ("args", "message"),
     [
         (["run", "--level", "N5"], "Level N5 is not supported"),
-        (["run", "--source", "paste"], "is not one of"),
+        (["run", "--source", "wikivoyage"], "is not one of"),
         (["run", "--date", "17-12-2026"], "--date must be a date"),
         (["run", "--resume", "typo"], "No run typo"),
         (["run"], "digest wordlist fetch"),  # JMdict not downloaded yet

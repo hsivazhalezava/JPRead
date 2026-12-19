@@ -31,6 +31,18 @@ it('says what to do when there are no lessons', async () => {
   expect(await screen.findByText(/No lessons yet/)).toBeVisible();
 });
 
+it('shows which lessons are new, started and done', async () => {
+  answer('/lessons', [
+    makeSummary({ id: 'a', title: '電車', status: 'new' }),
+    makeSummary({ id: 'b', title: '駅', status: 'started' }),
+    makeSummary({ id: 'c', title: '町', status: 'done' }),
+  ]);
+  renderAt(<LibraryPage />);
+  expect(await screen.findByRole('row', { name: /電車.*New/ })).toBeVisible();
+  expect(screen.getByRole('row', { name: /駅.*Started/ })).toBeVisible();
+  expect(screen.getByRole('row', { name: /町.*Done/ })).toBeVisible();
+});
+
 it('tells incomplete audio from complete audio', async () => {
   answer('/lessons', [
     makeSummary({ id: 'a', title: '電車', audio: 'some' }),

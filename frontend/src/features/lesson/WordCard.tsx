@@ -1,13 +1,16 @@
 import { apiPaths } from '../../api/paths';
 import type { GlossaryItem, Meaning, MeaningSource, Token } from '../../api/types';
 import { useGet } from '../../hooks/useGet';
+import { SaveWordButton } from './SaveWordButton';
+import type { SavedWords } from './useSavedWords';
 
 interface WordCardProps {
   token: Token;
   glossaryItem: GlossaryItem | undefined;
+  savedWords: SavedWords;
 }
 
-export const WordCard = ({ token, glossaryItem }: WordCardProps) => {
+export const WordCard = ({ token, glossaryItem, savedWords }: WordCardProps) => {
   return (
     <>
       <strong lang="ja">{token.dictionary_form}</strong>
@@ -18,6 +21,12 @@ export const WordCard = ({ token, glossaryItem }: WordCardProps) => {
         <DictionaryMeaning word={token.dictionary_form} reading={token.reading} />
       )}
       <span>{token.level ? `JLPT: about ${token.level}` : 'Not in the JLPT word list'}</span>
+      <SaveWordButton
+        word={token.dictionary_form}
+        reading={glossaryItem?.reading ?? token.reading}
+        savedWords={savedWords}
+      />
+      {savedWords.error && <span role="alert">{savedWords.error}</span>}
     </>
   );
 };

@@ -14,19 +14,26 @@ import type {
   Run,
   RunEvent,
   RunState,
+  SavedWord,
   Sentence,
   Settings,
   TextLesson,
   Token,
 } from '../api/types';
 
-export const server = setupServer();
+/** What most lesson tests do not look at: saved words, and progress that is stored. */
+export const server = setupServer(
+  http.get('*/api/words', () => HttpResponse.json([])),
+  http.put('*/api/lessons/:id/progress', () =>
+    HttpResponse.json({ status: 'started', last_step: null }),
+  ),
+);
 
 /** Answer GET requests to an API path, such as /lessons/today. */
-export const answer = (path: string, body: object | (() => object)): void => {
+export const answer = (path: string, body: object | (() => object | null)): void => {
   server.use(
     http.get(`*/api${path}`, () =>
-      HttpResponse.json(typeof body === 'function' ? (body as () => object)() : body),
+      HttpResponse.json(typeof body === 'function' ? (body as () => object | null)() : body),
     ),
   );
 };
@@ -155,6 +162,9 @@ export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
     attribution: 'Wikinews, CC BY 4.0. Adapted for language learners.',
     dictionary_credit: null,
     voice_credit: 'VOICEVOX:剣崎雌雄',
+    progress: { status: 'new', last_step: null },
+    rating: null,
+    feedback: [],
     book: null,
     ...changes,
   };
@@ -201,6 +211,21 @@ export const makeSummary = (changes: Partial<LessonSummary> = {}): LessonSummary
     length_off_target: false,
     generated_in_dev_mode: false,
     audio: 'all',
+    status: 'new',
+    ...changes,
+  };
+};
+
+export const makeWord = (changes: Partial<SavedWord> = {}): SavedWord => {
+  return {
+    id: 1,
+    word: '発表',
+    reading: 'はっぴょう',
+    meaning: 'announcement',
+    meaning_source: 'llm',
+    lesson_id: 'run1',
+    lesson_title: '新しい電車',
+    saved_at: '2026-12-18T09:00:00+00:00',
     ...changes,
   };
 };

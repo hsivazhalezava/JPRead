@@ -2,6 +2,7 @@ import { get, post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import {
   RunStatus,
+  Source,
   type Run,
   type RunRequest,
   type RunSource,
@@ -10,6 +11,7 @@ import {
 } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { PasteSource } from '../paste/PasteSource';
 import { RunNotice } from './RunNotice';
 import { SourceSelect } from './SourceSelect';
 
@@ -42,16 +44,27 @@ export const NewLesson = ({
 }: NewLessonProps) => {
   const { busy, error, run: act } = useAction();
   const canStart = (from: string) => !busy && canMake(from);
+  const follow = async (id: string) => onStarted(await get<Run>(apiPaths.run(id)));
   const start = (request: RunRequest) =>
     void act(async () => {
       const { id } = await post<RunStarted>(apiPaths.runs, request);
-      onStarted(await get<Run>(apiPaths.run(id)));
+      await follow(id);
     });
 
+  const isPaste = source === Source.PASTE; // needs a text first, so it has its own buttons
   const sourceSelect = (
-    <p>
-      <SourceSelect source={source} disabled={busy} onSourceChange={onSourceChange} />
-    </p>
+    <>
+      <p>
+        <SourceSelect source={source} disabled={busy} onSourceChange={onSourceChange} />
+      </p>
+      {isPaste && (
+        <PasteSource
+          disabled={!canStart(source)}
+          onContinue={() => start({ new_run: true, source })}
+          onStarted={follow}
+        />
+      )}
+    </>
   );
   return (
     <>
@@ -62,6 +75,7 @@ export const NewLesson = ({
             reason={reason}
             disabled={!canStart(run.source)}
             newDisabled={!canStart(source)}
+            offerNew={!isPaste}
             onStart={(request) => start(request.new_run ? { ...request, source } : request)}
           />
           {sourceSelect}
@@ -69,15 +83,17 @@ export const NewLesson = ({
       ) : (
         <>
           {sourceSelect}
-          <p>
-            <button
-              type="button"
-              disabled={!canStart(source)}
-              onClick={() => start(hasLesson ? { new_run: true, source } : { source })}
-            >
-              {hasLesson ? 'Make another lesson' : "Make today's lesson"}
-            </button>
-          </p>
+          {!isPaste && (
+            <p>
+              <button
+                type="button"
+                disabled={!canStart(source)}
+                onClick={() => start(hasLesson ? { new_run: true, source } : { source })}
+              >
+                {hasLesson ? 'Make another lesson' : "Make today's lesson"}
+              </button>
+            </p>
+          )}
         </>
       )}
       {busy && <p role="status">Starting...</p>}

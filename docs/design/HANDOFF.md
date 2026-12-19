@@ -16,12 +16,13 @@ Data and wording:
 - Original text is offered from N3 up only.
 - The lesson title is the original Japanese one. There is no English title yet.
 - Weekly rotation is not built.
+- The topics to leave out apply to every source except Tadoku, not only to horror stories.
 - Not available from the backend: times for steps without an LLM call, download percentages, progress while audio is made, and "Play a sample".
 
 Layout and interaction:
 - Word card: in a real lesson it would open off screen, below the whole text. Use a small card over the word instead. Hovering shows it, and a click or Enter keeps it open so that "Save word" can be reached. Escape closes it.
 - Dotted underline: use `text-decoration` with an offset. A border sits nearer the next line's furigana than its own word.
-- Translate: allow feedback on any sentences the learner has filled in, without revealing every reference first, and always show Next.
+- Translate: allow feedback on any sentences the learner has filled in, without revealing every reference first, and always show Next. The button is "Reveal all references", not "Submit and reveal all": nothing is submitted.
 - Switch knob: use `onAccent`. White on the dark accent has a contrast of 1.8:1.
 - Serve the fonts from the app, not from Google Fonts, so that it works offline and makes no outside requests.
 

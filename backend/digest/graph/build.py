@@ -1,8 +1,9 @@
 """The graph (SPEC section 5):
 
-curator -> split -> simplifier -> guardrail -> grader -> fidelity -> translator -> annotate
--> speech -> finalize. Guardrail, grader and fidelity send a draft back to the simplifier, and
-reject ends a run in which no draft is faithful to the source.
+curator -> content_check -> split -> simplifier -> guardrail -> grader -> fidelity -> translator
+-> annotate -> speech -> finalize. content_check sends a text with a topic the learner leaves out
+back to the curator. Guardrail, grader and fidelity send a draft back to the simplifier, and reject
+ends a run in which no draft is faithful to the source.
 
 Tadoku books may not be changed, so they have a path of their own: pick_book -> package.
 """
@@ -20,6 +21,7 @@ from digest.grading.levels import UNADAPTED_LEVEL
 from digest.graph.deps import Deps
 from digest.graph.nodes.annotate import annotate
 from digest.graph.nodes.book import package, pick_book
+from digest.graph.nodes.content_check import content_check
 from digest.graph.nodes.curator import curator
 from digest.graph.nodes.fidelity import candidates, fidelity, ready_for_fidelity
 from digest.graph.nodes.finalize import finalize, reject
@@ -63,6 +65,7 @@ _WHOLE = (
     "result",
     "catalog_item_id",
     "curator_reason",
+    "left_out",
     "parts_total",
     "part_index",
     "translation",
@@ -86,6 +89,18 @@ def route_source(state: LessonState) -> str:
         Name of the first node.
     """
     return "pick_book" if state["source"] == Source.TADOKU else "curator"
+
+
+def route_after_content_check(state: LessonState) -> str:
+    """Pick another text if this one is left out.
+
+    Args:
+        state: Graph state.
+
+    Returns:
+        Name of the next node.
+    """
+    return "curator" if state["left_out"] else "split"
 
 
 def route_after_split(state: LessonState) -> str:
@@ -165,6 +180,7 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
         ("pick_book", pick_book),
         ("package", package),
         ("curator", curator),
+        ("content_check", content_check),
         ("split", split),
         ("simplifier", simplifier),
         ("guardrail", guardrail),
@@ -180,7 +196,8 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
     g.add_conditional_edges(START, route_source, ["curator", "pick_book"])
     g.add_edge("pick_book", "package")
     g.add_edge("package", END)
-    g.add_edge("curator", "split")
+    g.add_edge("curator", "content_check")
+    g.add_conditional_edges("content_check", route_after_content_check, ["curator", "split"])
     g.add_conditional_edges("split", route_after_split, ["simplifier", "translator", "finalize"])
     g.add_edge("simplifier", "guardrail")
     g.add_edge("guardrail", "grader")

@@ -156,7 +156,14 @@ class Tracer:
         ) as gen:
             yield gen
 
-    def score(self, trace: TraceHandle | None, name: str, value: float, comment: str = "") -> None:
+    def score(
+        self,
+        trace: TraceHandle | None,
+        name: str,
+        value: float,
+        comment: str = "",
+        score_id: str | None = None,
+    ) -> None:
         """Record a score. Does nothing without a trace id.
 
         Args:
@@ -164,10 +171,15 @@ class Tracer:
             name: Score name.
             value: Score value.
             comment: Optional comment.
+            score_id: Id of a score that can change. A new value replaces the old one.
         """
         if self.client and trace and trace.trace_id:
             self.client.create_score(
-                trace_id=trace.trace_id, name=name, value=value, comment=comment or None
+                trace_id=trace.trace_id,
+                name=name,
+                value=value,
+                comment=comment or None,
+                score_id=score_id,
             )
 
     def flush(self) -> None:

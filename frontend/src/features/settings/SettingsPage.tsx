@@ -59,7 +59,7 @@ export const SettingsPage = () => {
       <ExclusionSection
         settings={data}
         disabled={busy}
-        onChange={(exclude) => save({ exclude }, 'It applies to the next story that is picked.')}
+        onChange={(exclude) => save({ exclude }, 'It applies to the next text that is picked.')}
       />
       <BudgetSection settings={data} />
       <PlannedSettings />

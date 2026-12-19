@@ -29,7 +29,7 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 ## Architecture
 
 - `src/components/` - reusable UI components (Button, Modal, Player, etc.)
-- `src/features/` - one module per screen (today, library, settings, how-it-was-made; words in M6), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
+- `src/features/` - one module per screen (today, library, words, settings, how-it-was-made), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
 - `src/hooks/` - shared custom hooks
 - `src/api/` - API client and typed request/response definitions
 - `src/types/` - shared TypeScript types and interfaces
@@ -41,7 +41,7 @@ From the spec. Each of these is part of the milestone's acceptance criteria. M3 
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota`, show when the limit resets.
-- **Library:** past lessons, filter by source and level. New / Started / Done status is M6 (D16).
+- **Library:** past lessons with New / Started / Done (D16), filter by source and level, and the form to paste text.
 - **Words:** saved words, remove a word, export CSV.
 - **Settings:** level, rotation, voice, content exclusions, remaining LLM budget.
 - **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M7. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
@@ -49,8 +49,8 @@ Screens:
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
 - **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. From N3 up, the source text can be shown beside the adapted text.
-- **Translate:** one English input per sentence; the reference stays hidden until the learner submits or presses "Reveal".
-- **Rate (optional):** too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
+- **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal" or "Reveal all references".
+- **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
 
 Text and layout:
 - Japanese-capable font stack (for example `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif`); set `lang="ja"` on Japanese text and `lang="en"` on the page.

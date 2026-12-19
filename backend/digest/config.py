@@ -74,7 +74,7 @@ class Settings:
     voicevox_url: str
     voicevox_speaker: int
     wikinews_dump_date: str
-    content_exclude: tuple[Exclusion, ...]  # left out of SCP stories, unless changed in the app
+    content_exclude: tuple[Exclusion, ...]  # left out of lessons, unless changed in the app
     tadoku_start_level: int  # lowest Tadoku level that lessons take, 0 to 5
     user_agent: str
     schedule: bool  # off by default: the server creates today's lesson on start and periodically
