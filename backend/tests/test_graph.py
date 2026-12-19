@@ -93,10 +93,10 @@ def test_pass_first_time(settings: Settings, conn: sqlite3.Connection, words: Wo
     calls = [(c["node"], c["model"]) for c in conn.execute("SELECT * FROM llm_calls ORDER BY id")]
     assert calls == [
         ("curator", "gemini-3.5-flash-lite"),
-        ("simplifier", "gemini-3.8-flash"),
+        ("simplifier", "gemini-4-hydrogen"),
         ("grammar_check", "gemini-3.5-flash-lite"),
-        ("fidelity_check", "gemini-3.8-flash"),
-        ("translator", "gemini-3.8-flash"),
+        ("fidelity_check", "gemini-4-hydrogen"),
+        ("translator", "gemini-4-hydrogen"),
     ]
     assert db.get_lesson(conn, outcome.run_id) == r
     assert [s.en for s in r.sentences] == [f"Sentence {i}." for i in range(1, len(r.sentences) + 1)]

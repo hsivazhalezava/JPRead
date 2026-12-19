@@ -4,19 +4,19 @@ llm:
   mode: dev            # normal | dev (dev: both roles use the lite model)
   main:
     provider: gemini
-    model: gemini-3.8-flash
+    model: gemini-4-hydrogen
   lite:
     provider: gemini
     model: gemini-3.5-flash-lite
   max_output_tokens:
-    main: 8192
+    main: 32768  # includes the thinking tokens of Gemini 4
     lite: 8192  # in dev mode the translator runs on this role too
   # Hard cap on repair attempts for invalid structured output, per run (SPEC section 7).
   max_repairs_per_run: 2
   # Per-model limits. rpd = requests per day (Pacific day), rpm = requests per minute.
-  # Gemini numbers: owner's AI Studio rate-limit page, 2026-12-17 (docs/decisions.md D2).
+  # Gemini numbers: owner's AI Studio rate-limit page (docs/decisions.md D2, D33).
   limits:
-    gemini-3.8-flash: {rpd: 20, rpm: 5}
+    gemini-4-hydrogen: {rpd: 20, rpm: 5}
     gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
 
 lesson:

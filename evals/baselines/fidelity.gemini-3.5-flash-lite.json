@@ -1,0 +1,171 @@
+{
+  "prompt": "fidelity_check@3",
+  "grading_hash": "",
+  "created_at": "2026-12-19T00:30:02+00:00",
+  "summary": {
+    "Errors caught": "10 of 10",
+    "False alarms": "0 of 10"
+  },
+  "cases": {
+    "sweets-maker/faithful": {
+      "id": "sweets-maker/faithful",
+      "case_hash": "2d0c24ad389540de",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "sweets-maker/omission": {
+      "id": "sweets-maker/omission",
+      "case_hash": "63bdb868a0597245",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "radio-closure/faithful": {
+      "id": "radio-closure/faithful",
+      "case_hash": "2375efcbebe6eb9b",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "radio-closure/fact": {
+      "id": "radio-closure/fact",
+      "case_hash": "63bd17188ca7dd87",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "horse-race/faithful": {
+      "id": "horse-race/faithful",
+      "case_hash": "47ff14e25fb1ec4f",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "horse-race/fact": {
+      "id": "horse-race/fact",
+      "case_hash": "2605eb64ad850d7f",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "pension-agency/faithful": {
+      "id": "pension-agency/faithful",
+      "case_hash": "ffcfd82f5e7e8013",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "pension-agency/speaker": {
+      "id": "pension-agency/speaker",
+      "case_hash": "e49d95e38516114a",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "open-air-museum/faithful": {
+      "id": "open-air-museum/faithful",
+      "case_hash": "03ab9fff782b2bf0",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "open-air-museum/added": {
+      "id": "open-air-museum/added",
+      "case_hash": "ff4030e1e0bfc4fb",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "neutrino/faithful": {
+      "id": "neutrino/faithful",
+      "case_hash": "92fd9a09af9467cc",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "neutrino/certainty": {
+      "id": "neutrino/certainty",
+      "case_hash": "287dcf6f622719f1",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "okinawa-rain/faithful": {
+      "id": "okinawa-rain/faithful",
+      "case_hash": "c2e50dbab34e4ab7",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "okinawa-rain/date": {
+      "id": "okinawa-rain/date",
+      "case_hash": "a51a72be69ddc144",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "exam-question/faithful": {
+      "id": "exam-question/faithful",
+      "case_hash": "499f85209fefd818",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "exam-question/negation": {
+      "id": "exam-question/negation",
+      "case_hash": "a1fe60360162c388",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "merapi/faithful": {
+      "id": "merapi/faithful",
+      "case_hash": "c129274787571ce5",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "merapi/omission": {
+      "id": "merapi/omission",
+      "case_hash": "10b067b0f6c7ca0d",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    },
+    "hayabusa/faithful": {
+      "id": "hayabusa/faithful",
+      "case_hash": "209ef9b4144120fd",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "hayabusa/cause": {
+      "id": "hayabusa/cause",
+      "case_hash": "b50ac0931ebd05d3",
+      "passed": 3,
+      "attempts": 3,
+      "label": "caught",
+      "details": []
+    }
+  }
+}

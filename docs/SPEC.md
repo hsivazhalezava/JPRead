@@ -12,7 +12,7 @@ This is also a public portfolio repo. The multi-agent workflow, tracing and eval
 | Where it runs | Locally, with Docker Compose. No hosted version. |
 | Sources in v1 | Japanese Wikinews, SCP Foundation Japan (Tales), Tadoku |
 | Source after v1 | Japanese Wikivoyage |
-| LLM | Gemini API free tier by default: Gemini 3.8 Flash for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. Other providers are allowed (D31). |
+| LLM | Gemini API free tier by default: Gemini 4 Hydrogen for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. Other providers are allowed (D31). |
 | Orchestration | LangGraph (Python) |
 | Tracing and evaluation | Langfuse, optional: your own server or Langfuse Cloud, set by `LANGFUSE_BASE_URL` (D11, D28). The app must also run with no Langfuse keys. |
 | Speech | VOICEVOX Engine, CPU Docker image |
@@ -217,7 +217,7 @@ Two roles, set by environment variables:
 
 | Variable | Default | Used by |
 |---|---|---|
-| `LLM_MAIN` | `gemini-3.8-flash` | Simplifier, fidelity checker, translator |
+| `LLM_MAIN` | `gemini-4-hydrogen` | Simplifier, fidelity checker, translator |
 | `LLM_MAIN_PROVIDER` | `gemini` | |
 | `LLM_LITE` | `gemini-3.5-flash-lite` | Curator, grammar check, coach |
 | `LLM_LITE_PROVIDER` | `gemini` | |
@@ -233,7 +233,7 @@ Two roles, set by environment variables:
 - The graph, prompts, retry rules and budget checks are the same as in normal mode. Only the model for the main role changes.
 - Every `llm_calls` row and Langfuse trace records the mode, so dev runs can be told apart.
 - Lessons made in dev mode carry `generated_in_dev_mode = true` and a small "dev" label in the UI.
-- `digest eval` refuses to run in dev mode unless `--model` is given, so dev results never appear as a comparison of the main model.
+- `digest eval` ignores the mode. It uses the lite model unless `--model` names another, and every report names its model.
 
 ### Daily request limits
 
@@ -241,12 +241,12 @@ Two roles, set by environment variables:
 
 | Model | Max a day | Max a minute | Tokens a minute | Source of the default |
 |---|---|---|---|---|
-| `gemini-3.8-flash` | 20 | 5 | 250K | The owner's AI Studio rate-limit page, 2026-12-17 (D2) |
-| `gemini-3.5-flash-lite` | 500 | 15 | 250K | Same as above |
+| `gemini-4-hydrogen` | 20 | 5 | 250K | The owner's AI Studio rate-limit page, 2026-12-19 (D33) |
+| `gemini-3.5-flash-lite` | 500 | 15 | 250K | The owner's AI Studio rate-limit page, 2026-12-17 (D2) |
 
 Tokens a minute are recorded but not enforced: one lesson part of about 1,200 characters stays far below 250K.
 
-- Configure in `config.yaml` under `llm.limits.<model id>`. `MAX_DAILY_REQUESTS` in the environment overrides it as JSON, for example `{"gemini-3.8-flash": 20}`.
+- Configure in `config.yaml` under `llm.limits.<model id>`. `MAX_DAILY_REQUESTS` in the environment overrides it as JSON, for example `{"gemini-4-hydrogen": 20}`.
 - A model with no configured limit is refused, so a typo cannot remove the cap.
 - Each user should check their own project's limits in AI Studio and lower the values if needed.
 - The daily window resets at midnight Pacific time for every model, matching Google's reset.
@@ -418,8 +418,9 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 - `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`.
 - Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.
 - Evaluation is run by hand. It is not part of pytest or CI, which make no real LLM calls.
-- A prompt change is compared with the committed baseline before it is accepted.
-- The README shows Gemini 3.8 Flash against Gemini 3.5 Flash-Lite on the same sets, and any other provider that was measured. Do not state results that have not been measured.
+- Both M5 sets are scored by code, with no LLM as a judge (no access to other models for now)
+- A prompt change is compared with the committed baseline before it is accepted. `evals/history.csv` has one line for every finished run.
+- The README shows Gemini 4 Hydrogen against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
 
 ## 13. Milestones
 
@@ -459,10 +460,9 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 
 Done before M4b (D31). Working plan: end of this section.
 - [ ] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
-- [ ] Simplifier and fidelity sets run on Flash-Lite and 3.8 Flash, with reports and committed baselines
+- [ ] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Hydrogen can be chosen, and is measured in M8
 - [ ] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases
 - [ ] A prompt made worse on purpose is reported as a regression, with the cases that changed
-- [ ] One model from another provider runs both sets. Gemini stays the default
 
 **M6. Learning loop**
 - [ ] Coach accepts correct paraphrases and flags real meaning errors on 10 test cases
@@ -486,7 +486,7 @@ Done before M4b (D31). Working plan: end of this section.
 
 Later: phone layout, Wikivoyage adapter, N2 tuning, dictation exercise.
 
-### Working plan for M5 (draft, waiting for the owner's review)
+### Working plan for M5
 
 Evals start after step 1 is committed, so that the baselines measure the cleaned-up code.
 
@@ -497,42 +497,32 @@ Evals start after step 1 is committed, so that the baselines measure the cleaned
 - Done when pytest, ruff, and the frontend tests, lint and build pass, and one dev-mode lesson runs from start to finish.
 
 **2. Runner, with the simplifier set**
-- New module `digest/evals/` and command `digest eval --set <name> --model <id> [--provider <name>] [--max-requests N]`. `--model` is used for both roles.
+- New module `digest/evals/` and command `digest eval --set <name> --model <id> [--max-requests N]`. `--model` is used for both roles.
 - It calls the real node functions (`simplifier`, then `guardrail` and `grade_code`) with a state built from the case, so the prompt, schema, validators and repair are tested together.
 - Cases: 15 parts of stored Wikinews articles, N4 and N3, chosen to cover numbers, relative dates, quotes, many names, and short and long texts.
-- Each finished case is saved in `data/evals/` (not in Git) with the model output. The key is the set, case, repeat number, provider, model and a hash of the rendered prompt and output schema, so a forgotten `version:` bump cannot reuse an old result.
-- Scores are computed from the saved output. Changing a grader threshold re-scores old outputs without any requests.
-- Output that is still invalid after the repair counts as a failed case. Outages and quota stops are not saved, so the case runs again next time.
-- It leaves 10 requests a day of each model unused by default, enough for one worst-case lesson.
+- Each finished case is saved in `data/evals/` (not in Git) with the model output. The key is the set, case, repeat number, provider, model and a hash of the rendered prompt, the output schema, the version of the node's output checks (`checks_version` in `sets.py`) and the output token and repair limits, so a forgotten `version:` bump cannot reuse an old result.
+- Scores are computed from the saved output. Changing a grader threshold re-scores old outputs without any requests. Cases are then not compared with the baseline, which holds a hash of the thresholds and the word list, until a new one is saved.
+- Output that is still invalid after the repair counts as a failed case. Outages and quota stops are not saved, so the case runs again next time. A case that gets no answer is left out and the next one runs; three in a row stop the evaluation.
+- It leaves 10 requests a day of each model unused by default, enough for one worst-case lesson. `--max-requests` counts the requests of this evaluation, also past the daily reset.
+- In Docker, evaluations read the prompts from the working tree and lessons read those built into the image, so an edited prompt is measured before a rebuild puts it into use.
 - Tests use the fake client: resume, changed prompt, request limit, invalid output, outage.
 
 **3. Fidelity set**
-- 10 faithful pairs and 10 with one planted error, starting from real drafts in the checkpoints and Langfuse traces. The owner confirms every label.
-- Planted errors are ones only the model can catch: a lost negation, a changed cause, another speaker, a guess stated as fact, an added fact, a missing main fact, and a name or date moved to the wrong event. Numbers and names that are not in the source are left out, because the guardrail catches them in code (D24).
+- 10 pairs. Both versions of a pair are the same simplified draft, except for one sentence: the original, copied from the source without changes, or the same sentence with one error. The owner confirms every pair.
+- Nothing else in the draft repeats or contradicts the changed fact, so the error cannot be found from the draft alone.
+- Planted errors are ones only the model can catch: a lost negation, a changed cause, another speaker, a guess stated as fact, an added fact, a missing main fact, and details or dates that are swapped. Numbers and names that are not in the source are left out, because the guardrail catches them in code (D24).
 - An error counts as caught only if a reported issue points at it. A draft failed for another reason is listed separately.
 
 **4. Baselines and comparison**
 - `--save-baseline` writes `evals/baselines/<set>.<model>.json`: scores, the result of each case and the prompt version. No article text.
-- Reports show the change from the baseline and list the cases that changed. One case is 5 to 7 points in sets this small, so a changed case is repeated 3 times, and counts as changed only if most repeats agree.
-- Baselines for Flash-Lite first, then 3.8 Flash. Both sets need at least 35 requests per model, which is about 4 days of 3.8 Flash at 10 a day.
+- Reports show the change from the baseline and list the cases that changed. One case is 5 to 7 points in sets this small, so a changed case is repeated 3 times, and counts as changed only if most repeats agree. No baseline is saved while attempts are missing, also ones that confirm a change.
+- Baselines for Flash-Lite. Hydrogen is an option (`--model gemini-4-hydrogen`): both sets need at least 35 requests, about 4 days at 10 a day.
 - Check it by removing a rule from a prompt and confirming that the report shows the regression.
 
-**5. Another provider**
-- A new client class in `llm/factory.py` with its own error and quota mapping, and SDK retries off. `config.py` gets its key and model name check, and `config.yaml` its request limits.
-- **VERIFY** in the provider's docs: structured output, rate-limit errors, terms for submitted content.
-- Run both sets on it. Switching stays a manual setting.
-
-**6. Documents**
+**5. Documents**
 - Commands in `CLAUDE.md`, results and choices in `docs/decisions.md`.
 
-**For the owner to decide**
-
-| Question | Suggestion |
-|---|---|
-| Which provider in step 5? | One with an OpenAI-compatible API. One client with a configurable address could then also reach local servers, which have no daily quota |
-| Use Pydantic Evals as the runner? | No. Its docs describe no way to resume a partial run (read 2026-12-18), and that matters most with 20 requests a day |
-| Sync to Langfuse in M5? | No, in M8. Files and reports are enough to catch regressions |
-| Are 15 and 20 cases enough? | Yes to start. Add a case whenever a real lesson goes wrong |
+Left out of M5 by the owner: another provider (Gemini only for now; D31 still allows one later), the sync to Langfuse (M8), and an LLM judge for the simplifier (D32).
 
 ## 14. Testing
 
@@ -556,7 +546,7 @@ backend/
   tests/
 frontend/
 prompts/
-evals/            # cases, baselines, reports
+evals/            # cases, baselines, reports, history.csv
 data/             # small curated YAML files only
 samples/          # 2-3 finished lessons with full credits
 scripts/          # download scripts for data that is not committed

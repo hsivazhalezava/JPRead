@@ -77,7 +77,7 @@ def test_dev_mode_builds_lite_model_for_main(make_settings: Callable[..., Settin
 
 
 def test_gemini_request_has_no_sampling_parameters() -> None:
-    with closing(GeminiClient("gemini-3.8-flash", "k")) as client:
+    with closing(GeminiClient("gemini-4-hydrogen", "k")) as client:
         config = client.generation_config(system="s", schema=Out, max_output_tokens=100)
     for name in SAMPLING:
         assert getattr(config, name) is None
@@ -126,7 +126,7 @@ def gemini_raising(exc: Exception) -> GeminiClient:
     Returns:
         The client.
     """
-    return GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(exc=exc))
+    return GeminiClient("gemini-4-hydrogen", "k", sdk_client=_SDK(exc=exc))
 
 
 def test_gemini_daily_429_maps_to_rate_limited_day() -> None:
@@ -183,7 +183,7 @@ def test_gemini_empty_response_is_invalid_output_with_the_reason(
         candidates=candidates,
         usage_metadata=SimpleNamespace(prompt_token_count=12, candidates_token_count=0),
     )
-    client = GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(response=response))
+    client = GeminiClient("gemini-4-hydrogen", "k", sdk_client=_SDK(response=response))
     with pytest.raises(InvalidOutput, match=f"finish reason {reason}\\)") as e:
         client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
     assert e.value.raw == "" and e.value.input_tokens == 12
@@ -195,7 +195,7 @@ def test_gemini_invalid_json_is_invalid_output() -> None:
         usage_metadata = SimpleNamespace(prompt_token_count=12, candidates_token_count=3)
         candidates = []
 
-    client = GeminiClient("gemini-3.8-flash", "k", sdk_client=_SDK(response=Resp()))
+    client = GeminiClient("gemini-4-hydrogen", "k", sdk_client=_SDK(response=Resp()))
     with pytest.raises(InvalidOutput) as e:
         client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
     assert e.value.raw == '{"wrong": 1}'

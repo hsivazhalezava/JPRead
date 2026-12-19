@@ -480,9 +480,9 @@ def test_settings_store_the_level_and_show_the_budget(client: ApiClient) -> None
     s = client.get("/api/settings").json()
     assert s["level"] == "N3" and s["levels"] == ["N4", "N3", "N2", "N1"]
     assert s["voice"]["speaker"] == 21 and s["voice"]["credit"] == "VOICEVOX:剣崎雌雄"
-    flash = next(b for b in s["budget"] if b["model"] == "gemini-3.8-flash")
+    flash = next(b for b in s["budget"] if b["model"] == "gemini-4-hydrogen")
     assert flash == {
-        "model": "gemini-3.8-flash",
+        "model": "gemini-4-hydrogen",
         "roles": ["main"],
         "used": 0,
         "limit": 20,
@@ -870,7 +870,7 @@ def test_schedule_resumes_a_quota_pause_only_after_the_reset(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)
-    client = make_client(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 0}')
+    client = make_client(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 0}')
     run_id = start_and_wait(client)
     assert scheduler(client).tick() is None
     assert scheduler(client, now=datetime(2099, 1, 1, tzinfo=UTC)).tick() == run_id

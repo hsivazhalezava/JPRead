@@ -28,11 +28,11 @@ CONFIG = textwrap.dedent(
     """
     llm:
       mode: normal
-      main: {provider: gemini, model: gemini-3.8-flash}
+      main: {provider: gemini, model: gemini-4-hydrogen}
       lite: {provider: gemini, model: gemini-3.5-flash-lite}
       max_repairs_per_run: 2
       limits:
-        gemini-3.8-flash: {rpd: 20, rpm: 5}
+        gemini-4-hydrogen: {rpd: 20, rpm: 5}
         gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
     lesson:
       default_level: N3

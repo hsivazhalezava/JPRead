@@ -13,7 +13,7 @@ from digest.llm.budget import Budget, Reservation, budget_day, next_reset
 from digest.llm.errors import DailyLimitReached
 
 
-def reserve(budget: Budget, model: str = "gemini-3.8-flash", role: Role = "main") -> Reservation:
+def reserve(budget: Budget, model: str = "gemini-4-hydrogen", role: Role = "main") -> Reservation:
     """Reserve one request with fixed test values.
 
     Args:
@@ -40,7 +40,7 @@ class Clock:
 def test_stops_at_configured_limit(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 3}')
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 3}')
     conn = open_db(settings)
     clock = Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC))
     budget = Budget(conn, settings, clock)
@@ -50,13 +50,13 @@ def test_stops_at_configured_limit(
     with pytest.raises(DailyLimitReached) as e:
         reserve(budget)
     assert e.value.used == 3 and e.value.limit == 3
-    assert budget.usage("gemini-3.8-flash").remaining == 0
+    assert budget.usage("gemini-4-hydrogen").remaining == 0
 
 
 def test_limits_are_per_model(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 1}')
     conn = open_db(settings)
     budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
     reserve(budget)
@@ -69,7 +69,7 @@ def test_limits_are_per_model(
 def test_failed_calls_count(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 1}')
     conn = open_db(settings)
     budget = Budget(conn, settings, Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC)))
     r = reserve(budget)
@@ -94,7 +94,7 @@ def test_day_resets_at_midnight_pacific() -> None:
 def test_counter_resets_on_new_pacific_day(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 1}')
     conn = open_db(settings)
     clock = Clock(datetime(2026, 12, 18, 7, 59, tzinfo=UTC))
     budget = Budget(conn, settings, clock)
@@ -118,7 +118,7 @@ def test_per_minute_limit_asks_to_wait_until_the_oldest_request_is_a_minute_old(
     clock.now = start + timedelta(seconds=10)
     refused = reserve(budget)
     assert refused.call_id is None and refused.wait_seconds == 51
-    assert budget.usage("gemini-3.8-flash").used == 5  # a refused request is not counted
+    assert budget.usage("gemini-4-hydrogen").used == 5  # a refused request is not counted
     # The lite model has its own window.
     assert reserve(budget, model="gemini-3.5-flash-lite", role="lite").call_id is not None
 

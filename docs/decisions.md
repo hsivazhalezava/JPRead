@@ -469,3 +469,19 @@ Date: 2026-12-18. Status: decided by the owner. The working plan in SPEC section
 - Why now: the simplifier prompt is at version 8 and the fidelity prompt at version 3, with no repeatable measurement. SCP texts (M4b) and the coach prompt (M6) will need a baseline to compare with.
 - The fidelity set moves here from the release milestone, and a simplifier set is added. The level and end-to-end sets stay in M8.
 - **Other providers are allowed** (owner). Anthropic was removed only for development (D12). Gemini stays the default, provider code stays in `llm/factory.py`, and the app never switches provider or model by itself.
+
+## D32. Evaluation: own runner, no LLM judge
+
+Date: 2026-12-19. Status: decided by the owner.
+
+- **Own runner, not Pydantic Evals.** Stopping at the daily quota and continuing the next day would still be our own code, and the package installs `pydantic-ai-slim`.
+- **No LLM judge for the simplifier for now.** Lost meaning and unnatural Japanese are therefore not measured. Claude Code (`claude -p`) worked as a judge in a trial without an API key, but it has to run outside Docker and needs about 20 drafts labelled by the owner first.
+
+## D33. Gemini 4 Hydrogen replaces Gemini 3.8 Flash
+
+Date: 2026-12-19. Status: decided by the owner. Replaces the main model in D1 and the README comparison in D12.
+
+- `gemini-4-hydrogen` is stable and [free on the free tier](https://aistudio.google.com/docs/pricing). Neon is paid only.
+- Its free-tier limits are the same as for 3.8 Flash: 20 requests a day, 5 a minute, 250K tokens a minute (owner, AI Studio).
+- **Output limit of 32,768 tokens for the main role** (owner), because thinking tokens count towards it on [Gemini 4](https://aistudio.google.com/docs/whats-new-gemini-4-neon). The request timeout goes from 3 to 5 minutes (owner).
+- Evals use the output limit of the model being measured, so Flash-Lite keeps 8,192 and its baselines stay comparable.

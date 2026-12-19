@@ -19,6 +19,7 @@ services:
     env_file: .env
     environment:
       VOICEVOX_URL: http://voicevox:50021
+      DIGEST_EVAL_PROMPTS_DIR: /app/eval-prompts
       # Decides which day "today" is.
       TZ: ${TZ:-UTC}
       # Langfuse is optional and not part of this file. In the container, localhost is not the
@@ -33,6 +34,10 @@ services:
       # the run lock and the databases must not be shared with a process on the host.
       - ./data:/app/data
       - ./config.yaml:/app/config.yaml:ro
+      # For digest eval: cases and reports, and prompts as they are now, without a rebuild.
+      # Lessons keep the prompts of the image, so an edit does not reach them before it is measured.
+      - ./evals:/app/evals
+      - ./prompts:/app/eval-prompts:ro
     depends_on:
       - voicevox
     healthcheck:

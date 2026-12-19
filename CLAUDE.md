@@ -8,7 +8,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 
 ## State
 
-M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M7 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M5 is next: code cleanup, then evals (D31, working plan in SPEC section 13). M4b is postponed until after it: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
+M1, M2, M3a, M3b and M4a are built: Wikinews import and curator -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. The frontend is functional only, with no visual design until M7 (D25, D28). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). M5 is in progress: the cleanup is done, evals are being built (`digest/evals/`, D31, D32, working plan in SPEC section 13). M4b is postponed until after it: SCP from a Hugging Face dataset, never from Wikidot (D30), and the weekly rotation. `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -27,6 +27,7 @@ uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
+uv run digest eval --set fidelity   # or --set simplifier; Flash-Lite unless --model is given; SPEC section 12
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 
@@ -44,6 +45,7 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
+- After a prompt change, run its evaluation set and compare with the baseline in `evals/baselines/` before accepting it.
 - The app must work with no Langfuse keys, for development use current langfuse server
 - There are no DB migrations. `db.py` uses `CREATE TABLE IF NOT EXISTS`, so a changed column does not reach an existing `data/digest.sqlite`.
 - Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` says where to get the word list.

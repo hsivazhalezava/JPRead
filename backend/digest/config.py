@@ -80,6 +80,8 @@ class Settings:
     auto_download: bool  # the server downloads the Wikinews dump and JMdict if missing
     data_dir: Path
     prompts_dir: Path
+    evals_dir: Path  # evaluation cases, baselines and reports, in Git
+    eval_prompts_dir: Path | None = None  # prompts for evaluations, if not prompts_dir
     api_keys: dict[str, str] = field(default_factory=dict)
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
@@ -130,6 +132,15 @@ class Settings:
             The path under data_dir.
         """
         return self.data_dir / "audio"
+
+    @property
+    def eval_results_dir(self) -> Path:
+        """Directory for the model outputs of evaluations. Not in Git.
+
+        Returns:
+            The path under data_dir.
+        """
+        return self.data_dir / "evals"
 
     @property
     def langfuse_enabled(self) -> bool:
@@ -322,6 +333,8 @@ def load_settings(
         auto_download=bool(server.get("auto_download", True)),
         data_dir=data_dir,
         prompts_dir=REPO_ROOT / "prompts",
+        evals_dir=REPO_ROOT / "evals",
+        eval_prompts_dir=Path(p) if (p := _env("DIGEST_EVAL_PROMPTS_DIR", env)) else None,
         api_keys={p: v for p in PROVIDER_KEY_ENV if (v := _env(PROVIDER_KEY_ENV[p], env))},
         langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY", env),
         langfuse_secret_key=_env("LANGFUSE_SECRET_KEY", env),

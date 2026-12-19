@@ -17,6 +17,30 @@ def _harder(a: str | None, b: str | None) -> str | None:
     return a if LEVEL_NUM[a] < LEVEL_NUM[b] else b
 
 
+def grade_latest(state: LessonState, deps: Deps) -> GradeReport:
+    """Grade the latest draft with the code checks only. Also used by the evaluation.
+
+    Args:
+        state: Graph state.
+        deps: Node dependencies.
+
+    Returns:
+        The report of the code stage.
+    """
+    draft = state["drafts"][-1]
+    return grade_code(
+        draft["text"],
+        state["source_text"],
+        state["target_level"],
+        deps.words,
+        stretch_words=deps.settings.stretch_words,
+        hard_words=deps.settings.hard_words,
+        max_unlisted_share=deps.settings.max_unlisted_share,
+        full_length_chars=deps.settings.full_length_chars,
+        topic_words=draft.get("topic_words", []),
+    )
+
+
 def grader(state: LessonState, deps: Deps) -> dict:
     """Grade the latest draft: code checks, then the LLM if those pass.
 
@@ -35,17 +59,7 @@ def grader(state: LessonState, deps: Deps) -> dict:
     reports = list(state.get("grade_reports", []))
     repairs_used = state.get("repairs_used", 0)
 
-    report = grade_code(
-        draft["text"],
-        state["source_text"],
-        level,
-        deps.words,
-        stretch_words=deps.settings.stretch_words,
-        hard_words=deps.settings.hard_words,
-        max_unlisted_share=deps.settings.max_unlisted_share,
-        full_length_chars=deps.settings.full_length_chars,
-        topic_words=draft.get("topic_words", []),
-    )
+    report = grade_latest(state, deps)
 
     if report.passed:
         system, user = deps.prompts.grammar_check.render(

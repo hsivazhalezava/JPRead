@@ -50,7 +50,7 @@ it('shows every draft with its checks, and the requests of each step', async () 
     within(row)
       .getAllByRole('cell')
       .map((cell) => cell.textContent),
-  ).toEqual(['gemini-3.8-flash', '2', '1', '100 / 50', '3.0 s']);
+  ).toEqual(['gemini-4-hydrogen', '2', '1', '100 / 50', '3.0 s']);
   expect(screen.getByRole('link', { name: 'Back to the lesson' })).toBeVisible();
   expect(screen.queryByRole('link', { name: 'View in Langfuse' })).not.toBeInTheDocument();
 });

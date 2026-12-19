@@ -7,6 +7,7 @@ data/*.sqlite-*
 data/run.lock
 data/downloads/
 data/audio/
+data/evals/
 # Word list: see data/jlpt/README.md for where to get it
 data/jlpt/*.csv
 

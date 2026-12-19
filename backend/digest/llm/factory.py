@@ -21,7 +21,7 @@ import pydantic
 from digest.config import ModelTarget, Role, Settings
 from digest.llm.errors import Fatal, InvalidOutput, LimitWindow, RateLimited, Transient
 
-REQUEST_TIMEOUT_SECONDS = 180
+REQUEST_TIMEOUT_SECONDS = 300
 
 log = logging.getLogger(__name__)
 

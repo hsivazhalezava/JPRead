@@ -10,7 +10,7 @@ from digest.config import ConfigError, ModelTarget, Settings
 
 
 def test_defaults_use_gemini_for_both_roles(settings: Settings) -> None:
-    assert settings.target("main") == ModelTarget("gemini", "gemini-3.8-flash")
+    assert settings.target("main") == ModelTarget("gemini", "gemini-4-hydrogen")
     assert settings.target("lite") == ModelTarget("gemini", "gemini-3.5-flash-lite")
     settings.require_llm()
 
@@ -41,13 +41,13 @@ def test_model_without_limit_is_refused(make_settings: Callable[..., Settings]) 
 def test_max_daily_requests_env_overrides_rpd_and_keeps_rpm(
     make_settings: Callable[..., Settings],
 ) -> None:
-    s = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 3}')
-    assert s.limit_for("gemini-3.8-flash").rpd == 3
-    assert s.limit_for("gemini-3.8-flash").rpm == 5
+    s = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 3}')
+    assert s.limit_for("gemini-4-hydrogen").rpd == 3
+    assert s.limit_for("gemini-4-hydrogen").rpm == 5
     assert s.limit_for("gemini-3.5-flash-lite").rpd == 500
 
 
-@pytest.mark.parametrize("value", ["20", "{", '{"gemini-3.8-flash": "many"}'])
+@pytest.mark.parametrize("value", ["20", "{", '{"gemini-4-hydrogen": "many"}'])
 def test_bad_max_daily_requests(make_settings: Callable[..., Settings], value: str) -> None:
     with pytest.raises(ConfigError):
         make_settings(MAX_DAILY_REQUESTS=value)

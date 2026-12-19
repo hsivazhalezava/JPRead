@@ -1,4 +1,4 @@
-"""Command line: digest import | run | serve | speech | budget | show | wordlist."""
+"""Command line: digest import | run | serve | speech | budget | show | eval | wordlist."""
 
 from __future__ import annotations
 
@@ -13,12 +13,15 @@ import typer
 
 from digest import db
 from digest.config import ConfigError, Role, Settings, load_settings
+from digest.evals.report import report_path
+from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
+from digest.evals.sets import SetName
 from digest.grading.common import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
-from digest.llm.errors import DailyLimitReached
+from digest.llm.errors import DailyLimitReached, Fatal
 from digest.models import DEFAULT_SOURCE, Book, Lesson, RubySpan, RunSource, RunStatus
 from digest.runner import (
     ResumeError,
@@ -428,6 +431,67 @@ def _show_drafts(settings: Settings, run_id: str) -> None:
                 typer.echo(f"  {name} {'passed' if report.passed else 'failed'}")
                 for p in report.problems:
                     typer.echo(f"  - {p}")
+
+
+@app.command("eval")
+def evaluate(
+    name: Annotated[SetName, typer.Option("--set", help="Evaluation set")],
+    model: Annotated[str | None, typer.Option(help="Model id (default: the lite model)")] = None,
+    repeats: Annotated[int, typer.Option(min=1, help="Attempts at every case")] = 1,
+    max_requests: Annotated[
+        int | None, typer.Option(min=1, help="Stop after this many LLM requests")
+    ] = None,
+    save_baseline: Annotated[
+        bool, typer.Option(help="Save the result for later runs to be compared with")
+    ] = False,
+) -> None:
+    """Measure the prompts on a set of cases. Uses LLM requests; finished cases are not repeated.
+    \f
+
+    Args:
+        name: Set to run.
+        model: Model for every call.
+        repeats: Attempts at every case.
+        max_requests: Requests to use at most. KEEP_REQUESTS a day always stay unused.
+        save_baseline: Save the result as the baseline.
+
+    Raises:
+        typer.Exit: Code 2 on a bad configuration or missing word data, 1 if the provider
+            refuses the request, 3 if attempts are missing.
+    """
+    settings = _settings()
+    with closing(db.connect(settings.db_path)) as conn:
+        try:
+            settings = eval_settings(settings, model)
+            report = run_set(
+                settings,
+                conn,
+                name,
+                repeats=repeats,
+                max_requests=max_requests,
+                save_baseline=save_baseline,
+                progress=typer.echo,
+            )
+        except (ConfigError, WordDataMissing) as e:
+            _fail(str(e), 2)
+        except Fatal as e:
+            _fail(str(e), 1)
+    typer.echo("")
+    for line, value in report.summary.items():
+        typer.echo(f"{line}: {value}")
+    if report.worse:
+        which = "the baseline it replaced" if report.saved_as_baseline else "the baseline"
+        typer.secho(f"Worse than {which}: {', '.join(report.worse)}", fg="red")
+    if report.not_compared:
+        typer.secho(report.not_compared, fg="yellow")
+    typer.echo(f"Report: {report_path(settings.evals_dir, name, report.model)}")
+    if report.unfinished:
+        typer.secho(
+            f"Not finished: {report.unfinished}\nRun the same command again to continue. "
+            f"{KEEP_REQUESTS} requests a day are left for lessons.",
+            fg="yellow",
+        )
+        raise typer.Exit(3)
 
 
 @app.callback()

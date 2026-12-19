@@ -1,0 +1,134 @@
+{
+  "prompt": "simplifier@8",
+  "grading_hash": "44308a27",
+  "created_at": "2026-12-19T00:30:02+00:00",
+  "summary": {
+    "First drafts that pass": "6 of 15",
+    "Attempts failing the fact check": "12 of 45",
+    "Attempts failing the level check": "20 of 45",
+    "Attempts in the length range": "16 of 45",
+    "Median length": "72%"
+  },
+  "cases": {
+    "pension-agency": {
+      "id": "pension-agency",
+      "case_hash": "15074c9ed065a634",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "rio-olympics": {
+      "id": "rio-olympics",
+      "case_hash": "d1f3f0a8ac745fd5",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "open-air-museum": {
+      "id": "open-air-museum",
+      "case_hash": "cbf15a6e958d6a32",
+      "passed": 2,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "toilet-survey": {
+      "id": "toilet-survey",
+      "case_hash": "e9616e37d38eb8ad",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "exam-question": {
+      "id": "exam-question",
+      "case_hash": "f05ea59e96c8ee5c",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "hayabusa": {
+      "id": "hayabusa",
+      "case_hash": "7e572c931e440fa9",
+      "passed": 1,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "neutrino": {
+      "id": "neutrino",
+      "case_hash": "4e6e5b6c77ff1686",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "train-ticket": {
+      "id": "train-ticket",
+      "case_hash": "323ec35bc2f020e1",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "okinawa-rain": {
+      "id": "okinawa-rain",
+      "case_hash": "178ac5801c2b3af3",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "youtube-sale": {
+      "id": "youtube-sale",
+      "case_hash": "3a9657bdb5562a06",
+      "passed": 0,
+      "attempts": 3,
+      "label": "facts failed",
+      "details": []
+    },
+    "urawa-coach": {
+      "id": "urawa-coach",
+      "case_hash": "d35eb8a863eb9983",
+      "passed": 3,
+      "attempts": 3,
+      "label": "passed",
+      "details": []
+    },
+    "roller-coaster": {
+      "id": "roller-coaster",
+      "case_hash": "07eb8843db87594c",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    },
+    "liberia-election": {
+      "id": "liberia-election",
+      "case_hash": "aaa9d4d75019c498",
+      "passed": 0,
+      "attempts": 3,
+      "label": "facts failed",
+      "details": []
+    },
+    "tokyo-blackout": {
+      "id": "tokyo-blackout",
+      "case_hash": "d0443039447d4678",
+      "passed": 0,
+      "attempts": 3,
+      "label": "facts and level failed",
+      "details": []
+    },
+    "merapi": {
+      "id": "merapi",
+      "case_hash": "583a0ce9a0214456",
+      "passed": 0,
+      "attempts": 3,
+      "label": "level failed",
+      "details": []
+    }
+  }
+}

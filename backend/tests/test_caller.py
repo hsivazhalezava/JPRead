@@ -211,7 +211,7 @@ def test_local_per_minute_limit_waits_and_then_sends(
 def test_local_limit_stops_before_sending(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-3.8-flash": 1}')
+    settings = make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 1}')
     conn = open_db(settings)
     caller, client, _ = make_caller(settings, conn, {"Out": [{"text": "a"}, {"text": "b"}]})
     call(caller)
