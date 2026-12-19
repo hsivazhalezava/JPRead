@@ -1,5 +1,6 @@
-import { NavLink, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import styles from './App.module.css';
+import { AppHeader } from './components/AppHeader';
 import { MakingPage } from './features/how-it-was-made/MakingPage';
 import { LessonPage } from './features/lesson/LessonPage';
 import { LibraryPage } from './features/library/LibraryPage';
@@ -11,17 +12,8 @@ import { AppRoute } from './utils/routes';
 export const App = () => {
   return (
     <>
-      <header>
-        <nav className={styles.nav} aria-label="Main">
-          <NavLink to={AppRoute.TODAY} end>
-            Today
-          </NavLink>
-          <NavLink to={AppRoute.LIBRARY}>Library</NavLink>
-          <NavLink to={AppRoute.WORDS}>Words</NavLink>
-          <NavLink to={AppRoute.SETTINGS}>Settings</NavLink>
-        </nav>
-      </header>
-      <main>
+      <AppHeader />
+      <main className={styles.main}>
         <Routes>
           <Route path={AppRoute.TODAY} element={<TodayPage />} />
           <Route path={AppRoute.LIBRARY} element={<LibraryPage />} />

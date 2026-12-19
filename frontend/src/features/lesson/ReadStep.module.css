@@ -1,13 +1,13 @@
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2rem;
+  gap: var(--space-6);
 }
 
 .text {
-  max-width: 48rem;
-  font-size: 1.5rem;
-  line-height: 2.3; /* room for furigana */
+  max-width: var(--width-reading);
+  font-size: var(--text-ja-lg);
+  line-height: var(--leading-furigana);
   /* Closing a word card must not scroll the page: the click that closed it would miss. */
   overflow-anchor: none;
 }
@@ -19,13 +19,13 @@
 
 .original {
   white-space: pre-line;
-  line-height: 2;
+  line-height: var(--leading-ja);
 }
 
 .current {
-  background: #fff0b3;
+  background: var(--highlight);
 }
 
 .checkReading {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }

@@ -1,6 +1,5 @@
-.nav {
-  display: flex;
-  gap: 1rem;
-  border-bottom: 1px solid #999;
-  padding-bottom: 0.5rem;
+.main {
+  margin: 0 auto;
+  max-width: var(--width-page);
+  padding: var(--space-5) var(--space-6) var(--space-7);
 }

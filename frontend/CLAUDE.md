@@ -14,7 +14,7 @@ pnpm build                                             # production build
 pnpm test                                              # all tests (Vitest)
 pnpm test src/components/RubyText.test.tsx             # one test file (no `--`, pnpm passes it on and every test runs)
 pnpm test src/components/RubyText.test.tsx -t "name"   # one test or describe block, by name
-pnpm lint                                              # ESLint + Prettier check
+pnpm lint                                              # ESLint + Stylelint + Prettier check
 pnpm lint:fix                                          # auto-fix lint issues
 pnpm typecheck                                         # tsc --noEmit
 ```
@@ -30,6 +30,7 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 
 - `src/components/` - reusable UI components (Button, Modal, Player, etc.)
 - `src/features/` - one module per screen (today, library, words, settings, how-it-was-made), each with its own components, hooks and API calls. `lesson/` is shared by Today and `/lessons/:id`
+- `src/styles/` - `tokens.css` (every colour, font, size, spacing and radius, for both themes) and `base.css` (plain elements)
 - `src/hooks/` - shared custom hooks
 - `src/api/` - API client and typed request/response definitions
 - `src/types/` - shared TypeScript types and interfaces
@@ -76,6 +77,7 @@ Levels, credits and dates:
 - Named exports, no default exports
 - Co-locate tests: `Button.tsx` -> `Button.test.tsx` in the same directory
 - Co-locate styles: `Button.tsx` -> `Button.module.css` (CSS Modules)
+- No raw colours, font families, font sizes, spacing or radii outside `src/styles/tokens.css`: use `var(--...)`. Stylelint fails otherwise. Add a token only if no existing one fits
 - Props interface named `{Component}Props`, e.g. `ButtonProps`
 - Destructure props in the function signature
 

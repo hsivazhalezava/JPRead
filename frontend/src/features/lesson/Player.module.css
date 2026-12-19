@@ -3,16 +3,16 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #fff;
-  border: 1px solid #999;
-  padding: 0.5rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: var(--space-2);
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .controls [aria-pressed='true'] {

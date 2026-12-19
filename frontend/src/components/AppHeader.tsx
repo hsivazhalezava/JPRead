@@ -1,0 +1,24 @@
+import { NavLink } from 'react-router';
+import { useTheme } from '../hooks/useTheme';
+import { AppRoute } from '../utils/routes';
+import styles from './AppHeader.module.css';
+
+export const AppHeader = () => {
+  const { theme, toggle } = useTheme();
+  return (
+    <header className={styles.header}>
+      <span className={styles.name}>Japanese Daily Digest</span>
+      <nav className={styles.nav} aria-label="Main">
+        <NavLink to={AppRoute.TODAY} end>
+          Today
+        </NavLink>
+        <NavLink to={AppRoute.LIBRARY}>Library</NavLink>
+        <NavLink to={AppRoute.WORDS}>Words</NavLink>
+        <NavLink to={AppRoute.SETTINGS}>Settings</NavLink>
+      </nav>
+      <button type="button" className={styles.theme} onClick={toggle}>
+        {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      </button>
+    </header>
+  );
+};

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
+import { vi } from 'vitest';
 import type {
   AppStatus,
   BookLesson,
@@ -20,6 +21,7 @@ import type {
   TextLesson,
   Token,
 } from '../api/types';
+import type { Theme } from '../hooks/useTheme';
 
 /** What most lesson tests do not look at: saved words, and progress that is stored. */
 export const server = setupServer(
@@ -52,6 +54,22 @@ export const accept = (method: 'post' | 'put', path: string, body: object, statu
 
 export const renderAt = (ui: ReactNode, url = '/') => {
   return render(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>);
+};
+
+/** jsdom has no matchMedia. The only query in use asks for the system's theme. */
+class FakeThemeQuery extends EventTarget {
+  matches = false;
+}
+let themeQuery = new FakeThemeQuery();
+
+export const installThemeQuery = () => {
+  themeQuery = new FakeThemeQuery();
+  vi.stubGlobal('matchMedia', () => themeQuery);
+};
+
+export const setSystemTheme = (theme: Theme) => {
+  themeQuery.matches = theme === 'dark';
+  themeQuery.dispatchEvent(new Event('change'));
 };
 
 /** Stands in for the browser's EventSource. Tests send the events. */

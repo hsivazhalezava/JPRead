@@ -1,10 +1,10 @@
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2rem;
+  gap: var(--space-6);
 }
 
 .text {
   white-space: pre-line;
-  line-height: 2;
+  line-height: var(--leading-ja);
 }

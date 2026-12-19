@@ -1,6 +1,6 @@
 .japanese {
-  font-size: 1.25rem;
-  line-height: 2.3;
+  font-size: var(--text-ja-md);
+  line-height: var(--leading-furigana);
 }
 
 .noFurigana rt {
@@ -11,6 +11,5 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  max-width: 48rem;
-  font: inherit;
+  max-width: var(--width-reading);
 }

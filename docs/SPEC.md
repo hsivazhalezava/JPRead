@@ -481,7 +481,7 @@ Done before M4b. Working plan: end of this section.
 - [x] A lesson can be rated, skipping it blocks nothing, and the screen says the rating is development data
 
 **M7. Design and UX**
-- [ ] Design direction chosen from mockups and recorded in `docs/decisions.md`
+- [x] Design direction chosen from mockups and recorded in `docs/decisions.md`
 - [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M6
 - [ ] Tadoku books open in our own reader instead of the browser's PDF viewer: scroll, move between pages, zoom, and the page fills the container. No print, edit or download controls. Needs pdf.js, a new dependency
 - [ ] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
@@ -532,6 +532,108 @@ Evals start after step 1 is committed, so that the baselines measure the cleaned
 - Commands in `CLAUDE.md`, results and choices in `docs/decisions.md`.
 
 Left out of M5 by the owner: another provider (Gemini only for now; D31 still allows one later), the sync to Langfuse (M8), and an LLM judge for the simplifier (D32).
+
+### Working plan for M7
+
+Agreed with the owner on 2026-12-19. Work on one step at a time. After each step, stop and let the owner review it. Commit only when the owner says so, one commit per step. Tick the boxes here as part of the step.
+
+**Read first:** `docs/design/HANDOFF.md` (its Corrections section wins over the rest of it, and this spec wins over both), D39 in `docs/decisions.md`, and `frontend/CLAUDE.md`. The prototypes in `docs/design/prototype/` have the exact markup and wording. Their dark colours are out of date.
+
+**For every step:**
+- Colours, fonts, font sizes, spacing and radii come from `frontend/src/styles/tokens.css`. `pnpm lint` fails otherwise.
+- Loading, empty and error states are part of the screen's step, not left for the end.
+- Behaviour stays as it is unless the step says "New". Existing tests may need new queries, but should not lose what they check.
+- No new dependency except `pdfjs-dist` in step 9.
+- Desktop layout only (D27).
+- Done when `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` pass, and the screen was looked at in a browser in both themes, with real lessons. Do not make lessons or ask for coach feedback to check a screen: both use quota. Show states that are hard to reach, such as paused or failed, with mocked responses.
+
+**1. Foundation**
+- [x] `tokens.css` and `base.css`, with every existing CSS file moved to the tokens
+- [x] Stylelint: no raw values outside `tokens.css`, and no unknown token names
+- [x] Literata served by the app, system fonts for Japanese
+- [x] `useTheme`: follows the system until it is switched, kept in the browser
+- [x] `AppHeader` with navigation and the theme button
+- [x] Softer dark theme, after the owner's review
+
+**2. Shared components**, in `src/components/`, each with a smoke test
+- [ ] `Button`: primary, secondary and link-like variants, with disabled and busy states. Replace every raw `<button>` except those in `PlayerFrame` (step 4). The theme button in `AppHeader` uses it too.
+- [ ] `Chip`: neutral, warn, ok, bad and dashed (dev). Use it in `LessonLabels`.
+- [ ] `Card`, and `Notice` in neutral, warn, ok and bad. Use them in `LoadState` and `ErrorText`, and keep the `alert` and `status` roles.
+- [ ] `Switch`: `role="switch"`, with the knob in `--on-accent`. For Furigana and Original text.
+- [ ] `SegmentedControl`: a group of buttons with `aria-pressed`, for speed and play mode. Not a radio group: in the player, Left and Right change the sentence.
+- [ ] `RadioGroup`, for the level in Settings and the rating. Real radio inputs, so that the player ignores keys pressed there.
+- [ ] `Field`: label, control and optional hint, for text inputs, textareas and selects
+- [ ] `Table`: horizontal rules only, with the header row in small muted text. Move the table rules out of `base.css`.
+- [ ] `Disclosure`, a styled `<details>`
+- [ ] One underlined tab style for the lesson steps and the draft tabs. The markup differs: `StepNav` stays a `nav` with `aria-current="step"`, the drafts are a real `tablist` (step 8).
+- [ ] Remove what is duplicated now: `.noFurigana` (Read and Translate) and `.columns` (Read and How it was made)
+
+**3. Words, Settings and Library**
+- [ ] Words: table, count, empty state, export section
+- [ ] New in Words: after a removal, "Removed X. Undo". Undo saves the word again with `POST /api/words`, so it gets a new id and today's date. That is fine.
+- [ ] Settings: one section per topic, saved message that stays in view, meters for the AI requests, credits. The weekly rotation stays a disabled placeholder.
+- [ ] Settings without VOICEVOX: the voice cannot be changed, and the screen says why
+- [ ] Library: filters, count, table with status chips and labels, and both empty states (no lessons, and no match for the filters)
+- [ ] Paste form, also shown on Today with the source "Pasted text"
+- [ ] Unfinished lessons, below the table
+
+**4. Lesson frame and Listen**
+- [ ] Reading column (`--width-reading`) for the lesson
+- [ ] `LessonHeader`: source and part line, Japanese title, publication date in an outlined box, level chip with "why?", labels, "How it was made". There is no English title.
+- [ ] `StepNav`: the open step must not look disabled. `NextStep` at the end of each step.
+- [ ] Player in two layouts: a large card in Listen, and a bar at the bottom in Read and Translate. Both use the same audio element and state, so that audio keeps playing and speed stays when the step changes. Keep one `<audio>` mounted above the two layouts.
+- [ ] Icon buttons with accessible names. Play mode is a `SegmentedControl`, "Play all" or "One sentence", in place of the checkbox.
+- [ ] New: "Go to sentence", a number field, in the large player only
+- [ ] The bar must not cover the focused element or the current sentence: set `scroll-padding-bottom`
+- [ ] Keys as in `usePlayerKeys`, checked again with the new controls
+- [ ] `MissingAudio` in both layouts, with its busy and error states, also when only some sentences have audio
+- [ ] `LessonFooter`: attribution from the API, never a fixed text
+- [ ] `BookPlayer` uses the same two layouts
+
+**5. Read**
+- [ ] Text, current sentence and dotted underline. Keep `text-decoration` with an offset, not a border.
+- [ ] Word card over the word. Hover shows it, a click or Enter keeps it open, Escape closes it. It must stay inside the window near the right edge, and clear of the player bar near the bottom.
+- [ ] "Check reading" as a warn chip, with its explanation
+- [ ] Original text beside the adapted text, from N3 up (section 3). The handoff puts it below, but this spec wins. Two columns need `--width-page`.
+- [ ] Glossary: two columns, one line per word, with "Save word" in each row. Rows do not open the word card.
+- [ ] New in Glossary: the first 8 words, then "Show all N words", and a filter by word, reading or meaning when there are more than 8
+- [ ] Grammar: one row per note with its pattern and phrase, which opens to the explanation. The API has no one-line gloss. New: the first 4, then "Show all N notes".
+
+**6. Translate and finish**
+- [ ] One block per sentence: Japanese, textarea, reference, feedback. Reference on `--soft`, feedback in ok or bad. Always with the words "Meaning correct" or "Meaning changed", never by colour alone.
+- [ ] Privacy note beside the sentences, always visible
+- [ ] "Reveal all references" and "Get feedback on N translations", with busy and error states. Feedback does not require revealing anything.
+- [ ] Finish and rating at the end of Translate (D39): "Finish lesson", the done state, the next part if there is one, and the optional rating with its note
+- [ ] Finish without rating in the last step of a Tadoku book
+
+**7. Today states**
+- [ ] No lesson yet: source select and "Make today's lesson". With a lesson: a quieter "Make another lesson".
+- [ ] Setup: what is missing, the download message, a failed download, the manual steps for the word list, no LLM key. The API has no percentages, so no progress bar.
+- [ ] Generating: a vertical list of the steps from `runSteps.ts`, with the latest message as `role="status"` and "All messages" below. No times: the events have none. Books and N1 have fewer steps.
+- [ ] New in Generating: failed drafts under Simplify, with both checks of a draft. Take them from `GET /api/runs/{id}/making`, which also works during a run, and fetch it again when a check is done. Do not parse the messages. The event can arrive before the checkpoint is written, so a draft may show up one fetch later.
+- [ ] Paused: when the limit resets, Resume (enabled from then on), and the AI requests left
+- [ ] Interrupted: Resume. Failed: the `error` text, Try again or a new lesson, and a link to How it was made. It can be an outage, so do not blame the article.
+- [ ] A run that cannot be continued, and an earlier lesson of the same day
+
+**8. How it was made**
+- [ ] Summary paragraph and stats: drafts, requests, time in requests, Langfuse link only if there is a trace. No total time: `updated_at - started_at` includes pauses.
+- [ ] Pipeline as a row of cards, with the loop from Simplify to Fidelity check marked. Show results and times only where they are stored (D25, D27). Use the same step names as Today and the request table, from one place.
+- [ ] Drafts in a `tablist` with arrow keys, each with its verdict in words and colour. Problems, notes and "Fixed in draft N" beside the text.
+- [ ] New: problem words underlined in the draft text, from `offending_words`, `numbers`, `names` and `draft_quote`. Underline only what is found in the text, and list the rest.
+- [ ] Original and final side by side, without highlights
+- [ ] Request table with its total row
+- [ ] Runs without a lesson, N1 (no drafts), Tadoku, and old lessons with missing reports
+
+**9. Tadoku reader and final check**
+- [ ] Add `pdfjs-dist`. Check its current docs first. Load it only when a book is opened, and check in the build output that it is a separate chunk.
+- [ ] Its worker is an `.mjs` file, and the nginx image has no MIME type for that, so it would work in development and fail in Docker. Add the type in `nginx.conf`, and test the Docker build.
+- [ ] Reader: scroll, previous and next page, page number, zoom, and pages that fill the container. Page buttons or Page Up and Page Down: Left and Right belong to the player.
+- [ ] Remove the iframe and "Open the book in a new tab". No print, edit or download controls.
+- [ ] Pages are shown unmodified (CC BY-NC-ND): do not change their colours in the dark theme
+- [ ] Loading state, and an error if the PDF cannot be read
+- [ ] Every screen by keyboard alone, and contrast in both themes (WCAG AA)
+- [ ] Compare all screens with each other, and remove unused tokens and CSS
+- [ ] Update `frontend/CLAUDE.md`, the README and the M7 list above
 
 ## 14. Testing
 

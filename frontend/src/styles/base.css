@@ -1,0 +1,88 @@
+:root {
+  color-scheme: light dark;
+  background: var(--bg);
+  color: var(--text);
+  line-height: var(--leading-normal);
+}
+
+/* Set by useTheme. Without it the system decides. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Also for English inside Japanese text, such as a word card. */
+[lang='en'] {
+  font-family: var(--font-ui);
+}
+
+[lang='ja'] {
+  font-family: var(--font-ja);
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: var(--leading-tight);
+}
+
+h1 {
+  font-size: var(--text-xl);
+}
+
+h2 {
+  font-size: var(--text-lg);
+}
+
+h3 {
+  font-size: var(--text-md);
+}
+
+small {
+  font-size: var(--text-sm);
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+input {
+  accent-color: var(--accent);
+}
+
+rt {
+  color: var(--muted);
+  font-size: var(--text-furigana);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border: 1px solid var(--rule);
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  vertical-align: top;
+}

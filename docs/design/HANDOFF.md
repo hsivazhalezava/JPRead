@@ -23,8 +23,10 @@ Layout and interaction:
 - Word card: in a real lesson it would open off screen, below the whole text. Use a small card over the word instead. Hovering shows it, and a click or Enter keeps it open so that "Save word" can be reached. Escape closes it.
 - Dotted underline: use `text-decoration` with an offset. A border sits nearer the next line's furigana than its own word.
 - Translate: allow feedback on any sentences the learner has filled in, without revealing every reference first, and always show Next. The button is "Reveal all references", not "Submit and reveal all": nothing is submitted.
+- There is no "Rate" step: "Finish lesson" and the rating are at the end of Translate (D39).
+- Dark theme: softer than in the prototypes and screenshots, which have a near-black background. The token table below has the current values (D39).
 - Switch knob: use `onAccent`. White on the dark accent has a contrast of 1.8:1.
-- Serve the fonts from the app, not from Google Fonts, so that it works offline and makes no outside requests.
+- Serve Literata from the app, not from Google Fonts, so that it works offline and makes no outside requests. Do not load Noto Sans JP: Japanese uses the system's fonts (D39).
 
 ## Design
 
@@ -44,20 +46,20 @@ Canvas (owner only, needs a claude.ai sign-in): https://claude.ai/artifact/5R2Ni
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| bg | #F7F4EC | #1B1A17 | page |
-| card | #FFFDF7 | #24221E | cards, player dock, phone nav |
-| text | #1F1D1A | #ECE7DC | body |
-| muted | #5E5A52 | #ABA597 | secondary text, furigana |
-| rule | #DDD6C6 | #3A3730 | dividers, borders |
-| accent | #2F4A7A | #A9C1F0 | primary buttons, links, current item |
-| onAccent | #FFFFFF | #1B1A17 | text on accent |
-| hl | #F0E4C3 | #3E3626 | sentence currently playing; changed parts |
-| selBg | #DCE4F2 | #2F3B57 | selected word |
-| track | #8C8577 | #7A7468 | switch track off, input borders (≥3:1) |
-| warn / warnBg | #8A4B00 / #F6E7CF | #F0B56E / #3A2E1C | "check reading", "harder than requested", "Partly done" |
-| ok / okBg | #2E6B3A / #E2EDDD | #8FD19E / #1F3324 | "Meaning correct", "Finished" |
-| bad / badBg | #A3321F / #F7DED8 | #F29A85 / #3D221D | "Meaning changed", failed checks |
-| soft | #EFEADD | #2A2824 | reference translation, quiet chips |
+| bg | #F7F4EC | #302C27 | page |
+| card | #FFFDF7 | #3A3530 | cards, player dock, phone nav |
+| text | #1F1D1A | #DED6C8 | body |
+| muted | #5E5A52 | #C0B8AA | secondary text, furigana |
+| rule | #DDD6C6 | #514A42 | dividers, borders |
+| accent | #2F4A7A | #AFC4EC | primary buttons, links, current item |
+| onAccent | #FFFFFF | #26231F | text on accent |
+| hl | #F0E4C3 | #4C412B | sentence currently playing; changed parts |
+| selBg | #DCE4F2 | #3A4765 | selected word |
+| track | #8C8577 | #9A9284 | switch track off, input borders (≥3:1) |
+| warn / warnBg | #8A4B00 / #F6E7CF | #F0BD80 / #4D3D28 | "check reading", "harder than requested", "Partly done" |
+| ok / okBg | #2E6B3A / #E2EDDD | #9CD3A8 / #2F4634 | "Meaning correct", "Finished" |
+| bad / badBg | #A3321F / #F7DED8 | #F4AA98 / #53332D | "Meaning changed", failed checks |
+| soft | #EFEADD | #403A34 | reference translation, quiet chips |
 
 Type:
 - Latin UI: **Literata** (Google Fonts, opsz 7..72, weights 400/600/700), falling back to Georgia, serif.

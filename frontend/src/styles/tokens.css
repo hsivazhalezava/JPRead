@@ -1,0 +1,55 @@
+/* The only file with raw values. Stylelint checks the others. Palette: docs/design/HANDOFF.md. */
+:root {
+  /* light, dark. Dark is a soft brown on purpose, not near-black (D39). */
+  --bg: light-dark(#f7f4ec, #302c27);
+  --card: light-dark(#fffdf7, #3a3530);
+  --soft: light-dark(#efeadd, #403a34);
+  --text: light-dark(#1f1d1a, #ded6c8);
+  --muted: light-dark(#5e5a52, #c0b8aa);
+  --rule: light-dark(#ddd6c6, #514a42);
+  --track: light-dark(#8c8577, #9a9284); /* borders of controls: at least 3:1 on bg and card */
+  --accent: light-dark(#2f4a7a, #afc4ec);
+  --on-accent: light-dark(#ffffff, #26231f);
+  --highlight: light-dark(#f0e4c3, #4c412b);
+  --selected: light-dark(#dce4f2, #3a4765);
+  --warn: light-dark(#8a4b00, #f0bd80);
+  --warn-bg: light-dark(#f6e7cf, #4d3d28);
+  --ok: light-dark(#2e6b3a, #9cd3a8);
+  --ok-bg: light-dark(#e2eddd, #2f4634);
+  --bad: light-dark(#a3321f, #f4aa98);
+  --bad-bg: light-dark(#f7ded8, #53332d);
+
+  --font-ja: 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif;
+  --font-ui: 'Literata Variable', Georgia, var(--font-ja);
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 2.125rem;
+  --text-ja-md: 1.375rem; /* one sentence, in Translate */
+  --text-ja-lg: 1.625rem; /* the text, in Read */
+  --text-furigana: 0.46em;
+
+  --leading-tight: 1.35;
+  --leading-normal: 1.6;
+  --leading-ja: 2;
+  --leading-furigana: 2.35; /* room above every line */
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-pill: 999px;
+
+  --width-reading: 47.5rem;
+  --width-page: 70rem;
+  --control-height: 2.75rem;
+}

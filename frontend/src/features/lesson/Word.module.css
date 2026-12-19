@@ -1,12 +1,12 @@
 .word {
   position: relative;
   cursor: pointer;
-  text-decoration: underline dotted;
+  text-decoration: underline dotted var(--accent);
   text-underline-offset: 0.3em;
 }
 
 .open {
-  background: #cfe0fc;
+  background: var(--selected);
 }
 
 .card {
@@ -16,11 +16,11 @@
   z-index: 2;
   box-sizing: border-box;
   width: 16rem;
-  border: 1px solid #555;
-  background: #fff;
-  padding: 0.5rem;
-  font-size: 1rem;
-  line-height: 1.4;
+  border: 1px solid var(--track);
+  background: var(--card);
+  padding: var(--space-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
   cursor: auto;
 }
 
