@@ -14,3 +14,12 @@ it('names the control and describes it with the hint', () => {
   rerender(<Field label="Title">{(control) => <input {...control} />}</Field>);
   expect(screen.getByRole('textbox', { name: 'Title' })).not.toHaveAttribute('aria-describedby');
 });
+
+it('still names the control when the label is hidden', () => {
+  render(
+    <Field label="Title" labelHidden>
+      {(control) => <input {...control} />}
+    </Field>,
+  );
+  expect(screen.getByRole('textbox', { name: 'Title' })).toBeVisible();
+});

@@ -15,13 +15,16 @@ Facts and data:
 - Lessons that stopped while they were made are missing from the Library here. The app lists them below "Unfinished" as "Stopped while being made", with Resume. "Unfinished" means lessons that are new or started.
 - The Library shows the JLPT level that Tadoku gives for a book ("about N4"), not "Tadoku Level 2". Level 0 has none, so it keeps its own name.
 - "No audio" and "Audio incomplete" are labels in the Library too.
-- "Check reading" is missing here. A sentence whose audio may differ from the furigana still needs the chip and its explanation.
+- "Check reading" is missing here. A sentence whose audio may differ from the furigana has a small "!" after it, with the explanation in a card on hover, focus or click.
 - A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.
 - Grammar notes have an explanation and the phrase in the lesson, but no short gloss and no other example.
 - The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
 - The steps of a run are those in `runSteps.ts`, which has more than the six here.
 - Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
 - A rating cannot be cleared: the API only stores one.
+- "Hide lesson details" beside the steps leaves only the title and the steps. Each lesson starts with its details shown, so that its age is seen.
+- Furigana in Translate has its own switch, off at first. The side column there can be hidden, as in Read.
+- In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
 - The "AI models" card is not part of the app.
 
 Behaviour:

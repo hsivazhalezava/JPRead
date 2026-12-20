@@ -9,7 +9,7 @@ import { ReadStep } from './ReadStep';
 const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => {
   return render(
     <ReadStep
-      frame={{ end: null, focusOnOpen: false }}
+      frame={{ end: null, focusOnOpen: false, openStep: vi.fn() }}
       lesson={makeLesson(changes)}
       current={current}
       furigana
@@ -25,11 +25,9 @@ const word = (text: string) => {
   return screen.getByRole('button', { name: (name) => name.includes(text) && !name.includes(':') });
 };
 
-it('marks the current sentence and the doubtful reading', () => {
+it('marks the current sentence', () => {
   const { container } = show();
   expect(container.querySelector('[aria-current]')).toHaveTextContent('会社');
-  expect(screen.getByText(/The voice may read a word/)).toHaveTextContent('Check reading');
-  expect(screen.getAllByText('Check reading')).toHaveLength(2); // and in the sentence
 });
 
 it('shows the glossary meaning on hover, and only while hovering', async () => {
@@ -182,4 +180,23 @@ it('says why a word could not be saved', async () => {
   await expect.poll(() => save.hasAttribute('disabled')).toBe(false);
   await userEvent.click(save);
   expect(await screen.findByRole('alert')).toHaveTextContent('does not have the word');
+});
+
+it('flags a doubtful reading after the sentence, and explains it on hover or click', async () => {
+  const { container } = show({}, 1);
+  const flag = screen.getByRole('button', { name: 'Check reading' });
+  expect(container.querySelector('[aria-current]')).toHaveTextContent('電車');
+  expect(container.querySelector('[aria-current]')).not.toContainElement(flag);
+  expect(screen.queryByText(/The voice may read/)).not.toBeInTheDocument();
+
+  await userEvent.hover(flag);
+  expect(screen.getByRole('status')).toHaveTextContent(/The voice may read a word/);
+  await userEvent.unhover(flag);
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+  await userEvent.click(flag);
+  await userEvent.unhover(flag);
+  expect(screen.getByRole('status')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

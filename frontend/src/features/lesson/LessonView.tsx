@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import type { Lesson, LessonStep, TextLesson } from '../../api/types';
 import { BookView } from './BookView';
-import { FinishLesson } from './FinishLesson';
 import { LessonFooter } from './LessonFooter';
 import { LessonFrame } from './LessonFrame';
 import { LessonHeader } from './LessonHeader';
 import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
-import { RateLesson } from './RateLesson';
 import { ReadStep } from './ReadStep';
-import { StepPanel } from './StepPanel';
 import { TranslateStep } from './TranslateStep';
 import { useCoach } from './useCoach';
 import { useLessonProgress } from './useLessonProgress';
 import { useMakeAudio } from './useMakeAudio';
+import { useRating } from './useRating';
 import { useTranslationWork } from './useTranslationWork';
 
 const STEPS: LessonStep[] = ['listen', 'read', 'translate'];
@@ -37,9 +35,13 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
+  // Off in Translate: reading the kanji is part of the exercise there.
+  const [translateFurigana, setTranslateFurigana] = useState(false);
+  const [actions, setActions] = useState(true);
   const [notes, setNotes] = useState(true);
   const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
   const coach = useCoach(lesson);
+  const rating = useRating(lesson);
   const makeAudio = useMakeAudio(lesson.id, onLessonChange);
 
   const hasAudio = lesson.sentences.some((s) => s.audio_url);
@@ -48,6 +50,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
     <LessonFrame
       steps={STEPS}
       progress={progress}
+      title={lesson.title}
       header={<LessonHeader lesson={lesson} />}
       intro="Listen first. The text is hidden until the Read step."
       player={(layout) =>
@@ -79,18 +82,19 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             onNotesChange={setNotes}
           />
         ) : (
-          <StepPanel frame={frame}>
-            <TranslateStep
-              sentences={lesson.sentences}
-              furigana={furigana}
-              work={work}
-              onWorkChange={setWork}
-              coach={coach}
-            />
-            <FinishLesson lesson={lesson} progress={progress}>
-              <RateLesson lesson={lesson} />
-            </FinishLesson>
-          </StepPanel>
+          <TranslateStep
+            frame={frame}
+            lesson={lesson}
+            furigana={translateFurigana}
+            onFuriganaChange={setTranslateFurigana}
+            actions={actions}
+            onActionsChange={setActions}
+            work={work}
+            onWorkChange={setWork}
+            coach={coach}
+            progress={progress}
+            rating={rating}
+          />
         )
       }
     </LessonFrame>

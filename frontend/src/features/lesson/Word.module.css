@@ -1,9 +1,3 @@
-/* nowrap: the card is placed from the box of the word, which is of no use if a line breaks it. */
-.word {
-  position: relative;
-  white-space: nowrap;
-}
-
 .text {
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -13,32 +7,4 @@
 
 .open {
   background: var(--selected);
-}
-
-/* The padding is between the word and the card, so that the pointer does not leave the word on
-   its way to the card. The size is also in placeCard.ts. */
-.place {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 2;
-  box-sizing: border-box;
-  padding-top: var(--space-2);
-  width: 18.75rem;
-  font-size: var(--text-md);
-  line-height: var(--leading-tight);
-  white-space: normal;
-}
-
-/* More room than below, for the furigana of the word. */
-.above {
-  top: auto;
-  bottom: 100%;
-  padding-top: 0;
-  padding-bottom: var(--space-4);
-}
-
-.alignRight {
-  left: auto;
-  right: 0;
 }

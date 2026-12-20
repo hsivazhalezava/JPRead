@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { post } from '../../api/client';
-import { apiPaths } from '../../api/paths';
-import type { Lesson, Rating } from '../../api/types';
+import type { Rating } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
 import { RadioGroup } from '../../components/RadioGroup';
-import { useAction } from '../../hooks/useAction';
+import type { LessonRating } from './useRating';
 
 const RATINGS: { value: Rating; label: string }[] = [
   { value: 'too_easy', label: 'Too easy' },
@@ -13,32 +10,22 @@ const RATINGS: { value: Rating; label: string }[] = [
 ];
 
 interface RateLessonProps {
-  lesson: Pick<Lesson, 'id' | 'rating'>;
+  rating: LessonRating;
 }
 
-export const RateLesson = ({ lesson }: RateLessonProps) => {
-  const [rating, setRating] = useState(lesson.rating);
-  const { busy, error, run } = useAction();
-  const rate = (value: Rating) =>
-    void run(async () => {
-      const stored = await post<{ rating: Rating }>(apiPaths.lessonRating(lesson.id), {
-        rating: value,
-      });
-      setRating(stored.rating);
-    });
-
+export const RateLesson = ({ rating }: RateLessonProps) => {
+  const { value, rate, busy, error } = rating;
   return (
     <RadioGroup
       legend="How hard was it? (optional)"
+      heading
       options={RATINGS}
-      value={rating}
+      value={value}
       disabled={busy}
+      hint="This is development data for checking lesson quality. It does not change future lessons or your level."
       onChange={rate}
     >
-      <p>
-        This is development data for checking lesson quality. It does not change future lessons or
-        your level.
-      </p>
+      {value && !busy && !error && <p role="status">Your rating is saved.</p>}
       <ErrorText error={error} />
     </RadioGroup>
   );

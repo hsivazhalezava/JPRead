@@ -1,8 +1,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import type { LessonStep } from '../../api/types';
+import { Button } from '../../components/Button';
 import { classNames } from '../../utils/classNames';
 import { ProgressError } from './FinishLesson';
 import styles from './LessonFrame.module.css';
+import { ChevronIcon } from './PlayerIcons';
 import type { PlayerLayout } from './PlayerFrame';
 import type { StepPanelFrame } from './StepPanel';
 import { NextStep, STEP_NAMES, StepNav } from './StepNav';
@@ -11,6 +13,8 @@ import type { LessonProgress } from './useLessonProgress';
 interface LessonFrameProps {
   steps: readonly LessonStep[];
   progress: LessonProgress;
+  /** Japanese, shown beside the steps while the header is hidden. */
+  title: string;
   header: ReactNode;
   /** Above the player in Listen, where the text is hidden. */
   intro: string;
@@ -24,6 +28,7 @@ interface LessonFrameProps {
 export const LessonFrame = ({
   steps,
   progress,
+  title,
   header,
   intro,
   player,
@@ -32,10 +37,12 @@ export const LessonFrame = ({
 }: LessonFrameProps) => {
   const { step, goTo } = progress;
   const listen = step === 'listen';
-  // The Next button that was pressed is gone, so the focus moves to the step it opened.
-  const [openedByNext, setOpenedByNext] = useState(false);
-  const open = (next: LessonStep, byNext: boolean) => {
-    setOpenedByNext(byNext);
+  // The button that was pressed inside a step is gone, so the focus moves to the step it opened.
+  const [openedByButton, setOpenedByButton] = useState(false);
+  // Not kept for the next lesson: its header says how old the article is.
+  const [details, setDetails] = useState(true);
+  const open = (next: LessonStep, byButton: boolean) => {
+    setOpenedByButton(byButton);
     goTo(next);
   };
   const end = (
@@ -50,8 +57,19 @@ export const LessonFrame = ({
   return (
     <article className={styles.frame} onPlayCapture={progress.onPlay}>
       <div className={styles.head}>
-        {header}
-        <StepNav steps={steps} step={step} onStepChange={(next) => open(next, false)} />
+        {details && header}
+        <div className={styles.bar}>
+          <StepNav steps={steps} step={step} onStepChange={(next) => open(next, false)} />
+          {!details && (
+            <h1 lang="ja" className={styles.title}>
+              {title}
+            </h1>
+          )}
+          <Button variant="link" className={styles.toggle} onClick={() => setDetails(!details)}>
+            {details ? 'Hide lesson details' : 'Show lesson details'}
+            <ChevronIcon up={details} />
+          </Button>
+        </div>
       </div>
       {progress.error && (
         <div className={styles.error}>
@@ -67,7 +85,13 @@ export const LessonFrame = ({
         {listen ? (
           <p className={styles.intro}>{intro}</p>
         ) : (
-          <Fragment key={step}>{children({ end, focusOnOpen: openedByNext })}</Fragment>
+          <Fragment key={step}>
+            {children({
+              end,
+              focusOnOpen: openedByButton,
+              openStep: (next) => open(next, true),
+            })}
+          </Fragment>
         )}
         {player(listen ? 'large' : 'bar')}
         {listen && <div>{end}</div>}

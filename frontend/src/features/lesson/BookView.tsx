@@ -26,6 +26,7 @@ export const BookView = ({ lesson }: BookViewProps) => {
     <LessonFrame
       steps={STEPS}
       progress={progress}
+      title={lesson.title}
       header={<BookHeader lesson={lesson} />}
       intro="Listen to the narration first. The book opens in the Read step."
       player={(layout) => <BookPlayer url={book.audio_url} layout={layout} />}
@@ -43,7 +44,7 @@ export const BookView = ({ lesson }: BookViewProps) => {
               Open the book in a new tab
             </a>
           </p>
-          <FinishLesson lesson={lesson} progress={progress} />
+          <FinishLesson row lesson={lesson} progress={progress} />
         </StepPanel>
       )}
     </LessonFrame>

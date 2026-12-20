@@ -596,19 +596,19 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 **5. Read**
 - [x] Text, current sentence and dotted underline. Keep `text-decoration` with an offset, not a border.
 - [x] Word card over the word. Hover or keyboard focus shows it, a click or Enter keeps it open, Escape closes it. It must stay inside the window near the right edge, and clear of the player bar near the bottom. The reading is on its own line under the word, so that long ones fit.
-- [x] "Check reading" as a warn chip, with its explanation
+- [x] "Check reading" as a small mark after the sentence, with its explanation in a card
 - [x] Original text beside the adapted text, at every level, aligned by paragraph if both texts have the same number of them, otherwise each text runs on in its own column. Disabled with a reason if the lesson has none, or if it uses the original as it is (N1).
 - [x] Glossary and Grammar as tabs in a side column, which a switch hides to give the text the full width
 - [x] Glossary: one row per word, with "Save word" in each. Rows do not open the word card.
 - [x] Grammar: one row per note with its pattern and phrase, which opens to the explanation. The API has no one-line gloss.
 
 **6. Translate and finish**
-- [ ] One block per sentence: Japanese, textarea, reference, feedback. Reference on `--soft`, feedback in ok or bad. Always with the words "Meaning correct" or "Meaning changed", never by colour alone.
-- [ ] Actions column beside the sentences: count, feedback, references, the privacy note, always visible, and finish
-- [ ] "Hide" for a reference, and "Hide all references"
-- [ ] "Reveal all references" and "Get feedback on N translations", with busy and error states. Feedback does not require revealing anything.
-- [ ] Finish and rating at the end of Translate (D39): "Finish lesson", the done state, the next part if there is one, and the optional rating with its note
-- [ ] Finish without rating in the last step of a Tadoku book
+- [x] One block per sentence: Japanese, textarea, reference, feedback. Reference on `--soft`, feedback in ok or bad. Always with the words "Meaning correct" or "Meaning changed", never by colour alone.
+- [x] Actions column beside the sentences: count, feedback, references, the privacy note, always visible, and finish
+- [x] "Hide" for a reference, and "Hide all references"
+- [x] "Reveal all references" and "Get feedback on N translations", with busy and error states. Feedback does not require revealing anything.
+- [x] Finish and rating at the end of Translate (D39): "Finish lesson", the done state, the next part if there is one, and the optional rating with its note
+- [x] Finish without rating in the last step of a Tadoku book
 
 **7. Today states**
 - [ ] No lesson yet: source select and "Make today's lesson". With a lesson: a quieter "Make another lesson".

@@ -42,6 +42,7 @@ it('can be finished after reading', async () => {
   const stored = accept('put', '/lessons/run1/progress', { status: 'done', last_step: 'read' });
   show(makeBook(), '/?step=read');
   await userEvent.click(screen.getByRole('button', { name: 'Finish lesson' }));
-  expect(await screen.findByText('This lesson is done.')).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Lesson finished' })).toHaveFocus();
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   expect(stored).toEqual([{ step: 'read', finished: true }]);
 });

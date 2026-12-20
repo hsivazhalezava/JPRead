@@ -1,4 +1,4 @@
-// The largest size of a card, as in Word.module.css, in px.
+// The largest size of a card, as in CardAnchor.module.css, in px.
 const WIDTH = 300;
 const HEIGHT = 300;
 

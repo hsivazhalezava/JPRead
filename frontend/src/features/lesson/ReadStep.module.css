@@ -9,12 +9,6 @@
   font-size: var(--text-sm);
 }
 
-.note {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 /* Closing a word card must not scroll the text: the click that closed it would miss. */
 .text {
   overflow-anchor: none;
@@ -62,9 +56,4 @@
   border-radius: var(--radius-sm);
   background: var(--highlight);
   box-decoration-break: clone;
-}
-
-.flag {
-  margin: 0 var(--space-2);
-  white-space: nowrap;
 }

@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react';
 import type { TextLesson } from '../../api/types';
-import { Chip } from '../../components/Chip';
 import { Switch } from '../../components/Switch';
 import { LessonNotes } from './LessonNotes';
 import styles from './ReadStep.module.css';
@@ -86,12 +85,6 @@ export const ReadStep = ({
       }
       asideLabel="Glossary and grammar"
     >
-      {lesson.sentences.some((s) => s.check_reading) && (
-        <p className={styles.note}>
-          <Chip tone="warn">Check reading</Chip> The voice may read a word in that sentence
-          differently from the furigana.
-        </p>
-      )}
       <ReadText
         lesson={lesson}
         current={current}

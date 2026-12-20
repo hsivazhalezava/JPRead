@@ -1,44 +1,112 @@
-import type { Sentence, SentenceFeedback } from '../../api/types';
+import { useRef } from 'react';
+import type { SentenceFeedback, TextLesson } from '../../api/types';
 import { Button } from '../../components/Button';
-import { ErrorText } from '../../components/ErrorText';
-import { count } from '../../utils/format';
+import { Switch } from '../../components/Switch';
+import { FinishLesson } from './FinishLesson';
+import { RateLesson } from './RateLesson';
+import { StepPanel, type StepPanelFrame } from './StepPanel';
+import { TranslateActions } from './TranslateActions';
 import { TranslateSentence } from './TranslateSentence';
+import styles from './TranslateStep.module.css';
 import type { Coach } from './useCoach';
+import type { LessonProgress } from './useLessonProgress';
+import type { LessonRating } from './useRating';
 import type { TranslationWork } from './useTranslationWork';
 
 interface TranslateStepProps {
-  sentences: Sentence[];
+  frame: StepPanelFrame;
+  lesson: TextLesson;
   furigana: boolean;
+  onFuriganaChange: (on: boolean) => void;
+  /** The side column with feedback, references and finish. */
+  actions: boolean;
+  onActionsChange: (on: boolean) => void;
   work: TranslationWork;
   onWorkChange: (work: TranslationWork) => void;
   coach: Coach;
+  progress: LessonProgress;
+  rating: LessonRating;
 }
 
 export const TranslateStep = ({
-  sentences,
+  frame,
+  lesson,
   furigana,
+  onFuriganaChange,
+  actions,
+  onActionsChange,
   work,
   onWorkChange,
   coach,
+  progress,
+  rating,
 }: TranslateStepProps) => {
+  const actionsSwitch = useRef<HTMLButtonElement>(null);
+  const { sentences } = lesson;
   const { answers, revealed } = work;
   const answerTo = (index: number) => answers[index] ?? '';
   const feedback = new Map<number, SentenceFeedback | undefined>(
     sentences.map(({ index }) => [index, coach.feedbackOn(index, answerTo(index))]),
   );
-  const toSend = sentences
-    .map((s) => s.index)
-    .filter((index) => answerTo(index).trim() && !feedback.get(index));
-  const allRevealed = sentences.every((s) => revealed.includes(s.index));
+  const translated = sentences.map((s) => s.index).filter((index) => answerTo(index).trim());
+  const toSend = translated.filter((index) => !feedback.get(index));
+  const reveal = (indexes: number[]) => onWorkChange({ ...work, revealed: indexes });
 
   return (
-    <>
-      <p>
-        Type an English translation for each sentence. It stays in this browser until you ask for
-        feedback. Then it is stored with the lesson and sent to Google Gemini&apos;s free tier,
-        which may use it to improve its products.
-      </p>
-      <ol>
+    <StepPanel
+      frame={frame}
+      toolbar={
+        <>
+          <Switch checked={furigana} onChange={onFuriganaChange}>
+            Furigana
+          </Switch>
+          <Switch ref={actionsSwitch} checked={actions} onChange={onActionsChange}>
+            Your translations
+          </Switch>
+          <span className={styles.hint}>
+            Write your own English. Translate as many sentences as you like. None are required.
+          </span>
+        </>
+      }
+      wide
+      aside={
+        actions && (
+          <TranslateActions
+            onClose={() => {
+              onActionsChange(false);
+              actionsSwitch.current?.focus(); // the pressed button is gone
+            }}
+            total={sentences.length}
+            translated={translated.length}
+            waiting={toSend.length}
+            coach={coach}
+            onAsk={() => coach.ask(toSend, answers)}
+            revealed={sentences.filter((s) => revealed.includes(s.index)).length}
+            onRevealAll={() => reveal(sentences.map((s) => s.index))}
+            onHideAll={() => reveal([])}
+          >
+            <FinishLesson
+              lesson={lesson}
+              progress={progress}
+              summary={
+                translated.length > 0
+                  ? `You translated ${translated.length} of ${sentences.length} sentences.`
+                  : undefined
+              }
+            >
+              <RateLesson rating={rating} />
+            </FinishLesson>
+            {progress.done && (
+              <Button variant="link" className={styles.back} onClick={() => frame.openStep('read')}>
+                Back to the text
+              </Button>
+            )}
+          </TranslateActions>
+        )
+      }
+      asideLabel="Translation actions"
+    >
+      <ol className={styles.list}>
         {sentences.map((sentence) => {
           const { index } = sentence;
           return (
@@ -51,29 +119,14 @@ export const TranslateStep = ({
                 onWorkChange({ ...work, answers: { ...answers, [index]: answer } })
               }
               revealed={revealed.includes(index)}
-              onReveal={() => onWorkChange({ ...work, revealed: [...revealed, index] })}
+              onRevealedChange={(on) =>
+                reveal(on ? [...revealed, index] : revealed.filter((i) => i !== index))
+              }
               feedback={feedback.get(index)}
             />
           );
         })}
       </ol>
-      <Button
-        disabled={allRevealed}
-        onClick={() => onWorkChange({ ...work, revealed: sentences.map((s) => s.index) })}
-      >
-        Reveal all references
-      </Button>{' '}
-      <Button
-        busy={coach.busy}
-        disabled={toSend.length === 0}
-        onClick={() => coach.ask(toSend, answers)}
-      >
-        {toSend.length > 0
-          ? `Get feedback on ${count(toSend.length, 'translation')}`
-          : 'Get feedback'}
-      </Button>
-      {coach.busy && <p role="status">Getting feedback...</p>}
-      <ErrorText error={coach.error} />
-    </>
+    </StepPanel>
   );
 };

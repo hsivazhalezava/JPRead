@@ -1,0 +1,31 @@
+.finish h2,
+.finish p {
+  margin: 0 0 var(--space-3);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.check {
+  color: var(--ok);
+}
+
+.button {
+  justify-content: center;
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-top: var(--space-5);
+}
+
+.row .button {
+  flex: none;
+  width: auto;
+  min-width: 12rem;
+}

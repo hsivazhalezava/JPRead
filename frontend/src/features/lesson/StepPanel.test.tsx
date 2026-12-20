@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { StepPanel } from './StepPanel';
 
 it('shows the content, its end and the side column, and takes the focus if asked to', () => {
   render(
     <StepPanel
-      frame={{ end: <p>Credits</p>, focusOnOpen: true }}
+      frame={{ end: <p>Credits</p>, focusOnOpen: true, openStep: vi.fn() }}
       toolbar="Tools"
       aside="Words"
       asideLabel="Glossary"

@@ -2,6 +2,7 @@ import type { Sentence, SentenceFeedback } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { FuriganaText } from '../../components/FuriganaText';
+import { Notice } from '../../components/Notice';
 import { RubyText } from '../../components/RubyText';
 import styles from './TranslateStep.module.css';
 
@@ -13,7 +14,7 @@ interface TranslateSentenceProps {
   answer: string;
   onAnswerChange: (answer: string) => void;
   revealed: boolean;
-  onReveal: () => void;
+  onRevealedChange: (revealed: boolean) => void;
   feedback: SentenceFeedback | undefined;
 }
 
@@ -23,46 +24,56 @@ export const TranslateSentence = ({
   answer,
   onAnswerChange,
   revealed,
-  onReveal,
+  onRevealedChange,
   feedback,
 }: TranslateSentenceProps) => {
   const { index } = sentence;
   return (
-    <li>
+    <li className={styles.sentence}>
+      <span className={styles.number}>{index}</span>
       <FuriganaText furigana={furigana} className={styles.japanese}>
         {sentence.tokens.length === 0 && sentence.ja}
         {sentence.tokens.map((token, i) => (
           <RubyText key={i} spans={token.ruby} />
         ))}
       </FuriganaText>
-      <Field label={`Your translation of sentence ${index}`}>
-        {(control) => (
-          <textarea
-            {...control}
-            rows={2}
-            maxLength={MAX_LENGTH}
-            value={answer}
-            onChange={(event) => onAnswerChange(event.target.value)}
-          />
+      <div className={styles.work}>
+        <Field label={`Your translation of sentence ${index}`} labelHidden>
+          {(control) => (
+            <textarea
+              {...control}
+              rows={2}
+              maxLength={MAX_LENGTH}
+              placeholder="Your translation"
+              value={answer}
+              onChange={(event) => onAnswerChange(event.target.value)}
+            />
+          )}
+        </Field>
+        <div className={styles.below}>
+          <Button
+            variant="link"
+            aria-label={`${revealed ? 'Hide' : 'Reveal'} reference for sentence ${index}`}
+            onClick={() => onRevealedChange(!revealed)}
+          >
+            {revealed ? 'Hide' : 'Reveal'} reference
+          </Button>
+          {answer.trim() && !feedback && <span>No feedback yet</span>}
+        </div>
+        {revealed && (
+          <div className={styles.reference}>
+            <div className={styles.name}>Reference</div>
+            {sentence.en ?? 'There is none for this sentence.'}
+          </div>
         )}
-      </Field>
-      {feedback && (
-        <p>
-          <strong>{feedback.meaning_ok ? 'Meaning correct.' : 'Meaning changed.'}</strong>{' '}
-          {feedback.comment}
-        </p>
-      )}
-      {revealed ? (
-        <p>Reference: {sentence.en ?? 'none for this sentence'}</p>
-      ) : (
-        <Button
-          variant="link"
-          aria-label={`Reveal reference for sentence ${index}`}
-          onClick={onReveal}
-        >
-          Reveal
-        </Button>
-      )}
+        {feedback && (
+          <Notice tone={feedback.meaning_ok ? 'ok' : 'bad'}>
+            <span aria-hidden="true">{feedback.meaning_ok ? '✓' : '!'}</span>{' '}
+            <strong>{feedback.meaning_ok ? 'Meaning correct.' : 'Meaning changed.'}</strong>{' '}
+            {feedback.comment}
+          </Notice>
+        )}
+      </div>
     </li>
   );
 };
