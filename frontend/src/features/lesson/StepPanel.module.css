@@ -1,0 +1,57 @@
+/* The step fills what is left of the window. The text and the side column scroll on their own. */
+.step {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-5);
+  padding: var(--space-2) var(--space-8);
+}
+
+.panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-8) var(--space-6);
+  /* The current sentence and the focused control keep a distance from the player bar. */
+  scroll-padding-block: var(--space-7);
+}
+
+/* No space above, or the text would show over a sticky header. */
+.toolbar + .panel {
+  padding-top: 0;
+}
+
+/* Inside, so that the edges of the screen do not cut it off. */
+.panel:focus-visible {
+  outline-offset: -3px;
+}
+
+.content {
+  margin: 0 auto;
+  max-width: var(--width-page);
+}
+
+.aside {
+  display: flex;
+  flex: 0 0 30rem;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-left: 1px solid var(--rule);
+  background: var(--card);
+  min-height: 0;
+}

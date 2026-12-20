@@ -23,3 +23,16 @@ it('asks for the other state', async () => {
   await userEvent.click(control);
   expect(onChange).toHaveBeenLastCalledWith(false);
 });
+
+it('can be disabled, with a reason', () => {
+  render(
+    <>
+      <Switch checked={false} onChange={vi.fn()} disabled describedBy="why">
+        Original
+      </Switch>
+      <p id="why">There is none.</p>
+    </>,
+  );
+  expect(screen.getByRole('switch')).toBeDisabled();
+  expect(screen.getByRole('switch')).toHaveAccessibleDescription('There is none.');
+});

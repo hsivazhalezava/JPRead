@@ -5,6 +5,7 @@ import { FinishLesson } from './FinishLesson';
 import { LessonFooter } from './LessonFooter';
 import { LessonFrame } from './LessonFrame';
 import { BookHeader } from './LessonHeader';
+import { StepPanel } from './StepPanel';
 import { useLessonProgress } from './useLessonProgress';
 
 const STEPS: LessonStep[] = ['listen', 'read'];
@@ -30,17 +31,21 @@ export const BookView = ({ lesson }: BookViewProps) => {
       player={(layout) => <BookPlayer url={book.audio_url} layout={layout} />}
       footer={<LessonFooter lesson={lesson} linkText="The book on tadoku.org" />}
     >
-      <iframe
-        className={styles.pdf}
-        src={book.pdf_url + FIT_WIDTH}
-        title={`${lesson.title} (PDF)`}
-      />
-      <p>
-        <a href={book.pdf_url} target="_blank" rel="noreferrer">
-          Open the book in a new tab
-        </a>
-      </p>
-      <FinishLesson lesson={lesson} progress={progress} />
+      {(frame) => (
+        <StepPanel frame={frame}>
+          <iframe
+            className={styles.pdf}
+            src={book.pdf_url + FIT_WIDTH}
+            title={`${lesson.title} (PDF)`}
+          />
+          <p>
+            <a href={book.pdf_url} target="_blank" rel="noreferrer">
+              Open the book in a new tab
+            </a>
+          </p>
+          <FinishLesson lesson={lesson} progress={progress} />
+        </StepPanel>
+      )}
     </LessonFrame>
   );
 };

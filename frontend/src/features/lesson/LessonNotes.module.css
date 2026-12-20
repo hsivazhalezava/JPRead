@@ -1,0 +1,100 @@
+.tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  box-shadow: inset 0 -1px var(--rule); /* as in Tabs, so that the two lines are one */
+  padding: var(--space-1) var(--space-4) 0;
+}
+
+.size {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-5) var(--space-5);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.entry {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry p {
+  margin: 0;
+}
+
+.ja {
+  font-size: var(--text-lg);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: 0;
+}
+
+.note > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3) 0;
+  width: 100%;
+  color: var(--text);
+}
+
+.note > summary:hover {
+  text-decoration: none;
+}
+
+.note > summary:hover .ja {
+  text-decoration: underline;
+}
+
+.note > summary::after {
+  color: var(--accent);
+  font-size: var(--text-lg);
+  content: '+';
+}
+
+.note[open] > summary::after {
+  content: '\2212';
+}
+
+.summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.summary > * {
+  display: block;
+}
+
+.explanation {
+  margin: 0 0 var(--space-4);
+}

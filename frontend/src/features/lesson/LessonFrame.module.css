@@ -55,25 +55,6 @@
   text-align: center;
 }
 
-.panel {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--space-4) var(--space-8) var(--space-6);
-  /* The current sentence and the focused control keep a distance from the player bar. */
-  scroll-padding-block: var(--space-7);
-}
-
-/* Inside, so that the edges of the screen do not cut it off. */
-.panel:focus-visible {
-  outline-offset: -3px;
-}
-
-.content {
-  margin: 0 auto;
-  max-width: var(--width-page);
-}
-
 .next {
   display: flex;
   justify-content: flex-end;

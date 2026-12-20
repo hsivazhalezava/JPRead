@@ -27,7 +27,7 @@ export const Pager = ({ label, noun, total, size, page, onPageChange }: PagerPro
         </Button>
         {pageNumbers(page, pages).map((n, i) =>
           n === null ? (
-            <span key={`gap-${i}`}>...</span>
+            <span key={i === 1 ? 'gap-start' : 'gap-end'}>...</span>
           ) : (
             <Button
               key={n}

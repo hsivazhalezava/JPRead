@@ -1,0 +1,53 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 0.5rem 2rem color-mix(in srgb, var(--shade) 18%, transparent);
+  padding: var(--space-4);
+  max-height: 17rem;
+  overflow: auto;
+}
+
+.card > * {
+  flex: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.word {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-ja-lg);
+}
+
+.reading {
+  color: var(--accent);
+}
+
+/* Into the corner of the card. */
+.close {
+  flex: none;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+}
+
+.level {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.save {
+  margin-top: var(--space-2);
+}
+
+.error {
+  color: var(--bad);
+  font-size: var(--text-sm);
+}

@@ -9,6 +9,7 @@ import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
 import { RateLesson } from './RateLesson';
 import { ReadStep } from './ReadStep';
+import { StepPanel } from './StepPanel';
 import { TranslateStep } from './TranslateStep';
 import { useCoach } from './useCoach';
 import { useLessonProgress } from './useLessonProgress';
@@ -36,6 +37,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
+  const [notes, setNotes] = useState(true);
   const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
   const coach = useCoach(lesson);
   const makeAudio = useMakeAudio(lesson.id, onLessonChange);
@@ -65,28 +67,32 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
       }
       footer={<LessonFooter lesson={lesson} linkText="Original article" />}
     >
-      {progress.step === 'read' && (
-        <ReadStep
-          lesson={lesson}
-          current={hasAudio ? current : null}
-          furigana={furigana}
-          onFuriganaChange={setFurigana}
-        />
-      )}
-      {progress.step === 'translate' && (
-        <>
-          <TranslateStep
-            sentences={lesson.sentences}
+      {(frame) =>
+        progress.step === 'read' ? (
+          <ReadStep
+            frame={frame}
+            lesson={lesson}
+            current={hasAudio ? current : null}
             furigana={furigana}
-            work={work}
-            onWorkChange={setWork}
-            coach={coach}
+            onFuriganaChange={setFurigana}
+            notes={notes}
+            onNotesChange={setNotes}
           />
-          <FinishLesson lesson={lesson} progress={progress}>
-            <RateLesson lesson={lesson} />
-          </FinishLesson>
-        </>
-      )}
+        ) : (
+          <StepPanel frame={frame}>
+            <TranslateStep
+              sentences={lesson.sentences}
+              furigana={furigana}
+              work={work}
+              onWorkChange={setWork}
+              coach={coach}
+            />
+            <FinishLesson lesson={lesson} progress={progress}>
+              <RateLesson lesson={lesson} />
+            </FinishLesson>
+          </StepPanel>
+        )
+      }
     </LessonFrame>
   );
 };

@@ -7,6 +7,8 @@ interface IconButtonProps {
   label: string;
   primary?: boolean;
   large?: boolean;
+  /** Small and without a border, for a corner. */
+  quiet?: boolean;
   disabled?: boolean;
   onClick: () => void;
   /** An icon, or a very short text. */
@@ -17,6 +19,7 @@ export const IconButton = ({
   label,
   primary = false,
   large = false,
+  quiet = false,
   disabled = false,
   onClick,
   children,
@@ -27,7 +30,12 @@ export const IconButton = ({
       aria-label={label}
       title={label}
       disabled={disabled}
-      className={classNames(styles.button, primary && styles.primary, large && styles.large)}
+      className={classNames(
+        styles.button,
+        primary && styles.primary,
+        large && styles.large,
+        quiet && styles.quiet,
+      )}
       onClick={onClick}
     >
       {children}

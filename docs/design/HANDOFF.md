@@ -18,6 +18,7 @@ Facts and data:
 - "Check reading" is missing here. A sentence whose audio may differ from the furigana still needs the chip and its explanation.
 - A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.
 - Grammar notes have an explanation and the phrase in the lesson, but no short gloss and no other example.
+- The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
 - The steps of a run are those in `runSteps.ts`, which has more than the six here.
 - Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
 - A rating cannot be cleared: the API only stores one.

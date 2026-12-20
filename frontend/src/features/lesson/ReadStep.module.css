@@ -1,24 +1,70 @@
-.options {
-  display: flex;
-  gap: var(--space-5);
+.why {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
+.hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Closing a word card must not scroll the text: the click that closed it would miss. */
 .text {
-  max-width: var(--width-reading);
-  font-size: var(--text-ja-lg);
-  /* Closing a word card must not scroll the page: the click that closed it would miss. */
   overflow-anchor: none;
 }
 
-.original {
+.row {
+  display: grid;
+  gap: var(--space-7);
+}
+
+.beside .row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* Over the text, under a word card. */
+.names {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg);
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.row p[lang='ja'] {
+  margin: var(--space-4) 0;
+  font-size: var(--text-ja-lg);
+  line-height: var(--leading-furigana); /* also the original, so that the lines match */
   white-space: pre-line;
-  line-height: var(--leading-ja);
+}
+
+.original {
+  border-left: 1px solid var(--rule);
+  padding-left: var(--space-5);
+}
+
+.names .original {
+  border-color: transparent;
+  color: var(--muted);
 }
 
 .current {
+  border-radius: var(--radius-sm);
   background: var(--highlight);
+  box-decoration-break: clone;
 }
 
-.checkReading {
-  font-size: var(--text-xs);
+.flag {
+  margin: 0 var(--space-2);
+  white-space: nowrap;
 }

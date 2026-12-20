@@ -50,3 +50,14 @@
   width: 5rem;
   height: 5rem;
 }
+
+.quiet {
+  border-color: transparent;
+  width: 2rem;
+  height: 2rem;
+  color: var(--muted);
+}
+
+.quiet:hover:enabled {
+  color: var(--text);
+}

@@ -1,33 +1,58 @@
 import { apiPaths } from '../../api/paths';
 import type { GlossaryItem, Meaning, MeaningSource, Token } from '../../api/types';
+import { IconButton } from '../../components/IconButton';
 import { useGet } from '../../hooks/useGet';
+import { CloseIcon } from './PlayerIcons';
 import { SaveWordButton } from './SaveWordButton';
 import type { SavedWords } from './useSavedWords';
+import styles from './WordCard.module.css';
 
 interface WordCardProps {
   token: Token;
   glossaryItem: GlossaryItem | undefined;
   savedWords: SavedWords;
+  /** Only for a card that stays open. */
+  onClose: (() => void) | undefined;
 }
 
-export const WordCard = ({ token, glossaryItem, savedWords }: WordCardProps) => {
+export const WordCard = ({ token, glossaryItem, savedWords, onClose }: WordCardProps) => {
   return (
-    <>
-      <strong lang="ja">{token.dictionary_form}</strong>
-      <span lang="ja">{token.reading}</span>
+    <span className={styles.card}>
+      <span className={styles.head}>
+        <strong lang="ja" className={styles.word}>
+          {token.dictionary_form}
+        </strong>
+        {onClose && (
+          <span className={styles.close}>
+            <IconButton quiet label="Close" onClick={onClose}>
+              <CloseIcon />
+            </IconButton>
+          </span>
+        )}
+      </span>
+      <span lang="ja" className={styles.reading}>
+        {token.reading}
+      </span>
       {glossaryItem ? (
         <MeaningText meaning={glossaryItem.meaning} source={glossaryItem.meaning_source} />
       ) : (
         <DictionaryMeaning word={token.dictionary_form} reading={token.reading} />
       )}
-      <span>{token.level ? `JLPT: about ${token.level}` : 'Not in the JLPT word list'}</span>
+      <span className={styles.level}>
+        {token.level ? `JLPT: about ${token.level}` : 'Not in the JLPT word list'}
+      </span>
       <SaveWordButton
+        className={styles.save}
         word={token.dictionary_form}
         reading={glossaryItem?.reading ?? token.reading}
         savedWords={savedWords}
       />
-      {savedWords.error && <span role="alert">{savedWords.error}</span>}
-    </>
+      {savedWords.error && (
+        <span role="alert" className={styles.error}>
+          {savedWords.error}
+        </span>
+      )}
+    </span>
   );
 };
 

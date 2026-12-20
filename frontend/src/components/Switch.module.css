@@ -33,3 +33,12 @@
   justify-content: flex-end;
   background: var(--accent);
 }
+
+.switch:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.switch:disabled .track {
+  opacity: 0.55;
+}

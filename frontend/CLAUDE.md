@@ -50,6 +50,7 @@ Screens:
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
 - **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. The source text can be shown beside the adapted text.
+- Every step but Listen renders a `StepPanel`, with a toolbar and a side column if it needs them. Each part scrolls on its own.
 - **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal" or "Reveal all references".
 - **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
 
@@ -82,6 +83,7 @@ Levels, credits and dates:
 - No raw colours, font families, font sizes, spacing or radii outside `src/styles/tokens.css`: use `var(--...)`. Stylelint fails otherwise. Add a token only if no existing one fits
 - Props interface named `{Component}Props`, e.g. `ButtonProps`
 - Destructure props in the function signature
+- List keys: use a unique value from the data (`id`, `seq`, `sentence.index`), or combine fields if no single one is unique. Use the array index only if items can repeat and have nothing to tell them apart, and the list is never reordered, filtered or added to: tokens, ruby spans, paragraphs of the original text
 
 ```tsx
 export const Button = ({ label, onClick, variant = 'primary' }: ButtonProps) => {

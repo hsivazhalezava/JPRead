@@ -34,7 +34,7 @@ it('has no step or tool that changes or explains the text', () => {
   show(makeBook(), '/?step=read');
   expect(screen.queryByRole('button', { name: /Translate|Generate audio/ })).toBeNull();
   expect(screen.queryByRole('switch', { name: 'Furigana' })).toBeNull();
-  expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: /Glossary/ })).toBeNull();
   expect(screen.queryByRole('radio')).toBeNull();
 });
 

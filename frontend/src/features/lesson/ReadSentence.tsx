@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import type { GlossaryItem, Sentence } from '../../api/types';
+import { Chip } from '../../components/Chip';
 import { RubyText } from '../../components/RubyText';
 import styles from './ReadStep.module.css';
 import type { OpenCardState } from './useOpenCard';
@@ -32,26 +33,24 @@ export const ReadSentence = ({
       aria-current={isCurrent || undefined}
     >
       {sentence.tokens.length === 0 && sentence.ja}
-      {sentence.tokens.map((token, i) => {
-        if (!HAS_LETTERS.test(token.surface)) return <RubyText key={i} spans={token.ruby} />;
-        const key = `${sentence.index}-${i}`;
-        return (
+      {sentence.tokens.map((token, i) =>
+        HAS_LETTERS.test(token.surface) ? (
           <Word
             key={i}
+            cardKey={`${sentence.index}-${i}`}
+            card={card}
             token={token}
             glossaryItem={glossary.get(token.dictionary_form)}
             savedWords={savedWords}
-            open={card.openKey === key}
-            onHover={(inside) => card.hover(key, inside)}
-            onToggle={() => card.toggle(key)}
           />
-        );
-      })}
+        ) : (
+          <RubyText key={i} spans={token.ruby} />
+        ),
+      )}
       {sentence.check_reading && (
-        <small className={styles.checkReading} lang="en">
-          {' '}
-          [check reading]{' '}
-        </small>
+        <span lang="en" className={styles.flag}>
+          <Chip tone="warn">Check reading</Chip>
+        </span>
       )}
     </span>
   );

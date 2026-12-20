@@ -32,7 +32,7 @@ it('keeps the translations when moving between steps', async () => {
   expect(screen.queryByText(/A train/)).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
-  expect(screen.getByRole('heading', { name: 'Glossary' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: /Glossary/ })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Next: Translate' }));
   expect(screen.getByLabelText('Your translation of sentence 1')).toHaveValue('A company.');
 
@@ -218,4 +218,24 @@ it('moves the focus to the step that a Next button opens', async () => {
   await userEvent.keyboard('{Enter}');
   const translate = screen.getByRole('region', { name: 'Translate' });
   expect(translate).toContainElement(document.activeElement as HTMLElement);
+});
+
+it('hides the glossary and grammar, also after a visit to another step', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('switch', { name: 'Glossary and grammar' }));
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
+  await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('switch', { name: 'Glossary and grammar' }));
+  expect(screen.getByRole('tab', { name: /Glossary/ })).toBeVisible();
+});
+
+it('hides the glossary and grammar with the button in the column, and turns the switch off', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('button', { name: 'Hide glossary and grammar' }));
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  const notes = screen.getByRole('switch', { name: 'Glossary and grammar' });
+  expect(notes).not.toBeChecked();
+  expect(notes).toHaveFocus();
 });

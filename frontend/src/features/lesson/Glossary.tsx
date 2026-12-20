@@ -1,6 +1,6 @@
 import type { GlossaryItem } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
-import { Table } from '../../components/Table';
+import styles from './LessonNotes.module.css';
 import { SaveWordButton } from './SaveWordButton';
 import type { SavedWords } from './useSavedWords';
 
@@ -10,37 +10,31 @@ interface GlossaryProps {
 }
 
 export const Glossary = ({ items, savedWords }: GlossaryProps) => {
-  if (items.length === 0) return null;
+  if (items.length === 0) return <p>This lesson has no glossary.</p>;
   return (
-    <section>
-      <h2>Glossary</h2>
+    <>
       <ErrorText error={savedWords.error} />
-      <Table>
-        <thead>
-          <tr>
-            <th scope="col">Word</th>
-            <th scope="col">Reading</th>
-            <th scope="col">Meaning</th>
-            <th scope="col">Level</th>
-            <th scope="col">My words</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.word}>
-              <th scope="row" lang="ja">
+      <ul className={styles.list}>
+        {items.map((item) => (
+          <li key={item.word} className={styles.word}>
+            <div className={styles.entry}>
+              <span lang="ja" className={styles.ja}>
                 {item.word}
-              </th>
-              <td lang="ja">{item.reading}</td>
-              <td>{item.meaning ?? 'No meaning found'}</td>
-              <td>{item.level ? `about ${item.level}` : 'not listed'}</td>
-              <td>
-                <SaveWordButton word={item.word} reading={item.reading} savedWords={savedWords} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-    </section>
+              </span>{' '}
+              <span lang="ja" className={styles.muted}>
+                {item.reading}
+              </span>
+              <p>
+                {item.meaning ?? 'No meaning found'}{' '}
+                <span className={styles.muted}>
+                  ({item.level ? `about ${item.level}` : 'not in the JLPT word list'})
+                </span>
+              </p>
+            </div>
+            <SaveWordButton small word={item.word} reading={item.reading} savedWords={savedWords} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 };

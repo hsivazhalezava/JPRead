@@ -8,7 +8,15 @@ import { ReadStep } from './ReadStep';
 
 const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => {
   return render(
-    <ReadStep lesson={makeLesson(changes)} current={current} furigana onFuriganaChange={vi.fn()} />,
+    <ReadStep
+      frame={{ end: null, focusOnOpen: false }}
+      lesson={makeLesson(changes)}
+      current={current}
+      furigana
+      onFuriganaChange={vi.fn()}
+      notes
+      onNotesChange={vi.fn()}
+    />,
   );
 };
 
@@ -20,7 +28,8 @@ const word = (text: string) => {
 it('marks the current sentence and the doubtful reading', () => {
   const { container } = show();
   expect(container.querySelector('[aria-current]')).toHaveTextContent('会社');
-  expect(screen.getByText('[check reading]')).toBeVisible();
+  expect(screen.getByText(/The voice may read a word/)).toHaveTextContent('Check reading');
+  expect(screen.getAllByText('Check reading')).toHaveLength(2); // and in the sentence
 });
 
 it('shows the glossary meaning on hover, and only while hovering', async () => {
@@ -55,19 +64,80 @@ it('opens a card from the keyboard and does not offer punctuation', async () => 
   expect(screen.queryByRole('button', { name: '。' })).not.toBeInTheDocument();
 });
 
-it('shows the original text from N3 up only', async () => {
-  const { unmount } = show();
-  await userEvent.click(screen.getByRole('switch', { name: 'Original text' }));
-  expect(screen.getByText('元の記事。')).toBeVisible();
-  unmount();
-  show({ target_level: 'N4' });
-  expect(screen.queryByRole('switch', { name: 'Original text' })).not.toBeInTheDocument();
+it('shows the card while the focus is on the word or in the card', async () => {
+  show();
+  await userEvent.tab(); // Furigana
+  await userEvent.tab(); // Original text
+  await userEvent.tab(); // Glossary and grammar
+  await userEvent.tab();
+  expect(word('会社')).toHaveFocus();
+  expect(screen.getByRole('status')).toHaveTextContent('かいしゃ');
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(word('会社')).toHaveFocus();
 });
 
-it('lists the glossary and the grammar notes', () => {
+it('closes a kept card with its button and gives the focus back to the word', async () => {
   show();
-  expect(screen.getByRole('rowheader', { name: '発表' })).toBeVisible();
+  await userEvent.hover(word('発表'));
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  await userEvent.click(word('発表'));
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(word('発表')).toHaveFocus();
+});
+
+const originalSwitch = () => screen.getByRole('switch', { name: 'Original text beside it' });
+
+it('shows the original text at every level', async () => {
+  show({ target_level: 'N4' });
+  expect(screen.queryByText('元の記事。')).not.toBeInTheDocument();
+  await userEvent.click(originalSwitch());
+  expect(screen.getByText('元の記事。')).toBeVisible();
+  expect(screen.getByText('Original, Wikinews')).toBeVisible();
+});
+
+it('puts paragraphs side by side only if both texts have the same number', async () => {
+  const text = '会社が発表。\n\n電車。';
+  const rowOf = (original: string) => screen.getByText(original).parentElement?.parentElement;
+  const { unmount } = show({ text, source_text: '元の一。\n\n元の二。' });
+  await userEvent.click(originalSwitch());
+  expect(rowOf('元の一。')).toHaveTextContent('会社');
+  expect(rowOf('元の一。')).not.toHaveTextContent('電車');
+  expect(rowOf('元の二。')).toHaveTextContent('電車');
+  unmount();
+
+  show({ text, source_text: '元の一。\n\n元の二。\n\n元の三。' });
+  await userEvent.click(originalSwitch());
+  expect(rowOf('元の一。')).toBe(rowOf('元の三。'));
+});
+
+it('says why there is no original text to show', () => {
+  const { unmount } = show({ source_text: '' });
+  expect(originalSwitch()).toBeDisabled();
+  expect(originalSwitch()).toHaveAccessibleDescription(/isn't available/);
+  unmount();
+  show({ source_text: makeLesson().text });
+  expect(originalSwitch()).toHaveAccessibleDescription(/uses the original text as it is/);
+});
+
+it('has the glossary and the grammar notes in tabs', async () => {
+  show();
+  expect(screen.getByRole('tabpanel', { name: /Glossary/ })).toHaveTextContent('announcement');
+  expect(screen.queryByText('〜が')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
+  const notes = screen.getByRole('tabpanel', { name: /Grammar/ });
+  expect(notes).not.toHaveTextContent('announcement');
+  expect(screen.getByText(/Marks the subject/)).not.toBeVisible();
+  await userEvent.click(screen.getByText('〜が'));
   expect(screen.getByText(/Marks the subject/)).toBeVisible();
+});
+
+it('says so when a lesson has no glossary or grammar notes', async () => {
+  show({ glossary: [], grammar_notes: [] });
+  expect(screen.getByText('This lesson has no glossary.')).toBeVisible();
+  await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
+  expect(screen.getByText('This lesson has no grammar notes.')).toBeVisible();
 });
 
 it('closes a kept card on a click outside, not on one inside', async () => {
@@ -75,7 +145,7 @@ it('closes a kept card on a click outside, not on one inside', async () => {
   await userEvent.click(word('発表'));
   await userEvent.click(screen.getByText('announcement', { selector: '[role=status] *' }));
   expect(screen.getByRole('status')).toBeVisible();
-  await userEvent.click(screen.getByRole('heading', { name: 'Grammar' }));
+  await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
@@ -97,7 +167,7 @@ it('saves a word from its card and removes it from the glossary', async () => {
   expect(await inCard.findByRole('button', { name: 'Saved: 発表' })).toBeVisible();
   expect(saved).toEqual([{ lesson_id: 'run1', word: '発表', reading: 'はっぴょう' }]);
 
-  const inGlossary = within(screen.getByRole('table'));
+  const inGlossary = within(screen.getByRole('tabpanel'));
   await userEvent.click(inGlossary.getByRole('button', { name: 'Saved: 発表' }));
   expect(await inGlossary.findByRole('button', { name: 'Save word: 発表' })).toBeVisible();
   expect(removed).toEqual(['7']);
@@ -106,7 +176,9 @@ it('saves a word from its card and removes it from the glossary', async () => {
 it('says why a word could not be saved', async () => {
   accept('post', '/words', { detail: 'The lesson does not have the word.' }, 422);
   show();
-  const save = within(screen.getByRole('table')).getByRole('button', { name: 'Save word: 発表' });
+  const save = within(screen.getByRole('tabpanel')).getByRole('button', {
+    name: 'Save word: 発表',
+  });
   await expect.poll(() => save.hasAttribute('disabled')).toBe(false);
   await userEvent.click(save);
   expect(await screen.findByRole('alert')).toHaveTextContent('does not have the word');

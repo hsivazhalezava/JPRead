@@ -31,8 +31,8 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
       </ol>
       <Disclosure summary="All messages">
         <ul>
-          {messages.map((event, i) => (
-            <li key={i}>{event.message}</li>
+          {messages.map((event) => (
+            <li key={event.seq}>{event.message}</li>
           ))}
         </ul>
       </Disclosure>
