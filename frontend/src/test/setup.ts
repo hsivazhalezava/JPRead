@@ -5,6 +5,15 @@ import { FakeEventSource, installThemeQuery, server } from './helpers';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};
+
 beforeEach(() => {
   installThemeQuery();
   // jsdom has no media playback, scrolling or EventSource.

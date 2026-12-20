@@ -11,6 +11,11 @@
   background: var(--soft);
 }
 
+.accent {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
 .warn {
   background: var(--warn-bg);
   color: var(--warn);

@@ -1,0 +1,21 @@
+.search input {
+  padding-left: var(--space-7);
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-4);
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

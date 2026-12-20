@@ -49,14 +49,14 @@ Screens:
 
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
-- **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. From N3 up, the source text can be shown beside the adapted text.
+- **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. The source text can be shown beside the adapted text.
 - **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal" or "Reveal all references".
 - **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
 
 Text and layout:
 - Japanese-capable font stack (for example `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif`); set `lang="ja"` on Japanese text and `lang="en"` on the page.
 - Furigana with `<ruby>` / `<rt>`, from the furigana spans the API returns. Do not compute readings in the frontend.
-- Desktop layout only for now. Ignore the phone parts of the design handoff (D27).
+- Desktop layout only for now, for a 1920 x 1080 window (D27, D40).
 
 Player:
 - Every source uses the same controls, `PlayerFrame`. `Player` moves by sentence, `BookPlayer` (Tadoku, one recording) by 10 seconds.

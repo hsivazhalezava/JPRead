@@ -56,7 +56,7 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 - `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
 - `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
 - `max_unlisted_share` (default 15%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
-- From N3 up, the UI can show the source text beside the adapted text.
+- The UI can show the source text beside the adapted text, at every level (D40).
 - JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
 
 ## 4. Sources
@@ -537,14 +537,14 @@ Left out of M5 by the owner: another provider (Gemini only for now; D31 still al
 
 Agreed with the owner on 2026-12-19. Work on one step at a time. After each step, stop and let the owner review it. Commit only when the owner says so, one commit per step. Tick the boxes here as part of the step.
 
-**Read first:** `docs/design/HANDOFF.md` (its Corrections section wins over the rest of it, and this spec wins over both), D39 in `docs/decisions.md`, and `frontend/CLAUDE.md`. The prototypes in `docs/design/prototype/` have the exact markup and wording. Their dark colours are out of date.
+**Read first:** `docs/design/HANDOFF.md` (its Corrections section wins over the rest of it), D39 and D40 in `docs/decisions.md`, and `frontend/CLAUDE.md`. The prototypes in `docs/design/prototype/` have the exact markup and wording. The design was renewed on 2026-12-20 and wins over the steps below where they differ, except for facts and data.
 
 **For every step:**
 - Colours, fonts, font sizes, spacing and radii come from `frontend/src/styles/tokens.css`. `pnpm lint` fails otherwise.
 - Loading, empty and error states are part of the screen's step, not left for the end.
 - Behaviour stays as it is unless the step says "New". Existing tests may need new queries, but should not lose what they check.
 - No new dependency except `pdfjs-dist` in step 9.
-- Desktop layout only (D27).
+- Desktop layout only (D27), checked at 1920 x 1080 (D40).
 - Done when `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` pass, and the screen was looked at in a browser in both themes, with real lessons. Do not make lessons or ask for coach feedback to check a screen: both use quota. Show states that are hard to reach, such as paused or failed, with mocked responses.
 
 **1. Foundation**
@@ -569,21 +569,24 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] Remove what is duplicated now: `.noFurigana` (Read and Translate) and `.columns` (Read and How it was made)
 
 **3. Words, Settings and Library**
-- [ ] Words: table, count, empty state, export section
-- [ ] New in Words: after a removal, "Removed X. Undo". Undo saves the word again with `POST /api/words`, so it gets a new id and today's date. That is fine.
-- [ ] Settings: one section per topic, saved message that stays in view, meters for the AI requests, credits. The weekly rotation stays a disabled placeholder.
-- [ ] Settings without VOICEVOX: the voice cannot be changed, and the screen says why
-- [ ] Library: filters, count, table with status chips and labels, and both empty states (no lessons, and no match for the filters)
-- [ ] Paste form, also shown on Today with the source "Pasted text"
-- [ ] Unfinished lessons, below the table
+- [x] Words: table in pages of 11, count, search, empty state, export
+- [x] New in Words: after a removal, "Removed X. Undo". Undo saves the word again with `POST /api/words`, so it gets a new id and today's date. That is fine.
+- [x] Settings: cards in two columns, messages that stay in view, meters for the AI budget, credits. The weekly rotation is only announced.
+- [x] Settings without VOICEVOX: the voice cannot be changed, and the screen says why
+- [x] New in Library: title search and a status filter. Done lessons in pages of 9, then unfinished ones in pages of 5, with status chips and labels, and both empty states
+- [x] Paste form, in a side panel in the Library and on Today with the source "Pasted text"
+- [x] Lessons that stopped while being made, below the tables
 
 **4. Lesson frame and Listen**
-- [ ] Reading column (`--width-reading`) for the lesson
+- [ ] The lesson fills the window: header, steps, content that scrolls in its own panels, player bar (D40)
 - [ ] `LessonHeader`: source and part line, Japanese title, publication date in an outlined box, level chip with "why?", labels, "How it was made". There is no English title.
 - [ ] `StepNav`: the open step must not look disabled. `NextStep` at the end of each step.
 - [ ] Player in two layouts: a large card in Listen, and a bar at the bottom in Read and Translate. Both use the same audio element and state, so that audio keeps playing and speed stays when the step changes. Keep one `<audio>` mounted above the two layouts.
 - [ ] Icon buttons with accessible names. Play mode is a `SegmentedControl`, "Play all" or "One sentence", in place of the checkbox.
 - [ ] New: "Go to sentence", a number field, in the large player only
+- [ ] New: sentence bar, with gaps between paragraphs and hatched parts where audio is missing
+- [ ] New: play a lesson with incomplete audio, skipping the sentences that have none. Now it has no player at all.
+- [ ] "Make another lesson" in the lesson header, as a quiet link
 - [ ] The bar must not cover the focused element or the current sentence: set `scroll-padding-bottom`
 - [ ] Keys as in `usePlayerKeys`, checked again with the new controls
 - [ ] `MissingAudio` in both layouts, with its busy and error states, also when only some sentences have audio
@@ -594,14 +597,15 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [ ] Text, current sentence and dotted underline. Keep `text-decoration` with an offset, not a border.
 - [ ] Word card over the word. Hover shows it, a click or Enter keeps it open, Escape closes it. It must stay inside the window near the right edge, and clear of the player bar near the bottom.
 - [ ] "Check reading" as a warn chip, with its explanation
-- [ ] Original text beside the adapted text, from N3 up (section 3). The handoff puts it below, but this spec wins. Two columns need `--width-page`.
-- [ ] Glossary: two columns, one line per word, with "Save word" in each row. Rows do not open the word card.
-- [ ] New in Glossary: the first 8 words, then "Show all N words", and a filter by word, reading or meaning when there are more than 8
-- [ ] Grammar: one row per note with its pattern and phrase, which opens to the explanation. The API has no one-line gloss. New: the first 4, then "Show all N notes".
+- [ ] Original text beside the adapted text, at every level, aligned by paragraph. Disabled with a reason if the lesson has none.
+- [ ] Glossary and Grammar as tabs in a side column
+- [ ] Glossary: one row per word, with "Save word" in each. Rows do not open the word card.
+- [ ] Grammar: one row per note with its pattern and phrase, which opens to the explanation. The API has no one-line gloss.
 
 **6. Translate and finish**
 - [ ] One block per sentence: Japanese, textarea, reference, feedback. Reference on `--soft`, feedback in ok or bad. Always with the words "Meaning correct" or "Meaning changed", never by colour alone.
-- [ ] Privacy note beside the sentences, always visible
+- [ ] Actions column beside the sentences: count, feedback, references, the privacy note, always visible, and finish
+- [ ] "Hide" for a reference, and "Hide all references"
 - [ ] "Reveal all references" and "Get feedback on N translations", with busy and error states. Feedback does not require revealing anything.
 - [ ] Finish and rating at the end of Translate (D39): "Finish lesson", the done state, the next part if there is one, and the optional rating with its note
 - [ ] Finish without rating in the last step of a Tadoku book
@@ -617,17 +621,17 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 
 **8. How it was made**
 - [ ] Summary paragraph and stats: drafts, requests, time in requests, Langfuse link only if there is a trace. No total time: `updated_at - started_at` includes pauses.
-- [ ] Pipeline as a row of cards, with the loop from Simplify to Fidelity check marked. Show results and times only where they are stored (D25, D27). Use the same step names as Today and the request table, from one place.
+- [ ] Pipeline as a list on the left, with the drafts and their verdicts under the rewrite step. Show results and times only where they are stored (D25, D27). Use the same step names as Today and the request table, from one place.
 - [ ] Drafts in a `tablist` with arrow keys, each with its verdict in words and colour. Problems, notes and "Fixed in draft N" beside the text.
 - [ ] New: problem words underlined in the draft text, from `offending_words`, `numbers`, `names` and `draft_quote`. Underline only what is found in the text, and list the rest.
-- [ ] Original and final side by side, without highlights
-- [ ] Request table with its total row
+- [ ] Original and final side by side in the last tab. The design highlights the changed parts: decide how to find them, or leave that out.
+- [ ] Requests, model and time on each pipeline step, and a line with the totals, in place of the table
 - [ ] Runs without a lesson, N1 (no drafts), Tadoku, and old lessons with missing reports
 
 **9. Tadoku reader and final check**
 - [ ] Add `pdfjs-dist`. Check its current docs first. Load it only when a book is opened, and check in the build output that it is a separate chunk.
 - [ ] Its worker is an `.mjs` file, and the nginx image has no MIME type for that, so it would work in development and fail in Docker. Add the type in `nginx.conf`, and test the Docker build.
-- [ ] Reader: scroll, previous and next page, page number, zoom, and pages that fill the container. Page buttons or Page Up and Page Down: Left and Right belong to the player.
+- [ ] Reader: two pages at a time at full height, previous, next and a page select, and "Finish book". Page buttons or Page Up and Page Down: Left and Right belong to the player.
 - [ ] Remove the iframe and "Open the book in a new tab". No print, edit or download controls.
 - [ ] Pages are shown unmodified (CC BY-NC-ND): do not change their colours in the dark theme
 - [ ] Loading state, and an error if the PDF cannot be read

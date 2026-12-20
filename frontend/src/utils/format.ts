@@ -19,15 +19,25 @@ export const resumeLabel = (status: UnfinishedRun['status']): string => {
 // From https://tadoku.org/japanese/levels/. It gives none for level 0.
 const BOOK_JLPT = [null, 'N5', 'N4', 'N3', 'N3-N2', 'N2-N1'];
 
+/** The JLPT level that Tadoku gives for its own level. Level 0 has none. */
+export const bookJlpt = (level: number): string | null => BOOK_JLPT[level] ?? null;
+
 /** Tadoku's own level, with the JLPT level that Tadoku gives for it. */
 export const bookLevel = (level: number): string => {
-  const jlpt = BOOK_JLPT[level];
+  const jlpt = bookJlpt(level);
   return `Tadoku Level ${level}${jlpt ? ` (about ${jlpt})` : ''}`;
 };
 
 /** A calendar date from the API, such as 2011-03-12. */
 export const formatDate = (iso: string): string => {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(iso),
+  );
+};
+
+/** For lists, such as 12 Mar 2011. */
+export const formatShortDate = (iso: string): string => {
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(
     new Date(iso),
   );
 };

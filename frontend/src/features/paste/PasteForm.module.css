@@ -1,4 +1,58 @@
+/* The text takes the height that is left, in a side panel. */
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.form fieldset {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+/* A line to write the title on, above the sheet. */
+input.title {
+  border: 0;
+  border-bottom: 2px solid var(--track);
+  border-radius: 0;
+  background: none;
+  padding: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-ja-lg);
+  font-weight: 700;
+}
+
+input.title:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 textarea.text {
-  min-height: 16rem;
+  flex: 1;
+  min-height: 18rem;
+  padding: var(--space-5);
   font-size: var(--text-lg);
+  line-height: var(--leading-ja);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.note {
+  flex: 1;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.note strong {
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+.footer button {
+  flex: none;
 }

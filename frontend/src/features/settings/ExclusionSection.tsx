@@ -1,4 +1,6 @@
 import type { Exclusion, Settings } from '../../api/types';
+import { Card } from '../../components/Card';
+import styles from './SettingsPage.module.css';
 
 const NAMES: Record<Exclusion, string> = {
   sexual_content: 'Sexual content',
@@ -14,15 +16,15 @@ interface ExclusionSectionProps {
 export const ExclusionSection = ({ settings, disabled, onChange }: ExclusionSectionProps) => {
   const { exclude, exclude_options: options } = settings;
   return (
-    <fieldset disabled={disabled}>
-      <legend>Leave out these topics</legend>
-      <p>
-        An AI model reads each text before it becomes a lesson, also texts you paste. It can miss
-        some. Tadoku books are not checked.
-      </p>
-      {options.map((option) => (
-        <div key={option}>
-          <label>
+    <Card>
+      <fieldset disabled={disabled}>
+        <legend className={styles.heading}>Leave out these topics</legend>
+        <p className={styles.hint}>
+          An AI model reads each text before it becomes a lesson, also texts you paste. It can miss
+          some. Tadoku books are not checked.
+        </p>
+        {options.map((option) => (
+          <label key={option} className={styles.check}>
             <input
               type="checkbox"
               checked={exclude.includes(option)}
@@ -33,11 +35,11 @@ export const ExclusionSection = ({ settings, disabled, onChange }: ExclusionSect
                   ),
                 )
               }
-            />{' '}
+            />
             {NAMES[option]}
           </label>
-        </div>
-      ))}
-    </fieldset>
+        ))}
+      </fieldset>
+    </Card>
   );
 };

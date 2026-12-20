@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { classNames } from '../utils/classNames';
 import styles from './Chip.module.css';
 
-export type ChipTone = 'neutral' | 'warn' | 'ok' | 'bad' | 'dashed';
+export type ChipTone = 'neutral' | 'accent' | 'warn' | 'ok' | 'bad' | 'dashed';
 
 interface ChipProps {
   tone?: ChipTone;

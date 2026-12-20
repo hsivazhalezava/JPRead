@@ -8,93 +8,137 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.jp-a :focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.jdd button:disabled,.jdd select:disabled{cursor:not-allowed}
 </style>
 </helmet>
-<div class="jp-a" style="min-height: 100%; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, serif; font-size: 16px; display: flex; flex-direction: column">
-<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: {{L.head}}; border-bottom: 1px solid {{t.rule}}">
-<a href="Main.dc.html" style="font-weight: 700; font-size: {{L.brand}}; letter-spacing: -0.01em; color: inherit; text-decoration: none">Japanese Daily Digest</a>
-<sc-if value="{{notPhone}}" hint-placeholder-val="{{ true }}"><nav aria-label="Main" style="display: flex; gap: 28px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 6px 0; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
-<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 14px; color: {{t.text}}; background: transparent; border: 1px solid {{t.rule}}; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer">{{themeLabel}}</button>
+<div class="jdd" style="--ring: {{t.accent}}; height: 100vh; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 64px; border-bottom: 1px solid {{t.rule}}">
+<a href="Lesson.dc.html" style="font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; padding: 8px 0">Japanese Daily Digest</a>
+<nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
 </header>
-<main style="flex: 1 0 auto; width: 100%; max-width: 760px; margin: 0 auto; padding: {{L.main}}; box-sizing: border-box">
 
-<p style="margin: 0 0 10px; font-size: 14px; color: {{t.muted}}">Today’s lesson · Tadoku · Sunday 20 December</p>
-<h1 lang="ja" style="margin: 0; font-size: {{L.h1}}; font-weight: 700; line-height: 1.25; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">[本のタイトル]</h1>
-<p style="margin: 6px 0 0; font-size: 18px; font-style: italic; color: {{t.muted}}">[Book title in English]</p>
-<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 20px; font-size: 15px">
-<span style="border: 1.5px solid {{t.text}}; border-radius: 6px; padding: 6px 12px"><strong>Tadoku Level 2</strong> <span style="color: {{t.muted}}">· publisher’s own scale</span></span>
-<span style="background: {{t.soft}}; border-radius: 6px; padding: 6px 12px">Graded reader, shown as published</span>
+<div style="flex: 0 0 auto; padding: 22px 64px 0; border-bottom: 1px solid {{t.rule}}">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 32px">
+<div><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Today’s lesson · Tadoku · made 20 December</p><h1 lang="ja" style="margin: 4px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 32px; font-weight: 700; line-height: 1.4">[本のタイトル]</h1></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+<span style="border: 1.5px solid {{t.text}}; border-radius: 8px; padding: 8px 14px; font-size: 16px"><strong>Tadoku Level 2</strong> <span style="color: {{t.muted}}">· the publisher’s own scale</span></span>
+<span style="font-size: 15px; color: {{t.muted}}">Graded reader, shown as published · <span lang="ja">NPO多言語多読</span>, CC BY-NC-ND 4.0</span>
 </div>
-<nav aria-label="Lesson steps" style="display: flex; gap: 4px; margin-top: 28px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{steps}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.pick}}" aria-current="{{s.cur}}" style="font: inherit; font-size: 15px; color: {{s.color}}; font-weight: {{s.fw}}; background: none; border: 0; border-bottom: 2px solid {{s.line}}; padding: 12px 12px 10px; min-height: 44px; cursor: pointer">{{s.num}}  {{s.label}}</button></sc-for></nav>
-<sc-if value="{{isRead}}" hint-placeholder-val="{{ true }}">
-<figure style="margin: 24px 0 0">
-<div role="img" aria-label="Page {{page}} of 12 of the book (placeholder page image)" style="max-width: 520px; margin: 0 auto; aspect-ratio: 1 / 1.35; background: #FFFFFF; border: 1px solid {{t.rule}}; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); padding: 8% 9%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6%">
-<svg viewBox="0 0 200 120" style="width: 100%; border-radius: 4px; background: #EEF1F5" aria-hidden="true"><circle cx="160" cy="30" r="14" fill="#E9C46A"/><path d="M0 120 L60 55 L110 120 Z" fill="#9FB8A5"/><path d="M70 120 L140 45 L200 120 Z" fill="#7E9C86"/></svg>
-<div style="display: flex; flex-direction: column; gap: 10px"><div style="height: 10px; background: #D9D9D9; border-radius: 2px; width: 92%"></div><div style="height: 10px; background: #D9D9D9; border-radius: 2px; width: 78%"></div><div style="height: 10px; background: #D9D9D9; border-radius: 2px; width: 85%"></div><div style="height: 10px; background: #D9D9D9; border-radius: 2px; width: 40%"></div></div>
-<div style="margin-top: auto; text-align: center; font-size: 12px; color: #6B6B6B">Page image (PDF) · {{page}}</div>
 </div>
-<figcaption style="display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px">
-<button type="button" onClick="{{prevPage}}" aria-label="Previous page" style="font: inherit; color: {{t.text}}; background: none; border: 1px solid {{t.rule}}; border-radius: 8px; width: 44px; height: 44px; cursor: pointer">←</button>
-<span style="font-size: 15px; min-width: 110px; text-align: center">Page <strong>{{page}}</strong> of 12</span>
-<button type="button" onClick="{{nextPage}}" aria-label="Next page" style="font: inherit; color: {{t.text}}; background: none; border: 1px solid {{t.rule}}; border-radius: 8px; width: 44px; height: 44px; cursor: pointer">→</button>
-</figcaption>
-</figure>
+<nav aria-label="Lesson steps" style="display: flex; gap: 8px; margin-top: 14px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.pick}}" aria-current="{{s.cur}}" style="font: inherit; font-size: 17px; color: {{s.color}}; font-weight: {{s.fw}}; background: none; border: 0; border-bottom: 3px solid {{s.line}}; padding: 10px 16px 9px; min-height: 48px; cursor: pointer">{{s.num}}  {{s.label}}</button></sc-for></nav>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; position: relative">
+<sc-if value="{{isListen}}" hint-placeholder-val="{{ true }}">
+<div style="height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 32px 64px">
+<div style="width: 100%; max-width: 920px">
+<p style="margin: 0 0 16px; text-align: center; font-size: 17px; color: {{t.muted}}">Listen to the narration first. The pages stay hidden until the Read step.</p>
+<section aria-label="Narration player. Space plays or pauses. Left and right arrows skip 10 seconds." tabIndex="0" onKeyDown="{{onKey}}" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 32px 40px; display: flex; flex-direction: column; gap: 24px">
+<div><div style="font-size: 15px; color: {{t.muted}}">Narration</div><div style="font-size: 56px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums">{{posLabel}} <span style="font-size: 26px; color: {{t.muted}}">/ 4:30</span></div></div>
+<input type="range" min="0" max="270" value="{{pos}}" onChange="{{seek}}" aria-label="Position in the narration" aria-valuetext="{{posLabel}} of 4:30" style="width: 100%; accent-color: {{t.accent}}">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 24px">
+<div role="group" aria-label="Speed" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{speeds}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
+<div style="display: flex; align-items: center; gap: 16px">
+<button type="button" onClick="{{back10}}" aria-label="Back 10 seconds" style="font: inherit; font-size: 15px; color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 56px; height: 56px; border-radius: 50%; cursor: pointer">−10</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{playLabel}}" style="color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 80px; height: 80px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></sc-if><sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if></button>
+<button type="button" onClick="{{fwd10}}" aria-label="Forward 10 seconds" style="font: inherit; font-size: 15px; color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 56px; height: 56px; border-radius: 50%; cursor: pointer">+10</button>
+</div>
+<span style="width: 150px; text-align: right; font-size: 14px; color: {{t.muted}}">Narration by <span lang="ja">NPO多言語多読</span></span>
+</div>
+<p style="margin: 0; font-size: 14px; color: {{t.muted}}; text-align: right">Space: play or pause · Left and right arrows: skip 10 seconds</p>
+</section>
+<div style="display: flex; justify-content: flex-end; margin-top: 20px"><button type="button" onClick="{{goRead}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Next: Read →</button></div>
+</div>
+</div>
 </sc-if>
-<sc-if value="{{isListen}}" hint-placeholder-val="{{ false }}"><p style="margin: 24px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">Listen to the narration first. The pages stay hidden until the Read step.</p></sc-if>
-<section aria-label="Narration player" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 20px 22px; margin-top: 24px">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px">
-<div style="display: flex; align-items: center; gap: 8px">
-<button type="button" onClick="{{back10}}" aria-label="Back 10 seconds" style="font: inherit; font-size: 13px; color: {{t.text}}; background: none; border: 1px solid {{t.rule}}; border-radius: 50%; width: 44px; height: 44px; cursor: pointer">−10</button>
-<button type="button" onClick="{{toggle}}" aria-label="{{playLabel}}" style="color: {{t.onAccent}}; background: {{t.accent}}; border: 0; border-radius: 50%; width: 52px; height: 52px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></sc-if><sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if></button>
-<button type="button" onClick="{{fwd10}}" aria-label="Forward 10 seconds" style="font: inherit; font-size: 13px; color: {{t.text}}; background: none; border: 1px solid {{t.rule}}; border-radius: 50%; width: 44px; height: 44px; cursor: pointer">+10</button>
+<sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}">
+<div style="height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 20px 64px 16px">
+<div style="flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; gap: 4px"><sc-for list="{{spread}}" as="pg" hint-placeholder-count="2"><div role="img" aria-label="Page {{pg.n}} of 12 (placeholder page image)" style="height: 100%; aspect-ratio: 1 / 1.35; background: #FFFFFF; border: 1px solid {{t.rule}}; box-shadow: 0 8px 28px rgba(0,0,0,0.10); padding: 7% 8%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6%">
+<svg viewBox="0 0 200 120" style="width: 100%; border-radius: 4px; background: #EEF1F5" aria-hidden="true"><circle cx="{{pg.sun}}" cy="32" r="14" fill="#E9C46A"/><path d="M0 120 L60 55 L110 120 Z" fill="#9FB8A5"/><path d="M70 120 L140 45 L200 120 Z" fill="#7E9C86"/></svg>
+<div style="display: flex; flex-direction: column; gap: 12px"><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 92%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 80%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 86%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 44%"></div></div>
+<div style="margin-top: auto; text-align: center; font-size: 13px; color: #6B6B6B">{{pg.n}}</div>
+</div></sc-for></div>
+<div style="flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 16px">
+<span style="width: 320px; font-size: 15px; color: {{t.muted}}">Shown unmodified: no furigana, word lookup or translation.</span>
+<nav aria-label="Pages" style="display: flex; align-items: center; gap: 12px">
+<button type="button" onClick="{{prevPage}}" disabled="{{atFirst}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{prevOp}}">← Previous</button>
+<label for="pg-go" style="font-size: 16px">Pages</label><div style="width: 130px"><div style="position: relative; color: {{t.text}}"><select id="pg-go" value="{{spreadLabel}}" onChange="{{goSpread}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>1</option><option>2–3</option><option>4–5</option><option>6–7</option><option>8–9</option><option>10–11</option><option>12</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div><span style="font-size: 16px">of 12</span>
+<button type="button" onClick="{{nextPage}}" disabled="{{atLast}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{nextOp}}">Next →</button>
+</nav>
+<div style="width: 320px; display: flex; justify-content: flex-end"><sc-if value="{{notFinished}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{finish}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Finish book</button></sc-if><sc-if value="{{finished}}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 16px; color: {{t.text}}; background: {{t.okBg}}; border-radius: 8px; padding: 10px 14px"><strong style="color: {{t.ok}}">✓ Finished.</strong> Marked Done in your Library.</span></sc-if></div>
 </div>
-<div style="flex: 1 1 200px; min-width: 0"><label for="tadoku-pos" style="display: flex; justify-content: space-between; font-size: 14px"><span>Narration</span><span style="font-variant-numeric: tabular-nums">{{posLabel}} / 4:30</span></label><input id="tadoku-pos" type="range" min="0" max="270" value="{{pos}}" onChange="{{seek}}" style="width: 100%; accent-color: {{t.accent}}"></div>
-<div role="group" aria-label="Speed" style="display: flex; border: 1px solid {{t.rule}}; border-radius: 8px; overflow: hidden"><sc-for list="{{speeds}}" as="sp" hint-placeholder-count="3"><button type="button" onClick="{{sp.pick}}" aria-pressed="{{sp.str}}" style="font: inherit; font-size: 14px; color: {{sp.color}}; background: {{sp.bg}}; border: 0; padding: 0 12px; min-height: 44px; cursor: pointer">{{sp.label}}</button></sc-for></div>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Narration player. Space plays or pauses. Left and right arrows skip 10 seconds." tabIndex="0" onKeyDown="{{onKey}}" style="flex: 0 0 auto; background: {{t.card}}; border-top: 1px solid {{t.rule}}; padding: 12px 64px">
+<div style="display: flex; align-items: center; gap: 24px">
+<div style="display: flex; align-items: center; gap: 6px"><button type="button" onClick="{{back10}}" aria-label="Back 10 seconds" style="font: inherit; font-size: 14px; color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 44px; height: 44px; border-radius: 50%; cursor: pointer">−10</button><button type="button" onClick="{{toggle}}" aria-label="{{playLabel}}" style="color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 52px; height: 52px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></sc-if><sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if></button><button type="button" onClick="{{fwd10}}" aria-label="Forward 10 seconds" style="font: inherit; font-size: 14px; color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 44px; height: 44px; border-radius: 50%; cursor: pointer">+10</button></div>
+<span style="flex: 0 0 auto; font-size: 16px; font-variant-numeric: tabular-nums">Narration <strong>{{posLabel}} / 4:30</strong></span>
+<input type="range" min="0" max="270" value="{{pos}}" onChange="{{seek}}" aria-label="Position in the narration" aria-valuetext="{{posLabel}} of 4:30" style="flex: 1 1 auto; accent-color: {{t.accent}}">
+<div role="group" aria-label="Speed" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{speeds}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
 </div>
 </section>
-<p style="margin: 40px 0 0; padding-top: 16px; border-top: 1px solid {{t.rule}}; font-size: 13px; line-height: 1.6; color: {{t.muted}}">Book and narration: <span lang="ja">NPO多言語多読</span>, CC BY-NC-ND 4.0. Shown unmodified.</p>
+</sc-if>
 
-</main>
-<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}"><nav aria-label="Main" style="position: sticky; bottom: 0; display: flex; justify-content: space-around; background: {{t.card}}; border-top: 1px solid {{t.rule}}"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; font-size: 14px; color: {{item.color}}; font-weight: {{item.fw}}; padding: 12px 8px; border-top: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"phone": {"editor": "boolean", "default": false}, "dark": {"editor": "boolean", "default": false}, "step": {"editor": "enum", "options": ["listen", "read"], "default": "read"}, "$preview": {"width": 1280, "height": 1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "step": {"editor": "enum", "options": ["listen", "read"], "default": "read"}, "finished": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { step: props.step || 'read', page: 3, playing: false, pos: 72, speed: 1 }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { step: props.step || 'read', sp: 1, playing: false, pos: 72, speed: 1, finished: !!props.finished }; })(props));
   }
 
   renderVals() {
     const st = this.state;
-    const phone = !!this.props.phone;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', track: '#8C8577', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', soft: '#EFEADD' },
-  dark: { bg: '#1B1A17', card: '#24221E', text: '#ECE7DC', muted: '#ABA597', rule: '#3A3730', accent: '#A9C1F0', onAccent: '#1B1A17', hl: '#3E3626', selBg: '#2F3B57', track: '#7A7468', warn: '#F0B56E', warnBg: '#3A2E1C', ok: '#8FD19E', okBg: '#1F3324', bad: '#F29A85', badBg: '#3D221D', soft: '#2A2824' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
     const t = dark ? T.dark : T.light;
-    const L = phone
-      ? { head: '14px 20px', brand: '17px', main: '24px 20px 48px', h1: '26px', cols2: 'minmax(0, 1fr)', cols3: 'minmax(0, 1fr)', jp: '20px' }
-      : { head: '18px 40px', brand: '20px', main: '40px 32px 72px', h1: '34px', cols2: 'repeat(2, minmax(0, 1fr))', cols3: 'repeat(3, minmax(0, 1fr))', jp: '22px' };
     const set = (o) => this.setState(o);
-    const navHref = ['Main.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
     const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
       color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
+
+const mkPager = (items, size, page, key, label, noun) => {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages - 1);
+  const from = p * size;
+  return { rows: items.slice(from, from + size), pager: {
+    show: items.length > size, label, range: (items.length ? (from + 1) + '–' + Math.min(from + size, items.length) : '0') + ' of ' + items.length + ' ' + noun,
+    atFirst: p === 0, atLast: p >= pages - 1, prevOp: p === 0 ? '0.55' : '1', nextOp: p >= pages - 1 ? '0.55' : '1',
+    prev: () => set({ [key]: Math.max(0, p - 1) }), next: () => set({ [key]: Math.min(pages - 1, p + 1) }),
+    pages: Array.from({ length: pages }, (_, i) => ({ n: i + 1, cur: i === p ? 'page' : 'false', go: () => set({ [key]: i }),
+      bg: i === p ? t.accent : 'transparent', color: i === p ? t.onAccent : t.text, ring: i === p ? t.accent : t.track })) } };
+};
+
     const V = (() => { 
-const seg = (b) => ({ bg: b ? t.accent : 'transparent', color: b ? t.onAccent : t.text, str: b ? 'true' : 'false' });
-const steps = [['listen', 'Listen'], ['read', 'Read']].map((s, i) => { const on = st.step === s[0]; return { label: s[1], num: i + 1, cur: on ? 'step' : 'false', color: on ? t.text : t.muted, line: on ? t.accent : 'transparent', fw: on ? '700' : '400', pick: () => set({ step: s[0] }) }; });
-const speeds = [0.75, 1, 1.25].map((v) => ({ label: (v === 1 ? '1' : String(v)) + '×', pick: () => set({ speed: v }), ...seg(v === st.speed) }));
+const seg = (b) => ({ bg: b ? t.accent : 'transparent', color: b ? t.onAccent : t.text, fw: b ? '600' : '400', str: b ? 'true' : 'false' });
+const steps = [['listen', 'Listen'], ['read', 'Read']].map((s, i) => { const on = st.step === s[0]; return { label: s[1], num: i + 1, cur: on ? 'step' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ step: s[0] }) }; });
+const SP = [[1], [2, 3], [4, 5], [6, 7], [8, 9], [10, 11], [12]];
+const i = st.sp;
 const mm = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-return { steps, speeds, isRead: st.step === 'read', isListen: st.step === 'listen', page: st.page,
-  prevPage: () => set({ page: Math.max(1, st.page - 1) }), nextPage: () => set({ page: Math.min(12, st.page + 1) }),
+const onKey = (e) => { const tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'SELECT') return;
+  if (e.key === ' ' || e.key === 'Spacebar') { if (tag === 'BUTTON') return; e.preventDefault(); set({ playing: !this.state.playing }); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); set({ pos: Math.max(0, this.state.pos - 10) }); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); set({ pos: Math.min(270, this.state.pos + 10) }); } };
+return { steps, isListen: st.step === 'listen', isRead: st.step === 'read', goRead: () => set({ step: 'read' }),
+  spread: SP[i].map((n) => ({ n, sun: 40 + n * 11 })), spreadLabel: SP[i].join('–'),
+  goSpread: (e) => { const k = SP.findIndex((x) => x.join('–') === e.target.value); if (k >= 0) set({ sp: k }); },
+  prevPage: () => set({ sp: Math.max(0, i - 1) }), nextPage: () => set({ sp: Math.min(SP.length - 1, i + 1) }),
+  atFirst: i === 0, atLast: i === SP.length - 1, prevOp: i === 0 ? '0.55' : '1', nextOp: i === SP.length - 1 ? '0.55' : '1',
   playing: st.playing, notPlaying: !st.playing, playLabel: st.playing ? 'Pause' : 'Play', toggle: () => set({ playing: !st.playing }),
   pos: st.pos, posLabel: mm(st.pos), seek: (e) => set({ pos: +e.target.value }),
-  back10: () => set({ pos: Math.max(0, st.pos - 10) }), fwd10: () => set({ pos: Math.min(270, st.pos + 10) }) };
+  back10: () => set({ pos: Math.max(0, st.pos - 10) }), fwd10: () => set({ pos: Math.min(270, st.pos + 10) }),
+  speeds: [0.75, 1, 1.25].map((v) => ({ label: (v === 1 ? '1' : String(v)) + '×', pick: () => set({ speed: v }), ...seg(v === st.speed) })),
+  onKey, finished: st.finished, notFinished: !st.finished, finish: () => set({ finished: true }) };
  })();
-    return Object.assign({ t, L, phone, notPhone: !phone, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+    return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }
 }
 </script>

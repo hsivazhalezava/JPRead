@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today: lesson</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.jdd button:disabled,.jdd select:disabled{cursor:not-allowed}
+</style>
+</helmet>
+<div class="jdd" style="--ring: {{t.accent}}; height: 100vh; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 64px; border-bottom: 1px solid {{t.rule}}">
+<a href="Lesson.dc.html" style="font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; padding: 8px 0">Japanese Daily Digest</a>
+<nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
+</header>
+
+<div style="flex: 0 0 auto; padding: 22px 64px 0; border-bottom: 1px solid {{t.rule}}">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 32px">
+<div style="min-width: 0">
+<p style="margin: 0; font-size: 15px; color: {{t.muted}}">Today’s lesson · Wikinews · made 20 December{{partMeta}}</p>
+<h1 lang="ja" style="margin: 4px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 32px; font-weight: 700; line-height: 1.4">東京都、公園のごみ分別ルールを変更</h1>
+<sc-if value="{{flags}}" hint-placeholder-val="{{ false }}"><ul aria-label="Labels" style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px"><li style="font-size: 14px; background: {{t.soft}}; border-radius: 6px; padding: 3px 10px">Part 1 of 2</li><li style="font-size: 14px; color: {{t.warn}}; background: {{t.warnBg}}; border-radius: 6px; padding: 3px 10px">Harder than requested</li><li style="font-size: 14px; color: {{t.warn}}; background: {{t.warnBg}}; border-radius: 6px; padding: 3px 10px">Length off target</li><li style="font-size: 14px; border: 1px dashed {{t.track}}; border-radius: 6px; padding: 2px 10px">dev <span style="color: {{t.muted}}">· made with the cheaper development model</span></li></ul></sc-if>
+</div>
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="border: 1.5px solid {{t.text}}; border-radius: 8px; padding: 8px 14px; font-size: 16px">Originally published <strong>12 March 2011</strong> <span style="color: {{t.muted}}">· 15 years ago</span></div>
+</div>
+<div style="position: relative; display: flex; align-items: center; gap: 4px 14px">
+<span style="font-size: 15px; background: {{t.soft}}; border-radius: 6px; padding: 4px 10px">about N3</span>
+<button type="button" onClick="{{toggleWhy}}" aria-expanded="{{whyStr}}" aria-controls="why-pop" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px">why?</button>
+<a href="HowMade.dc.html" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px">How it was made</a>
+<a href="StateAnother.dc.html" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; color: {{t.text}}">Make another lesson</a>
+<sc-if value="{{why}}" hint-placeholder-val="{{ false }}"><div id="why-pop" role="note" style="position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 360px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.14); padding: 16px 18px; font-size: 15px; line-height: 1.6"><strong>An estimate, not an official JLPT level.</strong><br>92% of words are at N3 or below; 4 words are above.</div></sc-if>
+</div>
+</div>
+</div>
+<nav aria-label="Lesson steps" style="display: flex; gap: 8px; margin-top: 14px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="3"><button type="button" onClick="{{s.pick}}" aria-current="{{s.cur}}" style="font: inherit; font-size: 17px; color: {{s.color}}; font-weight: {{s.fw}}; background: none; border: 0; border-bottom: 3px solid {{s.line}}; padding: 10px 16px 9px; min-height: 48px; cursor: pointer">{{s.num}}  {{s.label}}</button></sc-for></nav>
+</div>
+
+<div style="flex: 1 1 auto; min-height: 0; overflow: auto; position: relative">
+<sc-if value="{{isListen}}" hint-placeholder-val="{{ true }}">
+<div style="min-height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 32px 64px">
+<div style="width: 100%; max-width: 920px">
+<p style="margin: 0 0 16px; text-align: center; font-size: 17px; color: {{t.muted}}">Listen first. The text stays hidden until the Read step.</p>
+<sc-if value="{{hasAudio}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Audio player. Space plays or pauses. Left and right arrows change sentence." tabIndex="0" onKeyDown="{{onKey}}" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 32px 40px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+<div><div style="font-size: 15px; color: {{t.muted}}">Sentence</div><div style="font-size: 56px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums">{{curN}} <span style="font-size: 26px; color: {{t.muted}}">/ {{total}}</span></div></div>
+<div style="display: flex; align-items: flex-end; gap: 10px"><label for="go-to" style="font-size: 15px; font-weight: 600; padding-bottom: 12px">Go to sentence</label><input id="go-to" type="number" min="1" max="{{total}}" value="{{curN}}" onChange="{{seek}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; width: 96px; text-align: center"></div>
+</div>
+<div><div aria-hidden="true" style="display: flex; gap: 3px; height: 28px; align-items: flex-end"><sc-for list="{{strip}}" as="b" hint-placeholder-count="16"><span style="flex: 1 1 0; min-width: 2px; height: {{b.h}}; background: {{b.bg}}; border-radius: 2px; margin-left: {{b.gap}}"></span></sc-for></div><input type="range" min="1" max="{{total}}" step="1" value="{{curN}}" onChange="{{seek}}" aria-label="Position in the lesson" aria-valuetext="Sentence {{curN}} of {{total}}" style="width: 100%; margin: 10px 0 0; accent-color: {{t.accent}}"></div>
+<sc-if value="{{partial}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 12px; align-items: flex-start; background: {{t.warnBg}}; border-radius: 10px; padding: 12px 16px; line-height: 1.55"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><div style="flex: 1 1 auto"><strong>{{partialTitle}}</strong> The player skips them; they show as hatched gaps in the bar above.<sc-if value="{{curMissing}}" hint-placeholder-val="{{ false }}"><br><strong>Sentence {{curN}} has no audio.</strong></sc-if></div><button type="button" onClick="{{makeAudio}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; flex: 0 0 auto">Generate missing audio</button></div></sc-if>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 24px">
+<div role="group" aria-label="Speed" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{speeds}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
+<div style="display: flex; align-items: center; gap: 16px">
+<button type="button" onClick="{{prev}}" aria-label="Previous sentence" style="color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 56px; height: 56px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+<button type="button" onClick="{{toggle}}" aria-label="{{playLabel}}" style="color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 80px; height: 80px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></sc-if><sc-if value="{{notPlaying}}" hint-placeholder-val="{{ false }}"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if></button>
+<button type="button" onClick="{{next}}" aria-label="Next sentence" style="color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 56px; height: 56px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+</div>
+<div role="group" aria-label="Play mode" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{modes}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
+</div>
+<p style="margin: 0; display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: {{t.muted}}"><span>Voice: <span lang="ja">VOICEVOX:剣崎雌雄</span></span><span>Space: play or pause · Left and right arrows: change sentence</span></p>
+</section>
+</sc-if>
+<sc-if value="{{audioNone}}" hint-placeholder-val="{{ false }}"><section aria-labelledby="na-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 40px"><h2 id="na-h" style="margin: 0; font-size: 26px">No audio for this lesson</h2><p style="margin: 10px 0 24px; font-size: 17px; line-height: 1.6">The audio service was off when this lesson was made. You can make the audio now. You can also skip Listen and go straight to Read.</p><div style="display: flex; gap: 12px"><button type="button" onClick="{{makeAudio}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Generate audio</button><button type="button" onClick="{{goRead}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Go to Read</button></div></section></sc-if>
+<sc-if value="{{audioMaking}}" hint-placeholder-val="{{ false }}"><section role="status" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 40px"><h2 style="margin: 0; font-size: 26px">Making audio…</h2><p style="margin: 10px 0 0; font-size: 17px; line-height: 1.6">This can take a few minutes for a long text. You can go to Read meanwhile; the player appears when the audio is ready.</p></section></sc-if>
+<sc-if value="{{audioFailed}}" hint-placeholder-val="{{ false }}"><section aria-labelledby="af-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 40px"><div style="display: flex; gap: 12px; align-items: flex-start; color: {{t.bad}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><h2 id="af-h" style="margin: 0; font-size: 26px; color: {{t.text}}">Audio is still missing</h2></div><p style="margin: 10px 0 6px; font-size: 17px; line-height: 1.6">The audio service didn’t answer, so no audio was made.</p><p style="margin: 0 0 24px; font-size: 15px; color: {{t.muted}}">Error: <code style="font-family: ui-monospace, Menlo, monospace">connection refused (localhost:50021)</code></p><div style="display: flex; gap: 12px"><button type="button" onClick="{{makeAudio}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Try again</button><button type="button" onClick="{{goRead}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Go to Read</button></div></section></sc-if>
+<div style="display: flex; justify-content: flex-end; margin-top: 20px"><button type="button" onClick="{{goRead}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Next: Read →</button></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}">
+<div style="height: 100%; display: flex">
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: 0 0 auto; display: flex; align-items: center; gap: 28px; padding: 10px 64px 6px">
+<button type="button" role="switch" aria-checked="{{furiStr}}" onClick="{{toggleFuri}}" style="font: inherit; font-size: 16px; color: {{t.text}}; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 10px; cursor: pointer"><span style="position: relative; width: 40px; height: 22px; border-radius: 11px; background: {{furiTrack}}"><span style="position: absolute; top: 2px; left: {{furiKnob}}; width: 18px; height: 18px; border-radius: 50%; background: {{t.onAccent}}"></span></span>Furigana</button>
+<button type="button" role="switch" aria-checked="{{origStr}}" disabled="{{noOrig}}" aria-describedby="orig-why" onClick="{{toggleOrig}}" style="font: inherit; font-size: 16px; color: {{t.text}}; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; opacity: {{origOp}}"><span style="position: relative; width: 40px; height: 22px; border-radius: 11px; background: {{origTrack}}"><span style="position: absolute; top: 2px; left: {{origKnob}}; width: 18px; height: 18px; border-radius: 50%; background: {{t.onAccent}}"></span></span>Original text beside it</button>
+<sc-if value="{{noOrig}}" hint-placeholder-val="{{ false }}"><span id="orig-why" style="font-size: 15px; color: {{t.text}}; background: {{t.soft}}; border-radius: 6px; padding: 4px 10px">The original text isn’t available for this lesson.</span></sc-if>
+<span style="margin-left: auto; font-size: 14px; color: {{t.muted}}">Point at an underlined word to look it up; click to keep it open.</span>
+</div>
+<div id="read-pane" onKeyDown="{{paneKey}}" onClick="{{paneClick}}" style="flex: 1 1 auto; min-height: 0; overflow: auto; position: relative; padding: 8px 64px 32px">
+<sc-if value="{{showOrig}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; position: sticky; top: -8px; z-index: 2; background: {{t.bg}}; padding: 8px 0; border-bottom: 1px solid {{t.rule}}; font-size: 15px; font-weight: 600"><span>Adapted · about N3</span><span style="color: {{t.muted}}">Original · Japanese Wikinews, unchanged</span></div></sc-if>
+<sc-for list="{{paras}}" as="p" hint-placeholder-count="5"><div style="display: grid; grid-template-columns: {{paraCols}}; gap: 48px; margin-top: 18px">
+<p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 26px; line-height: 2.35; letter-spacing: 0.02em"><sc-for list="{{p.sents}}" as="s" hint-placeholder-count="3"><span style="background: {{s.bg}}; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone"><sc-for list="{{s.segs}}" as="g" hint-placeholder-count="8"><sc-if value="{{g.isWord}}" hint-placeholder-val="{{ false }}"><button type="button" data-wk="{{g.key}}" aria-haspopup="dialog" aria-expanded="{{g.open}}" onMouseEnter="{{g.enter}}" onMouseLeave="{{g.leave}}" onFocus="{{g.enter}}" onBlur="{{g.leave}}" onClick="{{g.pin}}" style="font: inherit; letter-spacing: inherit; color: inherit; background: {{g.bg}}; border: 0; border-bottom: 2px dotted {{t.accent}}; border-radius: 3px; padding: 0 1px; margin: 0; line-height: inherit; cursor: pointer"><sc-for list="{{g.parts}}" as="q" hint-placeholder-count="1"><ruby>{{q.rb}}<rt style="font-size: 0.46em; color: {{t.muted}}; visibility: {{rtVis}}">{{q.rt}}</rt></ruby>{{q.tail}}</sc-for></button></sc-if><sc-if value="{{g.isPlain}}" hint-placeholder-val="{{ true }}"><span><sc-if value="{{g.hasRuby}}" hint-placeholder-val="{{ false }}"><ruby>{{g.rb}}<rt style="font-size: 0.46em; color: {{t.muted}}; visibility: {{rtVis}}">{{g.rt}}</rt></ruby></sc-if>{{g.tail}}</span></sc-if></sc-for></span></sc-for></p>
+<sc-if value="{{showOrig}}" hint-placeholder-val="{{ false }}"><p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 26px; line-height: 2.35; letter-spacing: 0.02em; color: {{t.text}}; padding-left: 24px; border-left: 1px solid {{t.rule}}">{{p.orig}}</p></sc-if>
+</div></sc-for>
+<p style="margin: 32px 0 0; font-size: 14px; line-height: 1.6; color: {{t.muted}}">Adapted for language learners from <span lang="ja">「東京都、公園のごみ分別ルールを変更」</span>, Japanese Wikinews, CC BY 2.5. Originally published 12 March 2011.</p>
+<sc-if value="{{card}}" hint-placeholder-val="{{ false }}"><div role="dialog" aria-label="Word: {{cw.w}}" onMouseEnter="{{cardEnter}}" onMouseLeave="{{cardLeave}}" style="position: absolute; z-index: 6; top: {{cardTop}}; left: {{cardLeft}}; width: 300px; box-sizing: border-box; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.18); padding: 14px 16px 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><div><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 28px; font-weight: 700">{{cw.w}}</span> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; color: {{t.muted}}">{{cw.r}}</span></div><sc-if value="{{cardPinned}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{closeCard}}" aria-label="Close" style="color: {{t.text}}; background: none; border: 0; width: 36px; height: 36px; margin: -6px -8px 0 0; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></sc-if></div>
+<div style="font-size: 17px; margin-top: 2px">{{cw.m}}</div>
+<div style="font-size: 14px; color: {{t.muted}}; margin-top: 2px">JLPT: about {{cw.l}} (approximate)</div>
+<button type="button" onClick="{{saveCard}}" aria-pressed="{{cwSavedStr}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; margin-top: 12px; width: 100%; color: {{cwBtnColor}}; background: {{cwBtnBg}}; border: 1.5px solid {{t.accent}}">{{cwSaveLabel}}</button>
+</div></sc-if>
+</div>
+</div>
+<aside aria-label="Glossary and grammar" style="flex: 0 0 480px; border-left: 1px solid {{t.rule}}; display: flex; flex-direction: column; min-height: 0; background: {{t.card}}">
+<div role="tablist" aria-label="Notes" style="flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 28px 0; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{sideTabs}}" as="tb" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="font: inherit; font-size: 17px; color: {{tb.color}}; font-weight: {{tb.fw}}; background: none; border: 0; border-bottom: 3px solid {{tb.line}}; padding: 10px 12px 9px; min-height: 48px; cursor: pointer">{{tb.label}} <span style="font-weight: 400; color: {{t.muted}}">{{tb.count}}</span></button></sc-for></div>
+<div role="tabpanel" style="flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 28px 24px">
+<sc-if value="{{sideGloss}}" hint-placeholder-val="{{ true }}">
+<ul style="list-style: none; margin: 0; padding: 0"><sc-for list="{{glossary}}" as="gl" hint-placeholder-count="12"><li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid {{t.rule}}"><div style="flex: 1 1 auto; min-width: 0"><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; font-weight: 500">{{gl.w}}</span> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 14px; color: {{t.muted}}">{{gl.r}}</span><div style="font-size: 15px">{{gl.m}} <span style="color: {{t.muted}}">· {{gl.l}}</span></div></div><button type="button" onClick="{{gl.save}}" aria-pressed="{{gl.savedStr}}" aria-label="{{gl.aria}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; flex: 0 0 auto; font-size: 14px; padding: 0 12px; color: {{gl.color}}; background: {{gl.bg}}; border: 1.5px solid {{t.accent}}">{{gl.label}}</button></li></sc-for></ul>
+</sc-if>
+<sc-if value="{{sideGram}}" hint-placeholder-val="{{ false }}">
+<ul style="list-style: none; margin: 0; padding: 0"><sc-for list="{{grammar}}" as="g" hint-placeholder-count="8"><li style="border-bottom: 1px solid {{t.rule}}"><button type="button" onClick="{{g.toggle}}" aria-expanded="{{g.exp}}" style="font: inherit; color: inherit; background: none; border: 0; width: 100%; text-align: left; padding: 12px 0; min-height: 48px; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 10px; align-items: baseline"><span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 19px; font-weight: 500">{{g.pat}}</span><span style="display: block; font-size: 15px; color: {{t.muted}}">{{g.short}}</span></span><span aria-hidden="true" style="font-size: 20px; text-align: center">{{g.sign}}</span></button><sc-if value="{{g.open}}" hint-placeholder-val="{{ false }}"><div style="padding: 0 0 14px; font-size: 15px; line-height: 1.6">{{g.more}}<div lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; margin-top: 6px; color: {{t.muted}}">{{g.ex}}</div></div></sc-if></li></sc-for></ul>
+</sc-if>
+</div>
+</aside>
+</div>
+</sc-if>
+<sc-if value="{{isTranslate}}" hint-placeholder-val="{{ false }}">
+<div style="height: 100%; display: flex">
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: 0 0 auto; display: flex; align-items: center; gap: 28px; padding: 10px 64px 6px">
+<button type="button" role="switch" aria-checked="{{furiStr}}" onClick="{{toggleFuri}}" style="font: inherit; font-size: 16px; color: {{t.text}}; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 10px; cursor: pointer"><span style="position: relative; width: 40px; height: 22px; border-radius: 11px; background: {{furiTrack}}"><span style="position: absolute; top: 2px; left: {{furiKnob}}; width: 18px; height: 18px; border-radius: 50%; background: {{t.onAccent}}"></span></span>Furigana</button>
+<span style="font-size: 15px; color: {{t.muted}}">Write your own English. Translate as many sentences as you like; none are required.</span>
+</div>
+<ol style="flex: 1 1 auto; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 0 64px 32px">
+<sc-for list="{{tsent}}" as="s" hint-placeholder-count="15"><li style="display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 32px; padding: 18px 0; border-bottom: 1px solid {{t.rule}}; align-items: start">
+<span style="font-size: 15px; color: {{t.muted}}; padding-top: 14px; font-variant-numeric: tabular-nums">{{s.n}}</span>
+<p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 23px; line-height: 2.2"><sc-for list="{{s.segs}}" as="g" hint-placeholder-count="8"><sc-if value="{{g.hasRuby}}" hint-placeholder-val="{{ false }}"><ruby>{{g.rb}}<rt style="font-size: 0.46em; color: {{t.muted}}; visibility: {{rtVis}}">{{g.rt}}</rt></ruby></sc-if>{{g.tail}}</sc-for></p>
+<div>
+<label for="{{s.id}}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Your translation of sentence {{s.n}}</label>
+<textarea id="{{s.id}}" value="{{s.mine}}" onChange="{{s.change}}" placeholder="Your translation" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; line-height: 1.55; resize: none; field-sizing: content; min-height: 76px"></textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 4px">
+<sc-if value="{{s.hidden}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{s.reveal}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; padding: 0">Reveal reference</button></sc-if>
+<sc-if value="{{s.unchecked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: {{t.muted}}">No feedback yet</span></sc-if>
+</div>
+<sc-if value="{{s.revealed}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px; background: {{t.soft}}; border-radius: 10px; padding: 8px 8px 10px 14px"><div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; font-weight: 600; color: {{t.muted}}">Reference</span><button type="button" onClick="{{s.hide}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 14px; min-height: 32px">Hide</button></div><div style="line-height: 1.55">{{s.en}}</div></div></sc-if>
+<sc-if value="{{s.hasFb}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; display: flex; gap: 10px; align-items: flex-start; background: {{s.fbBg}}; border-radius: 10px; padding: 10px 14px; line-height: 1.55"><span style="color: {{s.fbColor}}; display: inline-flex">{{s.fbIcon}}</span><span><strong style="color: {{s.fbColor}}">{{s.fbLabel}}.</strong> {{s.fbText}}</span></div></sc-if>
+</div>
+</li></sc-for>
+</ol>
+</div>
+<aside aria-label="Translation actions" style="flex: 0 0 480px; border-left: 1px solid {{t.rule}}; background: {{t.card}}; overflow: auto; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{notFinished}}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="tr-h">
+<h2 id="tr-h" style="margin: 0; font-size: 20px; font-weight: 600">Your translations</h2>
+<p style="margin: 4px 0 16px; font-size: 16px">{{filledLabel}}</p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{getFb}}" disabled="{{fbDisabled}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 100%; opacity: {{fbOp}}">{{fbBtnLabel}}</button>
+<div style="display: flex; gap: 10px"><button type="button" onClick="{{revealAll}}" disabled="{{allRev}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; flex: 1 1 0; opacity: {{revOp}}">Reveal all references</button><button type="button" onClick="{{hideAll}}" disabled="{{noneRev}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; flex: 1 1 0; opacity: {{hideOp}}">Hide all references</button></div>
+</div>
+<p style="margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: {{t.muted}}">A coach comments on meaning, not wording. Feedback doesn’t reveal the references.</p>
+<sc-if value="{{fbLoading}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 14px 0 0; font-size: 16px">Getting feedback…</p></sc-if>
+<sc-if value="{{fbFailed}}" hint-placeholder-val="{{ false }}"><div role="alert" style="margin-top: 14px; background: {{t.badBg}}; border-radius: 10px; padding: 14px 16px; line-height: 1.55"><div style="display: flex; gap: 10px; align-items: flex-start"><span style="color: {{t.bad}}; display: inline-flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg></span><div><strong>Couldn’t get feedback.</strong> The coach service didn’t answer. Your translations are kept.<div style="font-size: 14px; margin-top: 4px">Error: <code style="font-family: ui-monospace, Menlo, monospace">503 Service Unavailable</code></div></div></div><button type="button" onClick="{{getFb}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; margin-top: 12px">Try again</button></div></sc-if>
+</section>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: {{t.text}}; border: 1px solid {{t.rule}}; border-radius: 10px; padding: 12px 14px; display: flex; gap: 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg><span>Text you type here is sent to Google Gemini’s free tier, which may use it to improve its products.</span></p>
+<section aria-labelledby="fin-h" style="margin-top: auto; border-top: 1px solid {{t.rule}}; padding-top: 20px">
+<h2 id="fin-h" style="margin: 0; font-size: 20px; font-weight: 600">Done with this lesson?</h2>
+<p style="margin: 4px 0 14px; font-size: 15px; line-height: 1.55; color: {{t.muted}}">Finishing marks it Done in your Library. You can still come back to it.</p>
+<button type="button" onClick="{{finish}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 100%">Finish lesson</button>
+</section>
+</sc-if>
+<sc-if value="{{finished}}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="done-h" role="status">
+<div style="display: flex; gap: 10px; align-items: center; color: {{t.ok}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" style="flex: 0 0 18px; margin-top: 3px"><path d="M5 12l5 5L20 7"/></svg><h2 id="done-h" style="margin: 0; font-size: 24px; font-weight: 700; color: {{t.text}}">Lesson finished</h2></div>
+<p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6">It’s marked Done in your Library. {{finishSummary}}</p>
+</section>
+<section aria-labelledby="rate-h" style="border-top: 1px solid {{t.rule}}; padding-top: 20px">
+<h2 id="rate-h" style="margin: 0; font-size: 20px; font-weight: 600">How hard was it? <span style="font-size: 15px; font-weight: 400; color: {{t.muted}}">Optional</span></h2>
+<p style="margin: 4px 0 14px; font-size: 15px; line-height: 1.55; color: {{t.muted}}">Development data for checking lesson quality. It doesn’t change future lessons or your level.</p>
+<div role="group" aria-labelledby="rate-h" style="display: flex; gap: 8px"><sc-for list="{{rates}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.pressed}}" onClick="{{r.pick}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; flex: 1 1 0; padding: 0 10px; color: {{r.color}}; background: {{r.bg}}; border: 1.5px solid {{r.ring}}">{{r.label}}</button></sc-for></div>
+<sc-if value="{{rated}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 10px 0 0; font-size: 15px">Thanks, saved as development data.</p></sc-if>
+</section>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px"><a href="Library.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Open Library</a><button type="button" onClick="{{goRead}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center">Back to the text</button></div>
+</sc-if>
+</aside>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{barPlayer}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Audio player. Space plays or pauses. Left and right arrows change sentence." tabIndex="0" onKeyDown="{{onKey}}" style="flex: 0 0 auto; background: {{t.card}}; border-top: 1px solid {{t.rule}}; padding: 12px 64px">
+<div style="display: flex; align-items: center; gap: 24px">
+<div style="display: flex; align-items: center; gap: 6px">
+<button type="button" onClick="{{prev}}" aria-label="Previous sentence" style="color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+<button type="button" onClick="{{toggle}}" aria-label="{{playLabel}}" style="color: {{t.onAccent}}; background: {{t.accent}}; border: 0; width: 52px; height: 52px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></sc-if><sc-if value="{{notPlaying}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if></button>
+<button type="button" onClick="{{next}}" aria-label="Next sentence" style="color: {{t.text}}; background: none; border: 1px solid {{t.track}}; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+</div>
+<span style="flex: 0 0 auto; font-size: 16px; font-variant-numeric: tabular-nums">Sentence <strong>{{curN}} / {{total}}</strong></span>
+<div style="flex: 1 1 auto; min-width: 200px"><input type="range" min="1" max="{{total}}" step="1" value="{{curN}}" onChange="{{seek}}" aria-label="Position in the lesson" aria-valuetext="Sentence {{curN}} of {{total}}" style="width: 100%; accent-color: {{t.accent}}"></div>
+<sc-if value="{{partial}}" hint-placeholder-val="{{ false }}"><span style="flex: 0 0 auto; font-size: 14px; color: {{t.warn}}; background: {{t.warnBg}}; border-radius: 6px; padding: 4px 10px">{{partialShort}}</span></sc-if>
+<div role="group" aria-label="Speed" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{speeds}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
+<div role="group" aria-label="Play mode" style="display: flex; border: 1px solid {{t.track}}; border-radius: 8px; overflow: hidden"><sc-for list="{{modes}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.str}}" style="font: inherit; font-size: 15px; border: 0; padding: 0 14px; min-height: 44px; cursor: pointer; color: {{o.color}}; background: {{o.bg}}; font-weight: {{o.fw}}">{{o.label}}</button></sc-for></div>
+<span lang="ja" style="flex: 0 0 auto; font-size: 13px; color: {{t.muted}}">VOICEVOX:剣崎雌雄</span>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{barNoAudio}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 0 0 auto; background: {{t.card}}; border-top: 1px solid {{t.rule}}; padding: 12px 64px; min-height: 70px; box-sizing: border-box; display: flex; align-items: center; gap: 16px">
+<sc-if value="{{audioNone}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; gap: 10px; align-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg>No audio: the audio service was off when this lesson was made.</span><button type="button" onClick="{{makeAudio}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Generate audio</button></sc-if>
+<sc-if value="{{audioMaking}}" hint-placeholder-val="{{ false }}"><span role="status">Making audio… The player appears when it’s ready.</span></sc-if>
+<sc-if value="{{audioFailed}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; gap: 10px; align-items: center; color: {{t.bad}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 1px"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><span style="color: {{t.text}}"><strong>Audio is still missing.</strong> The audio service didn’t answer.</span></span><button type="button" onClick="{{makeAudio}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Try again</button></sc-if>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "step": {"editor": "enum", "options": ["listen", "read", "translate"], "default": "listen"}, "audio": {"editor": "enum", "options": ["ready", "partial", "none", "making", "failed"], "default": "ready"}, "flags": {"editor": "boolean", "default": false}, "why": {"editor": "boolean", "default": false}, "orig": {"editor": "boolean", "default": false}, "noOrig": {"editor": "boolean", "default": false}, "tdemo": {"editor": "enum", "options": ["", "feedback", "fail", "done", "rated"], "default": ""}, "demo": {"editor": "enum", "options": ["", "word", "right", "bottom"], "default": ""}, "cur": {"editor": "int", "default": 6}, "$preview": {"width": 1920, "height": 1080}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({ dark: null }, (function (props) { const td = props.tdemo || ''; const M = ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '']; const demo = td !== ''; if (demo) { M[0] = 'Tokyo said it will begin new rules for separating garbage in parks from next spring.'; M[1] = 'Before, you could throw anything in the park bins, but now you must separate burnable trash and plastic.'; M[2] = 'In the parks, boxes for burnable trash and plastic will be put.'; M[4] = 'The city says park garbage increased about 10% compared to the year before.'; M[13] = 'The city reporter said, We want to protect beautiful parks together.'; } const F = M.map(() => null); if (td === 'feedback') { F[0] = 'ok'; F[1] = 'ok'; F[2] = 'ok'; F[13] = 'changed'; } const R = M.map(() => false); if (td === 'feedback') R[13] = true; return { mine: M, fb: F, rev: R, fbState: td === 'fail' ? 'failed' : 'idle', finished: td === 'done' || td === 'rated', rating: td === 'rated' ? 'right' : '', furi: true, orig: !!props.orig, card: null, saved: {}, side: 'gloss', gOpen: 0, step: props.step || 'listen', cur: props.cur ?? 6, playing: (props.audio || 'ready') === 'ready', speed: 1, mode: 'all', why: !!props.why, audio: props.audio || 'ready' }; })(props));
+  }
+  componentWillUnmount() { clearTimeout(this.tm); clearTimeout(this.hideT); clearTimeout(this.demoT); }
+  componentDidMount() {
+    const demo = this.props.demo;
+    if (!demo) return;
+    this.demoT = setTimeout(() => {
+      const pane = document.getElementById('read-pane'); if (!pane) return;
+      const pr = pane.getBoundingClientRect();
+      const els = Array.from(pane.querySelectorAll('[data-wk]')).filter((el) => { const r = el.getBoundingClientRect(); return r.top > pr.top && r.bottom < pr.bottom - 8; });
+      if (!els.length) return;
+      let el = els.find((x) => x.getAttribute('data-wk') === 'happyou') || els[0];
+      if (demo === 'right') el = els.reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
+      if (demo === 'bottom') el = els.reduce((a, b) => (b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a));
+      this.showCard(el.getAttribute('data-wk'), el, true);
+    }, 600);
+  }
+  hideSoon() {
+    clearTimeout(this.hideT);
+    this.hideT = setTimeout(() => { if (this.state.card && !this.state.card.pin) this.setState({ card: null }); }, 180);
+  }
+  showCard(key, el, pin) {
+    clearTimeout(this.hideT);
+    if (!pin && this.state.card && this.state.card.pin) return;
+    const pane = document.getElementById('read-pane'); if (!pane || !el) return;
+    const pr = pane.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const W = 300, H = 196, gap = 6;
+    let left = r.left - pr.left + pane.scrollLeft;
+    if (left + W > pane.clientWidth - 16) left = pane.clientWidth - W - 16;
+    let top = r.bottom - pr.top + pane.scrollTop + gap;
+    if (r.bottom + H + gap > pr.bottom) top = r.top - pr.top + pane.scrollTop - H - gap;
+    this.setState({ card: { key, top, left, pin } });
+  }
+
+  renderVals() {
+    const st = this.state;
+    const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const t = dark ? T.dark : T.light;
+    const set = (o) => this.setState(o);
+    const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
+      color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
+
+const mkPager = (items, size, page, key, label, noun) => {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages - 1);
+  const from = p * size;
+  return { rows: items.slice(from, from + size), pager: {
+    show: items.length > size, label, range: (items.length ? (from + 1) + '–' + Math.min(from + size, items.length) : '0') + ' of ' + items.length + ' ' + noun,
+    atFirst: p === 0, atLast: p >= pages - 1, prevOp: p === 0 ? '0.55' : '1', nextOp: p >= pages - 1 ? '0.55' : '1',
+    prev: () => set({ [key]: Math.max(0, p - 1) }), next: () => set({ [key]: Math.min(pages - 1, p + 1) }),
+    pages: Array.from({ length: pages }, (_, i) => ({ n: i + 1, cur: i === p ? 'page' : 'false', go: () => set({ [key]: i }),
+      bg: i === p ? t.accent : 'transparent', color: i === p ? t.onAccent : t.text, ring: i === p ? t.accent : t.track })) } };
+};
+
+    const V = (() => { 
+const SENT = [[0, "東京都は、来年の春から都内の公園でごみを分ける新しいルールを始めると発表しました。"], [0, "今までは、公園のごみ箱に何でも捨てることができましたが、これからは燃えるごみとプラスチックを分けて捨てなければなりません。"], [0, "公園には、燃えるごみとプラスチックを入れる箱が置かれます。"], [0, "箱には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。"], [1, "都によると、去年、公園から出たごみの量は前の年より一割ぐらい増えました。"], [1, "特に夏の週末は、バーベキューやお花見をする人が多く、ごみ箱がすぐにいっぱいになってしまうそうです。"], [1, "ごみ箱の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。"], [1, "近くに住む人たちからは、何とかしてほしいという声が多く出ていました。"], [2, "新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。"], [2, "また、週末には係の人が公園を回り、ごみの捨て方を教える予定です。"], [2, "ルールを守らなくても罰金はありませんが、都は一人一人に協力してほしいと話しています。"], [3, "この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。"], [3, "都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。"], [4, "都の担当者は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と話しています。"], [4, "公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。"]];
+const n = SENT.length;
+const audioMode = st.audio;
+const missing = audioMode === 'partial' ? [8, 11] : [];
+const hasAudio = audioMode === 'ready' || audioMode === 'partial';
+const cur = Math.min(st.cur, n - 1);
+const seg = (b) => ({ bg: b ? t.accent : 'transparent', color: b ? t.onAccent : t.text, fw: b ? '600' : '400', str: b ? 'true' : 'false' });
+const steps = [['listen', 'Listen'], ['read', 'Read'], ['translate', 'Translate']].map((s, i) => { const on = st.step === s[0];
+  return { label: s[1], num: i + 1, cur: on ? 'step' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ step: s[0] }) }; });
+const strip = SENT.map((s, i) => { const miss = missing.includes(i);
+  return { go: () => set({ cur: i }), tip: 'Sentence ' + (i + 1) + (miss ? ', no audio' : ''), h: i === cur ? '28px' : '16px',
+    gap: i > 0 && SENT[i - 1][0] !== s[0] ? '8px' : '0',
+    bg: miss ? 'repeating-linear-gradient(45deg, ' + t.track + ' 0 2px, transparent 2px 5px)' : (i < cur ? t.accent : (i === cur ? t.text : t.rule)) }; });
+const SEGS = [{"p": 0, "segs": [{"rb": "東京都", "rt": "とうきょうと", "tail": ""}, {"rb": "", "rt": "", "tail": "は、"}, {"rb": "来年", "rt": "らいねん", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "春", "rt": "はる", "tail": ""}, {"rb": "", "rt": "", "tail": "から"}, {"rb": "都内", "rt": "とない", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "でごみを"}, {"w": "wakeru", "parts": [["分", "わ", "け"]]}, {"rb": "", "rt": "", "tail": "る"}, {"rb": "新", "rt": "あたら", "tail": "しい"}, {"rb": "", "rt": "", "tail": "ルールを"}, {"rb": "始", "rt": "はじ", "tail": "め"}, {"rb": "", "rt": "", "tail": "ると"}, {"w": "happyou", "parts": [["発表", "はっぴょう", ""]]}, {"rb": "", "rt": "", "tail": "しました。"}]}, {"p": 0, "segs": [{"rb": "今", "rt": "いま", "tail": "まで"}, {"rb": "", "rt": "", "tail": "は、"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "のごみ"}, {"rb": "箱", "rt": "はこ", "tail": ""}, {"rb": "", "rt": "", "tail": "に"}, {"rb": "何", "rt": "なん", "tail": "で"}, {"rb": "", "rt": "", "tail": "も"}, {"w": "suteru", "parts": [["捨", "す", "て"]]}, {"rb": "", "rt": "", "tail": "ることができましたが、これからは"}, {"w": "moeru", "parts": [["燃", "も", "え"]]}, {"rb": "", "rt": "", "tail": "るごみとプラスチックを"}, {"w": "wakeru", "parts": [["分", "わ", "け"]]}, {"rb": "", "rt": "", "tail": "て"}, {"w": "suteru", "parts": [["捨", "す", "て"]]}, {"rb": "", "rt": "", "tail": "なければなりません。"}]}, {"p": 0, "segs": [{"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "には、"}, {"w": "moeru", "parts": [["燃", "も", "え"]]}, {"rb": "", "rt": "", "tail": "るごみとプラスチックを"}, {"rb": "入", "rt": "い", "tail": "れ"}, {"rb": "", "rt": "", "tail": "る"}, {"rb": "箱", "rt": "はこ", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"rb": "置", "rt": "お", "tail": "か"}, {"rb": "", "rt": "", "tail": "れます。"}]}, {"p": 0, "segs": [{"rb": "箱", "rt": "はこ", "tail": ""}, {"rb": "", "rt": "", "tail": "には"}, {"rb": "大", "rt": "おお", "tail": "き"}, {"rb": "", "rt": "", "tail": "な"}, {"rb": "絵", "rt": "え", "tail": ""}, {"rb": "", "rt": "", "tail": "と"}, {"rb": "文字", "rt": "もじ", "tail": ""}, {"rb": "", "rt": "", "tail": "がついていて、"}, {"rb": "子", "rt": "こ", "tail": "ども"}, {"rb": "", "rt": "", "tail": "や"}, {"rb": "外国", "rt": "がいこく", "tail": ""}, {"rb": "", "rt": "", "tail": "から"}, {"rb": "来", "rt": "き", "tail": "た"}, {"rb": "人", "rt": "ひと", "tail": ""}, {"rb": "", "rt": "", "tail": "にも"}, {"rb": "分", "rt": "わ", "tail": "か"}, {"rb": "", "rt": "", "tail": "りやすくなっています。"}]}, {"p": 1, "segs": [{"rb": "都", "rt": "と", "tail": ""}, {"rb": "", "rt": "", "tail": "によると、"}, {"rb": "去年", "rt": "きょねん", "tail": ""}, {"rb": "", "rt": "", "tail": "、"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "から"}, {"rb": "出", "rt": "で", "tail": "た"}, {"rb": "", "rt": "", "tail": "ごみの"}, {"rb": "量", "rt": "りょう", "tail": ""}, {"rb": "", "rt": "", "tail": "は"}, {"rb": "前", "rt": "まえ", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "年", "rt": "とし", "tail": ""}, {"rb": "", "rt": "", "tail": "より"}, {"w": "ichiwari", "parts": [["一割", "いちわり", ""]]}, {"rb": "", "rt": "", "tail": "ぐらい"}, {"rb": "増", "rt": "ふ", "tail": "え"}, {"rb": "", "rt": "", "tail": "ました。"}]}, {"p": 1, "segs": [{"rb": "特", "rt": "とく", "tail": "に"}, {"rb": "夏", "rt": "なつ", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"w": "shuumatsu", "parts": [["週末", "しゅうまつ", ""]]}, {"rb": "", "rt": "", "tail": "は、バーベキューやお"}, {"w": "hanami", "parts": [["花見", "はなみ", ""]]}, {"rb": "", "rt": "", "tail": "をする"}, {"rb": "人", "rt": "ひと", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"rb": "多", "rt": "おお", "tail": "く"}, {"rb": "", "rt": "", "tail": "、ごみ"}, {"rb": "箱", "rt": "はこ", "tail": ""}, {"rb": "", "rt": "", "tail": "がすぐにいっぱいになってしまうそうです。"}]}, {"p": 1, "segs": [{"rb": "", "rt": "", "tail": "ごみ"}, {"rb": "箱", "rt": "はこ", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "周", "rt": "まわ", "tail": "り"}, {"rb": "", "rt": "", "tail": "にごみが"}, {"rb": "置", "rt": "お", "tail": "か"}, {"rb": "", "rt": "", "tail": "れたままになると、カラスや"}, {"rb": "猫", "rt": "ねこ", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"rb": "集", "rt": "あつ", "tail": "まり"}, {"rb": "", "rt": "", "tail": "、においも"}, {"rb": "強", "rt": "つよ", "tail": "く"}, {"rb": "", "rt": "", "tail": "なります。"}]}, {"p": 1, "segs": [{"rb": "近", "rt": "ちか", "tail": "く"}, {"rb": "", "rt": "", "tail": "に"}, {"rb": "住", "rt": "す", "tail": "む"}, {"rb": "人", "rt": "ひと", "tail": ""}, {"rb": "", "rt": "", "tail": "たちからは、"}, {"rb": "何", "rt": "なん", "tail": "とか"}, {"rb": "", "rt": "", "tail": "してほしいという"}, {"rb": "声", "rt": "こえ", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"rb": "多", "rt": "おお", "tail": "く"}, {"rb": "出", "rt": "で", "tail": "て"}, {"rb": "", "rt": "", "tail": "いました。"}]}, {"p": 2, "segs": [{"rb": "新", "rt": "あたら", "tail": "しい"}, {"rb": "", "rt": "", "tail": "ルールでは、"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "入", "rt": "い", "tail": "り"}, {"rb": "口", "rt": "ぐち", "tail": ""}, {"rb": "", "rt": "", "tail": "に"}, {"w": "annai", "parts": [["案内", "あんない", ""]]}, {"rb": "", "rt": "", "tail": "の"}, {"w": "kanban", "parts": [["看板", "かんばん", ""]]}, {"rb": "", "rt": "", "tail": "を"}, {"rb": "立", "rt": "た", "tail": "て"}, {"rb": "", "rt": "", "tail": "、ごみの"}, {"w": "wakeru", "parts": [["分", "わ", "け"]]}, {"rb": "方", "rt": "かた", "tail": "を"}, {"w": "setsumei", "parts": [["説明", "せつめい", "し"]]}, {"rb": "", "rt": "", "tail": "ます。"}]}, {"p": 2, "segs": [{"rb": "", "rt": "", "tail": "また、"}, {"w": "shuumatsu", "parts": [["週末", "しゅうまつ", ""]]}, {"rb": "", "rt": "", "tail": "には"}, {"w": "kakari", "parts": [["係", "かかり", ""]]}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "人", "rt": "ひと", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "を"}, {"rb": "回", "rt": "まわ", "tail": "り"}, {"rb": "", "rt": "", "tail": "、ごみの"}, {"w": "suteru", "parts": [["捨", "す", "て"]]}, {"rb": "方", "rt": "かた", "tail": "を"}, {"rb": "教", "rt": "おし", "tail": "え"}, {"rb": "", "rt": "", "tail": "る"}, {"w": "yotei", "parts": [["予定", "よてい", ""]]}, {"rb": "", "rt": "", "tail": "です。"}]}, {"p": 2, "segs": [{"rb": "", "rt": "", "tail": "ルールを"}, {"w": "mamoru", "parts": [["守", "まも", "ら"]]}, {"rb": "", "rt": "", "tail": "なくても"}, {"w": "bakkin", "parts": [["罰金", "ばっきん", ""]]}, {"rb": "", "rt": "", "tail": "はありませんが、"}, {"rb": "都", "rt": "と", "tail": ""}, {"rb": "", "rt": "", "tail": "は"}, {"rb": "一人一人", "rt": "ひとりひとり", "tail": ""}, {"rb": "", "rt": "", "tail": "に"}, {"w": "kyouryoku", "parts": [["協力", "きょうりょく", ""]]}, {"rb": "", "rt": "", "tail": "してほしいと"}, {"rb": "話", "rt": "はな", "tail": "し"}, {"rb": "", "rt": "", "tail": "ています。"}]}, {"p": 3, "segs": [{"rb": "", "rt": "", "tail": "この"}, {"w": "torikumi", "parts": [["取", "と", "り"], ["組", "く", "み"]]}, {"rb": "", "rt": "", "tail": "がうまくいけば、"}, {"rb": "来年", "rt": "らいねん", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "秋", "rt": "あき", "tail": ""}, {"rb": "", "rt": "", "tail": "からは"}, {"rb": "駅前", "rt": "えきまえ", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"w": "hiroba", "parts": [["広場", "ひろば", ""]]}, {"rb": "", "rt": "", "tail": "や"}, {"rb": "川", "rt": "かわ", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "近", "rt": "ちか", "tail": "く"}, {"rb": "", "rt": "", "tail": "の"}, {"rb": "道", "rt": "みち", "tail": ""}, {"rb": "", "rt": "", "tail": "にも、"}, {"rb": "同", "rt": "おな", "tail": "じ"}, {"rb": "", "rt": "", "tail": "ルールを"}, {"rb": "広", "rt": "ひろ", "tail": "げ"}, {"rb": "", "rt": "", "tail": "ることが"}, {"rb": "考", "rt": "かんが", "tail": "え"}, {"rb": "", "rt": "", "tail": "られています。"}]}, {"p": 3, "segs": [{"rb": "都", "rt": "と", "tail": ""}, {"rb": "", "rt": "", "tail": "は、"}, {"rb": "半年", "rt": "はんとし", "tail": ""}, {"rb": "", "rt": "", "tail": "ごとにごみの"}, {"rb": "量", "rt": "りょう", "tail": ""}, {"rb": "", "rt": "", "tail": "を"}, {"rb": "調", "rt": "しら", "tail": "べ"}, {"rb": "", "rt": "", "tail": "て、"}, {"w": "kekka", "parts": [["結果", "けっか", ""]]}, {"rb": "", "rt": "", "tail": "をホームページで"}, {"rb": "知", "rt": "し", "tail": "らせ"}, {"rb": "", "rt": "", "tail": "るとしています。"}]}, {"p": 4, "segs": [{"rb": "都", "rt": "と", "tail": ""}, {"rb": "", "rt": "", "tail": "の"}, {"w": "tantou", "parts": [["担当者", "たんとうしゃ", ""]]}, {"rb": "", "rt": "", "tail": "は「みんなできれいな"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "を"}, {"w": "mamoru", "parts": [["守", "まも", "り"]]}, {"rb": "", "rt": "", "tail": "たい。ごみを"}, {"rb": "家", "rt": "いえ", "tail": ""}, {"rb": "", "rt": "", "tail": "に"}, {"rb": "持", "rt": "も", "tail": "って"}, {"rb": "帰", "rt": "かえ", "tail": "る"}, {"rb": "", "rt": "", "tail": "ことも"}, {"rb": "考", "rt": "かんが", "tail": "え"}, {"rb": "", "rt": "", "tail": "てほしい」と"}, {"rb": "話", "rt": "はな", "tail": "し"}, {"rb": "", "rt": "", "tail": "ています。"}]}, {"p": 4, "segs": [{"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "を"}, {"rb": "使", "rt": "つか", "tail": "う"}, {"rb": "人", "rt": "ひと", "tail": ""}, {"rb": "", "rt": "", "tail": "からは「"}, {"w": "wakeru", "parts": [["分", "わ", "け"]]}, {"rb": "", "rt": "", "tail": "るのは"}, {"rb": "少", "rt": "すこ", "tail": "し"}, {"w": "mendou", "parts": [["面倒", "めんどう", ""]]}, {"rb": "", "rt": "", "tail": "だけど、"}, {"w": "kouen", "parts": [["公園", "こうえん", ""]]}, {"rb": "", "rt": "", "tail": "がきれいになるならいいと"}, {"rb": "思", "rt": "おも", "tail": "う"}, {"rb": "", "rt": "", "tail": "」という"}, {"rb": "声", "rt": "こえ", "tail": ""}, {"rb": "", "rt": "", "tail": "が"}, {"rb": "聞", "rt": "き", "tail": "か"}, {"rb": "", "rt": "", "tail": "れました。"}]}];
+const OP = ["東京都は、来春より都内の都立公園において、ごみの分別に関する新たなルールを施行すると発表した。従来、園内のごみ箱には種類を問わず廃棄することが可能であったが、今後は可燃ごみとプラスチック類を分別して廃棄することが求められる。各公園には可燃ごみ用およびプラスチック用の回収箱が設置される。回収箱には大型のイラストと文字が表示され、子どもや外国人観光客にも分かりやすい仕様となっている。", "都によると、昨年度に都立公園から排出されたごみの量は前年度比で約1割増加した。とりわけ夏季の週末はバーベキューや花見の利用者が多く、ごみ箱が短時間で満杯になる事例が相次いでいるという。ごみ箱周辺に放置されたごみにはカラスや猫が集まり、悪臭も発生していることから、近隣住民からは対策を求める声が多数寄せられていた。", "新ルールの下では、公園の出入口に案内板を設置し、分別方法を周知する。また、週末には職員が園内を巡回し、ごみの捨て方を指導する予定だ。ルールに違反した場合でも罰則は設けないが、都は利用者一人一人の協力を呼びかけている。", "本取り組みが成果を上げた場合、来年秋以降は駅前広場や河川沿いの遊歩道にも同様のルールを拡大することが検討されている。都は半年ごとにごみの排出量を調査し、その結果をウェブサイトで公表するとしている。", "都の担当者は「皆で美しい公園を守っていきたい。ごみの持ち帰りについても検討してほしい」と述べた。公園の利用者からは「分別は多少手間だが、公園がきれいになるのであれば良いと思う」との声が聞かれた。"];
+const W = {
+  happyou: { w: '発表', r: 'はっぴょう', m: 'announcement; to announce', l: 'N3' }, tantou: { w: '担当者', r: 'たんとうしゃ', m: 'person in charge', l: 'N2' },
+  mamoru: { w: '守る', r: 'まもる', m: 'to protect; to keep', l: 'N3' }, kouen: { w: '公園', r: 'こうえん', m: 'park', l: 'N4' },
+  moeru: { w: '燃える', r: 'もえる', m: 'to burn', l: 'N3' }, suteru: { w: '捨てる', r: 'すてる', m: 'to throw away', l: 'N4' },
+  wakeru: { w: '分ける', r: 'わける', m: 'to divide; to sort', l: 'N3' }, kanban: { w: '看板', r: 'かんばん', m: 'sign; signboard', l: 'N2' },
+  bakkin: { w: '罰金', r: 'ばっきん', m: 'fine (money)', l: 'N2' }, kyouryoku: { w: '協力', r: 'きょうりょく', m: 'cooperation', l: 'N3' },
+  annai: { w: '案内', r: 'あんない', m: 'guidance; information', l: 'N4' }, setsumei: { w: '説明する', r: 'せつめいする', m: 'to explain', l: 'N4' },
+  yotei: { w: '予定', r: 'よてい', m: 'plan; schedule', l: 'N4' }, kakari: { w: '係', r: 'かかり', m: 'person in charge of a task', l: 'N2' },
+  shuumatsu: { w: '週末', r: 'しゅうまつ', m: 'weekend', l: 'N3' }, mendou: { w: '面倒', r: 'めんどう', m: 'bother; trouble', l: 'N2' },
+  torikumi: { w: '取り組み', r: 'とりくみ', m: 'effort; initiative', l: 'N2' }, hiroba: { w: '広場', r: 'ひろば', m: 'plaza; square', l: 'N3' },
+  kekka: { w: '結果', r: 'けっか', m: 'result', l: 'N3' }, ichiwari: { w: '一割', r: 'いちわり', m: 'ten percent', l: 'N2' },
+  hanami: { w: '花見', r: 'はなみ', m: 'cherry-blossom viewing', l: 'N3' }
+};
+const card = st.card;
+const paras = OP.map((o) => ({ orig: o, sents: [] }));
+SEGS.forEach((x, i) => { paras[x.p].sents.push({ bg: hasAudio && i === cur ? t.hl : 'transparent', segs: x.segs.map((g) => {
+  if (g.w) { const key = g.w; const open = !!card && card.key === key;
+    return { isWord: true, isPlain: false, key, open: open ? 'true' : 'false', bg: open ? t.selBg : 'transparent',
+      parts: g.parts.map((q) => ({ rb: q[0], rt: q[1], tail: q[2] })),
+      enter: (e) => this.showCard(key, e.currentTarget, false), leave: () => this.hideSoon(),
+      pin: (e) => { e.stopPropagation(); this.showCard(key, e.currentTarget, true); } }; }
+  return { isWord: false, isPlain: true, hasRuby: !!g.rb, rb: g.rb, rt: g.rt, tail: g.tail }; }) }); });
+const canOrig = !this.props.noOrig;
+const saved = st.saved;
+const GL = ['tantou', 'kanban', 'bakkin', 'mendou', 'torikumi', 'ichiwari', 'kakari', 'happyou', 'kyouryoku', 'kekka', 'shuumatsu', 'hiroba', 'mamoru'];
+const glossary = GL.map((k) => { const on = !!saved[k]; return { ...W[k], savedStr: on ? 'true' : 'false', label: on ? 'Saved' : 'Save word', aria: (on ? 'Saved: ' : 'Save word: ') + W[k].w,
+  color: on ? t.onAccent : t.accent, bg: on ? t.accent : 'transparent', save: () => set({ saved: { ...this.state.saved, [k]: !this.state.saved[k] } }) }; });
+const GR = [
+  ['〜なければなりません', 'Must; have to', 'The negative て-form plus ならない: “it won’t do if not …”.', '分けて捨てなければなりません。'],
+  ['〜によると', 'According to …', 'Names the source of information.', '都によると、…'],
+  ['〜てしまう', 'End up …; completely', 'Often shows that something unwanted happened.', 'いっぱいになってしまうそうです。'],
+  ['〜そうです', 'I hear that …', 'Hearsay after a plain verb: the writer is passing on what someone said.', 'いっぱいになってしまうそうです。'],
+  ['〜たままになる', 'Is left as it is', 'Something stays in the state it was in.', '置かれたままになると'],
+  ['〜てほしい', 'Want someone to …', 'A wish about what another person does.', '協力してほしい'],
+  ['〜予定です', 'Is planned to …', 'Plain verb plus 予定: a fixed plan.', '教える予定です。'],
+  ['〜ば', 'If …', 'Conditional: if the first part happens, the second follows.', 'うまくいけば']];
+const grammar = GR.map((g, i) => { const open = st.gOpen === i; return { pat: g[0], short: g[1], more: g[2], ex: g[3], open, exp: open ? 'true' : 'false', sign: open ? '−' : '+', toggle: () => set({ gOpen: this.state.gOpen === i ? -1 : i }) }; });
+const sideTabs = [['gloss', 'Glossary', GL.length], ['gram', 'Grammar', GR.length]].map((x) => { const on = st.side === x[0];
+  return { label: x[1], count: String(x[2]), sel: on ? 'true' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ side: x[0] }) }; });
+const cw = card ? W[card.key] : { w: '', r: '', m: '', l: '' };
+const cwSaved = !!(card && saved[card.key]);
+const EN = ["Tokyo announced that from next spring it will start new rules for sorting rubbish in parks in the city.",
+"Until now, you could throw anything into park bins, but from now on you will have to separate burnable rubbish and plastic.",
+"Bins for burnable rubbish and for plastic will be placed in the parks.",
+"The bins have large pictures and words, so they are easy to understand for children and for people from other countries.",
+"According to the city, the amount of rubbish from parks last year rose by about ten percent on the year before.",
+"Especially on summer weekends, many people have barbecues or go cherry-blossom viewing, and the bins apparently fill up quickly.",
+"When rubbish is left around the bins, crows and cats gather and the smell gets strong.",
+"Many people living nearby had asked for something to be done.",
+"Under the new rules, signs will be put up at park entrances to explain how to sort rubbish.",
+"Also, on weekends staff will go around the parks and are planned to show people how to throw rubbish away.",
+"There is no fine for not following the rules, but the city says it wants each person to cooperate.",
+"If this works well, the city is considering extending the same rules to station squares and riverside paths from next autumn.",
+"The city says it will measure the amount of rubbish every six months and post the results on its website.",
+"A person in charge at the city said, “We want everyone to keep the parks clean together. We also want people to think about taking their rubbish home.”",
+"Park users were heard saying, “Sorting is a bit of a bother, but I think it’s fine if the parks get cleaner.”"];
+const fbs = st.fb;
+const tsent = SEGS.map((x, i) => { const f = fbs[i]; const filled = !!st.mine[i].trim(); const rev = !!st.rev[i];
+  return { n: i + 1, id: 'tr-' + (i + 1), mine: st.mine[i], en: EN[i], revealed: rev, hidden: !rev,
+    segs: x.segs.flatMap((g) => g.w ? g.parts.map((q) => ({ hasRuby: true, rb: q[0], rt: q[1], tail: q[2] })) : [{ hasRuby: !!g.rb, rb: g.rb, rt: g.rt, tail: g.tail }]),
+    change: (e) => { const m = [...this.state.mine]; m[i] = e.target.value; const fb = [...this.state.fb]; fb[i] = null; set({ mine: m, fb }); },
+    reveal: () => { const r = [...this.state.rev]; r[i] = true; set({ rev: r }); }, hide: () => { const r = [...this.state.rev]; r[i] = false; set({ rev: r }); },
+    unchecked: filled && !f, hasFb: !!f, fbLabel: f === 'changed' ? 'Meaning changed' : 'Meaning correct',
+    fbText: f === 'changed' ? 'This changes the meaning: 担当者 is the person in charge, not the reporter.' : 'Different wording is fine.',
+    fbColor: f === 'changed' ? t.bad : t.ok, fbBg: f === 'changed' ? t.badBg : t.okBg, fbIcon: f === 'changed' ? '!' : '✓' }; });
+const filledN = st.mine.filter((m) => m.trim()).length;
+const pendN = st.mine.filter((m, i) => m.trim() && !fbs[i]).length;
+const rates = [['easy', 'Too easy'], ['right', 'Right'], ['hard', 'Too hard']].map((r) => { const on = st.rating === r[0];
+  return { label: r[1], pressed: on ? 'true' : 'false', pick: () => set({ rating: on ? '' : r[0] }), bg: on ? t.accent : 'transparent', color: on ? t.onAccent : t.text, ring: on ? t.accent : t.track }; });
+const onKey = (e) => {
+  const tag = e.target && e.target.tagName; const c = this.state.cur;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.key === ' ' || e.key === 'Spacebar') { if (tag === 'BUTTON') return; e.preventDefault(); set({ playing: !this.state.playing }); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); set({ cur: Math.max(0, c - 1) }); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); set({ cur: Math.min(n - 1, c + 1) }); }
+};
+const isListen = st.step === 'listen';
+const flags = !!this.props.flags;
+const names = missing.map((i) => i + 1).join(' and ');
+return {
+  card: !!card, cw, cardTop: card ? card.top + 'px' : '0', cardLeft: card ? card.left + 'px' : '0', cardPinned: !!(card && card.pin),
+  cwSavedStr: cwSaved ? 'true' : 'false', cwSaveLabel: cwSaved ? 'Saved' : 'Save word', cwBtnColor: cwSaved ? t.onAccent : t.accent, cwBtnBg: cwSaved ? t.accent : 'transparent',
+  saveCard: () => { const k = this.state.card.key; set({ saved: { ...this.state.saved, [k]: !this.state.saved[k] } }); },
+  closeCard: () => set({ card: null }), cardEnter: () => clearTimeout(this.hideT), cardLeave: () => this.hideSoon(),
+  paneKey: (e) => { if (e.key === 'Escape' && this.state.card) { e.preventDefault(); set({ card: null }); } },
+  paneClick: (e) => { if (this.state.card && this.state.card.pin && !e.target.closest('[role=dialog]') && !e.target.closest('[data-wk]')) set({ card: null }); },
+  furiStr: st.furi ? 'true' : 'false', furiTrack: st.furi ? t.accent : t.track, furiKnob: st.furi ? '20px' : '2px', toggleFuri: () => set({ furi: !st.furi }), rtVis: st.furi ? 'visible' : 'hidden',
+  canOrig, noOrig: !canOrig, origOp: canOrig ? '1' : '0.55', showOrig: canOrig && st.orig, paraCols: canOrig && st.orig ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)',
+  origStr: st.orig ? 'true' : 'false', origTrack: st.orig ? t.accent : t.track, origKnob: st.orig ? '20px' : '2px', toggleOrig: () => set({ orig: !st.orig, card: null }),
+  glossary, grammar, sideTabs, sideGloss: st.side === 'gloss', sideGram: st.side === 'gram',
+  tsent, filledLabel: filledN + ' of ' + n + ' sentences translated', fbBtnLabel: pendN === 0 ? (filledN ? 'All translations have feedback' : 'Get feedback') : 'Get feedback on ' + pendN + (pendN === 1 ? ' translation' : ' translations'),
+  fbDisabled: pendN === 0 || st.fbState === 'loading', fbOp: pendN === 0 || st.fbState === 'loading' ? '0.55' : '1',
+  allRev: st.rev.every(Boolean), revOp: st.rev.every(Boolean) ? '0.55' : '1', revealAll: () => set({ rev: st.rev.map(() => true) }), hideAll: () => set({ rev: st.rev.map(() => false) }), noneRev: !st.rev.some(Boolean), hideOp: st.rev.some(Boolean) ? '1' : '0.55',
+  fbLoading: st.fbState === 'loading', fbFailed: st.fbState === 'failed',
+  getFb: () => { set({ fbState: 'loading' }); clearTimeout(this.fbT); this.fbT = setTimeout(() => {
+    if (this.props.tdemo === 'fail' && !this.failedOnce) { this.failedOnce = true; this.setState({ fbState: 'failed' }); return; }
+    const fb = this.state.fb.map((f, i) => f || (this.state.mine[i].trim() ? (i === 13 ? 'changed' : 'ok') : null)); this.setState({ fb, fbState: 'idle' }); }, 1200); },
+  finished: st.finished, notFinished: !st.finished, finish: () => set({ finished: true }),
+  finishSummary: filledN ? 'You translated ' + filledN + ' of ' + n + ' sentences.' : '',
+  rates, rated: !!st.rating,
+  flags, partMeta: flags ? ' · Part 1 of 2' : '', steps, strip, paras,
+  isListen, isRead: st.step === 'read', isTranslate: st.step === 'translate',
+  why: st.why, whyStr: st.why ? 'true' : 'false', toggleWhy: () => set({ why: !st.why }),
+  hasAudio, audioNone: audioMode === 'none', audioMaking: audioMode === 'making', audioFailed: audioMode === 'failed',
+  partial: missing.length > 0, partialTitle: 'Sentences ' + names + ' have no audio.', partialShort: 'No audio: sentences ' + names,
+  curMissing: missing.includes(cur),
+  makeAudio: () => { set({ audio: 'making' }); clearTimeout(this.tm); this.tm = setTimeout(() => this.setState({ audio: 'ready', playing: false }), 2500); },
+  barPlayer: hasAudio && !isListen, barNoAudio: !hasAudio && !isListen,
+  speeds: [0.75, 1, 1.25].map((v) => ({ label: (v === 1 ? '1' : String(v)) + '×', pick: () => set({ speed: v }), ...seg(v === st.speed) })),
+  modes: [['all', 'Play all'], ['one', 'One sentence']].map((m) => ({ label: m[1], pick: () => set({ mode: m[0] }), ...seg(m[0] === st.mode) })),
+  playing: st.playing, notPlaying: !st.playing, playLabel: st.playing ? 'Pause' : 'Play', toggle: () => set({ playing: !st.playing }),
+  prev: () => set({ cur: Math.max(0, cur - 1) }), next: () => set({ cur: Math.min(n - 1, cur + 1) }),
+  seek: (e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= n) set({ cur: v - 1 }); },
+  curN: cur + 1, total: n, onKey, goRead: () => set({ step: 'read' })
+};
+ })();
+    return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+  }
+}
+</script>
+</body>
+</html>

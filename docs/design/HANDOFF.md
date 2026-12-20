@@ -1,215 +1,256 @@
-# Japanese Daily Digest: design handoff
+# Japanese Daily Digest: design handoff, v2 (desktop, 1920 × 1080)
 
-> This handoff does not match the app everywhere. "Corrections" below and SPEC.md win. The phone layouts are not being built for now.
+This replaces the v1 handoff. Direction: **A · Paper**. The target is a 1920 × 1080 desktop screen. Phone layouts are out of scope for now.
 
-## Corrections
-
-Data and wording:
-- Credits: show `attribution` from the API, never a fixed text. The voice credit follows the chosen voice.
-- Today needs a state for "no lesson yet", with a "Make today's lesson" button, and a way to make another one. Lessons are started by hand, so do not promise that a new one arrives tomorrow.
-- Paused: nothing continues by itself while the scheduler is off. Show a Resume button, enabled after `resets_at` from the API. An `interrupted` run needs Resume too.
-- Failed: this also covers outages and other errors, not only drafts with wrong facts. Show `error`.
-- Every draft gets both the fact check and the level check, so progress rows need room for two verdicts.
-- Missing states: no LLM key, VOICEVOX still down after "Generate audio", a failed coach request, empty Library and Words, and the `length_off_target` label.
-- First start also downloads the Wikinews dump and the SCP dataset. The word list never downloads by itself, so it is "Missing", not "Waiting". Its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
-- The words CSV has three columns (word, reading, meaning) and no source sentence.
-- Original text is offered from N3 up only.
-- The lesson title is the original Japanese one. There is no English title yet.
-- Weekly rotation is not built.
-- The topics to leave out apply to every source except Tadoku, not only to horror stories.
-- Not available from the backend: times for steps without an LLM call, download percentages, progress while audio is made, and "Play a sample".
-
-Layout and interaction:
-- Word card: in a real lesson it would open off screen, below the whole text. Use a small card over the word instead. Hovering shows it, and a click or Enter keeps it open so that "Save word" can be reached. Escape closes it.
-- Dotted underline: use `text-decoration` with an offset. A border sits nearer the next line's furigana than its own word.
-- Translate: allow feedback on any sentences the learner has filled in, without revealing every reference first, and always show Next. The button is "Reveal all references", not "Submit and reveal all": nothing is submitted.
-- There is no "Rate" step: "Finish lesson" and the rating are at the end of Translate (D39).
-- Dark theme: softer than in the prototypes and screenshots, which have a near-black background. The token table below has the current values (D39).
-- Switch knob: use `onAccent`. White on the dark accent has a contrast of 1.8:1.
-- Serve Literata from the app, not from Google Fonts, so that it works offline and makes no outside requests. Do not load Noto Sans JP: Japanese uses the system's fonts (D39).
-
-## Design
-
-Design direction: **A · Paper**, a calm e-reader. This folder holds the clickable prototype sources (`*.dc.html`) and this spec. Build the real UI from this spec. Read the `.dc.html` files for exact markup, copy and states. Their `<script>` blocks hold the mock data and the interaction logic.
+The folder `prototype/` holds the clickable prototype sources (`*.dc.html`). Each one is HTML markup plus a `<script>` block that holds the mock data and interaction logic. Build the real UI from this spec. Open a prototype file when you need exact copy, states or behaviour.
 
 Canvas (owner only, needs a claude.ai sign-in): https://claude.ai/artifact/5R2NiKEpiEZXwNKKR5nSNM
 
-## Ground rules
+## Corrections
 
-- One local user. No accounts, login, social features or gamification (no streaks, points or badges).
-- Japanese text is the main content: large and comfortable, with room above every line for furigana.
-- English UI text is plain and short.
-- Light and dark themes. Text contrast meets WCAG AA. Every control has a visible focus ring.
-- Layouts are fluid. Check them at 360 px (phone) and 1280 px (desktop). On phone, the main navigation moves to a sticky bottom bar.
+Where this design does not match the app. They win over the rest of this file (D40).
+
+Facts and data:
+- Credits come from `attribution` in the API, never a fixed text. Wikinews is CC BY 4.0, not 2.5. SCP is shown as "SCP Foundation Japan", some of it CC BY-SA 4.0.
+- Lessons that stopped while they were made are missing from the Library here. The app lists them below "Unfinished" as "Stopped while being made", with Resume. "Unfinished" means lessons that are new or started.
+- The Library shows the JLPT level that Tadoku gives for a book ("about N4"), not "Tadoku Level 2". Level 0 has none, so it keeps its own name.
+- "No audio" and "Audio incomplete" are labels in the Library too.
+- "Check reading" is missing here. A sentence whose audio may differ from the furigana still needs the chip and its explanation.
+- A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.
+- Grammar notes have an explanation and the phrase in the lesson, but no short gloss and no other example.
+- The steps of a run are those in `runSteps.ts`, which has more than the six here.
+- Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
+- A rating cannot be cleared: the API only stores one.
+- The "AI models" card is not part of the app.
+
+Behaviour:
+- The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`).
+- Level and rating are real radio inputs that look like buttons, not `aria-pressed`.
+- The dotted underline is `text-decoration` with an offset. A border sits nearer the next line's furigana.
+- Literata is served by the app, and Japanese uses the system's fonts (D39).
+
+Answers to the open questions at the end:
+1. Only the word that was pointed at is highlighted.
+2. No, see grammar notes above.
+3. In part: the events and `GET /api/runs/{id}/making` show the last step and the drafts.
+4. It knows which sentences have no audio. There is no progress while audio is made.
+5. One request for all sentences that are sent.
+
+## Rules that apply everywhere
+
+- One local user. No accounts, social features, streaks, points or badges. Never promise a new lesson tomorrow.
+- Plain, short English.
+- Text contrast is at least 4.5:1.
+- Every control shows a visible focus ring: 3 px outline in `--accent`, offset 3 px.
+- Never carry meaning by colour alone. Statuses always have a word, an icon, or both (✓ Passed, ✗ Failed, … Checking, "Meaning changed").
+- Don't invent data the app doesn't have. Mock data in the prototypes is listed at the end of this file.
+- **Screens fit the window.** Lesson, Today states, How it was made and Tadoku are exactly one screen tall. Long content scrolls inside its own panel (text pane, side column, sentence list), never the whole page. Library, Words and Settings may scroll a little; long lists are paged, not endlessly scrolled.
 
 ## Tokens
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| bg | #F7F4EC | #302C27 | page |
-| card | #FFFDF7 | #3A3530 | cards, player dock, phone nav |
-| text | #1F1D1A | #DED6C8 | body |
-| muted | #5E5A52 | #C0B8AA | secondary text, furigana |
-| rule | #DDD6C6 | #514A42 | dividers, borders |
-| accent | #2F4A7A | #AFC4EC | primary buttons, links, current item |
-| onAccent | #FFFFFF | #26231F | text on accent |
-| hl | #F0E4C3 | #4C412B | sentence currently playing; changed parts |
-| selBg | #DCE4F2 | #3A4765 | selected word |
-| track | #8C8577 | #9A9284 | switch track off, input borders (≥3:1) |
-| warn / warnBg | #8A4B00 / #F6E7CF | #F0BD80 / #4D3D28 | "check reading", "harder than requested", "Partly done" |
-| ok / okBg | #2E6B3A / #E2EDDD | #9CD3A8 / #2F4634 | "Meaning correct", "Finished" |
-| bad / badBg | #A3321F / #F7DED8 | #F4AA98 / #53332D | "Meaning changed", failed checks |
-| soft | #EFEADD | #403A34 | reference translation, quiet chips |
+Use your existing `tokens.css`. The prototype values match it exactly:
 
-Type:
-- Latin UI: **Literata** (Google Fonts, opsz 7..72, weights 400/600/700), falling back to Georgia, serif.
-- Japanese stack: `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif` (load Noto Sans JP 400/500/700).
-- Sizes:
-  - Japanese reading text: 26 px on desktop and 22 px on phone. Line height 2.35 on desktop and 2.3 on phone, which leaves room for furigana.
-  - Furigana `<rt>`: 0.46 em in the muted colour.
-  - H1: 34 px on desktop and 26 px on phone. H2: 20 px. Body: 16 px. Meta lines: 13–14 px.
-- Toggling furigana switches `rt` visibility between hidden and visible rather than removing the element, so the lines don't jump.
+| Prototype name | tokens.css |
+|---|---|
+| bg, card, soft, text, muted, rule, track, accent | same names |
+| onAccent | `--on-accent` |
+| hl (sentence playing, changed parts) | `--highlight` |
+| selBg (selected word) | `--selected` |
+| warn / warnBg, ok / okBg, bad / badBg | `--warn` / `--warn-bg`, `--ok` / `--ok-bg`, `--bad` / `--bad-bg` |
 
-Spacing and shape:
-- Reading column: max 760 px. Library, Words and How it was made: max 1040–1120 px.
-- Corner radius: 6–8 px on controls, 10–14 px on cards, 999 px on pills.
-- Touch targets are at least 44 px.
+Type sizes:
+- Read text: `--text-ja-lg` (26 px), line height `--leading-furigana` (2.35). The original text in Read uses the same size and line height, so the two columns line up line for line.
+- Translate sentences: `--text-ja-md` (22 px). The prototype used 23 px; use the token.
+- Furigana: `--text-furigana`.
 
-## Screens and their files
+Width: `--width-page` (70 rem) is narrow for 1920. The prototypes use up to 105 rem (1680 px) for Library and Words, and 97.5 rem for Settings. Lesson, How it was made and Tadoku are full width with 64 px side padding. Consider adding `--width-page-wide: 105rem`.
 
-| Screen | Component file | Canvas artboards (wrappers set props) |
-|---|---|---|
-| Today, all four steps | `Main.dc.html` (props: `step`, `flags`, `noAudio`, `total`, `long`, `demo`, `phone`) | `Today*.dc.html` |
-| Today: generating / paused / failed / first start / word list missing | `Status.dc.html` (prop `kind`) | `State*.dc.html` |
-| Tadoku lesson | `Tadoku.dc.html` (prop `step`) | `Tadoku*.dc.html` |
-| Library (with Paste text) | `Library.dc.html` (prop `paste`) | `Library*.dc.html` |
-| Words | `Words.dc.html` | `WordsPhone.dc.html` |
-| Settings | `Settings.dc.html` | `SettingsPhone.dc.html` |
-| How it was made | `HowMade.dc.html` (prop `tab`) | `HowMadePhone.dc.html` |
+Components, already built, as a reminder:
+- **Buttons:** 44 px high, 8 px radius. Primary is filled with accent, secondary is an outline, plus a link-like style.
+- **Fields:** a 16 px semibold label above, 12 px radius. Text areas grow with the text and have no resize handle. Selects have a chevron.
+- **Level and rating:** separate buttons; the chosen one is filled, with `aria-pressed`. No radio circles.
+- **Switches:** the knob uses `--on-accent`.
+- **Tables:** horizontal rules only.
+- **Tabs:** lesson steps and all other tabs share one underlined style, with a 3 px accent underline.
 
-`Index.dc.html` and `Lamp.dc.html` are the directions that weren't picked. Ignore them.
+## App frame
 
-## Today
+The header has:
+- "Japanese Daily Digest" on the left
+- Today · Library · Words · Settings in the middle; the current page is bold and underlined
+- a theme toggle on the right
 
-**Header:**
-- A meta line ("Today's lesson · Wikinews · Part 1 of 2").
-- The Japanese title, then the English title in italics.
-- The **original publication date in an outlined box**, with how many years ago it was ("12 March 2011 · 15 years ago"). It's shown prominently so old news doesn't read as current.
-- An "about N3" chip and a **why?** toggle, which reveals: "An estimate, not an official JLPT level. 92% of words are at N3 or below; 4 words are above."
-- A "How it was made" link.
-- Optional labels: "Part 1 of 2", "Harder than requested" (warn colour), and "dev" (dashed chip) followed by the words "made with the cheaper development model".
+## Today: the lesson (`Lesson.dc.html`)
 
-**Steps:** a tab row reading 1 Listen · 2 Read · 3 Translate · 4 Rate · optional. The learner can move freely between steps, and each step ends with a "Next: …" button.
+Layout from top to bottom: lesson header, step tabs, step content (fills the rest), player bar (Read and Translate only).
 
-- **Listen:** the text is hidden. A large player card shows:
-  - "Sentence 37 / 124"
-  - a **position slider** (`input type=range`, 1…N, with `aria-valuetext` "Sentence 37 of 124")
-  - a **Go to sentence** number field
-  - prev / play-pause / next
-  - speed 0.75× / 1× / 1.25×
-  - Play all / One sentence
-  - the voice credit "VOICEVOX:剣崎雌雄"
+**Lesson header:**
+- Left side:
+  - Meta line: "Today's lesson · Wikinews · made 20 December · Part 1 of 2".
+  - The **original Japanese title only**, with no English title.
+  - Optional labels: Part N of M, Harder than requested, and Length off target (both in warning colours), and "dev" (dashed outline) followed by "made with the cheaper development model".
+- Right side:
+  - The outlined "Originally published 12 March 2011 · 15 years ago".
+  - "about N3" with a **why?** popover: "An estimate, not an official JLPT level. 92% of words are at N3 or below; 4 words are above."
+  - Links to How it was made and **Make another lesson** (quiet).
 
-  This scales to lessons of 100+ sentences. Don't render one button per sentence.
+**Steps:** 1 Listen · 2 Read · 3 Translate. There is no Rate step.
+
+**Listen:** the text is hidden. A large player card sits in the centre of the screen:
+- "Sentence 9 / 15" in large type, and a **Go to sentence** number field (only here).
+- A sentence bar with one segment per sentence and gaps between paragraphs. It's decorative (`aria-hidden`); the current sentence is the tall segment.
+- A position slider with `aria-valuetext` "Sentence 9 of 15".
+- Speed 0.75× / 1× / 1.25×, Play all / One sentence, and prev / play / next.
+- The voice credit "VOICEVOX:剣崎雌雄" and a keyboard hint.
+- "Next: Read →".
+
+**Player bar (Read and Translate):** prev / play / next, "Sentence 7 / 15", a wide slider, speed, mode and the voice credit. No Go to sentence.
+
+**Keyboard:** in the player region, Space plays or pauses (except when a button, input, select or textarea has focus). Left and right arrows change sentence.
+
+**Audio states:**
+- **Some sentences have no audio:** hatched gaps in the sentence bar. A note reads "Sentences 9 and 12 have no audio. The player skips them" and offers **Generate missing audio**. When the current sentence has none, the note says "Sentence 9 has no audio." The bar shows "No audio: sentences 9 and 12".
+- **No audio:** a card reading "The audio service was off when this lesson was made", with **Generate audio** and Go to Read. The bar shows the same message with Generate audio.
+- **Making audio:** "Making audio…", with no progress number.
+- **Still missing after Generate audio:** "The audio service didn't answer, so no audio was made." Show the raw error text (for example `connection refused (localhost:50021)`) and **Try again**.
+
+**Read:**
+- **Top bar:** the Furigana switch, the **Original text beside it** switch, and the hint "Point at an underlined word to look it up; click to keep it open."
+  - The original is available at **every level**.
+  - When the lesson has no original, the switch is disabled and the text beside it reads "The original text isn't available for this lesson."
+- **Text pane:** fills the width and scrolls on its own; the playing sentence has `--highlight`.
+  - With Original on, the pane splits into two columns, adapted on the left and original on the right, aligned by paragraph.
+  - A header that stays visible as you scroll labels the columns "Adapted · about N3" and "Original · Japanese Wikinews, unchanged".
+- **Word card:** a small card, 300 px wide, that floats over the text next to the word.
+  - **Hover** shows it, **focus** shows it, **click** pins it (with a close button), and **Escape** or a click elsewhere closes it.
+  - It contains the word, reading, meaning, "JLPT: about N3 (approximate)" and **Save word**, which toggles to Saved.
+  - Position: below the word by default. Near the right edge it shifts left to stay inside the pane. Near the player bar it opens above the word. The logic is in `showCard()` in `Lesson.dc.html`.
+- **Right column** (480 px), with Glossary and Grammar tabs:
+  - **Glossary rows:** word, reading, meaning, level and their own **Save word** button. Clicking a row does not open the word card.
+  - **Grammar:** collapsed notes showing the pattern and a short gloss; each expands to an explanation and an example.
+- The attribution sits at the end of the text.
+
+**Translate:**
+- **Sentence list** (scrolls), one row per sentence: number, Japanese (furigana follows the switch), and a translation box beside it.
+  - Under the box: **Reveal reference** or **Hide**, and "No feedback yet" for filled-in sentences.
+  - Feedback shows under the box as "✓ **Meaning correct.** Different wording is fine." or "! **Meaning changed.** This changes the meaning: 担当者 is the person in charge, not the reporter."
+  - Editing a sentence clears its feedback.
+- **Actions column** (480 px):
+  - "5 of 15 sentences translated".
+  - **Get feedback on N translations**: N counts filled-in sentences with no feedback yet. It works without revealing any references.
+  - **Reveal all references** / **Hide all references**, each disabled when there's nothing for it to do.
+  - The note "A coach comments on meaning, not wording."
+  - The Gemini privacy note: "Text you type here is sent to Google Gemini's free tier, which may use it to improve its products."
+- **Feedback failed:** "Couldn't get feedback. The coach service didn't answer. Your translations are kept." with the error text and **Try again**.
+- **Finish (at the bottom of the actions column):** "Done with this lesson?" and **Finish lesson**. Translating everything isn't required. After finishing:
+  - "✓ Lesson finished. It's marked Done in your Library. You translated 5 of 15 sentences."
+  - **How hard was it? Optional**: Too easy / Right / Too hard as pressed buttons; clicking again clears the choice.
+  - The note "Development data for checking lesson quality. It doesn't change future lessons or your level."
+  - Open Library and Back to the text.
+
+## Today: other states (`TodayStates.dc.html`, prop `kind`)
+
+| kind | What it shows |
+|---|---|
+| `empty` | "No lesson for today yet", a Source select (Wikinews, SCP Tale, Tadoku, Pasted text), level with a link to Settings, **Make today's lesson**, and a "What happens next" card |
+| `another` | The same screen, titled "Make another lesson", noting that today's lesson stays in the Library |
+| `paste` | Source is Pasted text: an inline paste sheet with title, text, live character count and the Gemini note. The button stays disabled until there's text |
+| `waiting` | A pasted text is waiting: title, first lines, "645 characters · 15 sentences", pasted date, and **Paste a different text** |
+| `generating` | A step list (Pick article, Split, Rewrite at about N3, Translate, Furigana, Audio), each with an icon and a word: Done, Working… or Waiting. **Each draft has two verdicts, Facts and Level** (✓ Passed, ✗ Failed or … Checking) with the reason. No times or percentages |
+| `paused` | "The daily AI limit was reached. It resets at 09:00." and "Nothing resumes by itself." **Resume** is disabled with "Available at 09:00" under it, and the steps show where it stopped |
+| `interrupted` | "Making the lesson stopped before it was finished." **Resume** continues from the step where it stopped |
+| `failed` | The raw error text (for example `503 Service Unavailable`) and "usually not about the article", with **Try again** and **Choose another source** |
+| `setup`, `setupfail`, `nokey` | One row per needed item (Dictionary, JLPT word list, AI key), each with a status word: Downloading, Ready, Missing or Download failed. Missing items get steps and **Check again**; a failed download gets its error and **Try again**. No percentages |
+
+## Library (`Library.dc.html`)
+
+- **Header:** title with the lesson count, and **Paste text**.
+- **Paste text** opens a side panel, 960 px wide and full height, over the Library:
+  - A large borderless title field.
+  - The Japanese text on a sheet that fills the panel.
+  - A live count ("645 characters · 15 sentences") and the Gemini note.
+  - **Make lesson**, disabled while there's no text.
+  - Escape, the close button or the backdrop closes it.
+- **Search and filters:** **Search titles** (Japanese titles only), Source, Level and Status (New, Started, Done), a live result count, and **Clear**.
+- **Done table:** Date · Title with labels on the same line · Originally published · Source · Level · Status chip. Paged at 9 rows, with Previous, numbered pages and Next.
+- **Unfinished:** a separate section below, **collapsible** (`aria-expanded`). The same columns and filters, paged at 5.
+- **Empty states:** "No lessons yet" and "No lessons match …", each with a clear-filters action.
+
+## Words (`Words.dc.html`)
+
+- Search (word, reading or meaning).
+- A table paged at 11 rows: Word (row header) · Reading · Meaning · From lesson · Saved · Remove.
+- Remove shows "Removed 発表. Undo".
+- **Export CSV for Anki**. The CSV has **word, reading, meaning** only.
+- **Empty state:** text beside a small picture of the word card with Save word.
+
+## Settings (`Settings.dc.html`)
+
+A two-column grid of cards, with Sources and credits full width below.
+
+- **Level:** N4–N3–N2–N1 buttons.
+- **Voice:** a select. **There's no "Play a sample".** When the audio service is off (`audioOff`), the select is disabled with: "The audio service is off, so the list of voices can't be loaded and the voice can't be changed."
+- **Leave out these topics:** applies to every source except Tadoku. Checkboxes for sexual content and graphic self-harm.
+- **AI budget today:** per model, "16 of 20 requests left", resets at 09:00.
+- **Weekly rotation:** a placeholder marked "Not available yet".
+- **Sources and credits.**
+- **Possible future feature (`models` prop; not part of the app):** an "AI models" card with Writing and Checks selects.
+
+## How it was made (`HowMade.dc.html`, prop `variant`)
+
+- **Header:**
+  - The title and a one-line summary.
+  - Chips: "3 drafts" and "5 of 20 main-model requests".
+  - **View trace in Langfuse ↗**.
+  - **No total time.**
+- **Left column, the pipeline:**
+  - Each step shows its result, model, and requests and time. **Requests and time appear only for steps that use a model.**
+  - The rewrite step lists each draft with its Facts and Level verdicts.
+  - A line at the bottom totals the requests per model.
+- **Right column, tabs:**
+  - **Draft N:** the two verdict boxes, "Fixed in the next draft", and the full text with the problem words underlined (wavy, `--bad`).
+  - **Original and final:** side by side, with the changed parts in `--highlight`.
+- **`nolesson`:** a "✗ Stopped" banner with the error text. The failing step is marked; later steps say "Not reached". The last draft is "Not checked", and the last tab shows the original only.
+- **`n1`:** Rewrite reads "Skipped: N1 lessons use the published text." There are no draft tabs, only the text.
+
+## Tadoku (`Tadoku.dc.html`)
+
+- **Steps:** Listen and Read only. **No rating**, no furigana, no word lookup, no translation.
+- **Header:** "Tadoku Level 2 · the publisher's own scale", plus "Graded reader, shown as published · NPO多言語多読, CC BY-NC-ND 4.0".
+- **Listen:** the narration player card: a large time, slider, −10 / play / +10, speed and the credit. Arrows skip 10 seconds.
 - **Read:**
-  - The Furigana and Original text switches (`role=switch`).
-  - The text runs as one paragraph. The sentence that's playing has the `hl` background; when a lesson is long, scroll it into view.
-  - Words that can be looked up have a dotted accent underline. Tapping one opens a word card with the word, reading, meaning, "JLPT: about N3 (approximate)", **Save word** (toggles to Saved) and close.
-  - A sentence whose audio reading may be wrong gets a "check reading" tag.
-  - Original text appears in a section below, in smaller muted type.
-  - **Glossary:** "Glossary · 18 words". It's a compact two-column list on desktop and one column on phone, one line per word. It shows the first 8, then "Show all 18 words". A **Filter** field (word, reading or meaning) appears when there are more than 8. Clicking a row selects that word.
-  - **Grammar:** "Grammar · 7 notes". It's an accordion: each row shows the pattern and a one-line gloss, and expands to an explanation plus the sentences that use it. It shows the first 4, then "Show all 7 notes".
-- **Translate:**
-  - For each sentence: the Japanese (with furigana, no lookup), a "Your translation" textarea and "Reveal reference".
-  - "Submit and reveal all" reveals every reference. Then **Get feedback** appears, shows "Getting feedback…", and adds one comment per sentence: "**Meaning correct.** Different wording is fine." (ok) or "**Meaning changed.** This changes the meaning: 担当者 is the person in charge, not the reporter." (bad).
-  - The privacy note sits beside the boxes (above them on phone): "Text you type here is sent to Google Gemini's free tier, which may use it to improve its products."
-- **Rate (optional):**
-  - A "Today's lesson is done" card always shows, so skipping the rating looks finished.
-  - "How hard was it? Optional" with a Too easy / Right / Too hard radiogroup.
-  - The note: "This is development data for checking lesson quality. It does not change future lessons or your level."
+  - The PDF shown two pages at a time, using the full height. The page images are placeholders.
+  - Previous, a "Pages 2–3 of 12" select and Next.
+  - **Finish book**, which changes to "✓ Finished. Marked Done in your Library."
+  - The narration bar sits at the bottom.
 
-**Player dock:**
-- Sticky at the bottom during Read and Translate: prev / play / next, "Sentence 37 / 124", a position slider, the voice credit, speed and mode.
-- It's a focusable region. **Space** toggles play (except when a button, input or textarea has focus) and **← →** change sentence.
-- On phone, the dock sits above the bottom nav.
+## Files in `prototype/`
 
-**No audio:** the dock becomes "No audio: the audio service was off." with a **Generate audio** button. The button shows "Making audio…", then the normal player. The Listen step shows the same message as a card.
+| File | What it is |
+|---|---|
+| `Lesson.dc.html` | Today lesson. Props: `step`, `audio` (ready / partial / none / making / failed), `flags`, `why`, `orig`, `noOrig`, `demo` (word / right / bottom), `tdemo` (feedback / fail / done / rated) |
+| `TodayStates.dc.html` | Today states, by `kind` |
+| `Library.dc.html`, `Words.dc.html`, `Settings.dc.html` | Library, Words and Settings |
+| `HowMade.dc.html` | How it was made |
+| `Tadoku.dc.html` | Tadoku lesson |
+| `Today*.dc.html`, `State*.dc.html`, `Library*.dc.html`, `Words*.dc.html`, `Settings*.dc.html`, `HowMade*.dc.html`, `Tadoku*.dc.html` | One-line wrappers that set props for each canvas frame. Read them to see which props make which state |
+| `support.js` | Not included; it's the canvas runtime. The files are for reading, not for running outside the canvas |
 
-**Footer attribution:** "Adapted for language learners from 「東京都、公園のごみ分別ルールを変更」, Japanese Wikinews, CC BY 4.0. Originally published 12 March 2011."
+## Mock data to replace with real data
 
-## Today: other states (`Status.dc.html`)
+- **Lesson text:** the 645-character lesson text is a continuation of the Wikinews story written for the design. Its "original" is a harder rewrite, also written for the design.
+- **Furigana:** generated automatically, with corrections for 都, 方, 人 and 年.
+- **Translations:** the English references and learner translations.
+- **Glossary and grammar:** word meanings, approximate JLPT levels and grammar examples.
+- **Library and Words content:** titles, dates and saved words.
+- **Errors:** the error texts (`connection refused (localhost:50021)`, `503 Service Unavailable…`, `ECONNRESET…`).
+- **How it was made:** request counts and times per step. Draft 1 and Draft 2 were made by putting the known faults back into the final text.
+- **Placeholders:** the Langfuse link (`#langfuse-trace`), the Tadoku book title and pages, and setup instructions (they point to the README).
 
-- **Generating:** a vertical timeline of the 9 steps (pick article, split, simplify, fact check, level check, fidelity check, translate, furigana, audio).
-  - Each step is done, active or pending; done steps show their time.
-  - The live line (`role=status`) holds the latest event, for example "Draft 2: “2万” is not in the source, simplifying again."
-  - **Loops:** the Simplify row holds the draft history (Draft 1: level check failed…, Draft 2: fact check failed…), and its status reads "Draft 3 of 3 max". When a draft fails, the later steps go back to pending.
-  - When it finishes, a card reads "Today's lesson is ready" with **Open the lesson**.
-- **Paused:** "Today's lesson will continue at 09:00 (when the daily limit resets)."
-  - Step chips show where it stopped ("Paused at Level check").
-  - Budget meters for both models, with a link to Settings and to Library.
-- **Failed:** "No lesson from this article" and "No draft kept the facts right. Try another one."
-  - **Try another article** and "See what went wrong" (links to How it was made).
-  - The three draft failures are listed.
-- **First start (setup):** an overall progress bar, plus rows for the JMdict download, the word import (count) and the JLPT word list (waiting). Use native `<progress>`.
-- **Word list missing:** three numbered manual steps. The CSV path `data/jlpt_words.csv` is a placeholder, so use the real one. **Check again** shows an error line if the file is still missing.
+## Open questions from the design review
 
-## Tadoku
-
-Graded readers are shown unmodified:
-- Only Listen and Read.
-- A level chip with the publisher's scale: "Tadoku Level 2 · publisher's own scale".
-- PDF page viewer with ← Page 3 of 12 →. The page image is a placeholder.
-- Narration player with −10 s, play, +10 s, a time scrubber and speed.
-- No furigana toggle, lookup, translation or highlighting.
-- Credit: "NPO多言語多読, CC BY-NC-ND 4.0. Shown unmodified."
-- The book title is a placeholder.
-
-## Library
-
-- Title, then **Paste text**, which opens an inline form: Title, Japanese text, the Gemini privacy note, then Make lesson / Cancel.
-- Source and Level filters (`<select>`) with a live count.
-- Desktop table: Date · Title (plus "Originally published …" for news) · Source · Level · Status chip (New, Started or Done, from M6). On phone, each row becomes a stacked list item.
-- Titles open the lesson at the last step. Failed runs are not listed; Today shows them.
-
-## Words
-
-- A table: Word (row header) · Reading · Meaning · From lesson · Saved · Remove. On phone, each word becomes a card.
-- Removing a word shows "Removed 発表. Undo".
-- **Export CSV for Anki** (one row per word: word, reading, meaning, source sentence).
-- There's no review or flashcard feature, and the screen says so.
-
-## Settings
-
-The page autosaves. Sections:
-- Level: an N4–N1 radiogroup.
-- Weekly rotation: a select per day. The default is Mon/Wed/Fri Wikinews, Tue/Thu/Sat SCP Tale, Sun Tadoku.
-- Voice: a select plus "Play a sample".
-- Leave out of horror stories: checkboxes for sexual content and graphic self-harm.
-- AI budget today: Gemini 3.8 Flash 16 of 20, Gemini 3.5 Flash-Lite 488 of 500, resets at 09:00.
-- Sources and credits:
-  - JMdict: EDRDG, CC BY-SA 4.0
-  - VOICEVOX: voice 剣崎雌雄
-  - Wikinews: CC BY 4.0
-  - SCP Foundation: CC BY-SA 3.0
-  - Tadoku: NPO多言語多読, CC BY-NC-ND 4.0
-
-## How it was made
-
-This screen is for a portfolio, so it has to make sense to someone who has never seen the pipeline. In order:
-
-1. A one-paragraph summary.
-2. Stats: total time, drafts, "5 of 20 main-model requests", and a **View trace in Langfuse** link. The link target is a placeholder (`#langfuse-trace`).
-3. The pipeline: 9 cards in a row (2 columns on phone), each with its result and time. The loop steps have an accent border, and a dashed "↺ Loop, 3 drafts" bracket sits under Simplify through Fidelity.
-4. Drafts in tabs (`role=tablist`), each with a verdict line in its colour. Problem words get a wavy underline. Each tab has a "What was wrong" card and a list of the problems the next draft no longer has. A draft can fail the fact check and the level check at once.
-5. Original and final text side by side, without highlights.
-6. A table of models and requests per step, with a total row. Filled from `llm_calls`. The main model does Simplify, Fidelity check and Translate. Flash-Lite picks the article and checks grammar in Level check. Split, Fact check, the word part of Level check, Furigana and Audio use no LLM.
-
-## Mock or placeholder content to replace
-
-- The unsimplified "original" Wikinews text
-- Other lessons' titles in Library and Words
-- Tadoku book title and pages
-- The failed article and its errors
-- Requests and timings
-- Langfuse URL
-- JLPT CSV path and the README link
+1. When a word's card is open, every place that word appears is highlighted. Keep that, or highlight only the word you pointed at?
+2. Does the app have an example sentence for each grammar note?
+3. Can the app report exactly where a run stopped (for example "Draft 2, level check")? Paused and Interrupted rely on it.
+4. Does the app know which sentences are missing audio? Should "Making audio" show progress (for example "6 of 15")?
+5. Translate: one request or several to the main model?

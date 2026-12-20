@@ -1,4 +1,134 @@
 .filters {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr) 4rem;
+  align-items: end;
   gap: var(--space-4);
+}
+
+/* On the line of the fields, which have a margin below. */
+.clear {
+  min-height: var(--control-height);
+  margin-bottom: var(--space-4);
+}
+
+.result,
+.count,
+.date {
+  color: var(--muted);
+}
+
+.result {
+  margin-top: 0;
+}
+
+.count {
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+/* The title takes the rest. */
+.narrowColumn {
+  width: 8%;
+}
+
+.publishedColumn {
+  width: 12%;
+}
+
+.sourceColumn {
+  width: 13%;
+}
+
+.levelColumn {
+  width: 11%;
+}
+
+.reasonColumn {
+  width: 28%;
+}
+
+.actionColumn {
+  width: 12%;
+}
+
+/* A failed request can say a lot. How it was made has all of it. */
+.reason {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rowActions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.title a {
+  color: var(--text);
+  text-decoration-color: var(--track);
+}
+
+.section {
+  margin-top: var(--space-6);
+}
+
+.section > summary {
+  color: var(--text);
+}
+
+.section > summary h2 {
+  display: inline;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.preview small {
+  color: var(--muted);
+}
+
+.noMatch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-7);
+  border-top: 1px solid var(--rule);
+  padding: var(--space-6) 0;
+}
+
+.noMatch h2 {
+  margin-top: 0;
+}
+
+.searchNote {
+  border-left: 1px solid var(--rule);
+  padding-left: var(--space-6);
+}
+
+.searchNote p {
+  color: var(--muted);
 }

@@ -8,60 +8,73 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.jp-a :focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.jdd button:disabled,.jdd select:disabled{cursor:not-allowed}
 </style>
 </helmet>
-<div class="jp-a" style="min-height: 100%; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, serif; font-size: 16px; display: flex; flex-direction: column">
-<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: {{L.head}}; border-bottom: 1px solid {{t.rule}}">
-<a href="Main.dc.html" style="font-weight: 700; font-size: {{L.brand}}; letter-spacing: -0.01em; color: inherit; text-decoration: none">Japanese Daily Digest</a>
-<sc-if value="{{notPhone}}" hint-placeholder-val="{{ true }}"><nav aria-label="Main" style="display: flex; gap: 28px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 6px 0; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
-<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 14px; color: {{t.text}}; background: transparent; border: 1px solid {{t.rule}}; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer">{{themeLabel}}</button>
+<div class="jdd" style="--ring: {{t.accent}}; min-height: 100vh; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 64px; border-bottom: 1px solid {{t.rule}}">
+<a href="Lesson.dc.html" style="font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; padding: 8px 0">Japanese Daily Digest</a>
+<nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
 </header>
-<main style="flex: 1 0 auto; width: 100%; max-width: 760px; margin: 0 auto; padding: {{L.main}}; box-sizing: border-box">
+<main style="flex: 1 0 auto; width: 100%; max-width: 1560px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
 
-<h1 style="margin: 0; font-size: {{L.h1}}; font-weight: 700; line-height: 1.25">Settings</h1>
-<p style="margin: 6px 0 24px; color: {{t.muted}}">Changes save as you make them.</p>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
-<h2 id="lvl-h" style="margin: 0 0 4px; font-size: 20px; font-weight: 600">Level</h2>
-<p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: {{t.muted}}">Lessons are rewritten at about this level.</p>
-<div role="radiogroup" aria-labelledby="lvl-h" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{levels}}" as="l" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{l.checked}}" onClick="{{l.pick}}" style="font: inherit; font-size: 16px; font-weight: 600; color: {{l.color}}; background: {{l.bg}}; border: 1.5px solid {{l.ring}}; border-radius: 8px; min-width: 64px; min-height: 48px; cursor: pointer">{{l.label}}</button></sc-for></div>
+<div style="display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">Settings</h1><p style="margin: 0; color: {{t.muted}}">Changes save as you make them.</p></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
+<h2 id="lvl-h" style="margin: 0; font-size: 20px; font-weight: 600">Level</h2>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Lessons are rewritten at about this level.</p>
+<div role="group" aria-labelledby="lvl-h" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{levels}}" as="l" hint-placeholder-count="4"><button type="button" aria-pressed="{{l.pressed}}" onClick="{{l.pick}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 80px; color: {{l.color}}; background: {{l.bg}}; border: 1.5px solid {{l.ring}}">{{l.label}}</button></sc-for></div>
 </section>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
-<h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 600">Weekly rotation</h2>
-<p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: {{t.muted}}">Which source each day’s lesson comes from.</p>
-<div style="display: grid; grid-template-columns: {{L.cols2}}; gap: 10px 28px">
-<sc-for list="{{days}}" as="d" hint-placeholder-count="7"><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><label for="{{d.id}}" style="font-size: 16px">{{d.day}}</label><select id="{{d.id}}" value="{{d.src}}" onChange="{{d.change}}" style="font: inherit; font-size: 15px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 8px; padding: 0 10px; min-height: 44px; min-width: 160px"><option>Wikinews</option><option>SCP Tale</option><option>Tadoku</option></select></div></sc-for>
-</div>
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
+<label for="voice" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px; font-size: 20px">Voice</label>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}; margin-top: 0">Used for all new audio. The player shows the voice credit.</p>
+<div style="max-width: 420px"><div style="position: relative; color: {{t.text}}"><select id="voice" lang="ja" disabled="{{audioOff}}" aria-describedby="voice-off" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer; opacity: {{voiceOp}}"><option>VOICEVOX:剣崎雌雄</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div>
+<sc-if value="{{audioOff}}" hint-placeholder-val="{{ false }}"><p id="voice-off" style="margin: 14px 0 0; display: flex; gap: 10px; align-items: flex-start; background: {{t.warnBg}}; color: {{t.text}}; border-radius: 8px; padding: 12px 14px; line-height: 1.55"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 20px; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg><span><strong>The audio service is off</strong>, so the list of voices can’t be loaded and the voice can’t be changed. Start the audio service, then reload this page.</span></p></sc-if>
 </section>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
-<h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 600"><label for="voice">Voice</label></h2>
-<p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: {{t.muted}}">Used for all new audio. Credit is shown in the player.</p>
-<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center"><select id="voice" lang="ja" style="font: inherit; font-size: 15px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 8px; padding: 0 10px; min-height: 44px; min-width: 220px"><option>VOICEVOX:剣崎雌雄</option></select><button type="button" style="font: inherit; font-size: 15px; font-weight: 600; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center">Play a sample</button></div>
-</section>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
 <fieldset style="border: 0; margin: 0; padding: 0">
-<legend style="margin: 0 0 4px; font-size: 20px; font-weight: 600; padding: 0">Leave out of horror stories</legend>
-<p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: {{t.muted}}">SCP Tales with these are skipped.</p>
-<label style="display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 16px"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: {{t.accent}}">Sexual content</label>
-<label style="display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 16px"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: {{t.accent}}">Graphic self-harm</label>
+<legend style="margin: 0; font-size: 20px; font-weight: 600; padding: 0">Leave out these topics</legend>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Applies to every source except Tadoku. Articles and stories with these topics are skipped.</p>
+<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 20px; height: 20px; margin: 0; accent-color: {{t.accent}}">Sexual content</label>
+<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 20px; height: 20px; margin: 0; accent-color: {{t.accent}}">Graphic self-harm</label>
 </fieldset>
 </section>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
-<h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 600">AI budget today</h2>
-<p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: {{t.muted}}">Free-tier limits. Both reset at 09:00.</p>
-<div style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 20px 22px">
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 15px"><span>Gemini 3.8 Flash <span style="color: {{t.muted}}">· main model</span></span><strong>16 of 20 requests left</strong></div>
-<div style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 80%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 15px; margin-top: 18px"><span>Gemini 3.5 Flash-Lite <span style="color: {{t.muted}}">· checks</span></span><strong>488 of 500 left</strong></div>
-<div style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 97.6%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 24px">
+<sc-if value="{{models}}" hint-placeholder-val="{{ false }}">
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 600">AI models</h2><span style="display: inline-block; font-size: 14px; line-height: 1.4; color: {{t.text}}; background: {{t.soft}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap">Optional feature</span></div>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Which model does each kind of work. Daily limits depend on the model.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div><label for="m-write" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Writing</label><div style="position: relative; color: {{t.text}}"><select id="m-write" aria-describedby="m-write-h" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>Gemini 3.8 Flash</option><option>Gemini 3.5 Flash-Lite</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div><p id="m-write-h" style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: {{t.muted}}">Simplify, fidelity check, translate</p></div>
+<div><label for="m-check" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Checks</label><div style="position: relative; color: {{t.text}}"><select id="m-check" aria-describedby="m-check-h" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>Gemini 3.5 Flash-Lite</option><option>Gemini 3.8 Flash</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div><p id="m-check-h" style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: {{t.muted}}">Pick article, split, fact check</p></div>
 </div>
 </section>
-<section style="padding: 28px 0; border-top: 1px solid {{t.rule}}">
-<h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 600">Sources and credits</h2>
-<dl style="margin: 14px 0 0; display: grid; grid-template-columns: {{L.cols2}}; gap: 14px 28px; font-size: 15px; line-height: 1.5">
+</sc-if>
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">AI budget today</h2>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Free-tier limits. Both reset at 09:00.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px"><span>Gemini 3.8 Flash <span style="color: {{t.muted}}">· main model</span></span><strong>16 of 20 requests left</strong></div>
+<div aria-hidden="true" style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 80%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 18px"><span>Gemini 3.5 Flash-Lite <span style="color: {{t.muted}}">· checks</span></span><strong>488 of 500 requests left</strong></div>
+<div aria-hidden="true" style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 97.6%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
+</section>
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 600">Weekly rotation</h2><span style="display: inline-block; font-size: 14px; line-height: 1.4; color: {{t.text}}; background: {{t.soft}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap">Not available yet</span></div>
+<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}; margin-bottom: 0">Later you’ll be able to choose a source for each day of the week. For now, choose the source on Today when you make a lesson.</p>
+</section>
+
+</div>
+</div>
+<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px; margin-top: 24px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Sources and credits</h2>
+<dl style="margin: 16px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 32px; line-height: 1.5">
 <div><dt style="font-weight: 600">JMdict</dt><dd style="margin: 0; color: {{t.muted}}">Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0</dd></div>
 <div><dt style="font-weight: 600">VOICEVOX</dt><dd style="margin: 0; color: {{t.muted}}">Voice: <span lang="ja">剣崎雌雄</span></dd></div>
 <div><dt style="font-weight: 600">Wikinews</dt><dd style="margin: 0; color: {{t.muted}}">Japanese Wikinews, CC BY 2.5</dd></div>
@@ -71,37 +84,44 @@ body{margin:0}
 </section>
 
 </main>
-<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}"><nav aria-label="Main" style="position: sticky; bottom: 0; display: flex; justify-content: space-around; background: {{t.card}}; border-top: 1px solid {{t.rule}}"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; font-size: 14px; color: {{item.color}}; font-weight: {{item.fw}}; padding: 12px 8px; border-top: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"phone": {"editor": "boolean", "default": false}, "dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1280, "height": 1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "audioOff": {"editor": "boolean", "default": false}, "models": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { level: 'N3', rot: ['Wikinews', 'SCP Tale', 'Wikinews', 'SCP Tale', 'Wikinews', 'SCP Tale', 'Tadoku'] }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { level: 'N3' }; })(props));
   }
 
   renderVals() {
     const st = this.state;
-    const phone = !!this.props.phone;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', track: '#8C8577', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', soft: '#EFEADD' },
-  dark: { bg: '#1B1A17', card: '#24221E', text: '#ECE7DC', muted: '#ABA597', rule: '#3A3730', accent: '#A9C1F0', onAccent: '#1B1A17', hl: '#3E3626', selBg: '#2F3B57', track: '#7A7468', warn: '#F0B56E', warnBg: '#3A2E1C', ok: '#8FD19E', okBg: '#1F3324', bad: '#F29A85', badBg: '#3D221D', soft: '#2A2824' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
     const t = dark ? T.dark : T.light;
-    const L = phone
-      ? { head: '14px 20px', brand: '17px', main: '24px 20px 48px', h1: '26px', cols2: 'minmax(0, 1fr)', cols3: 'minmax(0, 1fr)', jp: '20px' }
-      : { head: '18px 40px', brand: '20px', main: '40px 32px 72px', h1: '34px', cols2: 'repeat(2, minmax(0, 1fr))', cols3: 'repeat(3, minmax(0, 1fr))', jp: '22px' };
     const set = (o) => this.setState(o);
-    const navHref = ['Main.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
     const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 3 ? 'page' : 'false',
       color: i === 3 ? t.text : t.muted, line: i === 3 ? t.accent : 'transparent', fw: i === 3 ? '700' : '400' }));
+
+const mkPager = (items, size, page, key, label, noun) => {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages - 1);
+  const from = p * size;
+  return { rows: items.slice(from, from + size), pager: {
+    show: items.length > size, label, range: (items.length ? (from + 1) + '–' + Math.min(from + size, items.length) : '0') + ' of ' + items.length + ' ' + noun,
+    atFirst: p === 0, atLast: p >= pages - 1, prevOp: p === 0 ? '0.55' : '1', nextOp: p >= pages - 1 ? '0.55' : '1',
+    prev: () => set({ [key]: Math.max(0, p - 1) }), next: () => set({ [key]: Math.min(pages - 1, p + 1) }),
+    pages: Array.from({ length: pages }, (_, i) => ({ n: i + 1, cur: i === p ? 'page' : 'false', go: () => set({ [key]: i }),
+      bg: i === p ? t.accent : 'transparent', color: i === p ? t.onAccent : t.text, ring: i === p ? t.accent : t.track })) } };
+};
+
     const V = (() => { 
-const levels = ['N4', 'N3', 'N2', 'N1'].map((x) => { const on = st.level === x; return { label: x, checked: on ? 'true' : 'false', pick: () => set({ level: x }), bg: on ? t.accent : t.card, color: on ? t.onAccent : t.text, ring: on ? t.accent : t.track }; });
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => ({ day: d, id: 'day-' + i, src: st.rot[i],
-  change: (e) => { const r = [...this.state.rot]; r[i] = e.target.value; set({ rot: r }); } }));
-return { levels, days };
+const levels = ['N4', 'N3', 'N2', 'N1'].map((x) => { const on = st.level === x; return { label: x, pressed: on ? 'true' : 'false', pick: () => set({ level: x }), bg: on ? t.accent : 'transparent', color: on ? t.onAccent : t.text, ring: on ? t.accent : t.track }; });
+const audioOff = !!this.props.audioOff;
+return { models: !!this.props.models, levels, audioOff, voiceOp: audioOff ? '0.6' : '1' };
  })();
-    return Object.assign({ t, L, phone, notPhone: !phone, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+    return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }
 }
 </script>

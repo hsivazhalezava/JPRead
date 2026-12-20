@@ -60,3 +60,18 @@
 .link:disabled {
   text-decoration: none;
 }
+
+.anchor {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.primary.anchor:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.secondary.anchor:hover {
+  background: var(--soft);
+}

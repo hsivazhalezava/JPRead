@@ -1,156 +1,150 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { apiPaths } from '../../api/paths';
-import { RUN_SOURCES, type LessonStatus, type LessonSummary } from '../../api/types';
+import type { LessonSummary } from '../../api/types';
+import { Button } from '../../components/Button';
+import { ButtonLink } from '../../components/ButtonLink';
+import { Chip } from '../../components/Chip';
 import { Disclosure } from '../../components/Disclosure';
-import { Field } from '../../components/Field';
-import { LessonLabels } from '../../components/LessonLabels';
+import { EmptyState } from '../../components/EmptyState';
 import { LoadState } from '../../components/LoadState';
-import { Table } from '../../components/Table';
+import { PageHeader } from '../../components/PageHeader';
+import { SidePanel } from '../../components/SidePanel';
 import { useGet } from '../../hooks/useGet';
-import { bookLevel, count, formatDate, sourceLabel } from '../../utils/format';
-import { AppRoute, lessonRoute } from '../../utils/routes';
+import { count } from '../../utils/format';
+import { AppRoute } from '../../utils/routes';
 import { PasteForm } from '../paste/PasteForm';
+import { applyFilters, isFiltered, levelsOf, NO_FILTERS } from './filters';
+import { LessonTable } from './LessonTable';
+import { LibraryFilters } from './LibraryFilters';
 import styles from './LibraryPage.module.css';
-import { UnfinishedLessons } from './UnfinishedLessons';
+import { StoppedLessons } from './StoppedLessons';
 
-const LEVELS = ['N4', 'N3', 'N2', 'N1'];
-const AUDIO_NOTES = {
-  all: null,
-  some: 'Audio incomplete',
-  none: 'No audio',
-};
-const STATUS_NAMES: Record<LessonStatus, string> = {
-  new: 'New',
-  started: 'Started',
-  done: 'Done',
-};
+const DONE_PAGE = 9;
+const UNFINISHED_PAGE = 5;
 
 export const LibraryPage = () => {
-  const [source, setSource] = useState('');
-  const [level, setLevel] = useState('');
+  const [pasting, setPasting] = useState(false);
   const navigate = useNavigate();
-  const query = new URLSearchParams();
-  if (source) query.set('source', source);
-  if (level) query.set('level', level);
-  const { data, error, reload } = useGet<LessonSummary[]>(
-    `${apiPaths.lessons}?${query.toString()}`,
-  );
+  const { data, error, reload } = useGet<LessonSummary[]>(apiPaths.lessons);
+  const pasteButton = <Button onClick={() => setPasting(true)}>Paste text</Button>;
 
   return (
     <>
-      <h1>Library</h1>
-      <Disclosure summary="Paste text">
+      <PageHeader title="Library" note={data && data.length > 0 && count(data.length, 'lesson')}>
+        {pasteButton}
+      </PageHeader>
+      {!data && <LoadState error={error} onRetry={reload} />}
+      {data?.length === 0 && <NoLessons>{pasteButton}</NoLessons>}
+      {data && data.length > 0 && <Lessons lessons={data} />}
+      <StoppedLessons />
+      <SidePanel
+        title="Paste your own text"
+        note="It becomes a private lesson, kept in your Library only."
+        open={pasting}
+        onClose={() => setPasting(false)}
+      >
         {/* Today shows the progress. */}
-        <PasteForm onStarted={() => navigate(AppRoute.TODAY)} />
-      </Disclosure>
-      <div className={styles.filters}>
-        <Field label="Source">
-          {(control) => (
-            <select {...control} value={source} onChange={(event) => setSource(event.target.value)}>
-              <option value="">All</option>
-              {RUN_SOURCES.map((s) => (
-                <option key={s} value={s}>
-                  {sourceLabel(s)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Level">
-          {(control) => (
-            <select {...control} value={level} onChange={(event) => setLevel(event.target.value)}>
-              <option value="">All</option>
-              {LEVELS.map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          )}
-        </Field>
-      </div>
-      {data ? (
-        <Lessons lessons={data} filtered={query.size > 0} />
-      ) : (
-        <LoadState error={error} onRetry={reload} />
-      )}
-      <UnfinishedLessons />
+        <PasteForm onStarted={() => navigate(AppRoute.TODAY)} onCancel={() => setPasting(false)} />
+      </SidePanel>
     </>
   );
 };
 
-interface LessonTableProps {
+interface NoLessonsProps {
+  children: ReactNode;
+}
+
+const NoLessons = ({ children }: NoLessonsProps) => {
+  const preview = (
+    <div className={styles.preview}>
+      <small>Title</small>
+      <small>Level</small>
+      <small>Status</small>
+      <span lang="ja">今日のレッスン</span>
+      <span>about N3</span>
+      <span>
+        <Chip>New</Chip>
+      </span>
+    </div>
+  );
+  return (
+    <EmptyState title="No lessons yet" preview={preview}>
+      <p>
+        Every lesson you make is kept here, so you can finish it later or read it again. Make one on
+        Today, or paste Japanese text of your own.
+      </p>
+      <div className={styles.actions}>
+        <ButtonLink variant="primary" to={AppRoute.TODAY}>
+          Go to Today
+        </ButtonLink>
+        {children}
+      </div>
+    </EmptyState>
+  );
+};
+
+interface LessonsProps {
   lessons: LessonSummary[];
 }
 
-interface LessonsProps extends LessonTableProps {
-  filtered: boolean;
-}
+const Lessons = ({ lessons }: LessonsProps) => {
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const found = applyFilters(lessons, filters);
+  const done = found.filter((lesson) => lesson.status === 'done');
+  const unfinished = found.filter((lesson) => lesson.status !== 'done');
+  const key = JSON.stringify(filters);
 
-const Lessons = ({ lessons, filtered }: LessonsProps) => {
   return (
     <>
-      <p role="status">{count(lessons.length, 'lesson')}</p>
-      {lessons.length > 0 ? <LessonTable lessons={lessons} /> : <NoLessons filtered={filtered} />}
-    </>
-  );
-};
-
-const NoLessons = ({ filtered }: Pick<LessonsProps, 'filtered'>) => {
-  if (filtered) return <p>No lessons match these filters.</p>;
-  return <p>No lessons yet. Make the first one on the Today screen.</p>;
-};
-
-const LessonTable = ({ lessons }: LessonTableProps) => {
-  return (
-    <Table>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Title</th>
-          <th scope="col">Source</th>
-          <th scope="col">Level</th>
-          <th scope="col">Status</th>
-          <th scope="col">Notes</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lessons.map((lesson) => (
-          <tr key={lesson.id}>
-            <td>{formatDate(lesson.lesson_date)}</td>
-            <td>
-              <Link to={lessonRoute(lesson.id)} lang="ja">
-                {lesson.title}
-              </Link>
-              {lesson.published_on && (
-                <div>Originally published {formatDate(lesson.published_on)}</div>
-              )}
-            </td>
-            <td>{sourceLabel(lesson.source)}</td>
-            <td>
-              <LessonLevel lesson={lesson} />
-            </td>
-            <td>{STATUS_NAMES[lesson.status]}</td>
-            <td>
-              <LessonLabels lesson={lesson} />
-              {AUDIO_NOTES[lesson.audio]}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  );
-};
-
-interface LessonLevelProps {
-  lesson: Pick<LessonSummary, 'book_level' | 'estimated_level' | 'target_level'>;
-}
-
-const LessonLevel = ({ lesson }: LessonLevelProps) => {
-  if (lesson.book_level !== null) return bookLevel(lesson.book_level);
-  return (
-    <>
-      {lesson.estimated_level ? `about ${lesson.estimated_level}` : 'not estimated'}
-      <div>target {lesson.target_level}</div>
+      <LibraryFilters filters={filters} levels={levelsOf(lessons)} onChange={setFilters} />
+      <p role="status" className={styles.result}>
+        {isFiltered(filters) ? `Found ${count(found.length, 'lesson')}` : 'Newest first'}
+      </p>
+      {found.length === 0 && (
+        <section className={styles.noMatch}>
+          <div>
+            <h2>No lessons match</h2>
+            <p>Try fewer words, or other filters.</p>
+            <Button onClick={() => setFilters(NO_FILTERS)}>Clear search and filters</Button>
+          </div>
+          <div className={styles.searchNote}>
+            <strong>Search looks at titles only</strong>
+            <p>Titles are the original Japanese ones, so search in Japanese: kanji or kana.</p>
+          </div>
+        </section>
+      )}
+      {done.length > 0 && (
+        <section>
+          <h2>
+            Done <span className={styles.count}>{done.length}</span>
+          </h2>
+          <LessonTable
+            key={key}
+            lessons={done}
+            pageSize={DONE_PAGE}
+            pagerLabel="Pages of done lessons"
+          />
+        </section>
+      )}
+      {unfinished.length > 0 && (
+        <Disclosure
+          open
+          className={styles.section}
+          summary={
+            <h2>
+              Unfinished <span className={styles.count}>{unfinished.length}</span>
+            </h2>
+          }
+        >
+          <LessonTable
+            key={key}
+            lessons={unfinished}
+            pageSize={UNFINISHED_PAGE}
+            pagerLabel="Pages of unfinished lessons"
+          />
+        </Disclosure>
+      )}
     </>
   );
 };

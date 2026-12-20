@@ -210,7 +210,7 @@ it.each([
   expect(
     screen.queryByRole('button', { name: /another lesson|today's lesson|a new lesson/ }),
   ).toBeNull();
-  const make = screen.getByRole('button', { name: 'Make lesson from this text' });
+  const make = screen.getByRole('button', { name: 'Make lesson' });
   expect(make).toBeDisabled();
   await userEvent.type(screen.getByLabelText('Title'), '日記');
   await userEvent.type(screen.getByLabelText('Japanese text'), '駅に行った。');

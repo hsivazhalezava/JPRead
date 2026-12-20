@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
-import { accept, answer, makeSettings } from '../../test/helpers';
+import { http, HttpResponse } from 'msw';
+import { expect, it, vi } from 'vitest';
+import { accept, answer, makeSettings, server } from '../../test/helpers';
 import { SettingsPage } from './SettingsPage';
 
 it('saves the level and the voice as soon as they change', async () => {
@@ -9,7 +10,7 @@ it('saves the level and the voice as soon as they change', async () => {
   const saved = accept('put', '/settings', makeSettings({ level: 'N2' }));
   render(<SettingsPage />);
   expect(await screen.findByRole('radio', { name: 'N3' })).toBeChecked();
-  expect(screen.getByText('16 of 20')).toBeVisible();
+  expect(screen.getByText('16 of 20 requests left')).toBeVisible();
 
   await userEvent.click(screen.getByRole('radio', { name: 'N2' }));
   await expect
@@ -30,10 +31,49 @@ it('keeps the old value and says why when saving fails', async () => {
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
 
-it('works without the audio service', async () => {
+it('says why the voice cannot be changed without the audio service', async () => {
   answer('/settings', makeSettings({ voice: { speaker: 21, credit: null, available: [] } }));
   render(<SettingsPage />);
   expect(await screen.findByText(/VOICEVOX\) does not answer/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Voice' })).toBeDisabled();
+
+  answer('/settings', makeSettings());
+  await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await expect
+    .poll(() => screen.getByRole('combobox', { name: 'Voice' }).hasAttribute('disabled'))
+    .toBe(false);
+});
+
+it('says when checking again did not help', async () => {
+  const off = makeSettings({ voice: { speaker: 21, credit: null, available: [] } });
+  answer('/settings', off);
+  render(<SettingsPage />);
+  const check = await screen.findByRole('button', { name: 'Check again' });
+  await userEvent.click(check);
+  expect(await screen.findByText('Still no answer.')).toBeVisible();
+
+  server.use(http.get('*/api/settings', () => HttpResponse.error()));
+  await userEvent.click(check);
+  expect(await screen.findByRole('alert')).toHaveTextContent('The server does not answer.');
+  expect(screen.queryByText('Still no answer.')).not.toBeInTheDocument();
+});
+
+it('takes the saved message away after 4 seconds', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  answer('/settings', makeSettings());
+  accept('put', '/settings', makeSettings({ level: 'N2' }));
+  render(<SettingsPage />);
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(await screen.findByRole('radio', { name: 'N2' }));
+  expect(await screen.findByText(/^Saved\./)).toBeVisible();
+  act(() => {
+    vi.advanceTimersByTime(3000);
+  });
+  expect(screen.getByText(/^Saved\./)).toBeVisible();
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(screen.queryByText(/^Saved\./)).not.toBeInTheDocument();
 });
 
 it('changes what is left out of stories', async () => {
@@ -54,10 +94,10 @@ it('changes what is left out of stories', async () => {
   expect(screen.getByRole('checkbox', { name: 'Sexual content' })).toBeChecked();
 });
 
-it('shows the planned rotation as disabled and credits JMdict', async () => {
+it('says that the rotation is not available and credits JMdict', async () => {
   answer('/settings', makeSettings());
   render(<SettingsPage />);
-  expect(await screen.findByRole('combobox', { name: 'Sunday' })).toBeDisabled();
+  expect(await screen.findByText('Not available yet')).toBeVisible();
   expect(
     screen.getByRole('link', { name: /Electronic Dictionary Research and Development Group/ }),
   ).toBeVisible();

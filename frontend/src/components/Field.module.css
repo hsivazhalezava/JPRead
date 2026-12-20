@@ -8,6 +8,17 @@
   font-weight: 600;
 }
 
+.heading {
+  font-size: var(--text-lg);
+}
+
+.fill,
+.fill .box {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .control {
   box-sizing: border-box;
   min-height: var(--control-height);
@@ -57,11 +68,13 @@ textarea.control {
   }
 }
 
+.box {
+  position: relative;
+}
+
 /* The arrow is drawn here, because the browser's own does not follow the theme. */
 .box:has(> select) {
-  position: relative;
-  width: fit-content;
-  max-width: 100%;
+  max-width: 26rem;
 }
 
 .box:has(> select)::after {
@@ -79,6 +92,7 @@ textarea.control {
 
 select.control {
   display: block;
+  width: 100%;
   appearance: none;
   padding-right: var(--space-7);
   cursor: pointer;

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today: states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.jdd button:disabled,.jdd select:disabled{cursor:not-allowed}
+</style>
+</helmet>
+<div class="jdd" style="--ring: {{t.accent}}; min-height: 100vh; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 64px; border-bottom: 1px solid {{t.rule}}">
+<a href="Lesson.dc.html" style="font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; padding: 8px 0">Japanese Daily Digest</a>
+<nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
+</header>
+<main style="flex: 1 0 auto; width: 100%; max-width: 1680px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
+
+<sc-if value="{{isStart}}" hint-placeholder-val="{{ true }}">
+<div style="min-height: calc(100vh - 160px); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1480px; margin: 0 auto">
+<div>
+<p style="margin: 0; font-size: 16px; color: {{t.muted}}">Today · Sunday 20 December</p>
+<h1 style="margin: 6px 0 0; font-size: 40px; font-weight: 700; line-height: 1.2">{{startTitle}}</h1>
+<p style="margin: 12px 0 28px; font-size: 19px; line-height: 1.6; max-width: 560px">{{startText}}</p>
+<div style="max-width: 460px"><label for="src" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Source</label><div style="position: relative; color: {{t.text}}"><select id="src" value="{{src}}" onChange="{{setSrc}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>Wikinews</option><option>SCP Tale</option><option>Tadoku</option><option>Pasted text</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div>
+<p style="margin: 10px 0 0; font-size: 15px; color: {{t.muted}}">Level: about N3 · <a href="Settings.dc.html" style="color: {{t.accent}}">change in Settings</a></p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 28px">
+<sc-if value="{{showMake}}" hint-placeholder-val="{{ true }}"><a href="StateGenerating.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; opacity: {{makeOp}}">{{makeLabel}}</a></sc-if>
+<sc-if value="{{isAnother}}" hint-placeholder-val="{{ false }}"><a href="Lesson.dc.html" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center">Back to today’s lesson</a></sc-if>
+</div>
+</div>
+<div>
+<sc-if value="{{srcNews}}" hint-placeholder-val="{{ true }}"><div style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 32px 36px"><h2 style="margin: 0 0 14px; font-size: 22px">What happens next</h2><ol style="margin: 0; padding-left: 22px; font-size: 17px; line-height: 1.7"><li>An article is picked from {{srcName}} and split into parts if it is long.</li><li>It is rewritten at about your level. Each draft is checked for facts and for level, and rewritten if a check fails.</li><li>Translations, furigana and audio are added.</li></ol><p style="margin: 16px 0 0; font-size: 15px; color: {{t.muted}}">This takes a few minutes. You can leave this page; the lesson keeps going.</p></div></sc-if>
+<sc-if value="{{srcPaste}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{hasWaiting}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 28px 32px"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><h2 style="margin: 0; font-size: 22px">A pasted text is waiting</h2><span style="font-size: 15px; color: {{t.muted}}">pasted 19 December</span></div><p lang="ja" style="margin: 14px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 24px; font-weight: 700">公園のごみ</p><p lang="ja" style="margin: 8px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 18px; line-height: 1.9; color: {{t.muted}}; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">東京都は、来年の春から都内の公園でごみを分ける新しいルールを始めると発表しました。今までは、公園のごみ箱に何でも捨てることができましたが、これからは燃えるごみとプラスチックを分けて捨てなければなりません。公園には、燃えるごみとプラスチックを入れる箱が置かれます。箱には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。都によると、去年、公園から出たごみの量は前の年より一割ぐらい増えました。特に夏の週末は、バーベキューやお花見をする人が多く、ごみ箱がすぐにいっぱいになってしまうそうです。ごみ箱の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。近くに住む人たちからは、何とかしてほしいという声が多く出ていました。新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。また、週末には係の人が公園を回り、ごみの捨て方を教える予定です。ルールを守らなくても罰金はありませんが、都は一人一人に協力してほしいと話しています。この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。都の担当者は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と話しています。公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。</p><p style="margin: 10px 0 0; font-size: 15px">645 characters · 15 sentences</p><div style="display: flex; gap: 12px; margin-top: 20px"><button type="button" onClick="{{discard}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Paste a different text</button></div></div></sc-if>
+<sc-if value="{{noWaiting}}" hint-placeholder-val="{{ true }}"><div style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; gap: 12px"><label for="p-title" style="font-size: 14px; font-weight: 600; color: {{t.muted}}">Title</label><input id="p-title" lang="ja" type="text" placeholder="無題" style="font: inherit; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 26px; font-weight: 700; color: {{t.text}}; background: transparent; border: 0; border-bottom: 2px solid {{t.rule}}; padding: 4px 0 8px; outline-offset: 4px"><label for="p-text" style="font-size: 14px; font-weight: 600; color: {{t.muted}}; margin-top: 8px">Japanese text</label><textarea id="p-text" lang="ja" value="{{pText}}" onChange="{{setPText}}" placeholder="ここに日本語の文章を貼り付けてください。" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; line-height: 1.9; color: {{t.text}}; background: {{t.bg}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 16px 18px; min-height: 300px; resize: none"></textarea><div style="font-size: 14px; line-height: 1.55; color: {{t.muted}}"><strong style="color: {{t.text}}">{{pStats}}</strong> · The text is sent to Google Gemini’s free tier to make the lesson, which may use it to improve its products.</div></div></sc-if>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isRun}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 1100px; margin: 0 auto">
+<p style="margin: 0; font-size: 16px; color: {{t.muted}}">Today · Sunday 20 December · Wikinews · about N3</p>
+<h1 style="margin: 6px 0 0; font-size: 36px; font-weight: 700; line-height: 1.25">{{runTitle}}</h1>
+<p lang="ja" style="margin: 8px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px">東京都、公園のごみ分別ルールを変更</p>
+<sc-if value="{{isGen}}" hint-placeholder-val="{{ true }}"><p role="status" style="margin: 20px 0 0; font-size: 18px; background: {{t.soft}}; border-radius: 10px; padding: 12px 16px">Draft 3: checking the level. You can leave this page; the lesson keeps going.</p></sc-if>
+<sc-if value="{{isPaused}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 20px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 22px 24px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div style="flex: 1 1 400px"><p style="margin: 0; font-size: 19px; font-weight: 600">The daily AI limit was reached. It resets at 09:00.</p><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">Nothing resumes by itself. After 09:00, press Resume to continue from Draft 2, level check.</p></div><div style="text-align: right"><button type="button" disabled style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; opacity: 0.55">Resume</button><div style="font-size: 14px; color: {{t.muted}}; margin-top: 6px">Available at 09:00</div></div></div></sc-if>
+<sc-if value="{{isInt}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 20px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 22px 24px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></svg><div style="flex: 1 1 400px"><p style="margin: 0; font-size: 19px; font-weight: 600">Making the lesson stopped before it was finished.</p><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">The app was closed or restarted during Draft 2, level check. Resume continues from there; finished steps aren’t repeated.</p></div><div style="display: flex; gap: 10px"><a href="StateGenerating.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Resume</a></div></div></sc-if>
+<sc-if value="{{isFail}}" hint-placeholder-val="{{ false }}"><div role="alert" style="margin-top: 20px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; padding: 22px 24px"><div style="display: flex; gap: 16px; align-items: flex-start"><span style="color: {{t.bad}}; display: inline-flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 22px; margin-top: 2px"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg></span><div style="flex: 1 1 auto"><p style="margin: 0; font-size: 19px; font-weight: 600">The lesson couldn’t be made.</p><p style="margin: 6px 0 12px; font-size: 16px; line-height: 1.6">The AI service returned an error during Draft 2, level check. This can happen when the service is down or busy; it is usually not about the article.</p><pre style="margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 14px; line-height: 1.5; white-space: pre-wrap; background: {{t.soft}}; border-radius: 8px; padding: 10px 12px">503 Service Unavailable: The model is overloaded. Please try again later.</pre><div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px"><a href="StateGenerating.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Try again</a><a href="StateEmpty.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Choose another source</a></div></div></div></div></sc-if>
+<div style="margin-top: 28px"><ol aria-label="Steps" style="list-style: none; margin: 0; padding: 0; border-top: 1px solid {{t.rule}}"><sc-for list="{{steps}}" as="s" hint-placeholder-count="6"><li style="display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid {{t.rule}}">
+<span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: {{s.iconColor}}; background: {{s.iconBg}}; border: 2px solid {{s.iconRing}}; box-sizing: border-box; margin-top: 1px">{{s.icon}}</span>
+<div style="min-width: 0"><div style="font-size: 18px; font-weight: {{s.fw}}">{{s.label}}</div><sc-if value="{{s.hasNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 15px; color: {{t.muted}}; margin-top: 2px">{{s.note}}</div></sc-if>
+<sc-if value="{{s.hasDrafts}}" hint-placeholder-val="{{ false }}"><ol style="list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{s.drafts}}" as="d" hint-placeholder-count="3"><li style="background: {{t.bg}}; border: 1px solid {{t.rule}}; border-radius: 10px; padding: 10px 14px"><div style="font-weight: 600; margin-bottom: 4px">Draft {{d.k}}</div><sc-for list="{{d.v}}" as="v" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: 70px auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 0"><span style="color: {{t.muted}}">{{v.name}}</span><span style="font-size: 14px; font-weight: 600; color: {{v.color}}; background: {{v.bg}}; border-radius: 6px; padding: 1px 8px; white-space: nowrap">{{v.word}}</span><span style="font-size: 15px">{{v.text}}</span></div></sc-for></li></sc-for></ol></sc-if>
+</div>
+<span style="font-size: 15px; color: {{s.statusColor}}; white-space: nowrap; padding-top: 2px">{{s.status}}</span>
+</li></sc-for></ol></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{ false }}">
+<div style="min-height: calc(100vh - 160px); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1480px; margin: 0 auto">
+<div>
+<p style="margin: 0; font-size: 16px; color: {{t.muted}}">First start</p>
+<h1 style="margin: 6px 0 0; font-size: 40px; font-weight: 700; line-height: 1.2">{{setupTitle}}</h1>
+<p style="margin: 12px 0 0; font-size: 19px; line-height: 1.6; max-width: 560px">{{setupText}}</p>
+<sc-if value="{{setupReady}}" hint-placeholder-val="{{ false }}"><a href="StateEmpty.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; margin-top: 24px">Continue</a></sc-if>
+</div>
+<ul aria-label="What the app needs" style="list-style: none; margin: 0; padding: 0; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 16px; overflow: hidden"><sc-for list="{{needs}}" as="n" hint-placeholder-count="3"><li style="padding: 22px 26px; border-bottom: 1px solid {{t.rule}}">
+<div style="display: flex; justify-content: space-between; gap: 16px; align-items: baseline"><span style="font-size: 19px; font-weight: 600">{{n.name}}</span><span style="font-size: 15px; font-weight: 600; color: {{n.color}}; background: {{n.bg}}; border-radius: 6px; padding: 2px 10px; white-space: nowrap">{{n.icon}} {{n.status}}</span></div>
+<p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">{{n.text}}</p>
+<sc-if value="{{n.hasErr}}" hint-placeholder-val="{{ false }}"><pre style="margin: 10px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 14px; white-space: pre-wrap; background: {{t.soft}}; border-radius: 8px; padding: 8px 12px">{{n.err}}</pre></sc-if>
+<sc-if value="{{n.hasSteps}}" hint-placeholder-val="{{ false }}"><ol style="margin: 10px 0 0; padding-left: 22px; font-size: 16px; line-height: 1.7"><sc-for list="{{n.steps}}" as="x" hint-placeholder-count="3"><li>{{x.t}}</li></sc-for></ol></sc-if>
+<sc-if value="{{n.hasBtn}}" hint-placeholder-val="{{ false }}"><button type="button" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; margin-top: 12px">{{n.btn}}</button></sc-if>
+</li></sc-for></ul>
+</div>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "kind": {"editor": "enum", "options": ["empty", "another", "paste", "waiting", "generating", "paused", "interrupted", "failed", "setup", "setupfail", "nokey"], "default": "empty"}, "$preview": {"width": 1920, "height": 1080}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({ dark: null }, (function (props) { return { src: props.kind === 'paste' || props.kind === 'waiting' ? 'Pasted text' : 'Wikinews', discarded: false, pText: '' }; })(props));
+  }
+
+  renderVals() {
+    const st = this.state;
+    const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const t = dark ? T.dark : T.light;
+    const set = (o) => this.setState(o);
+    const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
+      color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
+
+const mkPager = (items, size, page, key, label, noun) => {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages - 1);
+  const from = p * size;
+  return { rows: items.slice(from, from + size), pager: {
+    show: items.length > size, label, range: (items.length ? (from + 1) + '–' + Math.min(from + size, items.length) : '0') + ' of ' + items.length + ' ' + noun,
+    atFirst: p === 0, atLast: p >= pages - 1, prevOp: p === 0 ? '0.55' : '1', nextOp: p >= pages - 1 ? '0.55' : '1',
+    prev: () => set({ [key]: Math.max(0, p - 1) }), next: () => set({ [key]: Math.min(pages - 1, p + 1) }),
+    pages: Array.from({ length: pages }, (_, i) => ({ n: i + 1, cur: i === p ? 'page' : 'false', go: () => set({ [key]: i }),
+      bg: i === p ? t.accent : 'transparent', color: i === p ? t.onAccent : t.text, ring: i === p ? t.accent : t.track })) } };
+};
+
+    const V = (() => { 
+const kind = this.props.kind || 'empty';
+const ok = (word) => ({ icon: '✓', iconColor: t.onAccent, iconBg: t.ok, iconRing: t.ok, status: word || 'Done', statusColor: t.ok, fw: '400' });
+const work = { icon: '…', iconColor: t.text, iconBg: t.card, iconRing: t.accent, status: 'Working…', statusColor: t.text, fw: '700' };
+const wait = { icon: '', iconColor: t.muted, iconBg: 'transparent', iconRing: t.track, status: 'Waiting', statusColor: t.muted, fw: '400' };
+const stop = (word, c) => ({ icon: '!', iconColor: t.onAccent, iconBg: c, iconRing: c, status: word, statusColor: c === t.bad ? t.bad : t.text, fw: '700' });
+const P = (b) => ({ word: '✓ Passed', color: t.ok, bg: t.okBg, text: b });
+const F = (b) => ({ word: '✗ Failed', color: t.bad, bg: t.badBg, text: b });
+const C = { word: '… Checking', color: t.text, bg: t.soft, text: '' };
+const N = { word: 'Not checked', color: t.muted, bg: 'transparent', text: '' };
+const d1 = { k: 1, v: [{ name: 'Facts', ...P('Match the source.') }, { name: 'Level', ...F('Too hard: 施行, 分別 and 担当者.') }] };
+const d2fail = { k: 2, v: [{ name: 'Facts', ...F('“2万” is not in the source.') }, { name: 'Level', ...P('About N3.') }] };
+const d2stop = { k: 2, v: [{ name: 'Facts', ...P('Match the source.') }, { name: 'Level', ...(kind === 'paused' || kind === 'interrupted' || kind === 'failed' ? { ...N, text: 'Stopped here.' } : C) }] };
+const d3 = { k: 3, v: [{ name: 'Facts', ...P('Match the source.') }, { name: 'Level', ...C }] };
+const run = kind === 'generating';
+const draftsRun = [d1, d2fail, d3];
+const draftsStop = [d1, d2stop];
+const head = [{ label: 'Pick article', ...ok(), hasNote: true, note: 'Wikinews, 12 March 2011' }, { label: 'Split', ...ok(), hasNote: true, note: 'One part, 15 sentences' }];
+const midStatus = run ? work : (kind === 'paused' ? stop('Paused', t.track) : kind === 'interrupted' ? stop('Stopped', t.track) : stop('Error', t.bad));
+const drafts = { label: 'Rewrite at about N3', ...midStatus, hasNote: true, note: 'Up to 3 drafts. Each is checked for facts and for level.', hasDrafts: true, drafts: run ? draftsRun : draftsStop };
+const tail = ['Translate', 'Furigana', 'Audio'].map((l) => ({ label: l, ...wait, hasNote: false }));
+const steps = [...head, drafts, ...tail].map((s) => ({ hasDrafts: false, drafts: [], hasNote: false, note: '', ...s }));
+const isStart = kind === 'empty' || kind === 'paste' || kind === 'waiting' || kind === 'another';
+const src = st.src;
+const srcNames = { 'Wikinews': 'Japanese Wikinews', 'SCP Tale': 'the SCP Foundation’s tales', 'Tadoku': 'the Tadoku graded readers' };
+const waiting = kind === 'waiting' && !st.discarded;
+const pFilled = !!st.pText.trim();
+const needDefs = {
+  dict: (s) => s === 'running' ? { name: 'Dictionary (JMdict)', icon: '…', status: 'Downloading', color: t.text, bg: t.soft, text: 'Downloaded once and kept on this computer. You can leave this page open.' }
+    : s === 'failed' ? { name: 'Dictionary (JMdict)', icon: '✗', status: 'Download failed', color: t.bad, bg: t.badBg, text: 'The download stopped. Check the internet connection, then try again.', hasErr: true, err: 'ECONNRESET: connection reset by edrdg.org', hasBtn: true, btn: 'Try again' }
+    : { name: 'Dictionary (JMdict)', icon: '✓', status: 'Ready', color: t.ok, bg: t.okBg, text: 'Downloaded and imported.' },
+  list: (s) => s === 'missing' ? { name: 'JLPT word list', icon: '✗', status: 'Missing', color: t.bad, bg: t.badBg, text: 'Level checks need it, and it can’t be downloaded for you.', hasSteps: true, steps: [{ t: 'Download the JLPT word list as a CSV file. The README links to it.' }, { t: 'Put it in the app’s data folder.' }, { t: 'Press Check again.' }], hasBtn: true, btn: 'Check again' }
+    : { name: 'JLPT word list', icon: '✓', status: 'Ready', color: t.ok, bg: t.okBg, text: 'Found in the data folder.' },
+  key: (s) => s === 'missing' ? { name: 'AI key', icon: '✗', status: 'Missing', color: t.bad, bg: t.badBg, text: 'Lessons are made with Google Gemini, which needs your own API key.', hasSteps: true, steps: [{ t: 'Create a free API key in Google AI Studio.' }, { t: 'Add it to the app’s settings file. The README shows where.' }, { t: 'Restart the app.' }] }
+    : { name: 'AI key', icon: '✓', status: 'Ready', color: t.ok, bg: t.okBg, text: 'Found.' } };
+const setupMap = { setup: ['running', 'missing', 'ok'], setupfail: ['failed', 'ok', 'ok'], nokey: ['ok', 'ok', 'missing'] };
+const sm = setupMap[kind] || ['ok', 'ok', 'ok'];
+const needs = [needDefs.dict(sm[0]), needDefs.list(sm[1]), needDefs.key(sm[2])].map((n) => ({ hasErr: false, err: '', hasSteps: false, steps: [], hasBtn: false, btn: '', ...n }));
+return {
+  isStart, isAnother: kind === 'another', startTitle: kind === 'another' ? 'Make another lesson' : 'No lesson for today yet',
+  startText: kind === 'another' ? 'Today’s lesson stays in your Library. Pick a source for one more.' : 'Pick a source and make today’s lesson. It takes a few minutes.',
+  src, setSrc: (e) => set({ src: e.target.value }), srcNews: src !== 'Pasted text', srcPaste: src === 'Pasted text', srcName: srcNames[src] || src,
+  hasWaiting: waiting, noWaiting: !waiting, discard: () => set({ discarded: true }),
+  pText: st.pText, setPText: (e) => set({ pText: e.target.value }),
+  pStats: pFilled ? st.pText.replace(/\s/g, '').length + ' characters' : 'Nothing pasted yet',
+  showMake: true, makeLabel: src === 'Pasted text' ? (waiting ? 'Make a lesson from this text' : 'Make a lesson from your text') : (kind === 'another' ? 'Make another lesson' : 'Make today’s lesson'),
+  makeOp: src === 'Pasted text' && !waiting && !pFilled ? '0.55' : '1',
+  isRun: ['generating', 'paused', 'interrupted', 'failed'].includes(kind), isGen: run, isPaused: kind === 'paused', isInt: kind === 'interrupted', isFail: kind === 'failed',
+  runTitle: { generating: 'Making today’s lesson', paused: 'Today’s lesson is paused', interrupted: 'Today’s lesson was interrupted', failed: 'Today’s lesson couldn’t be made' }[kind] || '',
+  steps,
+  isSetup: ['setup', 'setupfail', 'nokey'].includes(kind), needs,
+  setupTitle: { setup: 'Getting ready', setupfail: 'A download failed', nokey: 'An AI key is needed' }[kind] || '',
+  setupText: { setup: 'Two things are still missing. Lessons can be made once everything below is ready.', setupfail: 'The dictionary download stopped. Everything else is ready.', nokey: 'Everything else is ready. Add a key to start making lessons.' }[kind] || '',
+  setupReady: false
+};
+ })();
+    return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+  }
+}
+</script>
+</body>
+</html>

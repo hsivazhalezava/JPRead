@@ -14,7 +14,7 @@ Design decisions, and the facts and edge cases behind them. [SPEC.md](SPEC.md) s
 | [Facts and meaning](#facts-and-meaning) | D21, D24, D34 |
 | [Dictionary and speech](#dictionary-and-speech) | D13, D22 |
 | [App and runs](#app-and-runs) | D9, D10, D11, D26, D28 |
-| [UI and learning](#ui-and-learning) | D16, D25, D27, D35, D39 |
+| [UI and learning](#ui-and-learning) | D16, D25, D27, D35, D39, D40 |
 | [Evaluation](#evaluation) | D32 |
 
 **Open:** the format of Gemini's 429 errors (D8), the level thresholds (D5, D14, D17), wrong furigana, which cannot be corrected yet (D22), and the prompts for pasted texts and for the content check, which have no evaluation set (D36, D38).
@@ -241,7 +241,7 @@ All dependencies have wheels for 3.15 on macOS arm64 and on Linux amd64 and arm6
 ### D25, D27. Functional UI first, design in M7
 
 - The UI is built twice: functional in M3, designed in M7. Design comes after the learning loop (M6), so that coach feedback, saved words and rating are designed together with the rest.
-- The direction is "A, Paper", in [design/HANDOFF.md](design/HANDOFF.md). Its first section lists where it does not match the app.
+- The direction is "A, Paper", in [design/HANDOFF.md](design/HANDOFF.md). Its Corrections section lists where it does not match the app. The current version is from 2026-12-20 (D40).
 - No phone layout for now.
 - The lesson title is the original Japanese one. An English title may be added later as something the learner opens.
 - "How it was made" shows only data that is stored, with nothing estimated. Tadoku books have no such page, because no model is used.
@@ -253,7 +253,14 @@ All dependencies have wheels for 3.15 on macOS arm64 and on Linux amd64 and arm6
 - The dark theme is a soft brown with dimmed text, about 9.6:1. This contrast works better for people with eye issues than the 14:1 of the near-black mockups, where bright text can seem to blur. Keep it under about 10:1 for body text, and at least 4.5:1 for all text, also furigana on the highlighted sentence.
 - Literata comes from `@fontsource-variable/literata` (OFL 1.1) and is served by the app. Japanese uses the system's fonts: Noto Sans JP would add many files, and a Mac shows Hiragino anyway.
 - `pdfjs-dist` for the Tadoku reader. `react-pdf` wraps it with 8 more packages and no controls of its own, EmbedPDF loads a WebAssembly engine of about 2.7 MB (its developer's figure), and page images from the backend need a cache and blur when zoomed.
-- Finish and rating stay at the end of the last step. The mockups have a fourth step, "Rate", but Tadoku books have no rating, and the backend stores the steps.
+- Finish and rating stay at the end of the last step: Tadoku books have no rating, and the backend stores the steps.
+
+### D40. Second version of the design
+
+- The owner reviewed a new version of the design on 2026-12-20. It decides how the UI looks and behaves, also where it differs from the spec. The app still wins on facts, licences and data it does not have: see Corrections in [design/HANDOFF.md](design/HANDOFF.md).
+- The target is a 1920 x 1080 desktop window. Library, Words and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
+- The original text is offered at every level, not only from N3 up.
+- The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
 
 ### D16. Learning loop
 

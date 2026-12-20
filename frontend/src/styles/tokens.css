@@ -16,6 +16,7 @@
   --warn-bg: light-dark(#f6e7cf, #4d3d28);
   --ok: light-dark(#2e6b3a, #9cd3a8);
   --ok-bg: light-dark(#e2eddd, #2f4634);
+  --shade: #14120f; /* behind a panel, see-through */
   --bad: light-dark(#a3321f, #f4aa98);
   --bad-bg: light-dark(#f7ded8, #53332d);
 
@@ -51,5 +52,6 @@
 
   --width-reading: 47.5rem;
   --width-page: 70rem;
+  --width-page-wide: 105rem;
   --control-height: 2.75rem;
 }

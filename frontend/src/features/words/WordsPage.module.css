@@ -1,0 +1,79 @@
+.search {
+  max-width: 32rem;
+}
+
+.word {
+  font-size: var(--text-lg);
+}
+
+.lesson a {
+  color: var(--text);
+  text-decoration-color: var(--track);
+}
+
+.saved {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.note {
+  margin-top: var(--space-5);
+  color: var(--muted);
+}
+
+/* The picture on the empty screen. */
+.card {
+  width: fit-content;
+  margin: 0 auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  padding: var(--space-4) var(--space-5);
+}
+
+.card strong {
+  font-size: var(--text-lg);
+}
+
+.save {
+  display: inline-block;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  padding: var(--space-1) var(--space-3);
+  color: var(--on-accent);
+  font-size: var(--text-sm);
+}
+
+.sentence {
+  margin-bottom: 0;
+  font-size: var(--text-ja-lg);
+  text-align: center;
+}
+
+.marked {
+  background: var(--selected);
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 0.3em;
+}
+
+/* Of the table. The lesson takes the rest. */
+.wordColumn {
+  width: 13%;
+}
+
+.readingColumn {
+  width: 16%;
+}
+
+.meaningColumn {
+  width: 22%;
+}
+
+.savedColumn {
+  width: 10%;
+}
+
+.removeColumn {
+  width: 8%;
+}

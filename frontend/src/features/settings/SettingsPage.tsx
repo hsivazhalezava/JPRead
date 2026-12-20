@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { put } from '../../api/client';
+import { useEffect, useState } from 'react';
+import { get, put } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import type { Settings, SettingsChange } from '../../api/types';
+import { Card } from '../../components/Card';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
+import { PageHeader } from '../../components/PageHeader';
 import { RadioGroup } from '../../components/RadioGroup';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
@@ -14,10 +16,19 @@ import { PlannedSettings } from './PlannedSettings';
 import styles from './SettingsPage.module.css';
 import { VoiceSection } from './VoiceSection';
 
+const SAVED_MS = 4000;
+
 export const SettingsPage = () => {
   const { data, error, reload, setData } = useGet<Settings>(apiPaths.settings);
   const { busy, error: saveError, run } = useAction();
   const [saved, setSaved] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => setSaved(null), SAVED_MS);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
+
   if (!data) return <LoadState error={error} onRetry={reload} />;
 
   const save = (change: SettingsChange, what: string) => {
@@ -30,33 +41,44 @@ export const SettingsPage = () => {
 
   return (
     <>
-      <h1>Settings</h1>
-      <p>Changes are saved at once. They apply to lessons and audio made from now on.</p>
-      <p role="status" className={styles.status}>
-        {busy ? 'Saving...' : saved}
-      </p>
-      <ErrorText error={saveError} />
-
-      <RadioGroup
-        legend="Level"
-        options={data.levels.map((level) => ({ value: level, label: level }))}
-        value={data.level}
-        disabled={busy}
-        onChange={(level) => save({ level }, `New lessons will be at ${level}.`)}
+      <PageHeader
+        title="Settings"
+        note="Changes are saved at once. They apply to lessons and audio made from now on."
       />
-
-      <VoiceSection
-        voice={data.voice}
-        disabled={busy}
-        onSpeakerChange={(speaker, name) => save({ speaker }, `New audio will use ${name}.`)}
-      />
-      <ExclusionSection
-        settings={data}
-        disabled={busy}
-        onChange={(exclude) => save({ exclude }, 'It applies to the next text that is picked.')}
-      />
-      <BudgetSection settings={data} />
-      <PlannedSettings />
+      <div className={styles.messages}>
+        <p role="status">{busy ? 'Saving...' : saved}</p>
+        <ErrorText error={saveError} />
+      </div>
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <Card>
+            <RadioGroup
+              legend="Level"
+              heading
+              options={data.levels.map((level) => ({ value: level, label: level }))}
+              value={data.level}
+              disabled={busy}
+              hint="Lessons are rewritten at about this level."
+              onChange={(level) => save({ level }, `New lessons will be at ${level}.`)}
+            />
+          </Card>
+          <VoiceSection
+            voice={data.voice}
+            disabled={busy}
+            onSpeakerChange={(speaker, name) => save({ speaker }, `New audio will use ${name}.`)}
+            onCheck={async () => setData(await get<Settings>(apiPaths.settings))}
+          />
+          <ExclusionSection
+            settings={data}
+            disabled={busy}
+            onChange={(exclude) => save({ exclude }, 'It applies to the next text that is picked.')}
+          />
+        </div>
+        <div className={styles.column}>
+          <BudgetSection settings={data} />
+          <PlannedSettings />
+        </div>
+      </div>
       <Credits />
     </>
   );

@@ -1,0 +1,19 @@
+.empty {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: var(--space-7);
+  max-width: var(--width-page);
+  margin: var(--space-7) auto;
+}
+
+.title {
+  margin-top: 0;
+  font-size: var(--text-xl);
+}
+
+.preview {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}

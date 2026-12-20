@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>2b · Read, long lesson</title>
+<title>Read, original text beside it</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -12,11 +12,11 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width: 1280px">
-<dc-import name="Main" step="read" total="{{ 124 }}" long="{{ true }}" hint-size="1280px,1900px"></dc-import>
+<div style="width: 100%">
+<dc-import name="Lesson" step="read" orig="{{ true }}" hint-size="1920px,1080px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }

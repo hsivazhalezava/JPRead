@@ -7,20 +7,30 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { classNames } from '../../utils/classNames';
+import { count } from '../../utils/format';
 import styles from './PasteForm.module.css';
 
 // As in backend/digest/api/schemas.py and sources/paste.py.
 const MAX_TITLE = 200;
 const MAX_TEXT = 20_000;
 
+/** The sentences are a guess: the app splits the text itself. */
+const describeText = (text: string): string => {
+  const characters = text.replace(/\s/g, '').length;
+  if (characters === 0) return 'Nothing pasted yet';
+  const sentences = Math.max(1, text.match(/[。！？!?]+/g)?.length ?? 0);
+  return `${count(characters, 'character')}, about ${count(sentences, 'sentence')}`;
+};
+
 interface PasteFormProps {
   /** Something a lesson needs is missing, or a run is being started. */
   disabled?: boolean;
   onStarted: (runId: string) => void | Promise<void>;
+  onCancel?: () => void;
 }
 
 /** Makes a private lesson from the learner's own text. */
-export const PasteForm = ({ disabled = false, onStarted }: PasteFormProps) => {
+export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormProps) => {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [stored, setStored] = useState(false);
@@ -38,17 +48,18 @@ export const PasteForm = ({ disabled = false, onStarted }: PasteFormProps) => {
 
   return (
     <form
+      className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
         makeLesson();
       }}
     >
       <fieldset disabled={busy || stored}>
-        <legend>Your text</legend>
         <Field label="Title">
           {(control) => (
             <input
               {...control}
+              className={classNames(control.className, styles.title)}
               type="text"
               required
               maxLength={MAX_TITLE}
@@ -57,7 +68,7 @@ export const PasteForm = ({ disabled = false, onStarted }: PasteFormProps) => {
             />
           )}
         </Field>
-        <Field label="Japanese text">
+        <Field label="Japanese text" fill>
           {(control) => (
             <textarea
               {...control}
@@ -72,19 +83,29 @@ export const PasteForm = ({ disabled = false, onStarted }: PasteFormProps) => {
           )}
         </Field>
       </fieldset>
-      <p>
-        For your own study only: the app never exports this text. To make the lesson, it is sent to
-        Google Gemini&apos;s free tier, which may use it to improve its products, and to Langfuse if
-        you use that. Do not paste anything confidential. A long text becomes several lessons.
-      </p>
-      <Button
-        variant="primary"
-        type="submit"
-        busy={busy}
-        disabled={disabled || !title.trim() || !text.trim()}
-      >
-        Make lesson from this text
-      </Button>
+      <div className={styles.footer}>
+        <div className={styles.note}>
+          <strong role="status">{describeText(text)}</strong>
+          <br />
+          For your own study only: the app never exports this text. To make the lesson, it is sent
+          to Google Gemini&apos;s free tier, which may use it to improve its products, and to
+          Langfuse if you use that. Do not paste anything confidential. A long text becomes several
+          lessons.
+        </div>
+        {onCancel && (
+          <Button variant="link" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          type="submit"
+          busy={busy}
+          disabled={disabled || !title.trim() || !text.trim()}
+        >
+          Make lesson
+        </Button>
+      </div>
       {busy && <p role="status">Starting...</p>}
       <ErrorText error={error} />
       {error && stored && (

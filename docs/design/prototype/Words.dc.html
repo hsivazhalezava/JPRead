@@ -8,67 +8,101 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.jp-a :focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.jdd button:disabled,.jdd select:disabled{cursor:not-allowed}
 </style>
 </helmet>
-<div class="jp-a" style="min-height: 100%; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, serif; font-size: 16px; display: flex; flex-direction: column">
-<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: {{L.head}}; border-bottom: 1px solid {{t.rule}}">
-<a href="Main.dc.html" style="font-weight: 700; font-size: {{L.brand}}; letter-spacing: -0.01em; color: inherit; text-decoration: none">Japanese Daily Digest</a>
-<sc-if value="{{notPhone}}" hint-placeholder-val="{{ true }}"><nav aria-label="Main" style="display: flex; gap: 28px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 6px 0; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
-<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 14px; color: {{t.text}}; background: transparent; border: 1px solid {{t.rule}}; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer">{{themeLabel}}</button>
+<div class="jdd" style="--ring: {{t.accent}}; min-height: 100vh; background: {{t.bg}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 64px; border-bottom: 1px solid {{t.rule}}">
+<a href="Lesson.dc.html" style="font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; padding: 8px 0">Japanese Daily Digest</a>
+<nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
+<button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
 </header>
-<main style="flex: 1 0 auto; width: 100%; max-width: 1040px; margin: 0 auto; padding: {{L.main}}; box-sizing: border-box">
+<main style="flex: 1 0 auto; width: 100%; max-width: 1680px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
 
-<div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between">
-<div><h1 style="margin: 0; font-size: {{L.h1}}; font-weight: 700; line-height: 1.25">Words</h1><p style="margin: 6px 0 0; color: {{t.muted}}">{{countLabel}} saved from your lessons. Review them in Anki.</p></div>
-<button type="button" style="font: inherit; font-size: 15px; font-weight: 600; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export CSV for Anki</button>
+<div style="display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between">
+<div><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">Words</h1><p style="margin: 8px 0 0; color: {{t.muted}}">{{countLabel}}</p></div>
+<button type="button" disabled="{{empty}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{exportOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export CSV for Anki</button>
 </div>
-<sc-if value="{{hasUndo}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: {{t.soft}}; border-radius: 8px; padding: 8px 14px">Removed <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{undoWord}}</span>.<button type="button" onClick="{{undo}}" style="font: inherit; font-size: 15px; color: {{t.accent}}; background: none; border: 0; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0">Undo</button></p></sc-if>
-<sc-if value="{{notPhone}}" hint-placeholder-val="{{ true }}">
-<div style="overflow-x: auto; margin-top: 24px">
-<table style="width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 15px">
-<thead><tr><th scope="col" style="width: 13%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.text}}">Word</th><th scope="col" style="width: 14%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Reading</th><th scope="col" style="width: 22%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Meaning</th><th scope="col" style="width: 31%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">From lesson</th><th scope="col" style="width: 10%; text-align: left; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Saved</th><th scope="col" style="width: 10%; text-align: right; font-size: 13px; font-weight: 600; color: {{t.muted}}; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.text}}"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th></tr></thead>
-<tbody>
-<sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><tr><th scope="row" lang="ja" style="text-align: left; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; font-weight: 500; padding: 10px 12px 10px 0; border-bottom: 1px solid {{t.rule}}">{{r.w}}</th><td lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">{{r.r}}</td><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}">{{r.m}}</td><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}"><a href="Main.dc.html" lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 14px; color: {{t.text}}; text-underline-offset: 3px; text-decoration-color: {{t.track}}">{{r.lesson}}</a></td><td style="padding: 10px 12px; border-bottom: 1px solid {{t.rule}}; color: {{t.muted}}; white-space: nowrap">{{r.date}}</td><td style="text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid {{t.rule}}"><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.w}}" style="font: inherit; font-size: 14px; color: {{t.muted}}; background: none; border: 0; padding: 10px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px">Remove</button></td></tr></sc-for>
-</tbody>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="min-height: calc(100vh - 200px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1320px; margin: 0 auto">
+<div>
+<h2 style="margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25">No saved words yet</h2>
+<p style="margin: 14px 0 0; font-size: 19px; line-height: 1.65; max-width: 520px">While you read a lesson, click a word you want to keep and choose <strong>Save word</strong>. Glossary rows have Save word too.</p>
+<p style="margin: 12px 0 28px; font-size: 17px; line-height: 1.65; color: {{t.muted}}; max-width: 520px">Saved words collect here, ready to export to Anki.</p>
+<a href="Lesson.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Go to Today</a>
+</div>
+<figure aria-hidden="true" style="margin: 0; position: relative; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; background: {{t.bg}}; padding: 190px 48px 56px">
+<p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 28px; line-height: 2; color: {{t.text}}; white-space: nowrap">新しいルールを<span style="background: {{t.selBg}}; border-bottom: 2px dotted {{t.accent}}; border-radius: 3px; padding: 0 2px">発表</span>しました。</p>
+<div style="position: absolute; left: 180px; top: 28px; width: 240px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.14); padding: 16px 18px">
+<div><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 24px; font-weight: 700">発表</span> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 14px; color: {{t.muted}}">はっぴょう</span></div>
+<div style="font-size: 15px; margin-top: 2px">announcement</div>
+<div style="margin-top: 12px; font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; min-height: 36px; font-size: 14px; width: max-content">Save word</div>
+<span style="position: absolute; left: 70px; bottom: -8px; width: 14px; height: 14px; background: {{t.card}}; border-right: 1px solid {{t.rule}}; border-bottom: 1px solid {{t.rule}}; transform: rotate(45deg)"></span>
+</div>
+</figure>
+</div>
+</sc-if>
+<sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
+<div style="margin-top: 20px; max-width: 520px">
+<label for="w-search" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Search</label>
+<div style="position: relative; color: {{t.muted}}"><input id="w-search" type="search" value="{{q}}" onChange="{{setQ}}" placeholder="Word, reading or meaning" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; padding-left: 42px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
+</div>
+<sc-if value="{{hasUndo}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; background: {{t.soft}}; border-radius: 8px; padding: 0 0 0 14px">Removed <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{undoWord}}</span>.<button type="button" onClick="{{undo}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center">Undo</button></p></sc-if>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><div role="status" style="margin-top: 24px; padding: 20px 0; border-top: 1px solid {{t.rule}}"><p style="margin: 0 0 8px">No words match “{{q}}”.</p><button type="button" onClick="{{clearQ}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Clear search</button></div></sc-if>
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+<table style="width: 100%; margin-top: 20px; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 16px">
+<thead><tr><th scope="col" style="width: 12%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-left: 0">Word</th><th scope="col" style="width: 15%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Reading</th><th scope="col" style="width: 22%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Meaning</th><th scope="col" style="width: 32%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">From lesson</th><th scope="col" style="width: 9%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Saved</th><th scope="col" style="width: 10%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-right: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><tr><th scope="row" lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; padding-left: 0; text-align: left; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; font-weight: 500">{{r.w}}</th><td lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{r.r}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top">{{r.m}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top"><a href="Lesson.dc.html" lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 15px; color: {{t.text}}; text-underline-offset: 3px">{{r.lesson}}</a></td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; color: {{t.muted}}; white-space: nowrap">{{r.date}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; padding: 4px 0; text-align: right"><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.w}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; color: {{t.text}}">Remove</button></td></tr></sc-for></tbody>
 </table>
+<sc-if value="{{pg.show}}" hint-placeholder-val="{{ true }}"><nav aria-label="{{pg.label}}" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px">
+<span style="font-size: 15px; color: {{t.muted}}">{{pg.range}}</span>
+<div style="display: flex; gap: 6px; align-items: center">
+<button type="button" onClick="{{pg.prev}}" disabled="{{pg.atFirst}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0 14px; opacity: {{pg.prevOp}}">Previous</button>
+<sc-for list="{{pg.pages}}" as="pg" hint-placeholder-count="3"><button type="button" onClick="{{pg.go}}" aria-current="{{pg.cur}}" aria-label="Page {{pg.n}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; padding: 0; width: 44px; color: {{pg.color}}; background: {{pg.bg}}; border: 1.5px solid {{pg.ring}}">{{pg.n}}</button></sc-for>
+<button type="button" onClick="{{pg.next}}" disabled="{{pg.atLast}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0 14px; opacity: {{pg.nextOp}}">Next</button>
 </div>
+</nav></sc-if>
 </sc-if>
-<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}">
-<ul style="list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid {{t.rule}}">
-<sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><li style="display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid {{t.rule}}"><div style="min-width: 0"><div><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; font-weight: 500">{{r.w}}</span> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 14px; color: {{t.muted}}">{{r.r}}</span></div><div style="font-size: 15px; margin-top: 2px">{{r.m}}</div><div lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 12px; color: {{t.muted}}; margin-top: 4px">{{r.lesson}} · <span lang="en">{{r.date}}</span></div></div><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.w}}" style="flex: 0 0 auto; font: inherit; font-size: 14px; color: {{t.muted}}; background: none; border: 1px solid {{t.rule}}; border-radius: 8px; padding: 0 10px; min-height: 40px; cursor: pointer">Remove</button></li></sc-for>
-</ul>
+<p style="margin: 28px 0 0; font-size: 15px; line-height: 1.6; color: {{t.muted}}">The CSV has three columns: word, reading and meaning. Review the words in Anki; this app has no flashcards.</p>
 </sc-if>
-<p style="margin: 24px 0 0; font-size: 14px; line-height: 1.6; color: {{t.muted}}">The CSV has one row per word: word, reading, meaning, and the sentence it came from. There are no flashcards in this app.</p>
 
 </main>
-<sc-if value="{{phone}}" hint-placeholder-val="{{ false }}"><nav aria-label="Main" style="position: sticky; bottom: 0; display: flex; justify-content: space-around; background: {{t.card}}; border-top: 1px solid {{t.rule}}"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; font-size: 14px; color: {{item.color}}; font-weight: {{item.fw}}; padding: 12px 8px; border-top: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"phone": {"editor": "boolean", "default": false}, "dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1280, "height": 1100}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "empty": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { gone: [], last: null }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { gone: [], last: null, q: '', page: 0 }; })(props));
   }
 
   renderVals() {
     const st = this.state;
-    const phone = !!this.props.phone;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', track: '#8C8577', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', soft: '#EFEADD' },
-  dark: { bg: '#1B1A17', card: '#24221E', text: '#ECE7DC', muted: '#ABA597', rule: '#3A3730', accent: '#A9C1F0', onAccent: '#1B1A17', hl: '#3E3626', selBg: '#2F3B57', track: '#7A7468', warn: '#F0B56E', warnBg: '#3A2E1C', ok: '#8FD19E', okBg: '#1F3324', bad: '#F29A85', badBg: '#3D221D', soft: '#2A2824' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
     const t = dark ? T.dark : T.light;
-    const L = phone
-      ? { head: '14px 20px', brand: '17px', main: '24px 20px 48px', h1: '26px', cols2: 'minmax(0, 1fr)', cols3: 'minmax(0, 1fr)', jp: '20px' }
-      : { head: '18px 40px', brand: '20px', main: '40px 32px 72px', h1: '34px', cols2: 'repeat(2, minmax(0, 1fr))', cols3: 'repeat(3, minmax(0, 1fr))', jp: '22px' };
     const set = (o) => this.setState(o);
-    const navHref = ['Main.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
+    const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
     const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 2 ? 'page' : 'false',
       color: i === 2 ? t.text : t.muted, line: i === 2 ? t.accent : 'transparent', fw: i === 2 ? '700' : '400' }));
+
+const mkPager = (items, size, page, key, label, noun) => {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages - 1);
+  const from = p * size;
+  return { rows: items.slice(from, from + size), pager: {
+    show: items.length > size, label, range: (items.length ? (from + 1) + '–' + Math.min(from + size, items.length) : '0') + ' of ' + items.length + ' ' + noun,
+    atFirst: p === 0, atLast: p >= pages - 1, prevOp: p === 0 ? '0.55' : '1', nextOp: p >= pages - 1 ? '0.55' : '1',
+    prev: () => set({ [key]: Math.max(0, p - 1) }), next: () => set({ [key]: Math.min(pages - 1, p + 1) }),
+    pages: Array.from({ length: pages }, (_, i) => ({ n: i + 1, cur: i === p ? 'page' : 'false', go: () => set({ [key]: i }),
+      bg: i === p ? t.accent : 'transparent', color: i === p ? t.onAccent : t.text, ring: i === p ? t.accent : t.track })) } };
+};
+
     const V = (() => { 
 const ALL = [
   ['発表', 'はっぴょう', 'announcement; to announce', '東京都、公園のごみ分別ルールを変更', '18 Dec'],
@@ -77,17 +111,42 @@ const ALL = [
   ['不気味', 'ぶきみ', 'eerie; creepy', '最後のエレベーター', '17 Dec'],
   ['閉じ込める', 'とじこめる', 'to shut in; to trap', '最後のエレベーター', '17 Dec'],
   ['廊下', 'ろうか', 'corridor', '夜の学校', '15 Dec'],
+  ['足音', 'あしおと', 'sound of footsteps', '夜の学校', '15 Dec'],
   ['開催', 'かいさい', 'holding (an event)', '京都の祭り、3年ぶりに開催', '13 Dec'],
   ['見物', 'けんぶつ', 'sightseeing; watching', '京都の祭り、3年ぶりに開催', '13 Dec'],
   ['大雪', 'おおゆき', 'heavy snow', '札幌で大雪、電車が止まる', '11 Dec'],
-  ['運休', 'うんきゅう', 'service suspended', '札幌で大雪、電車が止まる', '11 Dec']
+  ['運休', 'うんきゅう', 'service suspended', '札幌で大雪、電車が止まる', '11 Dec'],
+  ['影響', 'えいきょう', 'influence; effect', '札幌で大雪、電車が止まる', '11 Dec'],
+  ['発見', 'はっけん', 'discovery', '新種の深海魚を発見', '9 Dec'],
+  ['調査', 'ちょうさ', 'investigation; survey', '新種の深海魚を発見', '9 Dec'],
+  ['記録', 'きろく', 'record', '新種の深海魚を発見', '9 Dec'],
+  ['扉', 'とびら', 'door', '閉ざされた部屋', '8 Dec'],
+  ['鍵', 'かぎ', 'key; lock', '閉ざされた部屋', '8 Dec'],
+  ['避難', 'ひなん', 'evacuation', '台風10号、九州に接近', '6 Dec'],
+  ['接近', 'せっきん', 'approach', '台風10号、九州に接近', '6 Dec'],
+  ['注意', 'ちゅうい', 'caution; attention', '台風10号、九州に接近', '6 Dec'],
+  ['予報', 'よほう', 'forecast', '台風10号、九州に接近', '6 Dec'],
+  ['展示', 'てんじ', 'exhibition; display', '国立博物館で恐竜展', '4 Dec'],
+  ['化石', 'かせき', 'fossil', '国立博物館で恐竜展', '4 Dec'],
+  ['無人', 'むじん', 'unmanned; empty', '無人駅の灯り', '3 Dec'],
+  ['灯り', 'あかり', 'light; lamp', '無人駅の灯り', '3 Dec'],
+  ['終電', 'しゅうでん', 'last train', '無人駅の灯り', '3 Dec'],
+  ['選手', 'せんしゅ', 'player; athlete', '高校野球、雨で中止', '1 Dec'],
+  ['中止', 'ちゅうし', 'cancellation', '高校野球、雨で中止', '1 Dec'],
+  ['順延', 'じゅんえん', 'postponement', '高校野球、雨で中止', '1 Dec'],
+  ['観客', 'かんきゃく', 'audience; spectators', '高校野球、雨で中止', '1 Dec']
 ];
-const rows = ALL.map((r, i) => ({ i, w: r[0], r: r[1], m: r[2], lesson: r[3], date: r[4] })).filter((r) => !st.gone.includes(r.i))
-  .map((r) => ({ ...r, remove: () => set({ gone: [...st.gone, r.i], last: r.i }) }));
-return { rows, countLabel: rows.length + ' words', hasUndo: st.last !== null, undoWord: st.last !== null ? ALL[st.last][0] : '',
-  undo: () => set({ gone: st.gone.filter((x) => x !== st.last), last: null }) };
+const empty = !!this.props.empty;
+const base = empty ? [] : ALL.map((r, i) => ({ i, w: r[0], r: r[1], m: r[2], lesson: r[3], date: r[4] })).filter((r) => !st.gone.includes(r.i));
+const q = st.q.trim().toLowerCase();
+const match = base.filter((r) => !q || r.w.includes(q) || r.r.includes(q) || r.m.toLowerCase().includes(q));
+const { rows, pager } = mkPager(match.map((r) => ({ ...r, remove: () => set({ gone: [...st.gone, r.i], last: r.i }) })), 11, st.page, 'page', 'Word pages', 'words');
+return { empty, notEmpty: !empty, exportOp: empty ? '0.55' : '1', rows, pg: pager, hasRows: rows.length > 0, noMatch: !!q && match.length === 0,
+  q: st.q, setQ: (e) => set({ q: e.target.value, page: 0 }), clearQ: () => set({ q: '', page: 0 }),
+  countLabel: empty ? 'Words you save from lessons appear here.' : base.length + ' saved words',
+  hasUndo: st.last !== null, undoWord: st.last !== null ? ALL[st.last][0] : '', undo: () => set({ gone: st.gone.filter((x) => x !== st.last), last: null }) };
  })();
-    return Object.assign({ t, L, phone, notPhone: !phone, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
+    return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }
 }
 </script>
