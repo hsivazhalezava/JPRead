@@ -15,11 +15,11 @@ export const App = () => {
       <AppHeader />
       <main>
         <Routes>
-          {/* These two show a lesson, which fills the window, so they set their own width. */}
+          {/* These fill the window, so they set their own width. */}
           <Route path={AppRoute.TODAY} element={<TodayPage />} />
           <Route path={AppRoute.LESSON} element={<LessonPage />} />
+          <Route path={AppRoute.MAKING} element={<MakingPage />} />
           <Route element={<PageLayout />}>
-            <Route path={AppRoute.MAKING} element={<MakingPage />} />
             <Route path="*" element={<h1>Page not found</h1>} />
           </Route>
           <Route element={<PageLayout wide />}>

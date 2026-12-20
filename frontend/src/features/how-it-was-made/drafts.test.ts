@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { makeDraft, makeGrade } from '../../test/helpers';
-import { fixedInNext } from './drafts';
+import { draftResult, fixedInNext } from './drafts';
 
 const hard = (word: string, level = 'N1', steps = 2, topic = false) => ({
   word,
@@ -72,4 +72,19 @@ it('claims nothing about a check the next draft did not get', () => {
     'Grammar 〜べく (N1)',
     'Meaning (date): 2018年',
   ]);
+});
+
+it('says the result of a draft in words', () => {
+  const failed = { draft: 1, passed: false, numbers: [], names: [], problems: [] };
+  const grade = makeGrade({ passed: false });
+  expect(draftResult(makeDraft())).toEqual({ text: 'passed', tone: 'ok' });
+  expect(draftResult(makeDraft({ grade })).text).toBe('level failed, used');
+  expect(draftResult(makeDraft({ grade, facts: failed, chosen: false })).text).toBe(
+    'facts, level failed',
+  );
+  const unchecked = { chosen: false, facts: null, grade: null, fidelity: null };
+  expect(draftResult(makeDraft(unchecked)).text).toBe('not checked');
+  expect(draftResult(makeDraft({ ...unchecked, grade: makeGrade() })).text).toBe(
+    'not fully checked',
+  );
 });

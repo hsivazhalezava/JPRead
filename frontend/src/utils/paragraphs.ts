@@ -57,3 +57,17 @@ export const sentenceParagraphs = <T extends WithText>(
 export const textParagraphs = (text: string): string[] => {
   return text.trim().split(PARAGRAPH_BREAK);
 };
+
+interface ParagraphRow<L, R> {
+  left: L[];
+  right: R[];
+}
+
+/**
+ * The paragraphs of two versions of a text, in rows. Simplifying can join or split paragraphs.
+ * Then it is not known which belong together, and each text runs on in its own column, in one row.
+ */
+export const paragraphRows = <L, R>(left: L[], right: R[]): ParagraphRow<L, R>[] => {
+  if (left.length !== right.length) return [{ left, right }];
+  return left.map((paragraph, i) => ({ left: [paragraph], right: right.slice(i, i + 1) }));
+};

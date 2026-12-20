@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { paragraphStarts, sentenceParagraphs, textParagraphs } from './paragraphs';
+import { paragraphRows, paragraphStarts, sentenceParagraphs, textParagraphs } from './paragraphs';
 
 const starts = (text: string, ...sentences: string[]) => [
   ...paragraphStarts(
@@ -30,4 +30,12 @@ it('groups the sentences by paragraph and keeps line breaks', () => {
 
 it('splits a text at its empty lines', () => {
   expect(textParagraphs('雨。\n風。\n \n雪。\n')).toEqual(['雨。\n風。', '雪。']);
+});
+
+it('puts paragraphs side by side only if there are as many of them', () => {
+  expect(paragraphRows(['a', 'b'], ['A', 'B'])).toEqual([
+    { left: ['a'], right: ['A'] },
+    { left: ['b'], right: ['B'] },
+  ]);
+  expect(paragraphRows(['a', 'b'], ['A'])).toEqual([{ left: ['a', 'b'], right: ['A'] }]);
 });

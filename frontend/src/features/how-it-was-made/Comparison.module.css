@@ -1,0 +1,19 @@
+/* Stays in view over the text. */
+.names {
+  position: sticky;
+  top: 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg);
+  padding: var(--space-2) 0;
+}
+
+.names h3 {
+  margin: 0;
+}
+
+.text {
+  margin: var(--space-4) 0;
+  font-size: var(--text-ja-md);
+  line-height: var(--leading-ja);
+  white-space: pre-line;
+}

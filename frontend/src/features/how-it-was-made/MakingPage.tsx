@@ -1,108 +1,42 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { apiPaths } from '../../api/paths';
-import { Source, type Making } from '../../api/types';
-import { Columns } from '../../components/Columns';
+import type { Making } from '../../api/types';
 import { LoadState } from '../../components/LoadState';
+import { Page } from '../../components/Page';
 import { useGet } from '../../hooks/useGet';
-import { lessonRoute } from '../../utils/routes';
-import { ArticleSection } from './ArticleSection';
-import { DraftCard } from './DraftCard';
+import { classNames } from '../../utils/classNames';
+import { MakingHeader } from './MakingHeader';
 import styles from './MakingPage.module.css';
-import { RequestTable } from './RequestTable';
-import { RunSummary } from './RunSummary';
+import { MakingTexts } from './MakingTexts';
+import { Pipeline } from './Pipeline';
 
 export const MakingPage = () => {
   const { runId = '' } = useParams();
   const { data, error, reload } = useGet<Making>(apiPaths.making(runId));
-  if (!data) return <LoadState error={error} onRetry={reload} />;
+  if (!data) {
+    return (
+      <Page>
+        <LoadState error={error} onRetry={reload} />
+      </Page>
+    );
+  }
 
+  // A book has none, and neither has a run that stopped before it picked a text.
+  const hasTexts = data.source_text !== null;
   return (
-    <>
-      <h1>How it was made</h1>
-      {data.lesson_id ? (
-        <p>
-          <Link to={lessonRoute(data.lesson_id)}>Back to the lesson</Link>
-        </p>
-      ) : (
-        <p>There is no lesson from this run.</p>
-      )}
-      {data.run.source === Source.TADOKU ? (
-        <BookMaking making={data} />
-      ) : (
-        <TextMaking making={data} />
-      )}
-    </>
-  );
-};
-
-interface MakingProps {
-  making: Making;
-}
-
-const BookMaking = ({ making }: MakingProps) => {
-  const { run, article } = making;
-  return (
-    <>
-      <p>A Tadoku book is shown unmodified, so no language model was used.</p>
-      <RunSummary run={run} draftCount={null} />
-      {article && <ArticleSection article={article} making={making} heading="Book" />}
-    </>
-  );
-};
-
-const TextMaking = ({ making }: MakingProps) => {
-  const { run, article, drafts, source_text: sourceText } = making;
-  const final = drafts.find((draft) => draft.chosen);
-  return (
-    <>
-      <p>
-        Language model steps and plain code take turns: one picks an article, one rewrites it for
-        the target level, and others check each draft for facts, level and meaning. A draft that
-        fails a check goes back to be rewritten, with the exact problems.
-      </p>
-      <RunSummary run={run} draftCount={drafts.length} />
-      {article && <ArticleSection article={article} making={making} heading="Article" />}
-      <section>
-        <h2>Drafts</h2>
-        {drafts.length === 0 && (
-          <p>No drafts{run.target_level === 'N1' && ': N1 lessons keep the original text'}.</p>
+    <div className={styles.screen}>
+      <MakingHeader making={data} />
+      <div className={classNames(styles.body, hasTexts && styles.beside)}>
+        <section aria-labelledby="pipeline" className={styles.pipeline}>
+          <h2 id="pipeline">Steps</h2>
+          <Pipeline making={data} />
+        </section>
+        {data.source_text !== null && (
+          <section aria-label="Texts" className={styles.texts}>
+            <MakingTexts key={data.run.id} making={data} sourceText={data.source_text} />
+          </section>
         )}
-        {drafts.map((draft, i) => (
-          <DraftCard key={draft.index} draft={draft} next={drafts[i + 1]} />
-        ))}
-      </section>
-      {sourceText && final && <Comparison original={sourceText} final={final.text} />}
-      <section>
-        <h2>Models and requests</h2>
-        <RequestTable calls={making.llm_calls} />
-      </section>
-    </>
-  );
-};
-
-interface ComparisonProps {
-  original: string;
-  final: string;
-}
-
-const Comparison = ({ original, final }: ComparisonProps) => {
-  return (
-    <section>
-      <h2>Original and final</h2>
-      <Columns>
-        <section aria-label="Original">
-          <h3>Original</h3>
-          <p lang="ja" className={styles.text}>
-            {original}
-          </p>
-        </section>
-        <section aria-label="Final">
-          <h3>Final</h3>
-          <p lang="ja" className={styles.text}>
-            {final}
-          </p>
-        </section>
-      </Columns>
-    </section>
+      </div>
+    </div>
   );
 };

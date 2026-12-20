@@ -6,6 +6,11 @@ import type {
   GradeReport,
 } from '../../api/types';
 
+export interface DraftResult {
+  text: string;
+  tone: 'ok' | 'bad' | 'neutral';
+}
+
 /** Words that counted against a limit the draft was over, and are not in the next draft's text.
  *  Reports stored before `words_above` existed cannot tell, so nothing is claimed for them. */
 const removedWords = (grade: GradeReport, next: GradeReport): string[] => {
@@ -63,4 +68,18 @@ export const fixedInNext = (draft: Draft, next: Draft): string[] => {
     ...(draft.grade && next.grade ? fixedLevel(draft.grade, next.grade) : []),
     ...(draft.fidelity && next.fidelity ? fixedMeaning(draft.fidelity, next.fidelity) : []),
   ];
+};
+
+/** The result of a draft in a few words, for its tab. */
+export const draftResult = ({ facts, grade, fidelity, chosen }: Draft): DraftResult => {
+  const failed = [
+    facts?.passed === false && 'facts',
+    grade?.passed === false && 'level',
+    fidelity?.passed === false && 'fidelity',
+  ].filter((name) => name !== false);
+  if (failed.length > 0) {
+    return { text: `${failed.join(', ')} failed${chosen ? ', used' : ''}`, tone: 'bad' };
+  }
+  if (chosen) return { text: 'passed', tone: 'ok' };
+  return { text: facts || grade ? 'not fully checked' : 'not checked', tone: 'neutral' };
 };

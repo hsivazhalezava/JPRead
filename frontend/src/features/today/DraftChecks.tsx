@@ -1,16 +1,6 @@
 import type { Draft } from '../../api/types';
-import { Chip, type ChipTone } from '../../components/Chip';
+import { reportVerdict, VerdictChip, type Verdict } from '../../components/VerdictChip';
 import styles from './DraftChecks.module.css';
-
-type Verdict = 'passed' | 'failed' | 'checking' | 'waiting' | 'none';
-
-const VERDICTS: Record<Verdict, { name: string; tone: ChipTone }> = {
-  passed: { name: '✓ Passed', tone: 'ok' },
-  failed: { name: '✗ Failed', tone: 'bad' },
-  checking: { name: '… Checking', tone: 'neutral' },
-  waiting: { name: 'Waiting', tone: 'neutral' },
-  none: { name: 'Not checked', tone: 'neutral' },
-};
 
 interface DraftChecksProps {
   drafts: Draft[];
@@ -46,19 +36,17 @@ interface CheckProps {
 }
 
 const verdictOf = ({ report, node, active }: CheckProps): Verdict => {
-  if (report) return report.passed ? 'passed' : 'failed';
-  if (active === undefined) return 'none';
+  if (report || active === undefined) return reportVerdict(report);
   return active === node ? 'checking' : 'waiting';
 };
 
 const Check = (props: CheckProps) => {
   const { name, report } = props;
-  const verdict = VERDICTS[verdictOf(props)];
   return (
     <div className={styles.check}>
       <span className={styles.name}>{name}</span>
       <span>
-        <Chip tone={verdict.tone}>{verdict.name}</Chip>
+        <VerdictChip verdict={verdictOf(props)} />
       </span>
       {report && report.problems.length > 0 && (
         <ul className={styles.problems}>

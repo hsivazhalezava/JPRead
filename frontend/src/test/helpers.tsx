@@ -401,6 +401,7 @@ export const makeMaking = (changes: Partial<Making> = {}): Making => {
     part: 1,
     parts_total: 1,
     source_text: '元の記事。',
+    next_node: null,
     drafts: [makeDraft()],
     llm_calls: [makeCall()],
     ...changes,

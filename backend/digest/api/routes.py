@@ -57,7 +57,7 @@ from digest.export import words_csv
 from digest.grading.common import WordDataMissing
 from digest.grading.glossary import dictionary_meaning
 from digest.grading.levels import LENGTH_BANDS
-from digest.graph.history import draft_records, validated
+from digest.graph.history import draft_records, next_node, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
 from digest.llm.errors import Blocked, DailyLimitReached, LLMError, Transient
@@ -912,6 +912,7 @@ def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
         part=part_index + 1 if part_index is not None else None,
         parts_total=values.get("parts_total"),
         source_text=values.get("source_text"),
+        next_node=next_node(values),
         drafts=draft_records(values),
         llm_calls=[LLMCallOut(**dict(r)) for r in db.llm_calls_for_run(conn, run_id)],
     )

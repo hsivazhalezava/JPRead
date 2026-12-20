@@ -620,13 +620,13 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] A run that cannot be continued, and an earlier lesson of the same day
 
 **8. How it was made**
-- [ ] Summary paragraph and stats: drafts, requests, time in requests, Langfuse link only if there is a trace. No total time: `updated_at - started_at` includes pauses.
-- [ ] Pipeline as a list on the left, with the drafts and their verdicts under the rewrite step. Show results and times only where they are stored (D25, D27). Use the same step names as Today and the request table, from one place.
-- [ ] Drafts in a `tablist` with arrow keys, each with its verdict in words and colour. Problems, notes and "Fixed in draft N" beside the text.
-- [ ] New: problem words underlined in the draft text, from `offending_words`, `numbers`, `names` and `draft_quote`. Underline only what is found in the text, and list the rest.
-- [ ] Original and final side by side in the last tab. The design highlights the changed parts: decide how to find them, or leave that out.
-- [ ] Requests, model and time on each pipeline step, and a line with the totals, in place of the table
-- [ ] Runs without a lesson, N1 (no drafts), Tadoku, and old lessons with missing reports
+- [x] Summary paragraph and stats: drafts, requests, time in requests, Langfuse link only if there is a trace. No total time: `updated_at - started_at` includes pauses.
+- [x] Pipeline as a list on the left, with the drafts and their verdicts under the rewrite step. Show results and times only where they are stored (D25, D27). Where a run stopped is `next_node` in `GET /api/runs/{id}/making`. Use the same step names as Today and the request table, from one place.
+- [x] Drafts in a `tablist` with arrow keys, each with its verdict in words and colour. Problems, notes and "Fixed in draft N" beside the text.
+- [x] New: problem words underlined in the draft text, from `offending_words`, `numbers`, `names` and `draft_quote`. Underline only what is found in the text, and list the rest.
+- [x] Original and final side by side in the last tab. The changed parts are not highlighted as in the design: a rewrite changes nearly every sentence.
+- [x] Requests, model and time on each pipeline step, and a line with the totals, in place of the table
+- [x] Runs without a lesson, N1 (no drafts), Tadoku, and old lessons with missing reports
 
 **9. Tadoku reader and final check**
 - [ ] Add `pdfjs-dist`. Check its current docs first. Load it only when a book is opened, and check in the build output that it is a separate chunk.

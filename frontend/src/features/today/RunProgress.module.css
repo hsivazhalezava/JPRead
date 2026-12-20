@@ -33,35 +33,12 @@
   padding: var(--space-2) 0;
 }
 
-.icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 2px solid var(--track);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
 .state {
   color: var(--muted);
 }
 
-.done .icon {
-  border-color: var(--ok);
-  background: var(--ok);
-  color: var(--on-accent);
-}
-
 .done .state {
   color: var(--ok);
-}
-
-.active .icon {
-  border-color: var(--accent);
 }
 
 .active .name,

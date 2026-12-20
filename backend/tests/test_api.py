@@ -393,6 +393,7 @@ def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: ApiClient) -
     m = client.get(f"/api/runs/{run_id}/making").json()
     assert m["lesson_id"] == run_id and m["article"]["licence"] == "CC-BY-4.0"
     assert m["curator_reason"] == "Clear single story." and m["part"] == 1
+    assert m["next_node"] is None
     [draft] = m["drafts"]
     assert draft["chosen"] and draft["verdict"] == "passed"
     assert draft["grade"]["passed"] and draft["facts"]["passed"] and draft["fidelity"]["passed"]
@@ -413,6 +414,7 @@ def test_how_it_was_made_without_a_checkpoint_or_with_reports_from_an_older_grap
     stored_run(conn, "early")
     m = client.get("/api/runs/early/making").json()
     assert m["article"] is None and m["drafts"] == [] and m["lesson_id"] is None
+    assert m["next_node"] is None
 
     old = {
         "drafts": [{"index": 1, "text": "古い。", "length_ratio": 0.8}],
@@ -460,6 +462,8 @@ def test_a_paused_run_reports_its_reset_and_is_resumed_by_the_next_start(
     assert run["status"] == "paused_quota" and run["resumable"]
     assert run["resets_at"].endswith("Z") and "Daily request limit" in run["error"]
     assert sse(client, run_id)[-1]["status"] == "paused_quota"
+    # Relies on how LangGraph names its channels, so it can break with an update.
+    assert client.get(f"/api/runs/{run_id}/making").json()["next_node"] == "simplifier"
 
     client.fakes.run_options = good  # the quota is back
     r = client.post("/api/runs", json={})

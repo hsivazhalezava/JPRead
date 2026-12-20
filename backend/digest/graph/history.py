@@ -43,6 +43,25 @@ def validated[M: BaseModel](model: type[M], value: dict | None) -> M | None:
         return None
 
 
+# LangGraph keeps a channel with this name for each node that is still to run.
+_NEXT = "branch:to:"
+
+
+def next_node(values: dict) -> str | None:
+    """The node a run was in, or would start next, when its last checkpoint was written.
+
+    Read from the stored channels, because asking LangGraph takes the compiled graph and all its
+    dependencies.
+
+    Args:
+        values: Graph state, as from runner.checkpoint_values.
+
+    Returns:
+        Name of the node, or None if the graph has ended or there is no checkpoint.
+    """
+    return next((key.removeprefix(_NEXT) for key in values if key.startswith(_NEXT)), None)
+
+
 def draft_records(values: dict) -> list[DraftRecord]:
     """Match each draft with its reports.
 

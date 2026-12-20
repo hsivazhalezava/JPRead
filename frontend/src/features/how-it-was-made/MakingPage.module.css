@@ -1,4 +1,36 @@
-.text {
-  white-space: pre-line;
-  line-height: var(--leading-ja);
+/* Fills the window. The steps and the texts scroll on their own (D40). */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--header-height));
+  min-height: 30rem;
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--width-page));
+  min-height: 0;
+}
+
+.beside {
+  grid-template-columns: minmax(22rem, 1fr) minmax(0, 2.2fr);
+}
+
+.pipeline {
+  overflow: auto;
+  padding: var(--space-4) var(--space-6) var(--space-5) var(--space-8);
+}
+
+.pipeline h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--rule);
+  min-width: 0;
+  min-height: 0;
 }

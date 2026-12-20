@@ -26,6 +26,7 @@ Facts and data:
 - Furigana in Translate has its own switch, off at first. The side columns of Read and Translate are hidden at first, and a switch shows them.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
 - The "AI models" card is not part of the app.
+- How it was made: Simplify and its three checks are separate steps, as on Today, and each draft has three verdicts (facts, level, fidelity). The changed parts are not highlighted in "Original and final". The main model's daily limit is not shown, because it is not stored with a run.
 
 Behaviour:
 - The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`).

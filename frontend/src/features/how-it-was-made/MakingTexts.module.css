@@ -1,0 +1,44 @@
+.tabs {
+  flex: none;
+  box-shadow: inset 0 -1px var(--rule); /* as in Tabs, so that the two lines are one */
+  padding: var(--space-1) var(--space-8) 0 var(--space-5);
+}
+
+.ok,
+.bad,
+.neutral {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--space-8) var(--space-6) var(--space-6); /* none on top, for sticky content */
+}
+
+.panel:focus-visible {
+  outline-offset: -3px; /* the edge of the panel is cut off */
+}
+
+.note {
+  margin: var(--space-4) 0;
+  color: var(--muted);
+}
+
+.text {
+  margin: 0;
+  max-width: 62rem;
+  font-size: var(--text-ja-md);
+  line-height: var(--leading-ja);
+  white-space: pre-line;
+}

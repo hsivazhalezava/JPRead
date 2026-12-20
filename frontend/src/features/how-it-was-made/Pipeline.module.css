@@ -1,0 +1,77 @@
+.steps {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--space-3) 0;
+}
+
+.step p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.stopped {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* One line per draft, with the checks in columns. */
+.drafts {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.drafts > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.drafts > li > :first-child {
+  font-weight: 600;
+}
+
+.passed {
+  color: var(--ok);
+}
+
+.failed {
+  color: var(--bad);
+}
+
+.requests {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.totals {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+}

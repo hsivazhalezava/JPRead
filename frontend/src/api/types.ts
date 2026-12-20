@@ -348,6 +348,7 @@ export interface Making {
   part: number | null;
   parts_total: number | null;
   source_text: string | null;
+  next_node: string | null; // where an unfinished run is or stopped, null once the graph has ended
   drafts: Draft[];
   llm_calls: LLMCall[];
 }

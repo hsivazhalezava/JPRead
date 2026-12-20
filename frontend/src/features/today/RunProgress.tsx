@@ -3,6 +3,7 @@ import { apiPaths } from '../../api/paths';
 import type { Making, Run } from '../../api/types';
 import { Disclosure } from '../../components/Disclosure';
 import { Notice } from '../../components/Notice';
+import { StepIcon } from '../../components/StepIcon';
 import { useGet } from '../../hooks/useGet';
 import { classNames } from '../../utils/classNames';
 import { DraftChecks } from './DraftChecks';
@@ -11,10 +12,10 @@ import { runSteps, type StepState } from './runSteps';
 import { RunTitle } from './RunTitle';
 import { useRunEvents } from './useRunEvents';
 
-const STATES: Record<StepState, { name: string; icon: string }> = {
-  done: { name: 'Done', icon: '✓' },
-  active: { name: 'Working…', icon: '···' },
-  pending: { name: 'Waiting', icon: '' },
+const STATES: Record<StepState, string> = {
+  done: 'Done',
+  active: 'Working…',
+  pending: 'Waiting',
 };
 
 interface RunProgressProps {
@@ -52,11 +53,9 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
               className={classNames(styles.step, styles[step.state])}
               aria-current={step.state === 'active' ? 'step' : undefined}
             >
-              <span aria-hidden="true" className={styles.icon}>
-                {STATES[step.state].icon}
-              </span>
+              <StepIcon state={step.state} />
               <span className={styles.name}>{step.name}</span>
-              <span className={styles.state}>{STATES[step.state].name}</span>
+              <span className={styles.state}>{STATES[step.state]}</span>
               {step.node === 'simplifier' && drafts.length > 0 && (
                 <div className={styles.drafts}>
                   <DraftChecks drafts={drafts} active={active} />

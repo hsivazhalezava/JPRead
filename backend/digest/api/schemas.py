@@ -226,6 +226,7 @@ class MakingOf(BaseModel):
     part: int | None  # from 1
     parts_total: int | None
     source_text: str | None
+    next_node: str | None  # where an unfinished run is or stopped. None once the graph has ended
     drafts: list[DraftRecord]
     llm_calls: list[LLMCallOut]
 
