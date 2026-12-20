@@ -1,6 +1,6 @@
 .pdf {
   box-sizing: border-box;
   width: 100%;
-  height: 85vh;
+  height: 60vh;
   border: 1px solid var(--rule);
 }

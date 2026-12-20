@@ -10,6 +10,7 @@ it('marks the open step and goes to another one', async () => {
   const onStepChange = vi.fn();
   render(<StepNav steps={STEPS} step="listen" onStepChange={onStepChange} />);
   expect(screen.getByRole('button', { name: '1. Listen' })).toHaveAttribute('aria-current', 'step');
+  await userEvent.click(screen.getByRole('button', { name: '1. Listen' })); // open already
   await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
   expect(onStepChange).toHaveBeenCalledExactlyOnceWith('read');
 });

@@ -1,8 +1,9 @@
-import { useState } from 'react';
 import { apiPaths } from '../../api/paths';
 import type { GradeReport, Making, TextLesson } from '../../api/types';
-import { Disclosure } from '../../components/Disclosure';
+import { Chip } from '../../components/Chip';
 import { ErrorText } from '../../components/ErrorText';
+import { Popover } from '../../components/Popover';
+import styles from './LessonHeader.module.css';
 import { useGet } from '../../hooks/useGet';
 import { count, joinWords, percent } from '../../utils/format';
 
@@ -11,15 +12,20 @@ interface LevelInfoProps {
 }
 
 export const LevelInfo = ({ lesson }: LevelInfoProps) => {
-  const [open, setOpen] = useState(false);
   const level = lesson.estimated_level
-    ? `About ${lesson.estimated_level}`
-    : `Aimed at ${lesson.target_level}`;
+    ? `about ${lesson.estimated_level}`
+    : `aimed at ${lesson.target_level}`;
   return (
-    <Disclosure summary={`${level}, why?`} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <p>An estimate, not an official JLPT level. The target was {lesson.target_level}.</p>
-      {open && <Reasons lesson={lesson} />}
-    </Disclosure>
+    <>
+      <Chip>{level}</Chip>
+      <Popover text="Why?" label={`Why ${level}?`} className={styles.info}>
+        <p>
+          <strong>An estimate, not an official JLPT level.</strong> The target was{' '}
+          {lesson.target_level}.
+        </p>
+        <Reasons lesson={lesson} />
+      </Popover>
+    </>
   );
 };
 

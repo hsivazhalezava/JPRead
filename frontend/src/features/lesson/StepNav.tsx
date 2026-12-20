@@ -22,8 +22,9 @@ export const StepNav = ({ steps, step, onStepChange }: StepNavProps) => {
           <Tab
             key={s}
             aria-current={s === step ? 'step' : undefined}
-            disabled={s === step}
-            onClick={() => onStepChange(s)}
+            onClick={() => {
+              if (s !== step) onStepChange(s);
+            }}
           >
             {i + 1}. {STEP_NAMES[s]}
           </Tab>
@@ -37,9 +38,5 @@ export const StepNav = ({ steps, step, onStepChange }: StepNavProps) => {
 export const NextStep = ({ steps, step, onStepChange }: StepNavProps) => {
   const next = steps[steps.indexOf(step) + 1];
   if (!next) return null;
-  return (
-    <p>
-      <Button onClick={() => onStepChange(next)}>Next: {STEP_NAMES[next]}</Button>
-    </p>
-  );
+  return <Button onClick={() => onStepChange(next)}>Next: {STEP_NAMES[next]}</Button>;
 };

@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { clock } from '../../utils/format';
-import { PlayerFrame } from './PlayerFrame';
+import { PlayerFrame, type PlayerLayout } from './PlayerFrame';
 
 const JUMP_SECONDS = 10;
 
 interface BookPlayerProps {
   url: string;
+  layout: PlayerLayout;
 }
 
 /** For a book, whose narration is one recording: it moves by seconds, not by sentence. */
-export const BookPlayer = ({ url }: BookPlayerProps) => {
+export const BookPlayer = ({ url, layout }: BookPlayerProps) => {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -25,6 +26,7 @@ export const BookPlayer = ({ url }: BookPlayerProps) => {
 
   return (
     <PlayerFrame
+      layout={layout}
       ref={audio}
       audioProps={{
         src: url,
@@ -40,11 +42,13 @@ export const BookPlayer = ({ url }: BookPlayerProps) => {
       onPlayingChange={setPlaying}
       back={{
         label: `Back ${JUMP_SECONDS} s`,
+        icon: `-${JUMP_SECONDS}`,
         disabled: time === 0,
         onClick: () => seek(time - JUMP_SECONDS),
       }}
       forward={{
         label: `Forward ${JUMP_SECONDS} s`,
+        icon: `+${JUMP_SECONDS}`,
         disabled: time >= duration,
         onClick: () => seek(time + JUMP_SECONDS),
       }}
@@ -52,6 +56,9 @@ export const BookPlayer = ({ url }: BookPlayerProps) => {
         min: 0,
         max: Math.floor(duration),
         value: Math.floor(time),
+        name: 'Narration',
+        now: clock(time),
+        end: clock(duration),
         text: `${clock(time)} of ${clock(duration)}`,
         onChange: seek,
       }}

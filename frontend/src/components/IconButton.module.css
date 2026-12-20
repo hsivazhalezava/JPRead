@@ -1,0 +1,52 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--track);
+  border-radius: var(--radius-pill);
+  background: none;
+  padding: 0;
+  width: var(--control-height);
+  height: var(--control-height);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.button:hover:enabled {
+  background: var(--soft);
+}
+
+.button:disabled {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.button svg {
+  width: 45%;
+  fill: currentcolor;
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--accent);
+  width: 3.25rem;
+  height: 3.25rem;
+  color: var(--on-accent);
+}
+
+.primary:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.large {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.primary.large {
+  width: 5rem;
+  height: 5rem;
+}

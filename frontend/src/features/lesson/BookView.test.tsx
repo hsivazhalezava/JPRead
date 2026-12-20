@@ -16,6 +16,7 @@ it('plays the narration first, then shows the PDF as it is', async () => {
   expect(screen.getByText(/CC BY-NC-ND 4.0. Shown unmodified/)).toBeVisible();
   expect(audio()).toHaveAttribute('src', '/api/lessons/run1/book.mp3');
   expect(screen.queryByTitle(/PDF/)).not.toBeInTheDocument();
+  const narration = audio();
 
   await userEvent.click(screen.getByRole('button', { name: 'Next: Read' }));
   expect(screen.getByTitle('眠い町 (PDF)')).toHaveAttribute(
@@ -26,7 +27,7 @@ it('plays the narration first, then shows the PDF as it is', async () => {
     'href',
     '/api/lessons/run1/book.pdf',
   );
-  expect(audio()).toBeInTheDocument();
+  expect(audio()).toBe(narration); // not restarted
 });
 
 it('has no step or tool that changes or explains the text', () => {

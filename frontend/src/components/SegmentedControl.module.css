@@ -1,12 +1,10 @@
 .group {
   display: inline-flex;
-  border: 1px solid var(--track);
-  border-radius: var(--radius-md);
 }
 
 .option {
   min-height: var(--control-height);
-  border: 0;
+  border: 1px solid var(--track);
   background: transparent;
   padding: 0 var(--space-4);
   color: var(--text);
@@ -14,7 +12,11 @@
   cursor: pointer;
 }
 
-/* The ends are rounded one by one: overflow on the group would cut off the focus ring. */
+/* Each option has its own border, so that the chosen one has a border in the colour of its fill. */
+.option + .option {
+  border-left: 0;
+}
+
 .option:first-child {
   border-top-left-radius: var(--radius-md);
   border-bottom-left-radius: var(--radius-md);
@@ -29,7 +31,12 @@
   background: var(--soft);
 }
 
+.option:has(+ [aria-pressed='true']) {
+  border-right-color: var(--accent);
+}
+
 .option[aria-pressed='true'] {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;

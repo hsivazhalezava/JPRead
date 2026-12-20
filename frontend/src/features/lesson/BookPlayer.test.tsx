@@ -6,10 +6,12 @@ import { BookPlayer } from './BookPlayer';
 const audio = () => screen.getByTestId<HTMLAudioElement>('audio');
 
 const show = (duration = 291) => {
-  render(<BookPlayer url="/book.mp3" />);
+  render(<BookPlayer url="/book.mp3" layout="large" />);
   Object.defineProperty(audio(), 'duration', { value: duration });
   fireEvent.loadedMetadata(audio());
 };
+
+const position = () => screen.getByRole('slider', { name: 'Position' });
 
 const playTo = (seconds: number) => {
   audio().currentTime = seconds;
@@ -33,15 +35,15 @@ it('says when the narration cannot be loaded, and loads it again on request', as
 
 it('shows the position and moves with the slider and the buttons', async () => {
   show();
-  expect(screen.getByText('0:00 of 4:51')).toBeVisible();
+  expect(position()).toHaveAttribute('aria-valuetext', '0:00 of 4:51');
   expect(screen.getByRole('button', { name: 'Back 10 s' })).toBeDisabled();
 
   playTo(65.4);
-  expect(screen.getByText('1:05 of 4:51')).toBeVisible();
+  expect(position()).toHaveAttribute('aria-valuetext', '1:05 of 4:51');
   await userEvent.click(screen.getByRole('button', { name: 'Forward 10 s' }));
   expect(audio().currentTime).toBeCloseTo(75.4);
 
-  fireEvent.change(screen.getByRole('slider', { name: 'Position' }), { target: { value: '285' } });
+  fireEvent.change(position(), { target: { value: '285' } });
   expect(audio().currentTime).toBe(285);
   await userEvent.click(screen.getByRole('button', { name: 'Forward 10 s' }));
   expect(audio().currentTime).toBe(291); // not past the end
@@ -55,7 +57,7 @@ it('goes back to the start when the narration ends', async () => {
   playTo(291);
   fireEvent.ended(audio());
   expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
-  expect(screen.getByText('0:00 of 4:51')).toBeVisible();
+  expect(position()).toHaveAttribute('aria-valuetext', '0:00 of 4:51');
 });
 
 it('works from the keyboard', async () => {

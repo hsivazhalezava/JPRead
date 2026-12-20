@@ -1,0 +1,28 @@
+.anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 0.5rem 2rem color-mix(in srgb, var(--shade) 18%, transparent);
+  padding: var(--space-4);
+  width: 24rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.panel > :first-child {
+  margin-top: 0;
+}
+
+.panel > :last-child {
+  margin-bottom: 0;
+}

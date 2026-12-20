@@ -1,0 +1,17 @@
+/* On top of the player bar. */
+.message > * {
+  margin: 0;
+}
+
+.skipped {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0;
+  padding-block: var(--space-2);
+}
+
+.skipped button {
+  flex: none;
+}

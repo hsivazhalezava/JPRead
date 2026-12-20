@@ -1,0 +1,51 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.title {
+  flex: 1 1 30rem;
+  min-width: 0;
+}
+
+.title h1 {
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.facts p {
+  margin: 0;
+}
+
+.boxed {
+  border: 1px solid var(--text);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* The links that explain the lesson. Make another lesson stays neutral. */
+.info {
+  border-color: var(--accent);
+  color: var(--accent);
+}

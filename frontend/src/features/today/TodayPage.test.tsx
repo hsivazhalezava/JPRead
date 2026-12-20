@@ -53,7 +53,8 @@ it('makes the first lesson of the day and opens it', async () => {
   source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
   source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByRole('heading', { name: '新しい電車' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Make another lesson' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Make another lesson' })).toBeVisible();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 });
 
 it('shows the new lesson only, from its first step, when another one is made', async () => {
@@ -62,7 +63,9 @@ it('shows the new lesson only, from its first step, when another one is made', a
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2' }));
   show(() => today, makeStatus(), '/?step=translate');
 
-  const button = await screen.findByRole('button', { name: 'Make another lesson' });
+  await userEvent.click(await screen.findByRole('link', { name: 'Make another lesson' }));
+  expect(screen.getByRole('link', { name: '新しい電車' })).toHaveAttribute('href', '/');
+  const button = screen.getByRole('button', { name: 'Make another lesson' });
   await expect.poll(() => button.hasAttribute('disabled')).toBe(false);
   await userEvent.click(button);
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
@@ -203,7 +206,7 @@ it.each([
   const { setup } = makeStatus();
   // The archives of the other sources are not needed.
   const status = makeStatus({ setup: { ...setup, missing: ['wikinews', 'scp'] } });
-  show(() => ({ date: DATE, lesson, run }), status);
+  show(() => ({ date: DATE, lesson, run }), status, '/?new=1');
   await chooseSource('Pasted text');
 
   // Without a text there is nothing to start.
@@ -224,7 +227,7 @@ it('offers the pasted text that has parts left', async () => {
   answer('/paste', { title: '長い話', part: 2, parts_total: 3 });
   const started = accept('post', '/runs', { id: 'run2', resumed: false }, 202);
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2', source: 'paste' }));
-  show(() => ({ date: DATE, lesson: makeLesson(), run: makeRun(READY) }));
+  show(() => ({ date: DATE, lesson: makeLesson(), run: makeRun(READY) }), makeStatus(), '/?new=1');
   await chooseSource('Pasted text');
   expect(await screen.findByText(/part 2 of 3, is waiting/)).toHaveTextContent('長い話');
   await userEvent.click(screen.getByRole('button', { name: 'Make its lesson' }));

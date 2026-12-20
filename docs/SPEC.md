@@ -578,20 +578,20 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] Lessons that stopped while being made, below the tables
 
 **4. Lesson frame and Listen**
-- [ ] The lesson fills the window: header, steps, content that scrolls in its own panels, player bar (D40)
-- [ ] `LessonHeader`: source and part line, Japanese title, publication date in an outlined box, level chip with "why?", labels, "How it was made". There is no English title.
-- [ ] `StepNav`: the open step must not look disabled. `NextStep` at the end of each step.
-- [ ] Player in two layouts: a large card in Listen, and a bar at the bottom in Read and Translate. Both use the same audio element and state, so that audio keeps playing and speed stays when the step changes. Keep one `<audio>` mounted above the two layouts.
-- [ ] Icon buttons with accessible names. Play mode is a `SegmentedControl`, "Play all" or "One sentence", in place of the checkbox.
-- [ ] New: "Go to sentence", a number field, in the large player only
-- [ ] New: sentence bar, with gaps between paragraphs and hatched parts where audio is missing
-- [ ] New: play a lesson with incomplete audio, skipping the sentences that have none. Now it has no player at all.
-- [ ] "Make another lesson" in the lesson header, as a quiet link
-- [ ] The bar must not cover the focused element or the current sentence: set `scroll-padding-bottom`
-- [ ] Keys as in `usePlayerKeys`, checked again with the new controls
-- [ ] `MissingAudio` in both layouts, with its busy and error states, also when only some sentences have audio
-- [ ] `LessonFooter`: attribution from the API, never a fixed text
-- [ ] `BookPlayer` uses the same two layouts
+- [x] The lesson fills the window: header, steps, content that scrolls in its own panels, player bar (D40)
+- [x] `LessonHeader`: source and part line, Japanese title, publication date in an outlined box, level chip with "why?", labels, "How it was made". There is no English title.
+- [x] `StepNav`: the open step must not look disabled. `NextStep` at the end of each step.
+- [x] Player in two layouts: a large card in Listen, and a bar at the bottom in Read and Translate. Both use the same audio element and state, so that audio keeps playing and speed stays when the step changes. Keep one `<audio>` mounted above the two layouts.
+- [x] Icon buttons with accessible names. Play mode is a `SegmentedControl`, "Play all" or "One sentence", in place of the checkbox.
+- [x] New: "Go to sentence", a number field, in the large player only
+- [x] New: sentence bar, with gaps between paragraphs and hatched parts where audio is missing
+- [x] New: play a lesson with incomplete audio, skipping the sentences that have none. Now it has no player at all.
+- [x] "Make another lesson" in the lesson header, as a quiet link
+- [x] The bar must not cover the focused element or the current sentence: set `scroll-padding-bottom`
+- [x] Keys as in `usePlayerKeys`, checked again with the new controls
+- [x] `MissingAudio` in both layouts, with its busy and error states, also when only some sentences have audio
+- [x] `LessonFooter`: attribution from the API, never a fixed text
+- [x] `BookPlayer` uses the same two layouts
 
 **5. Read**
 - [ ] Text, current sentence and dotted underline. Keep `text-decoration` with an offset, not a border.

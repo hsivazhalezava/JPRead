@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useRef,
   useState,
@@ -7,11 +8,21 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import { IconButton } from '../../components/IconButton';
+import { SegmentedControl } from '../../components/SegmentedControl';
+import { classNames } from '../../utils/classNames';
 import styles from './Player.module.css';
+import { PauseIcon, PlayIcon } from './PlayerIcons';
 import { SPEEDS, usePlayerKeys } from './usePlayerKeys';
+
+/** A card in Listen, a bar at the bottom in the other steps. */
+export type PlayerLayout = 'large' | 'bar';
+
+const SPEED_OPTIONS = SPEEDS.map((value) => ({ value, label: `${value}x` }));
 
 interface Move {
   label: string;
+  icon: ReactNode;
   disabled: boolean;
   onClick: () => void;
 }
@@ -20,6 +31,11 @@ interface Position {
   min: number;
   max: number;
   value: number;
+  /** What it moves through, such as Sentence. */
+  name: string;
+  now: string;
+  end: string;
+  /** For a screen reader. */
   text: string;
   onChange: (value: number) => void;
 }
@@ -38,10 +54,19 @@ interface PlayerFrameProps {
   position: Position;
   /** What Left and Right do, for the line about the keys. */
   arrows: string;
-  /** Controls of one player only, after the buttons. */
+  layout: PlayerLayout;
+  /** Controls of one player only, after the speed. */
   options?: ReactNode;
-  /** Shown after the position. */
+  /** In the large layout, beside the position. */
+  jump?: ReactNode;
+  /** In the large layout, above the slider. */
+  overview?: ReactNode;
+  /** About the current position, beside it. */
+  flag?: ReactNode;
+  /** Messages. */
   notes?: ReactNode;
+  /** Who speaks. */
+  credit?: ReactNode;
 }
 
 /** The controls every lesson has, whatever its source. The players decide what a step is. */
@@ -54,8 +79,13 @@ export const PlayerFrame = ({
   forward,
   position,
   arrows,
+  layout,
   options,
+  jump,
+  overview,
+  flag,
   notes,
+  credit,
 }: PlayerFrameProps) => {
   const audio = useRef<HTMLAudioElement>(null);
   useImperativeHandle<HTMLAudioElement | null, HTMLAudioElement | null>(ref, () => audio.current);
@@ -70,6 +100,7 @@ export const PlayerFrame = ({
     element.playbackRate = speed;
   }, [speed]);
 
+  const onRefused = useEffectEvent(() => onPlayingChange(false));
   useEffect(() => {
     const element = audio.current;
     if (!element) return;
@@ -79,9 +110,9 @@ export const PlayerFrame = ({
     }
     element.play().catch((error: unknown) => {
       // Moving to another sentence aborts the play request of the one before.
-      if (!(error instanceof DOMException && error.name === 'AbortError')) onPlayingChange(false);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) onRefused();
     });
-  }, [playing, src, onPlayingChange]);
+  }, [playing, src]);
 
   const step = SPEEDS.indexOf(speed);
   usePlayerKeys({
@@ -96,43 +127,93 @@ export const PlayerFrame = ({
     faster: () => setSpeed(SPEEDS[step + 1] ?? speed),
   });
 
+  const large = layout === 'large';
+  const slider = (
+    <input
+      type="range"
+      className={styles.slider}
+      min={position.min}
+      max={position.max}
+      value={position.value}
+      aria-label="Position"
+      aria-valuetext={position.text}
+      onChange={(event) => position.onChange(Number(event.target.value))}
+    />
+  );
+  const speeds = (
+    <SegmentedControl label="Speed" options={SPEED_OPTIONS} value={speed} onChange={setSpeed} />
+  );
+  const buttons = (
+    <div className={styles.buttons}>
+      <IconButton label={back.label} large={large} disabled={back.disabled} onClick={back.onClick}>
+        {back.icon}
+      </IconButton>
+      <IconButton
+        label={playing ? 'Pause' : 'Play'}
+        primary
+        large={large}
+        onClick={() => onPlayingChange(!playing)}
+      >
+        {playing ? <PauseIcon /> : <PlayIcon />}
+      </IconButton>
+      <IconButton
+        label={forward.label}
+        large={large}
+        disabled={forward.disabled}
+        onClick={forward.onClick}
+      >
+        {forward.icon}
+      </IconButton>
+    </div>
+  );
+
+  // The audio element comes first in both layouts, so it stays the same one.
   return (
-    <section className={styles.player} aria-label="Player">
+    <section className={large ? styles.large : styles.bar} aria-label="Player">
       <audio ref={audio} preload="auto" data-testid="audio" {...audioProps} />
-      <div className={styles.controls}>
-        <button type="button" disabled={back.disabled} onClick={back.onClick}>
-          {back.label}
-        </button>
-        <button type="button" onClick={() => onPlayingChange(!playing)}>
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <button type="button" disabled={forward.disabled} onClick={forward.onClick}>
-          {forward.label}
-        </button>
-        {options}
-        <span role="group" aria-label="Speed">
-          Speed{' '}
-          {SPEEDS.map((s) => (
-            <button key={s} type="button" aria-pressed={s === speed} onClick={() => setSpeed(s)}>
-              {s}x
-            </button>
-          ))}
-        </span>
-      </div>
-      <div className={styles.controls}>
-        <input
-          type="range"
-          min={position.min}
-          max={position.max}
-          value={position.value}
-          aria-label="Position"
-          aria-valuetext={position.text}
-          onChange={(event) => position.onChange(Number(event.target.value))}
-        />
-        <span>{position.text}</span>
-        {notes}
-      </div>
-      <small>Keys: Space plays or pauses, Left and Right {arrows}, - and + change speed.</small>
+      {large ? (
+        <>
+          <div className={styles.row}>
+            <div>
+              <div className={styles.name}>{position.name}</div>
+              <div className={styles.now}>
+                {position.now} <span className={styles.end}>/ {position.end}</span> {flag}
+              </div>
+            </div>
+            {jump}
+          </div>
+          <div>
+            {overview}
+            {slider}
+          </div>
+          {notes}
+          <div className={styles.controls}>
+            {speeds}
+            {buttons}
+            <div className={styles.options}>{options}</div>
+          </div>
+          <div className={classNames(styles.row, styles.small)}>
+            <span>{credit}</span>
+            <span>Space: play or pause. Left and Right: {arrows}. - and +: speed.</span>
+          </div>
+        </>
+      ) : (
+        <>
+          {buttons}
+          <span className={styles.position}>
+            {position.name}{' '}
+            <strong>
+              {position.now} / {position.end}
+            </strong>
+          </span>
+          {flag}
+          {slider}
+          {notes}
+          {speeds}
+          {options}
+          {credit && <span className={styles.small}>{credit}</span>}
+        </>
+      )}
     </section>
   );
 };

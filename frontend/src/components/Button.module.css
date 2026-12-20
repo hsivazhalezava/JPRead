@@ -45,6 +45,14 @@
   background: var(--soft);
 }
 
+/* For actions that are not the point of the screen. */
+.small {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 /* The padding makes it easier to hit. The margin takes it back, so that it lines up with text. */
 .link {
   margin: calc(-1 * var(--space-1)) 0;

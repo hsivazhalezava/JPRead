@@ -13,8 +13,9 @@ import {
 } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
+import { Page } from '../../components/Page';
 import { useGet } from '../../hooks/useGet';
-import { lessonRoute } from '../../utils/routes';
+import { AppRoute, lessonRoute, NEW_LESSON_PARAM } from '../../utils/routes';
 import { LessonView } from '../lesson/LessonView';
 import { NewLesson } from './NewLesson';
 import { RunProgress } from './RunProgress';
@@ -40,8 +41,14 @@ export const TodayPage = () => {
   const { data: status, error: statusError, reload: checkStatus } = useAppStatus();
   const [source, setSource] = useState<RunSource>(Source.WIKINEWS);
   const [endReason, setEndReason] = useState<string | null>(null);
-  const [, setParams] = useSearchParams();
-  if (!today) return <LoadState error={error} onRetry={reload} />;
+  const [params, setParams] = useSearchParams();
+  if (!today) {
+    return (
+      <Page>
+        <LoadState error={error} onRetry={reload} />
+      </Page>
+    );
+  }
 
   const onStarted = (run: Run) => {
     setEndReason(null);
@@ -56,9 +63,19 @@ export const TodayPage = () => {
   // An earlier lesson of the day must not look like the one being made.
   const isCurrent = run === null || run.status === RunStatus.READY;
 
+  if (lesson && isCurrent && !params.has(NEW_LESSON_PARAM)) {
+    return (
+      <LessonView
+        key={lesson.id}
+        lesson={lesson}
+        onLessonChange={(changed) => setData({ ...today, lesson: changed })}
+      />
+    );
+  }
+
   return (
-    <>
-      {!(lesson && isCurrent) && <h1>Today&apos;s lesson</h1>}
+    <Page>
+      <h1>{lesson && isCurrent ? 'Make another lesson' : "Today's lesson"}</h1>
       {error && <LoadState error={error} onRetry={reload} />}
       <ErrorText error={statusError} />
       {status && <SetupNotice status={status} onCheck={checkStatus} />}
@@ -75,31 +92,21 @@ export const TodayPage = () => {
           onStarted={onStarted}
         />
       )}
-      {lesson && (
-        <LessonOfDay
-          lesson={lesson}
-          isCurrent={isCurrent}
-          onLessonChange={(changed) => setData({ ...today, lesson: changed })}
-        />
-      )}
-    </>
+      {lesson && <EarlierLesson lesson={lesson} isCurrent={isCurrent} />}
+    </Page>
   );
 };
 
-interface LessonOfDayProps {
+interface EarlierLessonProps {
   lesson: Lesson;
   isCurrent: boolean;
-  onLessonChange: (lesson: Lesson) => void;
 }
 
-const LessonOfDay = ({ lesson, isCurrent, onLessonChange }: LessonOfDayProps) => {
-  if (isCurrent) {
-    return <LessonView key={lesson.id} lesson={lesson} onLessonChange={onLessonChange} />;
-  }
+const EarlierLesson = ({ lesson, isCurrent }: EarlierLessonProps) => {
   return (
     <p>
-      Earlier lesson today:{' '}
-      <Link to={lessonRoute(lesson.id)} lang="ja">
+      {isCurrent ? "Today's lesson stays in the Library" : 'Earlier lesson today'}:{' '}
+      <Link to={isCurrent ? AppRoute.TODAY : lessonRoute(lesson.id)} lang="ja">
         {lesson.title}
       </Link>
     </p>

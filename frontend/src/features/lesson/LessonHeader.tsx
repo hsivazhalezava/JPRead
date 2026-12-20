@@ -1,8 +1,10 @@
-import { Link } from 'react-router';
-import type { TextLesson } from '../../api/types';
+import type { ReactNode } from 'react';
+import type { BookLesson, Lesson, TextLesson } from '../../api/types';
+import { ButtonLink } from '../../components/ButtonLink';
 import { LessonLabels } from '../../components/LessonLabels';
-import { formatDate, sourceLabel, yearsBefore } from '../../utils/format';
-import { makingRoute } from '../../utils/routes';
+import { bookLevel, formatDate, sourceLabel, yearsBefore } from '../../utils/format';
+import { makingRoute, newLessonRoute } from '../../utils/routes';
+import styles from './LessonHeader.module.css';
 import { LevelInfo } from './LevelInfo';
 
 interface LessonHeaderProps {
@@ -11,24 +13,69 @@ interface LessonHeaderProps {
 
 export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
   return (
-    <header>
-      <h1 lang="ja">{lesson.title}</h1>
-      <p>
-        Lesson of {formatDate(lesson.lesson_date)}, from {sourceLabel(lesson.source)}
-      </p>
+    <HeaderLayout
+      lesson={lesson}
+      links={
+        <>
+          <LevelInfo lesson={lesson} />
+          <ButtonLink small to={makingRoute(lesson.id)} className={styles.info}>
+            How it was made
+          </ButtonLink>
+        </>
+      }
+    >
       {lesson.published_on && (
-        <p>
-          <strong>
-            Originally published {formatDate(lesson.published_on)} (
-            {yearsBefore(lesson.published_on, lesson.lesson_date)})
-          </strong>
+        <p className={styles.boxed}>
+          Originally published <strong>{formatDate(lesson.published_on)}</strong> (
+          {yearsBefore(lesson.published_on, lesson.lesson_date)})
         </p>
       )}
-      <LessonLabels lesson={lesson} />
-      <LevelInfo lesson={lesson} />
-      <p>
-        <Link to={makingRoute(lesson.id)}>How it was made</Link>
+    </HeaderLayout>
+  );
+};
+
+interface BookHeaderProps {
+  lesson: BookLesson;
+}
+
+export const BookHeader = ({ lesson }: BookHeaderProps) => {
+  return (
+    <HeaderLayout lesson={lesson}>
+      <p className={styles.boxed}>
+        <strong>{bookLevel(lesson.book.level)}</strong>, the publisher&apos;s own scale
       </p>
+    </HeaderLayout>
+  );
+};
+
+interface HeaderLayoutProps {
+  lesson: Lesson;
+  links?: ReactNode;
+  /** The box with the most important fact. */
+  children: ReactNode;
+}
+
+const HeaderLayout = ({ lesson, links, children }: HeaderLayoutProps) => {
+  const { part, parts_total: total } = lesson;
+  return (
+    <header className={styles.header}>
+      <div className={styles.title}>
+        <p className={styles.meta}>
+          {sourceLabel(lesson.source)}, lesson of {formatDate(lesson.lesson_date)}
+          {total > 1 && `, part ${part} of ${total}`}
+        </p>
+        <h1 lang="ja">{lesson.title}</h1>
+        <LessonLabels lesson={lesson} />
+      </div>
+      <div className={styles.facts}>
+        {children}
+        <div className={styles.links}>
+          {links}
+          <ButtonLink small to={newLessonRoute}>
+            Make another lesson
+          </ButtonLink>
+        </div>
+      </div>
     </header>
   );
 };

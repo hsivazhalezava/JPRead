@@ -23,11 +23,13 @@
   --font-ja: 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif;
   --font-ui: 'Literata Variable', Georgia, var(--font-ja);
 
+  --text-2xs: 0.75rem; /* credits under a lesson */
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 2.125rem;
+  --text-2xl: 3.5rem; /* the position in the large player */
   --text-ja-md: 1.375rem; /* one sentence, in Translate */
   --text-ja-lg: 1.625rem; /* the text, in Read */
   --text-furigana: 0.46em;
@@ -44,6 +46,7 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
+  --space-8: 4rem; /* sides of a screen that fills the window */
 
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
@@ -54,4 +57,5 @@
   --width-page: 70rem;
   --width-page-wide: 105rem;
   --control-height: 2.75rem;
+  --header-height: 4.75rem; /* a screen that fills the window takes the rest */
 }

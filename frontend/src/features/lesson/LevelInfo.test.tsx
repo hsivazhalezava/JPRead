@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { answer, makeDraft, makeGrade, makeLesson, makeMaking } from '../../test/helpers';
 import { LevelInfo } from './LevelInfo';
@@ -23,10 +24,8 @@ it('gives the reasons for the level of the draft that was used', async () => {
     }),
   );
   render(<LevelInfo lesson={makeLesson()} />);
-  expect(screen.getByText('About N3, why?')).toBeVisible();
-  const details = screen.getByRole<HTMLDetailsElement>('group');
-  details.open = true;
-  fireEvent(details, new Event('toggle'));
+  expect(screen.getByText('about N3')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
   expect(await screen.findByText(/94% of the words/)).toBeVisible();
   // Each word once, and the N1 word too, although the limits allow it.
   expect(screen.getByText('抗議 (N1)、引き上げ (N2)')).toBeVisible();
@@ -51,8 +50,6 @@ it('still lists the words of a lesson made before every word was recorded', asyn
   });
   answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade })] }));
   render(<LevelInfo lesson={makeLesson()} />);
-  const details = screen.getByRole<HTMLDetailsElement>('group');
-  details.open = true;
-  fireEvent(details, new Event('toggle'));
+  await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
   expect(await screen.findByText('引き上げ、抗議')).toBeVisible();
 });

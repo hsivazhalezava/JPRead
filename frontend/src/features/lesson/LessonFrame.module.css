@@ -1,0 +1,85 @@
+/* Fills the window. Long content scrolls in a panel, so the player is never over it (D40). */
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--header-height));
+  min-height: 30rem;
+}
+
+.head {
+  flex: none;
+  box-shadow: inset 0 -1px var(--rule); /* as in Tabs, so that the two lines are one */
+  padding: var(--space-4) var(--space-8) 0;
+}
+
+.head nav {
+  margin-top: var(--space-2);
+}
+
+.error {
+  flex: none;
+  padding: 0 var(--space-8);
+}
+
+.step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.listen {
+  align-items: center;
+  overflow: auto;
+  padding: var(--space-5) var(--space-8);
+}
+
+.listen > * {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 57.5rem;
+}
+
+/* In the middle while there is room, and from the top when there is not. */
+.listen > :first-child {
+  margin-top: auto;
+}
+
+.listen > :last-child {
+  margin-bottom: auto;
+}
+
+.intro {
+  color: var(--muted);
+  text-align: center;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-8) var(--space-6);
+  /* The current sentence and the focused control keep a distance from the player bar. */
+  scroll-padding-block: var(--space-7);
+}
+
+/* Inside, so that the edges of the screen do not cut it off. */
+.panel:focus-visible {
+  outline-offset: -3px;
+}
+
+.content {
+  margin: 0 auto;
+  max-width: var(--width-page);
+}
+
+.next {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--space-5) 0;
+}
+
+.next:empty {
+  display: none;
+}

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import type { Lesson, LessonStep, TextLesson } from '../../api/types';
 import { BookView } from './BookView';
-import { FinishLesson, ProgressError } from './FinishLesson';
+import { FinishLesson } from './FinishLesson';
 import { LessonFooter } from './LessonFooter';
+import { LessonFrame } from './LessonFrame';
 import { LessonHeader } from './LessonHeader';
 import { MissingAudio } from './MissingAudio';
 import { Player } from './Player';
 import { RateLesson } from './RateLesson';
 import { ReadStep } from './ReadStep';
-import { NextStep, STEP_NAMES, StepNav } from './StepNav';
 import { TranslateStep } from './TranslateStep';
 import { useCoach } from './useCoach';
 import { useLessonProgress } from './useLessonProgress';
+import { useMakeAudio } from './useMakeAudio';
 import { useTranslationWork } from './useTranslationWork';
 
 const STEPS: LessonStep[] = ['listen', 'read', 'translate'];
@@ -33,44 +34,47 @@ interface TextLessonViewProps extends LessonViewProps {
 
 const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
-  const { step, goTo } = progress;
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
   const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
   const coach = useCoach(lesson);
+  const makeAudio = useMakeAudio(lesson.id, onLessonChange);
 
-  const hasAudio = lesson.sentences.length > 0 && lesson.sentences.every((s) => s.audio_url);
+  const hasAudio = lesson.sentences.some((s) => s.audio_url);
 
   return (
-    <article onPlayCapture={progress.onPlay}>
-      <LessonHeader lesson={lesson} />
-      <StepNav steps={STEPS} step={step} onStepChange={goTo} />
-      <ProgressError error={progress.error} />
-      {hasAudio ? (
-        <Player
-          sentences={lesson.sentences}
-          current={current}
-          onCurrentChange={setCurrent}
-          credit={lesson.voice_credit}
-        />
-      ) : (
-        <MissingAudio
-          lessonId={lesson.id}
-          partial={lesson.sentences.some((s) => s.audio_url)}
-          onLessonChange={onLessonChange}
+    <LessonFrame
+      steps={STEPS}
+      progress={progress}
+      header={<LessonHeader lesson={lesson} />}
+      intro="Listen first. The text is hidden until the Read step."
+      player={(layout) =>
+        hasAudio ? (
+          <Player
+            layout={layout}
+            text={lesson.text}
+            sentences={lesson.sentences}
+            current={current}
+            onCurrentChange={setCurrent}
+            credit={lesson.voice_credit}
+            makeAudio={makeAudio}
+          />
+        ) : (
+          <MissingAudio layout={layout} makeAudio={makeAudio} />
+        )
+      }
+      footer={<LessonFooter lesson={lesson} linkText="Original article" />}
+    >
+      {progress.step === 'read' && (
+        <ReadStep
+          lesson={lesson}
+          current={hasAudio ? current : null}
+          furigana={furigana}
+          onFuriganaChange={setFurigana}
         />
       )}
-      <section aria-label={STEP_NAMES[step]}>
-        {step === 'listen' && <p>Listen first. The text is hidden until the Read step.</p>}
-        {step === 'read' && (
-          <ReadStep
-            lesson={lesson}
-            current={hasAudio ? current : null}
-            furigana={furigana}
-            onFuriganaChange={setFurigana}
-          />
-        )}
-        {step === 'translate' && (
+      {progress.step === 'translate' && (
+        <>
           <TranslateStep
             sentences={lesson.sentences}
             furigana={furigana}
@@ -78,15 +82,11 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             onWorkChange={setWork}
             coach={coach}
           />
-        )}
-      </section>
-      <NextStep steps={STEPS} step={step} onStepChange={goTo} />
-      {step === STEPS.at(-1) && (
-        <FinishLesson lesson={lesson} progress={progress}>
-          <RateLesson lesson={lesson} />
-        </FinishLesson>
+          <FinishLesson lesson={lesson} progress={progress}>
+            <RateLesson lesson={lesson} />
+          </FinishLesson>
+        </>
       )}
-      <LessonFooter lesson={lesson} linkText="Original article" />
-    </article>
+    </LessonFrame>
   );
 };

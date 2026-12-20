@@ -14,6 +14,10 @@ export const lessonRoute = (lessonId: string): string => {
   return generatePath(AppRoute.LESSON, { lessonId });
 };
 
+/** Today, with the choice of source although there is a lesson. */
+export const NEW_LESSON_PARAM = 'new';
+export const newLessonRoute = `${AppRoute.TODAY}?${NEW_LESSON_PARAM}=1`;
+
 export const makingRoute = (runId: string): string => {
   return generatePath(AppRoute.MAKING, { runId });
 };
