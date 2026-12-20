@@ -8,6 +8,9 @@ import type { SavedWords } from './useSavedWords';
 import { Word } from './Word';
 
 const HAS_LETTERS = /\p{L}/u; // not punctuation, digits or spaces
+// Japanese that can begin a line: not punctuation, small kana or the long vowel mark.
+const CAN_START_LINE =
+  /^(?![ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮー])[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
 
 interface ReadSentenceProps {
   ref?: Ref<HTMLSpanElement>;
@@ -43,6 +46,7 @@ export const ReadSentence = ({
               token={token}
               glossaryItem={glossary.get(token.dictionary_form)}
               savedWords={savedWords}
+              breakAfter={CAN_START_LINE.test(sentence.tokens[i + 1]?.surface ?? '')}
             />
           ) : (
             <RubyText key={i} spans={token.ruby} />

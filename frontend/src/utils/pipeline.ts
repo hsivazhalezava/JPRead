@@ -1,7 +1,23 @@
 import { Source, type Run } from '../api/types';
 
+/** The graph's nodes that are shown as steps. */
+export type PipelineNode =
+  | 'curator'
+  | 'content_check'
+  | 'split'
+  | 'simplifier'
+  | 'guardrail'
+  | 'grader'
+  | 'fidelity'
+  | 'translator'
+  | 'annotate'
+  | 'speech'
+  | 'finalize'
+  | 'pick_book'
+  | 'package';
+
 export interface PipelineStep {
-  node: string;
+  node: PipelineNode;
   name: string;
 }
 
@@ -25,7 +41,7 @@ const BOOK_PIPELINE: PipelineStep[] = [
   { node: 'package', name: 'Download' },
 ];
 /** Skipped at N1, which keeps the original text. */
-const ADAPTATION = ['simplifier', 'guardrail', 'grader', 'fidelity'];
+const ADAPTATION: PipelineNode[] = ['simplifier', 'guardrail', 'grader', 'fidelity'];
 
 export type RunKind = Pick<Run, 'source' | 'target_level'>;
 

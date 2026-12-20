@@ -2,12 +2,13 @@ import { RunStatus, type LLMCall, type Making } from '../../api/types';
 import { StepIcon } from '../../components/StepIcon';
 import { classNames } from '../../utils/classNames';
 import { count, seconds } from '../../utils/format';
+import type { PipelineNode } from '../../utils/pipeline';
 import { ArticleInfo } from './ArticleInfo';
 import { checkReport, failedCalls, madeSteps, modelsOf, total, type MadeStep } from './making';
 import styles from './Pipeline.module.css';
 
 /** What a step uses besides, or instead of, a model. */
-const USES: Record<string, string> = {
+const USES: Partial<Record<PipelineNode, string>> = {
   split: 'code',
   guardrail: 'code',
   grader: 'code and word list',
@@ -20,7 +21,7 @@ const USES: Record<string, string> = {
 
 const STATE_NAMES = {
   done: null, // the sign says it
-  active: 'Working…',
+  active: 'Working...',
   stopped: 'Stopped here',
   pending: 'Not reached',
 };
@@ -128,7 +129,7 @@ const CheckSign = ({ name, report }: CheckSignProps) => {
   if (!report) {
     return (
       <span role="img" aria-label={`${name}: not checked`} className={styles.muted}>
-        {name} –
+        {name} -
       </span>
     );
   }

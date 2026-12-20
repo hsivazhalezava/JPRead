@@ -50,9 +50,9 @@ Screens:
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
 - **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. The source text can be shown beside the adapted text.
-- Every step but Listen renders a `StepPanel`, with a toolbar and a side column if it needs them. Each part scrolls on its own.
+- Every step but Listen renders a `StepPanel` (a book has `BookReader` instead), with a toolbar and a side column if it needs them. Each part scrolls on its own.
 - **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal reference" or "Reveal all references", and can be hidden again. Feedback, references and finish are in the side column, which is hidden at first, as in Read.
-- **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional and appears after finishing: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
+- **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional and appears after finishing: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing. A book has "Finish book" beside its page buttons, and no rating.
 
 Text and layout:
 - Japanese-capable font stack (for example `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif`); set `lang="ja"` on Japanese text and `lang="en"` on the page.
@@ -72,7 +72,7 @@ Levels, credits and dates:
 - Show levels as "about N3", with the reasons, never as a certified level. Tadoku lessons use Tadoku's own level labels.
 - Every lesson shows its attribution (source, author, URL, licence, and "adapted from" when changed) and the original publication date, so an old article does not look like recent news.
 - A sources screen or section acknowledges EDRDG (JMdict).
-- Tadoku lessons: PDF viewer plus audio player, listen and read only. Show them unmodified: no furigana, word lookup or sentence highlighting.
+- Tadoku lessons: `BookReader` (two pages at a time, Page Up and Page Down, zoom) plus audio player, listen and read only. pdf.js is imported only by `pdfBook.ts`, which `usePdf` loads when a book is opened: import only types from it elsewhere. Tests mock `pdfBook.ts`, because jsdom has no canvas. Show them unmodified: no furigana, word lookup or sentence highlighting.
 
 ## Component conventions
 

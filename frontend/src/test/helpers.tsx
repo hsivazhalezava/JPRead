@@ -36,12 +36,18 @@ export const server = setupServer(
 );
 
 /** Answer GET requests to an API path, such as /lessons/today. */
-export const answer = (path: string, body: object | (() => object | null)): void => {
-  server.use(
-    http.get(`*/api${path}`, () =>
-      HttpResponse.json(typeof body === 'function' ? (body as () => object | null)() : body),
-    ),
-  );
+type Body = object | (() => object | null);
+
+const isFactory = (body: Body): body is () => object | null => typeof body === 'function';
+
+/** The value, as the type it must have. Fails the test if it is something else. */
+export const instance = <T,>(value: unknown, type: new () => T): T => {
+  if (value instanceof type) return value;
+  throw new Error(`Expected ${type.name}`);
+};
+
+export const answer = (path: string, body: Body): void => {
+  server.use(http.get(`*/api${path}`, () => HttpResponse.json(isFactory(body) ? body() : body)));
 };
 
 /** Answer POST or PUT requests, and collect their bodies. */

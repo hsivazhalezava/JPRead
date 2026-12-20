@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -13,9 +13,7 @@ it('saves the level and the voice as soon as they change', async () => {
   expect(screen.getByText('16 of 20 requests left')).toBeVisible();
 
   await userEvent.click(screen.getByRole('radio', { name: 'N2' }));
-  await expect
-    .poll(() => screen.getByRole<HTMLInputElement>('radio', { name: 'N2' }).checked)
-    .toBe(true);
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'N2' })).toBeChecked());
   expect(screen.getByRole('status')).toHaveTextContent('Saved. New lessons will be at N2.');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voice' }), '3');
   await expect.poll(() => saved).toEqual([{ level: 'N2' }, { speaker: 3 }]);
@@ -86,11 +84,9 @@ it('changes what is left out of stories', async () => {
 
   await userEvent.click(option);
   await expect.poll(() => saved).toEqual([{ exclude: ['sexual_content'] }]);
-  await expect
-    .poll(
-      () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Graphic self-harm' }).checked,
-    )
-    .toBe(false);
+  await waitFor(() =>
+    expect(screen.getByRole('checkbox', { name: 'Graphic self-harm' })).not.toBeChecked(),
+  );
   expect(screen.getByRole('checkbox', { name: 'Sexual content' })).toBeChecked();
 });
 

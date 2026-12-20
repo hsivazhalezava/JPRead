@@ -1,11 +1,12 @@
 import type { Draft } from '../../api/types';
+import type { PipelineNode } from '../../utils/pipeline';
 import { reportVerdict, VerdictChip, type Verdict } from '../../components/VerdictChip';
 import styles from './DraftChecks.module.css';
 
 interface DraftChecksProps {
   drafts: Draft[];
-  /** The node that is running, if any. */
-  active?: string | undefined;
+  /** While a run is going: the running node, or 'none' between two. */
+  active?: PipelineNode | 'none' | undefined;
 }
 
 /** Each draft with the verdicts of its checks, and what they found. */
@@ -31,8 +32,8 @@ export const DraftChecks = ({ drafts, active }: DraftChecksProps) => {
 interface CheckProps {
   name: string;
   report: { passed: boolean; problems: string[] } | null;
-  node: string;
-  active?: string | undefined;
+  node: PipelineNode;
+  active?: PipelineNode | 'none' | undefined;
 }
 
 const verdictOf = ({ report, node, active }: CheckProps): Verdict => {

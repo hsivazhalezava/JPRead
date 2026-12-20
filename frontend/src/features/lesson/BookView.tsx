@@ -1,17 +1,13 @@
+import { useState } from 'react';
 import type { BookLesson, LessonStep } from '../../api/types';
 import { BookPlayer } from './BookPlayer';
-import styles from './BookView.module.css';
-import { FinishLesson } from './FinishLesson';
+import { BookReader } from './BookReader';
 import { LessonFooter } from './LessonFooter';
 import { LessonFrame } from './LessonFrame';
 import { BookHeader } from './LessonHeader';
-import { StepPanel } from './StepPanel';
 import { useLessonProgress } from './useLessonProgress';
 
 const STEPS: LessonStep[] = ['listen', 'read'];
-
-// Fit the width: the first is for Chrome, the second for Firefox.
-const FIT_WIDTH = '#view=FitH&zoom=page-width';
 
 interface BookViewProps {
   lesson: BookLesson;
@@ -20,6 +16,9 @@ interface BookViewProps {
 /** A Tadoku book with its own narration, shown unmodified: no furigana, lookup or translation. */
 export const BookView = ({ lesson }: BookViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
+  // Here, so that they are kept while listening.
+  const [spread, setSpread] = useState(0);
+  const [zoom, setZoom] = useState(1);
   const { book } = lesson;
 
   return (
@@ -33,19 +32,15 @@ export const BookView = ({ lesson }: BookViewProps) => {
       footer={<LessonFooter lesson={lesson} linkText="The book on tadoku.org" />}
     >
       {(frame) => (
-        <StepPanel frame={frame}>
-          <iframe
-            className={styles.pdf}
-            src={book.pdf_url + FIT_WIDTH}
-            title={`${lesson.title} (PDF)`}
-          />
-          <p>
-            <a href={book.pdf_url} target="_blank" rel="noreferrer">
-              Open the book in a new tab
-            </a>
-          </p>
-          <FinishLesson row lesson={lesson} progress={progress} />
-        </StepPanel>
+        <BookReader
+          lesson={lesson}
+          progress={progress}
+          spread={spread}
+          onSpreadChange={setSpread}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          frame={frame}
+        />
       )}
     </LessonFrame>
   );

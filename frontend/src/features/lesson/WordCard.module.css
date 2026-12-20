@@ -8,7 +8,7 @@
   background: var(--card);
   box-shadow: 0 0.5rem 2rem color-mix(in srgb, var(--shade) 18%, transparent);
   padding: var(--space-4);
-  max-height: 17rem;
+  max-height: var(--card-max-height);
   overflow: auto;
 }
 

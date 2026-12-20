@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -124,8 +124,8 @@ it('is started by playing it, once, and by opening another step', async () => {
 it('is done only when the learner finishes it, without a rating', async () => {
   const stored: unknown[] = [];
   server.use(
-    http.put('*/api/lessons/run1/progress', async ({ request }) => {
-      const change = (await request.json()) as ProgressChange;
+    http.put<never, ProgressChange>('*/api/lessons/run1/progress', async ({ request }) => {
+      const change = await request.json();
       stored.push(change);
       return HttpResponse.json({
         status: change.finished ? 'done' : 'started',
@@ -153,15 +153,11 @@ it('stores a rating and says what it is for', async () => {
   await openColumn('Your translations');
   expect(screen.getByText(/development data/)).toHaveTextContent('does not change future lessons');
   await userEvent.click(screen.getByRole('radio', { name: 'Too hard' }));
-  await expect
-    .poll(() => screen.getByRole<HTMLInputElement>('radio', { name: 'Too hard' }).checked)
-    .toBe(true);
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Too hard' })).toBeChecked());
   expect(rated).toEqual([{ rating: 'too_hard' }]);
 
   await userEvent.click(screen.getByRole('button', { name: 'Back to the text' }));
-  expect(screen.getByRole('region', { name: 'Read' })).toContainElement(
-    document.activeElement as HTMLElement,
-  );
+  expect(screen.getByRole('region', { name: 'Read' }).contains(document.activeElement)).toBe(true);
   await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
   expect(screen.getByRole('radio', { name: 'Too hard' })).toBeChecked();
 });
@@ -244,11 +240,11 @@ it('moves the focus to the step that a Next button opens', async () => {
   screen.getByRole('button', { name: 'Next: Read' }).focus();
   await userEvent.keyboard('{Enter}');
   const read = screen.getByRole('region', { name: 'Read' });
-  expect(read).toContainElement(document.activeElement as HTMLElement);
+  expect(read.contains(document.activeElement)).toBe(true);
   screen.getByRole('button', { name: 'Next: Translate' }).focus();
   await userEvent.keyboard('{Enter}');
   const translate = screen.getByRole('region', { name: 'Translate' });
-  expect(translate).toContainElement(document.activeElement as HTMLElement);
+  expect(translate.contains(document.activeElement)).toBe(true);
 });
 
 it('hides the glossary and grammar until asked, also after a visit to another step', async () => {

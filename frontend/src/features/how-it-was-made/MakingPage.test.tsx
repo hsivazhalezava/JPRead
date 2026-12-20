@@ -13,6 +13,7 @@ import {
   READY,
   renderAt,
   stopped,
+  instance,
 } from '../../test/helpers';
 
 const show = async (changes: Partial<Making> = {}) => {
@@ -59,7 +60,7 @@ it('shows each step with its result and requests', async () => {
   ).toBeVisible();
   expect(within(step('Simplify')).getByText('Draft 2, used')).toBeVisible();
   const [first] = within(step('Simplify')).getAllByRole('listitem');
-  const signs = within(first as HTMLElement).getAllByRole('img');
+  const signs = within(instance(first, HTMLElement)).getAllByRole('img');
   expect(signs.map((sign) => sign.getAttribute('aria-label'))).toEqual([
     'Facts: failed',
     'Level: passed',

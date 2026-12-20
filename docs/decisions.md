@@ -253,6 +253,7 @@ All dependencies have wheels for 3.15 on macOS arm64 and on Linux amd64 and arm6
 - The dark theme is a soft brown with dimmed text, about 9.6:1. This contrast works better for people with eye issues than the 14:1 of the near-black mockups, where bright text can seem to blur. Keep it under about 10:1 for body text, and at least 4.5:1 for all text, also furigana on the highlighted sentence.
 - Literata comes from `@fontsource-variable/literata` (OFL 1.1) and is served by the app. Japanese uses the system's fonts: Noto Sans JP would add many files, and a Mac shows Hiragino anyway.
 - `pdfjs-dist` for the Tadoku reader. `react-pdf` wraps it with 8 more packages and no controls of its own, EmbedPDF loads a WebAssembly engine of about 2.7 MB (its developer's figure), and page images from the backend need a cache and blur when zoomed.
+- pdf.js needs data files beside its code: without the character maps, some Japanese text in the books is missing. Vite adds them to the build from the package (`pdfBook.ts`), and the browser fetches only those that a book asks for.
 - Finish and rating stay at the end of the last step: Tadoku books have no rating, and the backend stores the steps.
 
 ### D40. Second version of the design

@@ -9,6 +9,13 @@ const within = (target: EventTarget | null, selector: string): boolean => {
   return target instanceof Element && target.closest(selector) !== null;
 };
 
+/** Left and Right scroll a focused area that is wider than its place, such as zoomed book pages. */
+const pansSideways = ({ key, target }: KeyboardEvent): boolean => {
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
+  const area = target instanceof Element && target.closest('[data-pan]');
+  return area ? area.scrollWidth > area.clientWidth : false;
+};
+
 export interface PlayerActions {
   toggle: () => void;
   back: () => void;
@@ -45,7 +52,7 @@ export const usePlayerKeys = (actions: PlayerActions): void => {
     if (event.key === 'Tab') tabbing.current = true;
     const action = KEY_ACTIONS[event.key];
     if (!action || isShortcut(event) || within(event.target, TYPING)) return;
-    if (belongsToButton(event)) return;
+    if (belongsToButton(event) || pansSideways(event)) return;
     actions[action]();
     event.preventDefault();
     event.stopPropagation();

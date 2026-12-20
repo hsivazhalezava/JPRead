@@ -1,9 +1,10 @@
+import { instance } from '../../test/helpers';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { BookPlayer } from './BookPlayer';
 
-const audio = () => screen.getByTestId<HTMLAudioElement>('audio');
+const audio = () => instance(screen.getByTestId('audio'), HTMLAudioElement);
 
 const show = (duration = 291) => {
   render(<BookPlayer url="/book.mp3" layout="large" />);

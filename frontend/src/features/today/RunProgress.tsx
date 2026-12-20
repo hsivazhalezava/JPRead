@@ -14,7 +14,7 @@ import { useRunEvents } from './useRunEvents';
 
 const STATES: Record<StepState, string> = {
   done: 'Done',
-  active: 'Working…',
+  active: 'Working...',
   pending: 'Waiting',
 };
 
@@ -36,7 +36,7 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
 
   const messages = events.filter((event) => event.type === 'progress');
   const steps = runSteps(events, run);
-  const active = steps.find((step) => step.state === 'active')?.node ?? '';
+  const active = steps.find((step) => step.state === 'active')?.node ?? 'none';
   const drafts = making?.drafts ?? [];
   return (
     <section aria-label="Progress" className={styles.screen}>

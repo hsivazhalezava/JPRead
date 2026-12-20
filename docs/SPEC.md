@@ -106,7 +106,7 @@ Rules for all adapters:
 - Lessons take the next unread book with narration, easiest first, from `sources.tadoku.start_level` (default 2, which is N4). **This is an exception:** every other source follows the level in Settings, Tadoku does not. Its books are already written for a level and cannot be adapted, and reading many easy books first is the Tadoku method. A book without the CC BY-NC-ND notice or credits is skipped.
 - Download a book's files once, when its lesson is made, into `data/downloads/tadoku/`. If they are deleted, opening the lesson downloads them again (D29).
 - A Tadoku lesson needs no LLM key, word list or VOICEVOX.
-- UI: the browser's PDF viewer, and the same player controls as the other lessons, moving by 10 seconds instead of by sentence. Show Tadoku's own level, with the JLPT level that [Tadoku gives for it](https://tadoku.org/japanese/levels/): 1 is N5, 2 is N4, 3 is N3, 4 is N3-N2, 5 is N2-N1.
+- UI: our own page reader (pdf.js, D39), and the same player controls as the other lessons, moving by 10 seconds instead of by sentence. Show Tadoku's own level, with the JLPT level that [Tadoku gives for it](https://tadoku.org/japanese/levels/): 1 is N5, 2 is N4, 3 is N3, 4 is N3-N2, 5 is N2-N1.
 - Never commit or export Tadoku files.
 
 ### 4.4 Pasted text
@@ -482,10 +482,10 @@ Done before M4b. Working plan: end of this section.
 
 **M7. Design and UX**
 - [x] Design direction chosen from mockups and recorded in `docs/decisions.md`
-- [ ] Every screen built to it, including the Tadoku view, Words and rating from M4 and M6
-- [ ] Tadoku books open in our own reader instead of the browser's PDF viewer: scroll, move between pages, zoom, and the page fills the container. No print, edit or download controls. Needs pdf.js, a new dependency
-- [ ] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
-- [ ] Works by keyboard alone; text contrast meets WCAG AA
+- [x] Every screen built to it, including the Tadoku view, Words and rating from M4 and M6
+- [x] Tadoku books open in our own reader instead of the browser's PDF viewer: two pages at a time that fill the window, with page buttons, keys, a page list and zoom up to 200%. No print, edit or download controls
+- [x] Loading, empty, error, generation progress and `paused_quota` states designed, not only present
+- [x] Works by keyboard alone; text contrast meets WCAG AA
 - [ ] "How it was made" shows drafts, grader reasons and retries clearly enough to feature in the README
 
 **M8. Evaluation and release**
@@ -629,15 +629,15 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] Runs without a lesson, N1 (no drafts), Tadoku, and old lessons with missing reports
 
 **9. Tadoku reader and final check**
-- [ ] Add `pdfjs-dist`. Check its current docs first. Load it only when a book is opened, and check in the build output that it is a separate chunk.
-- [ ] Its worker is an `.mjs` file, and the nginx image has no MIME type for that, so it would work in development and fail in Docker. Add the type in `nginx.conf`, and test the Docker build.
-- [ ] Reader: two pages at a time at full height, previous, next and a page select, and "Finish book". Page buttons or Page Up and Page Down: Left and Right belong to the player.
-- [ ] Remove the iframe and "Open the book in a new tab". No print, edit or download controls.
-- [ ] Pages are shown unmodified (CC BY-NC-ND): do not change their colours in the dark theme
-- [ ] Loading state, and an error if the PDF cannot be read
-- [ ] Every screen by keyboard alone, and contrast in both themes (WCAG AA)
-- [ ] Compare all screens with each other, and remove unused tokens and CSS
-- [ ] Update `frontend/CLAUDE.md`, the README and the M7 list above
+- [x] Add `pdfjs-dist`. Check its current docs first. Load it only when a book is opened, and check in the build output that it is a separate chunk.
+- [x] Its worker is an `.mjs` file, and the nginx image has no MIME type for that, so it would work in development and fail in Docker. Add the type in `nginx.conf`, and test the Docker build.
+- [x] Reader: two pages at a time at full height, previous, next and a page select, zoom (added after the owner's review), and "Finish book". Page buttons or Page Up and Page Down: Left and Right belong to the player.
+- [x] Remove the iframe and "Open the book in a new tab". No print, edit or download controls.
+- [x] Pages are shown unmodified (CC BY-NC-ND): do not change their colours in the dark theme
+- [x] Loading state, and an error if the PDF cannot be read
+- [x] Every screen by keyboard alone, and contrast in both themes (WCAG AA)
+- [x] Compare all screens with each other, and remove unused tokens and CSS
+- [x] Update `frontend/CLAUDE.md`, the README and the M7 list above
 
 ## 14. Testing
 

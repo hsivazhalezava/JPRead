@@ -3,7 +3,6 @@ import type { Lesson } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorText } from '../../components/ErrorText';
-import { classNames } from '../../utils/classNames';
 import { sourceLabel } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
 import styles from './FinishLesson.module.css';
@@ -12,8 +11,6 @@ import type { LessonProgress } from './useLessonProgress';
 interface FinishLessonProps {
   lesson: Pick<Lesson, 'part' | 'parts_total' | 'source'>;
   progress: Pick<LessonProgress, 'done' | 'finish' | 'busy'>;
-  /** The button beside the text, for a wide place. */
-  row?: boolean;
   /** What the learner did, shown when the lesson is done. */
   summary?: string;
   /** Shown when the lesson is done, such as the rating. */
@@ -21,13 +18,7 @@ interface FinishLessonProps {
 }
 
 /** The end of the last step. */
-export const FinishLesson = ({
-  lesson,
-  progress,
-  row = false,
-  summary,
-  children,
-}: FinishLessonProps) => {
+export const FinishLesson = ({ lesson, progress, summary, children }: FinishLessonProps) => {
   const { part, parts_total: total, source } = lesson;
   const { done, busy, finish } = progress;
   const titleId = useId();
@@ -43,7 +34,7 @@ export const FinishLesson = ({
   );
 
   return (
-    <section aria-labelledby={titleId} className={classNames(styles.finish, row && styles.row)}>
+    <section aria-labelledby={titleId} className={styles.finish}>
       <div>
         <h2 id={titleId} ref={title} tabIndex={-1}>
           {done && (

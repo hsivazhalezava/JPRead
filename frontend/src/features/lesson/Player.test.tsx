@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { Sentence } from '../../api/types';
-import { makeSentences } from '../../test/helpers';
+import { makeSentences, instance } from '../../test/helpers';
 import { Player } from './Player';
 import type { PlayerLayout } from './PlayerFrame';
 
@@ -47,7 +47,7 @@ const expectSentence = (number: number, total = 2) =>
     `Sentence ${number} of ${total}`,
   );
 
-const audio = () => screen.getByTestId<HTMLAudioElement>('audio');
+const audio = () => instance(screen.getByTestId('audio'), HTMLAudioElement);
 const timesPlayed = () => vi.mocked(HTMLMediaElement.prototype).play.mock.calls.length;
 
 it('plays every sentence, then goes back to the start', async () => {

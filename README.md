@@ -2,7 +2,19 @@
 
 A local app that turns one openly licensed Japanese article a day into a lesson at your JLPT level: adapted text with furigana, audio, a glossary and translations. For personal use.
 
-Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. You can save words and export them for Anki, get feedback on your translations, and paste your own text. The UI has no visual design yet ([docs/SPEC.md](docs/SPEC.md), section 13).
+Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. You can save words and export them for Anki, get feedback on your translations, and paste your own text. The UI is made for a desktop window from 1920 x 1080. What is left is in [docs/SPEC.md](docs/SPEC.md), section 13.
+
+## How it was made
+
+Every lesson links to a page that shows how the pipeline got to it:
+
+- the steps in order, each with its model, requests and time, and where a run stopped
+- every draft of the rewrite, with the verdicts of the fact, level and fidelity checks
+- why a draft was sent back: the problems are listed beside the text, and the words they are about are underlined
+- what the next draft fixed
+- the original beside the final text
+
+A model rewrites the text, code and other models check it, and a draft that fails goes back with the exact problems. The page is there to show that this loop does something.
 
 ## What you need
 

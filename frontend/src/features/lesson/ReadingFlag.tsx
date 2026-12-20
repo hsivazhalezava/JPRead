@@ -18,6 +18,7 @@ export const ReadingFlag = ({ cardKey, card }: ReadingFlagProps) => {
         cardKey={cardKey}
         card={card}
         button={button}
+        breakAfter // the next sentence follows
         label="Check reading"
         className={() => styles.flag}
         trigger="!"

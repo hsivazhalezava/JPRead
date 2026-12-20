@@ -32,6 +32,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
       response.status,
     );
   }
+  // The one cast: checking every response would take a validator for each type in types.ts.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   return body as T; // the backend validates its responses against the models in types.ts
 };
 

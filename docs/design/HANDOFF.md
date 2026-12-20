@@ -14,6 +14,7 @@ Facts and data:
 - Credits come from `attribution` in the API, never a fixed text. Wikinews is CC BY 4.0, not 2.5. SCP is shown as "SCP Foundation Japan", some of it CC BY-SA 4.0.
 - Lessons that stopped while they were made are missing from the Library here. The app lists them below "Unfinished" as "Stopped while being made", with Resume. "Unfinished" means lessons that are new or started.
 - The Library shows the JLPT level that Tadoku gives for a book ("about N4"), not "Tadoku Level 2". Level 0 has none, so it keeps its own name.
+- The Read step of a book scrolls: the pages and controls fill the window, and the credits are below them. The page list says "Pages 2-3 of 14". It can zoom. Zoomed pages scroll, and while they have the focus and are wider than the window, Left and Right scroll them.
 - "No audio" and "Audio incomplete" are labels in the Library too.
 - "Check reading" is missing here. A sentence whose audio may differ from the furigana has a small "!" after it, with the explanation in a card on hover, focus or click.
 - A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.

@@ -86,7 +86,8 @@ export const MakingTexts = ({ making, sourceText }: MakingTextsProps) => {
     if (target === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     setPosition(target);
-    bar.current?.querySelectorAll<HTMLElement>('[role="tab"]')[target]?.focus();
+    const tab = bar.current?.querySelectorAll('[role="tab"]')[target];
+    if (tab instanceof HTMLElement) tab.focus();
   };
 
   return (

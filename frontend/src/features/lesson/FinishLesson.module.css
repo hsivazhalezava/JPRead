@@ -15,17 +15,3 @@
   justify-content: center;
   width: 100%;
 }
-
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  margin-top: var(--space-5);
-}
-
-.row .button {
-  flex: none;
-  width: auto;
-  min-width: 12rem;
-}

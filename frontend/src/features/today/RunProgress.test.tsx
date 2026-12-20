@@ -29,10 +29,10 @@ it('shows the latest message and the active step', () => {
   expect(source.url).toBe('/api/runs/run1/events');
   source.send(node('split', 'started'));
   source.send(progress('split', 'split: 1 part'));
-  expect(activeStep()).toHaveTextContent('SplitWorking…');
+  expect(activeStep()).toHaveTextContent('SplitWorking...');
   source.send(node('split', 'done'));
   expect(screen.getByRole('status')).toHaveTextContent('split: 1 part');
-  expect(activeStep()).toHaveTextContent('SimplifyWorking…');
+  expect(activeStep()).toHaveTextContent('SimplifyWorking...');
 });
 
 it('ends when the stream ends, not already at the final status', () => {

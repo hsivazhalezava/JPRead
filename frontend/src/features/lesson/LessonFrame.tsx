@@ -23,7 +23,7 @@ interface LessonFrameProps {
   intro: string;
   player: (layout: PlayerLayout) => ReactNode;
   footer: ReactNode;
-  /** The other steps. Each renders a StepPanel with what it is given here. */
+  /** The other steps. Each renders a StepPanel with what it is given here, a book its reader. */
   children: (frame: StepPanelFrame) => ReactNode;
 }
 

@@ -53,9 +53,10 @@
   --radius-lg: 0.75rem;
   --radius-pill: 999px;
 
-  --width-reading: 47.5rem;
   --width-page: 70rem;
   --width-page-wide: 105rem;
+  --card-width: 18.75rem; /* a word card, also read by placeCard.ts */
+  --card-max-height: 17rem;
   --control-height: 2.75rem;
   --header-height: 4.75rem; /* a screen that fills the window takes the rest */
 }

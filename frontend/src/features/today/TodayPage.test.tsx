@@ -15,6 +15,7 @@ import {
   RUNNING,
   server,
   stopped,
+  instance,
 } from '../../test/helpers';
 import { TodayPage } from './TodayPage';
 
@@ -202,8 +203,11 @@ it.each([
 
     const source = await screen.findByRole('combobox', { name: 'Source' });
     await userEvent.selectOptions(source, chosen);
-    const resume = screen.getByRole<HTMLButtonElement>('button', { name: 'Resume' });
-    const makeNew = screen.getByRole<HTMLButtonElement>('button', { name: 'Make a new lesson' });
+    const resume = instance(screen.getByRole('button', { name: 'Resume' }), HTMLButtonElement);
+    const makeNew = instance(
+      screen.getByRole('button', { name: 'Make a new lesson' }),
+      HTMLButtonElement,
+    );
     expect([resume.disabled, makeNew.disabled]).toEqual([!canResume, canResume]);
   },
 );

@@ -5,7 +5,7 @@
 }
 
 /* The padding is between the word and the card, so that the pointer does not leave the word on
-   its way to the card. The size is also in placeCard.ts. */
+   its way to the card. */
 .place {
   position: absolute;
   top: 100%;
@@ -13,7 +13,7 @@
   z-index: 2;
   box-sizing: border-box;
   padding-top: var(--space-2);
-  width: 18.75rem;
+  width: var(--card-width);
   font-size: var(--text-md);
   line-height: var(--leading-tight);
   white-space: normal;
@@ -30,4 +30,13 @@
 .alignRight {
   left: auto;
   right: 0;
+}
+
+/* Firefox takes away the line break after a word while its card is there. The word then moves to
+   the next line, from under the pointer, and the card closes and opens without end. This puts the
+   break back. Not for the others: Chrome rewraps with it. */
+@supports (-moz-appearance: none) {
+  .lineBreak::before {
+    content: '\200B';
+  }
 }

@@ -15,10 +15,11 @@ interface WordProps {
   token: Token;
   glossaryItem: GlossaryItem | undefined;
   savedWords: SavedWords;
+  breakAfter: boolean;
 }
 
 /** A word in the text, with its card. */
-export const Word = ({ cardKey, card, token, glossaryItem, savedWords }: WordProps) => {
+export const Word = ({ cardKey, card, token, glossaryItem, savedWords, breakAfter }: WordProps) => {
   const button = useRef<HTMLSpanElement>(null);
   const close = () => {
     button.current?.focus(); // the close button is gone
@@ -29,6 +30,7 @@ export const Word = ({ cardKey, card, token, glossaryItem, savedWords }: WordPro
       cardKey={cardKey}
       card={card}
       button={button}
+      breakAfter={breakAfter}
       className={(open) => classNames(styles.text, open && styles.open)}
       trigger={<RubyText spans={token.ruby} />}
     >
