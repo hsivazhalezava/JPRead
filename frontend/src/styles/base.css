@@ -1,8 +1,13 @@
 :root {
   color-scheme: light dark;
+  scrollbar-color: var(--track) transparent; /* inherited, so also in panels */
   background: var(--bg);
   color: var(--text);
   line-height: var(--leading-normal);
+}
+
+* {
+  scrollbar-width: thin;
 }
 
 /* Set by useTheme. Without it the system decides. */

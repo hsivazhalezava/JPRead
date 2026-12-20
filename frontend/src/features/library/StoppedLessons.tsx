@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router';
 import { post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import {
-  RUN_SOURCES,
   RunStatus,
   Source,
   type RunStarted,
@@ -20,7 +19,7 @@ import { Table } from '../../components/Table';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
-import { formatDateTime, formatShortDate, resumeLabel, sourceLabel } from '../../utils/format';
+import { formatDateTime, formatShortDate, resumeLabel, runSourceLabel } from '../../utils/format';
 import { AppRoute, makingRoute } from '../../utils/routes';
 import styles from './LibraryPage.module.css';
 
@@ -106,11 +105,6 @@ export const StoppedLessons = () => {
   );
 };
 
-const sourceName = (run: UnfinishedRun): string => {
-  const source = RUN_SOURCES.find((s) => s === run.source);
-  return source ? sourceLabel(source) : run.source;
-};
-
 interface StoppedRowProps {
   lesson: UnfinishedLesson;
   disabled: boolean;
@@ -129,7 +123,7 @@ const StoppedRow = ({ lesson, disabled, onResume }: StoppedRowProps) => {
           <Reason lesson={lesson} quotaBack={quotaBack} />
         </span>
       </td>
-      <td>{sourceName(run)}</td>
+      <td>{runSourceLabel(run.source)}</td>
       <td>{run.source === Source.TADOKU ? '-' : run.target_level}</td>
       <td>
         <Chip tone={STATUS_TONES[run.status]}>{STATUS_NAMES[run.status]}</Chip>

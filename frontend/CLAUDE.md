@@ -51,7 +51,7 @@ Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).
 - **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. The source text can be shown beside the adapted text.
 - Every step but Listen renders a `StepPanel`, with a toolbar and a side column if it needs them. Each part scrolls on its own.
-- **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal reference" or "Reveal all references", and can be hidden again. Feedback, references and finish are in the side column.
+- **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal reference" or "Reveal all references", and can be hidden again. Feedback, references and finish are in the side column, which is hidden at first, as in Read.
 - **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional and appears after finishing: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing.
 
 Text and layout:

@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import type { LessonStep } from '../../api/types';
 import { Button } from '../../components/Button';
 import { classNames } from '../../utils/classNames';
+import { formatDate } from '../../utils/format';
 import { ProgressError } from './FinishLesson';
 import styles from './LessonFrame.module.css';
 import { ChevronIcon } from './PlayerIcons';
@@ -15,6 +16,8 @@ interface LessonFrameProps {
   progress: LessonProgress;
   /** Japanese, shown beside the steps while the header is hidden. */
   title: string;
+  /** When the original came out, shown with the title. */
+  publishedOn?: string | null;
   header: ReactNode;
   /** Above the player in Listen, where the text is hidden. */
   intro: string;
@@ -29,6 +32,7 @@ export const LessonFrame = ({
   steps,
   progress,
   title,
+  publishedOn,
   header,
   intro,
   player,
@@ -39,8 +43,7 @@ export const LessonFrame = ({
   const listen = step === 'listen';
   // The button that was pressed inside a step is gone, so the focus moves to the step it opened.
   const [openedByButton, setOpenedByButton] = useState(false);
-  // Not kept for the next lesson: its header says how old the article is.
-  const [details, setDetails] = useState(true);
+  const [details, setDetails] = useState(false);
   const open = (next: LessonStep, byButton: boolean) => {
     setOpenedByButton(byButton);
     goTo(next);
@@ -64,6 +67,9 @@ export const LessonFrame = ({
             <h1 lang="ja" className={styles.title}>
               {title}
             </h1>
+          )}
+          {!details && publishedOn && (
+            <span className={styles.published}>Published {formatDate(publishedOn)}</span>
           )}
           <Button variant="link" className={styles.toggle} onClick={() => setDetails(!details)}>
             {details ? 'Hide lesson details' : 'Show lesson details'}

@@ -23,11 +23,15 @@ import type {
 } from '../api/types';
 import type { Theme } from '../hooks/useTheme';
 
-/** What most lesson tests do not look at: saved words, and progress that is stored. */
+/** What most tests do not look at: saved words, stored progress, settings, and a run's drafts. */
 export const server = setupServer(
   http.get('*/api/words', () => HttpResponse.json([])),
   http.put('*/api/lessons/:id/progress', () =>
     HttpResponse.json({ status: 'started', last_step: null }),
+  ),
+  http.get('*/api/settings', () => HttpResponse.json(makeSettings())),
+  http.get('*/api/runs/:id/making', () =>
+    HttpResponse.json(makeMaking({ article: null, drafts: [] })),
   ),
 );
 

@@ -12,6 +12,7 @@ const audio = () => screen.getByTestId<HTMLAudioElement>('audio');
 
 it('plays the narration first, then shows the PDF as it is', async () => {
   show(makeBook());
+  await userEvent.click(screen.getByRole('button', { name: 'Show lesson details' }));
   expect(screen.getByText(/Tadoku Level 3 \(about N3\)/)).toBeVisible();
   expect(screen.getByText(/CC BY-NC-ND 4.0. Shown unmodified/)).toBeVisible();
   expect(audio()).toHaveAttribute('src', '/api/lessons/run1/book.mp3');

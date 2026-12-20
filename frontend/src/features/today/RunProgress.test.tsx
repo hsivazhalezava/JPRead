@@ -3,6 +3,9 @@ import { expect, it, vi } from 'vitest';
 import {
   answer,
   FakeEventSource,
+  makeDraft,
+  makeGrade,
+  makeMaking,
   makeRun,
   node,
   progress,
@@ -19,15 +22,17 @@ const start = () => {
   return { onEnd, source, unmount };
 };
 
+const activeStep = () => screen.getByRole('listitem', { current: 'step' });
+
 it('shows the latest message and the active step', () => {
   const { source } = start();
   expect(source.url).toBe('/api/runs/run1/events');
   source.send(node('split', 'started'));
   source.send(progress('split', 'split: 1 part'));
-  expect(screen.getByText('Split: in progress')).toBeVisible();
+  expect(activeStep()).toHaveTextContent('SplitWorking…');
   source.send(node('split', 'done'));
   expect(screen.getByRole('status')).toHaveTextContent('split: 1 part');
-  expect(screen.getByText('Simplify: in progress')).toHaveAttribute('aria-current', 'step');
+  expect(activeStep()).toHaveTextContent('SimplifyWorking…');
 });
 
 it('ends when the stream ends, not already at the final status', () => {
@@ -53,4 +58,17 @@ it('closes the stream when the page is left', () => {
   const { source, unmount } = start();
   unmount();
   expect(source.readyState).toBe(FakeEventSource.CLOSED);
+});
+
+it('shows each draft with its checks, and fetches them again as steps start', async () => {
+  const failed = makeDraft({ grade: makeGrade({ passed: false, problems: ['Too hard: 施行'] }) });
+  let drafts = [failed];
+  answer('/runs/run1/making', () => makeMaking({ drafts }));
+  const { source } = start();
+  expect(await screen.findByText('Too hard: 施行')).toBeVisible();
+
+  drafts = [failed, makeDraft({ index: 2, facts: null, grade: null, fidelity: null })];
+  source.send(node('guardrail', 'started'));
+  const second = (await screen.findByText('Draft 2')).closest('li');
+  expect(second).toHaveTextContent('Facts… CheckingLevelWaiting');
 });

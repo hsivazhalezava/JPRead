@@ -37,8 +37,9 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const [furigana, setFurigana] = useState(true);
   // Off in Translate: reading the kanji is part of the exercise there.
   const [translateFurigana, setTranslateFurigana] = useState(false);
-  const [actions, setActions] = useState(true);
-  const [notes, setNotes] = useState(true);
+  // The side columns are hidden at first, to save space.
+  const [actions, setActions] = useState(false);
+  const [notes, setNotes] = useState(false);
   const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
   const coach = useCoach(lesson);
   const rating = useRating(lesson);
@@ -51,6 +52,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
       steps={STEPS}
       progress={progress}
       title={lesson.title}
+      publishedOn={lesson.published_on}
       header={<LessonHeader lesson={lesson} />}
       intro="Listen first. The text is hidden until the Read step."
       player={(layout) =>

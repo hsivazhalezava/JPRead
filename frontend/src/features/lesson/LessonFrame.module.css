@@ -36,6 +36,12 @@
   white-space: nowrap;
 }
 
+.published {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .toggle {
   display: inline-flex;
   flex: none;

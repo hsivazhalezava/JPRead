@@ -598,26 +598,26 @@ Agreed with the owner on 2026-12-19. Work on one step at a time. After each step
 - [x] Word card over the word. Hover or keyboard focus shows it, a click or Enter keeps it open, Escape closes it. It must stay inside the window near the right edge, and clear of the player bar near the bottom. The reading is on its own line under the word, so that long ones fit.
 - [x] "Check reading" as a small mark after the sentence, with its explanation in a card
 - [x] Original text beside the adapted text, at every level, aligned by paragraph if both texts have the same number of them, otherwise each text runs on in its own column. Disabled with a reason if the lesson has none, or if it uses the original as it is (N1).
-- [x] Glossary and Grammar as tabs in a side column, which a switch hides to give the text the full width
+- [x] Glossary and Grammar as tabs in a side column, hidden at first to give the text the full width. A switch shows it.
 - [x] Glossary: one row per word, with "Save word" in each. Rows do not open the word card.
 - [x] Grammar: one row per note with its pattern and phrase, which opens to the explanation. The API has no one-line gloss.
 
 **6. Translate and finish**
 - [x] One block per sentence: Japanese, textarea, reference, feedback. Reference on `--soft`, feedback in ok or bad. Always with the words "Meaning correct" or "Meaning changed", never by colour alone.
-- [x] Actions column beside the sentences: count, feedback, references, the privacy note, always visible, and finish
+- [x] Actions column beside the sentences: count, feedback, references, the privacy note and finish. Hidden at first, and shown with the switch "Your translations".
 - [x] "Hide" for a reference, and "Hide all references"
 - [x] "Reveal all references" and "Get feedback on N translations", with busy and error states. Feedback does not require revealing anything.
 - [x] Finish and rating at the end of Translate (D39): "Finish lesson", the done state, the next part if there is one, and the optional rating with its note
 - [x] Finish without rating in the last step of a Tadoku book
 
 **7. Today states**
-- [ ] No lesson yet: source select and "Make today's lesson". With a lesson: a quieter "Make another lesson".
-- [ ] Setup: what is missing, the download message, a failed download, the manual steps for the word list, no LLM key. The API has no percentages, so no progress bar.
-- [ ] Generating: a vertical list of the steps from `runSteps.ts`, with the latest message as `role="status"` and "All messages" below. No times: the events have none. Books and N1 have fewer steps.
-- [ ] New in Generating: failed drafts under Simplify, with both checks of a draft. Take them from `GET /api/runs/{id}/making`, which also works during a run, and fetch it again when a check is done. Do not parse the messages. The event can arrive before the checkpoint is written, so a draft may show up one fetch later.
-- [ ] Paused: when the limit resets, Resume (enabled from then on), and the AI requests left
-- [ ] Interrupted: Resume. Failed: the `error` text, Try again or a new lesson, and a link to How it was made. It can be an outage, so do not blame the article.
-- [ ] A run that cannot be continued, and an earlier lesson of the same day
+- [x] No lesson yet: source select and "Make today's lesson". With a lesson: a quieter "Make another lesson".
+- [x] Setup: what is missing, the download message, a failed download, the manual steps for the word list, no LLM key. The API has no percentages, so no progress bar.
+- [x] Generating: a vertical list of the steps from `runSteps.ts`, with the latest message as `role="status"` and "All messages" below. No times: the events have none. Books and N1 have fewer steps.
+- [x] New in Generating: failed drafts under Simplify, with both checks of a draft. Take them from `GET /api/runs/{id}/making`, which also works during a run, and fetch it again when a check is done. Do not parse the messages. The event can arrive before the checkpoint is written, so a draft may show up one fetch later.
+- [x] Paused: when the limit resets, Resume (enabled from then on), and the AI requests left
+- [x] Interrupted: Resume. Failed: the `error` text, Try again or a new lesson, and a link to How it was made. It can be an outage, so do not blame the article.
+- [x] A run that cannot be continued, and an earlier lesson of the same day
 
 **8. How it was made**
 - [ ] Summary paragraph and stats: drafts, requests, time in requests, Langfuse link only if there is a trace. No total time: `updated_at - started_at` includes pauses.

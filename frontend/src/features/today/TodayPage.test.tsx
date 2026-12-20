@@ -53,6 +53,7 @@ it('makes the first lesson of the day and opens it', async () => {
   source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
   source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByRole('heading', { name: '新しい電車' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Show lesson details' }));
   expect(screen.getByRole('link', { name: 'Make another lesson' })).toBeVisible();
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 });
@@ -63,8 +64,9 @@ it('shows the new lesson only, from its first step, when another one is made', a
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2' }));
   show(() => today, makeStatus(), '/?step=translate');
 
-  await userEvent.click(await screen.findByRole('link', { name: 'Make another lesson' }));
-  expect(screen.getByRole('link', { name: '新しい電車' })).toHaveAttribute('href', '/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Show lesson details' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Make another lesson' }));
+  expect(screen.getByRole('link', { name: "Back to today's lesson" })).toHaveAttribute('href', '/');
   const button = screen.getByRole('button', { name: 'Make another lesson' });
   await expect.poll(() => button.hasAttribute('disabled')).toBe(false);
   await userEvent.click(button);
@@ -134,10 +136,10 @@ it('opens a Tadoku book also when adapted lessons cannot be made yet', async () 
   answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));
   show(() => ({ date: DATE, lesson: null, run: null }), status);
 
-  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  const source = await screen.findByRole('combobox', { name: 'Source' });
   await userEvent.selectOptions(source, 'Tadoku');
   await userEvent.click(screen.getByRole('button', { name: "Make today's lesson" }));
-  expect(await screen.findByText('Pick book: in progress')).toBeVisible();
+  expect(await screen.findByText('Pick book')).toBeVisible();
   expect(started).toEqual([{ source: 'tadoku' }]);
 });
 
@@ -150,7 +152,7 @@ it.each([
     const { setup } = makeStatus();
     const status = makeStatus({ setup: { ...setup, missing: [missing] } });
     show(() => ({ date: DATE, lesson: null, run: null }), status);
-    const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+    const source = await screen.findByRole('combobox', { name: 'Source' });
     const button = screen.getByRole('button', { name: "Make today's lesson" });
 
     await userEvent.selectOptions(source, possible);
@@ -160,15 +162,32 @@ it.each([
   },
 );
 
+it('asks only for what the chosen source needs', async () => {
+  const { setup } = makeStatus();
+  const status = makeStatus({ setup: { ...setup, missing: ['scp'] } });
+  show(() => ({ date: DATE, lesson: null, run: null }), status);
+  expect(await screen.findByRole('heading', { name: 'What happens next' })).toBeVisible();
+  await chooseSource('SCP Foundation Japan');
+  expect(screen.getByRole('region', { name: 'Setup' })).toHaveTextContent('SCP stories✗ Missing');
+  expect(screen.queryByText('Wikinews archive')).not.toBeInTheDocument();
+});
+
+it('offers only a new lesson when the last run cannot continue', async () => {
+  show(() => ({ date: DATE, lesson: null, run: makeRun(stopped('failed', false)) }));
+  const makeNew = await screen.findByRole('button', { name: 'Make a new lesson' });
+  await expect.poll(() => makeNew.hasAttribute('disabled')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+});
+
 it('makes the new lesson after a failed one from the chosen source', async () => {
   const started = accept('post', '/runs', { id: 'run1', resumed: false }, 202);
   answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));
   show(() => ({ date: DATE, lesson: null, run: makeRun(stopped('failed')) }));
 
-  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  const source = await screen.findByRole('combobox', { name: 'Source' });
   await userEvent.selectOptions(source, 'Tadoku');
   await userEvent.click(screen.getByRole('button', { name: 'Make a new lesson' }));
-  await screen.findByText('Pick book: in progress');
+  await screen.findByText('Pick book');
   expect(started).toEqual([{ new_run: true, source: 'tadoku' }]);
 });
 
@@ -181,7 +200,7 @@ it.each([
     const run = makeRun(stopped('interrupted'), { source: stoppedSource });
     show(() => ({ date: DATE, lesson: null, run }), makeStatus({ llm_ready: false }));
 
-    const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+    const source = await screen.findByRole('combobox', { name: 'Source' });
     await userEvent.selectOptions(source, chosen);
     const resume = screen.getByRole<HTMLButtonElement>('button', { name: 'Resume' });
     const makeNew = screen.getByRole<HTMLButtonElement>('button', { name: 'Make a new lesson' });
@@ -190,7 +209,7 @@ it.each([
 );
 
 const chooseSource = async (name: string) => {
-  const source = await screen.findByRole('combobox', { name: 'Source of a new lesson' });
+  const source = await screen.findByRole('combobox', { name: 'Source' });
   await userEvent.selectOptions(source, name);
 };
 
@@ -213,7 +232,7 @@ it.each([
   expect(
     screen.queryByRole('button', { name: /another lesson|today's lesson|a new lesson/ }),
   ).toBeNull();
-  const make = screen.getByRole('button', { name: 'Make lesson' });
+  const make = await screen.findByRole('button', { name: 'Make lesson' });
   expect(make).toBeDisabled();
   await userEvent.type(screen.getByLabelText('Title'), '日記');
   await userEvent.type(screen.getByLabelText('Japanese text'), '駅に行った。');
@@ -229,8 +248,13 @@ it('offers the pasted text that has parts left', async () => {
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2', source: 'paste' }));
   show(() => ({ date: DATE, lesson: makeLesson(), run: makeRun(READY) }), makeStatus(), '/?new=1');
   await chooseSource('Pasted text');
-  expect(await screen.findByText(/part 2 of 3, is waiting/)).toHaveTextContent('長い話');
-  await userEvent.click(screen.getByRole('button', { name: 'Make its lesson' }));
+  expect(await screen.findByText('長い話')).toBeVisible();
+  expect(screen.getByText('Part 2 of 3')).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Paste a different text' }));
+  expect(screen.getByLabelText('Japanese text')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Make a lesson from this text' }));
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
   expect(started).toEqual([{ source: 'paste', new_run: true }]);
 });

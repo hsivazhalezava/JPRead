@@ -1,0 +1,62 @@
+/* At least the height of the window. Only progress keeps to it exactly. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: calc(100dvh - var(--header-height));
+  max-width: var(--width-page-wide);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-8);
+}
+
+.fixed {
+  height: calc(100dvh - var(--header-height));
+  min-height: 30rem;
+}
+
+.start,
+.stopped {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.start {
+  flex: 1;
+  align-items: center;
+}
+
+.stopped {
+  align-items: start;
+}
+
+.side {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.meta {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+}
+
+.heading {
+  margin: 0 0 var(--space-3);
+}
+
+.article {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.error {
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  padding: var(--space-2) var(--space-3);
+}
+
+.budget {
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}

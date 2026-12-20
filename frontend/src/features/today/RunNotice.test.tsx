@@ -2,7 +2,15 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { RunState } from '../../api/types';
-import { makeRun, paused, renderAt, stopped } from '../../test/helpers';
+import {
+  answer,
+  makeDraft,
+  makeMaking,
+  makeRun,
+  paused,
+  renderAt,
+  stopped,
+} from '../../test/helpers';
 import { RunNotice } from './RunNotice';
 
 type Unfinished = Exclude<RunState, { status: 'running' | 'ready' }>;
@@ -14,7 +22,6 @@ const show = (state: Unfinished, error: string | null = null, reason: string | n
       run={makeRun(state, { error })}
       reason={reason}
       disabled={false}
-      newDisabled={false}
       onStart={onStart}
     />,
   );
@@ -37,18 +44,27 @@ it('resumes an interrupted run', async () => {
   expect(onStart).toHaveBeenCalledWith({ resume_run_id: 'run1' });
 });
 
-it('retries a failed run, or starts a new one', async () => {
+it('retries a failed run', async () => {
   const onStart = show(stopped('failed'), 'Gemini 503');
   expect(screen.getByText('Gemini 503')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Make a new lesson' }));
   // The server decides whether a retry would only meet the same bad article.
-  expect(onStart.mock.calls).toEqual([[{}], [{ new_run: true }]]);
+  expect(onStart.mock.calls).toEqual([[{}]]);
 });
 
-it('only offers a new lesson when the run cannot continue', () => {
+it('does not offer to continue a run that cannot', () => {
   show(stopped('failed', false), null, 'Nothing left to do');
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   expect(screen.getByText('Nothing left to do')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Make a new lesson' })).toBeEnabled();
+  expect(screen.getByText('This one cannot be continued.')).toBeVisible();
+  expect(screen.queryByText(/not about the article/)).not.toBeInTheDocument();
+});
+
+it('shows the requests left while paused, and the drafts so far', async () => {
+  answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade: null })] }));
+  show(paused(new Date(Date.now() + 3_600_000).toISOString()));
+  expect(await screen.findByText('gemini-4-hydrogen: 16 of 20 requests left')).toBeVisible();
+  const drafts = await screen.findByRole('list', { name: 'Drafts' });
+  expect(drafts).toHaveTextContent('Facts✓ PassedLevelNot checked');
+  expect(screen.getByText('新しい電車')).toBeVisible();
 });

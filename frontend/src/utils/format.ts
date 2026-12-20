@@ -1,4 +1,4 @@
-import { RunStatus, Source, type UnfinishedRun } from '../api/types';
+import { RUN_SOURCES, RunStatus, Source, type UnfinishedRun } from '../api/types';
 
 const SOURCES: Record<Source, string> = {
   [Source.WIKINEWS]: 'Wikinews',
@@ -9,6 +9,12 @@ const SOURCES: Record<Source, string> = {
 
 export const sourceLabel = (source: Source): string => {
   return SOURCES[source];
+};
+
+/** A run stores its source as plain text, which may be one the app no longer has. */
+export const runSourceLabel = (name: string): string => {
+  const source = RUN_SOURCES.find((s) => s === name);
+  return source ? sourceLabel(source) : name;
 };
 
 /** Of the button that continues a stopped run. A failed one may start over. */
@@ -40,6 +46,16 @@ export const formatShortDate = (iso: string): string => {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(
     new Date(iso),
   );
+};
+
+/** For the day a lesson is made, such as Sunday 20 December. */
+export const formatDay = (iso: string): string => {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
 };
 
 /** A moment, in the browser's timezone. */

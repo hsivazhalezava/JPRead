@@ -4,37 +4,22 @@ import { apiPaths } from '../../api/paths';
 import {
   RunStatus,
   Source,
-  type AppStatus,
   type Lesson,
   type Run,
   type RunSource,
-  type SetupItem,
   type Today,
 } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
 import { Page } from '../../components/Page';
 import { useGet } from '../../hooks/useGet';
-import { AppRoute, lessonRoute, NEW_LESSON_PARAM } from '../../utils/routes';
+import { classNames } from '../../utils/classNames';
+import { lessonRoute, NEW_LESSON_PARAM } from '../../utils/routes';
 import { LessonView } from '../lesson/LessonView';
 import { NewLesson } from './NewLesson';
 import { RunProgress } from './RunProgress';
-import { SetupNotice } from './SetupNotice';
+import styles from './Today.module.css';
 import { useAppStatus } from './useAppStatus';
-
-/** The archives of the other sources are not needed. */
-const NOT_NEEDED: Partial<Record<string, SetupItem[]>> = {
-  [Source.WIKINEWS]: ['scp'],
-  [Source.SCP_JP]: ['wikinews'],
-  [Source.PASTE]: ['wikinews', 'scp'],
-};
-
-/** A Tadoku book needs neither the models nor any of the data. */
-const canMake = (status: AppStatus | null, source: string): boolean => {
-  if (source === Source.TADOKU) return true;
-  if (!status?.llm_ready) return false;
-  return status.setup.missing.every((item) => NOT_NEEDED[source]?.includes(item));
-};
 
 export const TodayPage = () => {
   const { data: today, error, reload, setData } = useGet<Today>(apiPaths.today);
@@ -73,40 +58,38 @@ export const TodayPage = () => {
     );
   }
 
+  const isRunning = run?.status === RunStatus.RUNNING;
   return (
-    <Page>
-      <h1>{lesson && isCurrent ? 'Make another lesson' : "Today's lesson"}</h1>
+    <div className={classNames(styles.screen, isRunning && styles.fixed)}>
       {error && <LoadState error={error} onRetry={reload} />}
       <ErrorText error={statusError} />
-      {status && <SetupNotice status={status} onCheck={checkStatus} />}
-      {run?.status === RunStatus.RUNNING ? (
+      {isRunning ? (
         <RunProgress key={run.id} run={run} onEnd={onRunEnd} />
       ) : (
         <NewLesson
-          run={run}
+          today={today}
           reason={endReason}
-          hasLesson={lesson !== null}
-          canMake={(from) => canMake(status, from)}
+          status={status}
+          onCheckStatus={checkStatus}
           source={source}
           onSourceChange={setSource}
           onStarted={onStarted}
         />
       )}
-      {lesson && <EarlierLesson lesson={lesson} isCurrent={isCurrent} />}
-    </Page>
+      {lesson && !isCurrent && <EarlierLesson lesson={lesson} />}
+    </div>
   );
 };
 
 interface EarlierLessonProps {
   lesson: Lesson;
-  isCurrent: boolean;
 }
 
-const EarlierLesson = ({ lesson, isCurrent }: EarlierLessonProps) => {
+const EarlierLesson = ({ lesson }: EarlierLessonProps) => {
   return (
     <p>
-      {isCurrent ? "Today's lesson stays in the Library" : 'Earlier lesson today'}:{' '}
-      <Link to={isCurrent ? AppRoute.TODAY : lessonRoute(lesson.id)} lang="ja">
+      Earlier lesson today:{' '}
+      <Link to={lessonRoute(lesson.id)} lang="ja">
         {lesson.title}
       </Link>
     </p>

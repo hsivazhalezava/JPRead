@@ -10,7 +10,7 @@ interface SourceSelectProps {
 
 export const SourceSelect = ({ source, disabled, onSourceChange }: SourceSelectProps) => {
   return (
-    <Field label="Source of a new lesson">
+    <Field label="Source">
       {(control) => (
         <select
           {...control}

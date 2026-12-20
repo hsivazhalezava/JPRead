@@ -22,8 +22,8 @@ Facts and data:
 - The steps of a run are those in `runSteps.ts`, which has more than the six here.
 - Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv` and the link is `word_list_url`.
 - A rating cannot be cleared: the API only stores one.
-- "Hide lesson details" beside the steps leaves only the title and the steps. Each lesson starts with its details shown, so that its age is seen.
-- Furigana in Translate has its own switch, off at first. The side column there can be hidden, as in Read.
+- "Hide lesson details" beside the steps leaves only the title and the steps. Each lesson starts with its details hidden (owner, 2026-12-20). The publication date stays beside the title, so that its age is seen.
+- Furigana in Translate has its own switch, off at first. The side columns of Read and Translate are hidden at first, and a switch shows them.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
 - The "AI models" card is not part of the app.
 

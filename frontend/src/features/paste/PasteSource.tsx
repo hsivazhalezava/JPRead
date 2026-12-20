@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { apiPaths } from '../../api/paths';
 import type { NextPasted } from '../../api/types';
 import { Button } from '../../components/Button';
-import { ErrorText } from '../../components/ErrorText';
+import { Card } from '../../components/Card';
+import { LoadState } from '../../components/LoadState';
 import { useGet } from '../../hooks/useGet';
 import { PasteForm } from './PasteForm';
+import styles from './PasteForm.module.css';
 
 interface PasteSourceProps {
   disabled: boolean;
@@ -14,23 +17,42 @@ interface PasteSourceProps {
 
 /** Where a lesson from a pasted text starts: with the text that is waiting, or with a new one. */
 export const PasteSource = ({ disabled, onContinue, onStarted }: PasteSourceProps) => {
-  const { data: waiting, error } = useGet<NextPasted | null>(apiPaths.paste);
+  const { data: waiting, error, loading, reload } = useGet<NextPasted | null>(apiPaths.paste);
+  const [pasteNew, setPasteNew] = useState(false);
+  if (loading) return <LoadState error={null} onRetry={reload} />;
+
+  if (waiting && !pasteNew) {
+    const { title, part, parts_total: parts } = waiting;
+    return (
+      <Card>
+        <h2>A pasted text is waiting</h2>
+        <p lang="ja" className={styles.waiting}>
+          {title}
+        </p>
+        {parts !== null && parts > 1 && (
+          <p>
+            Part {part} of {parts}
+          </p>
+        )}
+        <div className={styles.actions}>
+          <Button variant="primary" disabled={disabled} onClick={onContinue}>
+            Make a lesson from this text
+          </Button>
+          <Button onClick={() => setPasteNew(true)}>Paste a different text</Button>
+        </div>
+      </Card>
+    );
+  }
   return (
     <>
-      <ErrorText error={error} />
-      {waiting && (
-        <p>
-          <span lang="ja">{waiting.title}</span>
-          {waiting.parts_total !== null &&
-            waiting.parts_total > 1 &&
-            `, part ${waiting.part} of ${waiting.parts_total},`}{' '}
-          is waiting.{' '}
-          <Button disabled={disabled} onClick={onContinue}>
-            Make its lesson
-          </Button>
-        </p>
-      )}
-      <PasteForm disabled={disabled} onStarted={onStarted} />
+      {error && <LoadState error={error} onRetry={reload} />}
+      <Card>
+        <PasteForm
+          disabled={disabled}
+          onStarted={onStarted}
+          {...(waiting && { onCancel: () => setPasteNew(false) })}
+        />
+      </Card>
     </>
   );
 };

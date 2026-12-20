@@ -1,0 +1,76 @@
+/* Fills the window. The steps scroll when the drafts under them get long (D40). */
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--width-page);
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: var(--space-4); /* between the steps and the scrollbar */
+}
+
+.steps {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--space-2) 0;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--track);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.state {
+  color: var(--muted);
+}
+
+.done .icon {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--on-accent);
+}
+
+.done .state {
+  color: var(--ok);
+}
+
+.active .icon {
+  border-color: var(--accent);
+}
+
+.active .name,
+.active .state {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.drafts {
+  grid-column: 2 / -1;
+  margin-bottom: var(--space-2);
+}

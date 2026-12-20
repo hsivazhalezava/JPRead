@@ -56,3 +56,14 @@ textarea.text {
 .footer button {
   flex: none;
 }
+
+.waiting {
+  font-size: var(--text-ja-lg);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
