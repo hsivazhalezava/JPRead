@@ -228,3 +228,12 @@ def test_two_processes_cannot_exceed_limit(make_settings: Callable[..., Settings
         t.join()
     assert errors == []
     assert len(granted) == 10 and None not in granted
+
+
+def test_a_free_request_goes_through_over_the_limit(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    budget = Budget(conn, settings)
+    reserve(budget, max_usd=5.0)
+    db.set_setting(conn, "monthly_eur", 0)
+    assert reserve(budget, max_usd=0.0).call_id is not None

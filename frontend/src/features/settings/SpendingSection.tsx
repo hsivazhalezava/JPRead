@@ -22,8 +22,9 @@ export const SpendingSection = ({ spending, disabled, onLimitChange }: SpendingS
     <Card>
       <h2>AI spending this month</h2>
       <p className={styles.hint}>
-        Counted by this app at list prices, also on Google&apos;s free tier, where nothing is
-        billed. It starts again at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
+        Counted by this app at list prices for the main profile. The lite profile is taken to run on
+        Google&apos;s free tier and adds nothing. It starts again at{' '}
+        <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
       </p>
       <div className={styles.model}>
         <span>{euros(spent)} spent</span>

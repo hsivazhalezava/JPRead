@@ -195,7 +195,8 @@ class Budget:
                 raise DailyLimitReached(model, used, limits.rpd, next_reset(now), "local counter")
             s = self.spending()
             max_eur = max_usd / self.settings.usd_per_eur
-            if s.spent + max_eur > s.limit:
+            # A free request goes through even if the month is already over the limit.
+            if max_usd and s.spent + max_eur > s.limit:
                 raise SpendingLimitReached(model, s.spent, s.limit, max_eur, s.resets_at)
             if limits.rpm:
                 window_start = (now - timedelta(seconds=60)).isoformat(timespec="seconds")

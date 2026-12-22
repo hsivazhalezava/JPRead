@@ -236,7 +236,9 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
         budget=usage,
         budget_resets_at=next_reset(datetime.now(UTC)),
         spending=SpendingOut(
-            spent=spending.spent, limit=spending.limit, resets_at=spending.resets_at
+            spent=spending.spent,
+            limit=spending.limit,
+            resets_at=spending.resets_at,
         ),
         schedule=s.schedule,
     )

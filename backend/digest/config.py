@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal, get_args
@@ -213,9 +213,13 @@ class Settings:
             name: One of STEPS.
 
         Returns:
-            The model and its thinking level.
+            The model and its thinking level. The price is zero in lite, the development
+            profile, which is assumed to run on the free tier.
         """
-        return self.profiles[self.profile][name]
+        chosen = self.profiles[self.profile][name]
+        if self.profile is Profile.LITE:
+            return replace(chosen, spec=replace(chosen.spec, price=Price(0, 0)))
+        return chosen
 
     def run_models(self) -> dict[str, str]:
         """Models that a lesson run uses in the current profile.

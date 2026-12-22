@@ -175,3 +175,11 @@ def test_content_exclude_is_checked(settings: Settings, tmp_path: Path) -> None:
     config.write_text(text + "content: {exclude: [horror]}\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="content.exclude"):
         load_settings(config, env={}, load_env_file=False)
+
+
+def test_only_main_costs_money(make_settings: Callable[..., Settings]) -> None:
+    def price(profile: str) -> float:
+        spec = make_settings(LLM_PROFILE=profile).step("curator").spec
+        return spec.price.usd(1_000_000, 1_000_000)
+
+    assert price("lite") == 0 < price("main")

@@ -40,7 +40,7 @@ Everything is under `llm` in `config.yaml` (D41):
 - Before a request, the app reserves the most it can cost: its input, and every output token it may write. If that would pass the limit, the request is not sent and the run becomes `paused_spending`.
 - After the answer, the real cost replaces the reservation. Thinking tokens count as output.
 - A request that Google answered with an error costs nothing. One that got no answer, such as a timeout, keeps its reservation, because Google may bill it. A blocked prompt counts its input only.
-- Costs are counted at list price, also on the free tier. Prices are in USD and the limit in EUR, at the fixed rate `usd_per_eur`.
+- Requests of `main` are counted at list price. Those of `lite`, the development profile, are taken to be on the free tier: they cost nothing, and the limit does not stop them. Prices are in USD and the limit in EUR, at the fixed rate `usd_per_eur`.
 - A run paused by the limit can continue in the next month, or at once after the limit is raised.
 
 ## Enforcement
@@ -74,7 +74,8 @@ Everything is under `llm` in `config.yaml` (D41):
 - Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. A `main` lesson is estimated at about 0.15 USD, not measured.
 - `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, about 0.23 EUR for Neon, so the last part of a month's limit can stay unused.
 - The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
-- The count is meant to be too high rather than too low: list prices on the free tier too, no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
+- The count is meant to be too high rather than too low: no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
+- `lite` is assumed to be on the free tier, so a key with billing that runs `lite` spends money that is not counted. The owner accepted this instead of a setting.
 - Neon and Helium have a high cap of our own, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters for them.
 - `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
 

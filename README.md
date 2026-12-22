@@ -93,7 +93,7 @@ Common problems:
 
 [config.yaml](config.yaml) has two profiles that say which model each step uses. `lite`, the default, uses Gemini 3.5 Flash-Lite for everything. `main` uses Gemini 4 Neon and Gemini Helium to rewrite, translate and check. It needs a key with billing, and a lesson costs roughly 0.15 USD. Change `profile` there, or set `LLM_PROFILE=main`. Model versions and thinking levels are in the same file.
 
-The app stops before it spends more than 5 EUR a month. Change the limit in Settings. It counts at list prices, also on the free tier, where nothing is billed. For a second limit on Google's side, set a spend cap in AI Studio.
+The app stops before it spends more than 5 EUR a month. Change the limit in Settings. It counts `main` at list prices. `lite` is assumed to run on the free tier and is not counted, also if your key has billing. For a second limit on Google's side, set a spend cap in AI Studio.
 
 Tracing with [Langfuse](https://langfuse.com/) is optional: set the keys in `.env`.
 

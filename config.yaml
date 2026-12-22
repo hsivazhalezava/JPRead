@@ -2,7 +2,8 @@
 
 llm:
   # Which of the profiles below lessons and the coach use: main | lite.
-  # main needs the key of a project with billing
+  # main needs the key of a project with billing. lite is assumed to run on the free tier, so its
+  # requests add nothing to the month's spending.
   profile: lite
   # Models by the short name used in the profiles. To move to a new version, change `model`, check
   # its price and limits, and run the evaluations (docs/areas/evaluation.md).
@@ -47,7 +48,7 @@ llm:
     lite:
       default: {model: flash-lite}
   budget:
-    monthly_eur: 5  # until changed in Settings. Counts every request at the prices above
+    monthly_eur: 5  # until changed in Settings. Counts main's requests at the prices above
     usd_per_eur: 1.069  # ECB, 2026-12-22. Fixed, so update it now and then
   # Hard cap on repair attempts for invalid structured output, per run (docs/areas/llm.md).
   max_repairs_per_run: 2
