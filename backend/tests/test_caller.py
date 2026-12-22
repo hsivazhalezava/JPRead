@@ -9,10 +9,18 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
+from digest import db
 from digest.config import Settings
 from digest.llm.budget import Budget
 from digest.llm.caller import CallResult, LLMCaller, Validator
-from digest.llm.errors import DailyLimitReached, Fatal, InvalidOutput, RateLimited, Transient
+from digest.llm.errors import (
+    DailyLimitReached,
+    Fatal,
+    InvalidOutput,
+    RateLimited,
+    SpendingLimitReached,
+    Transient,
+)
 from digest.tracing import Tracer
 from tests.conftest import FakeClient
 
@@ -34,8 +42,8 @@ def make_caller(
     Returns:
         The caller, the main client and the list of sleeps.
     """
-    main = FakeClient("gemini", settings.target("main").model, script=script)
-    lite = FakeClient("gemini", settings.target("lite").model, script=script)
+    main = FakeClient("gemini", settings.models["main"].model, script=script)
+    lite = FakeClient("gemini", settings.models["lite"].model, script=script)
     sleeps: list[float] = []
     caller = LLMCaller(
         settings,
@@ -61,7 +69,6 @@ def call(
         The call result.
     """
     return caller.call(
-        role="main",
         node="simplifier",
         run_id="r1",
         system="s",
@@ -220,12 +227,106 @@ def test_local_limit_stops_before_sending(
     assert len(client.calls) == 1  # the second request was never sent
 
 
-def test_dev_mode_records_lite_model_for_main_role(
+def costs(conn: sqlite3.Connection) -> list[float]:
+    """Stored cost of each request.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        USD, oldest first.
+    """
+    return [r["usd"] for r in conn.execute("SELECT usd FROM llm_costs ORDER BY call_id")]
+
+
+ANSWER_USD = (100 * 3 + 50 * 15) / 1_000_000  # the token counts of FakeClient
+MIN_RESERVED_USD = 32768 * 15 / 1_000_000  # every output token, besides the prompt
+
+
+def refuse(out: Out) -> list[str]:
+    """Validator that gives up on the answer, as llm/guard.py does.
+
+    Args:
+        out: The answer.
+
+    Raises:
+        Fatal: Always.
+    """
+    raise Fatal("refused")
+
+
+@pytest.mark.parametrize(
+    ("answer", "validator", "usd"),
+    [
+        ({"text": "a"}, None, ANSWER_USD),
+        ("not json", None, ANSWER_USD),
+        ({"text": "a"}, refuse, ANSWER_USD),
+        (Fatal("400"), None, 0),
+        (RateLimited("day", None, "429"), None, 0),
+    ],
+    ids=["ok", "invalid", "refused by us", "refused by Google", "rate limited"],
+)
+def test_a_request_costs_what_google_bills(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    answer: object,
+    validator: Validator | None,
+    usd: float,
+) -> None:
+    caller, _, _ = make_caller(settings, conn, {"Out": [answer]})
+    with contextlib.suppress(Fatal, InvalidOutput, DailyLimitReached):
+        call(caller, repairs_left=0, validator=validator)
+    assert costs(conn) == [pytest.approx(usd)]
+
+
+def test_a_request_without_an_answer_keeps_its_reservation(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    timeout = Transient("timed out", answered=False)
+    caller, _, _ = make_caller(settings, conn, {"Out": [Transient("503"), timeout, {"text": "a"}]})
+    call(caller)
+    refused, timed_out, ok = costs(conn)
+    assert refused == 0 and ok == pytest.approx(ANSWER_USD)
+    assert MIN_RESERVED_USD < timed_out < MIN_RESERVED_USD + 0.01
+
+
+def test_spending_limit_stops_before_sending(settings: Settings, conn: sqlite3.Connection) -> None:
+    db.set_setting(conn, "monthly_eur", 0.1)
+    caller, client, _ = make_caller(settings, conn, {})
+    with pytest.raises(SpendingLimitReached):
+        call(caller)
+    assert client.calls == [] and rows(conn) == []
+
+
+def test_the_step_gives_the_thinking_level_and_its_cost_is_traced(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    class Generation:
+        def update(self, **kwargs: Any) -> None:
+            seen.append(kwargs)
+
+    class RecordingTracer(Tracer):
+        @contextlib.contextmanager
+        def generation(self, **kwargs: Any) -> Iterator[Any]:
+            seen.append(kwargs)
+            yield Generation()
+
+    caller, client, _ = make_caller(settings, conn, {"Out": [{"text": "a"}]})
+    caller.tracer = RecordingTracer()
+    call(caller)
+    start, end = seen
+    assert client.thinking == start["metadata"]["thinking"] == "medium"
+    assert end["cost_details"] == {"total": pytest.approx(ANSWER_USD)}
+
+
+def test_lite_profile_records_the_lite_model(
     make_settings: Callable[..., Settings], open_db: Callable[[Settings], sqlite3.Connection]
 ) -> None:
-    settings = make_settings(LLM_MODE="dev")
+    settings = make_settings(LLM_PROFILE="lite")
     conn = open_db(settings)
     caller, _, _ = make_caller(settings, conn, {"Out": [{"text": "a"}]})
     call(caller)
     row = conn.execute("SELECT model, role, mode FROM llm_calls").fetchone()
-    assert tuple(row) == ("gemini-3.5-flash-lite", "main", "dev")
+    assert tuple(row) == ("gemini-3.5-flash-lite", "lite", "lite")

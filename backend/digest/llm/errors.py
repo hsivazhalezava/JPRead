@@ -31,6 +31,17 @@ class RateLimited(LLMError):
 class Transient(LLMError):
     """5xx, timeout or connection error. Worth retrying."""
 
+    def __init__(self, message: str, *, answered: bool = True) -> None:
+        """Create the error.
+
+        Args:
+            message: What happened.
+            answered: Whether the provider answered, with an error it does not bill. If not, as
+                after a timeout, the request may still cost money.
+        """
+        super().__init__(message)
+        self.answered = answered
+
 
 class Fatal(LLMError):
     """Bad request, authentication, unknown model, refusal. Retrying will not help."""
@@ -56,16 +67,35 @@ class InvalidOutput(LLMError):
         self.output_tokens = output_tokens
 
 
-class DailyLimitReached(LLMError):
+class LimitReached(LLMError):
+    """No request is sent before resets_at. A run pauses."""
+
+    def __init__(self, message: str, resets_at: datetime) -> None:
+        super().__init__(f"{message} Resets at {resets_at.isoformat(timespec='minutes')}.")
+        self.resets_at = resets_at
+
+
+class DailyLimitReached(LimitReached):
     """Our own counter, or the provider, says today's requests for a model are used up."""
 
     def __init__(self, model: str, used: int, limit: int, resets_at: datetime, source: str) -> None:
         super().__init__(
-            f"Daily request limit reached for {model} ({used}/{limit}, {source}). "
-            f"Resets at {resets_at.isoformat(timespec='minutes')}."
+            f"Daily request limit reached for {model} ({used}/{limit}, {source}).", resets_at
         )
         self.model = model
         self.used = used
         self.limit = limit
-        self.resets_at = resets_at
         self.source = source
+
+
+class SpendingLimitReached(LimitReached):
+    """The next request could cost more than is left of the monthly limit."""
+
+    def __init__(
+        self, model: str, spent: float, limit: float, request: float, resets_at: datetime
+    ) -> None:
+        super().__init__(
+            f"Monthly spending limit reached: {spent:.2f} of {limit:.2f} EUR used, and the next "
+            f"request to {model} could cost up to {request:.2f} EUR.",
+            resets_at,
+        )

@@ -27,7 +27,7 @@ export const LessonLabels = ({ lesson, compact = false }: LessonLabelsProps) => 
     { text: 'Harder than requested', tone: 'warn', applies: lesson.harder_than_requested },
     { text: 'Length off target', tone: 'warn', applies: lesson.length_off_target },
     {
-      text: compact ? 'Dev' : 'Dev: made with the cheaper model',
+      text: compact ? 'Lite' : 'Lite: made with the cheaper model',
       tone: 'dashed',
       applies: lesson.generated_in_dev_mode,
     },

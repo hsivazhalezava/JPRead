@@ -75,8 +75,8 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     budget_day     TEXT NOT NULL,      -- Pacific date the request counts against
     model          TEXT NOT NULL,
     provider       TEXT NOT NULL,
-    role           TEXT NOT NULL,
-    mode           TEXT NOT NULL,
+    role           TEXT NOT NULL,      -- short name of the model.
+    mode           TEXT NOT NULL,      -- profile.
     node           TEXT NOT NULL,
     run_id         TEXT,
     purpose        TEXT NOT NULL DEFAULT 'call',   -- call | repair
@@ -88,6 +88,12 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 );
 CREATE INDEX IF NOT EXISTS llm_calls_model_day ON llm_calls (model, budget_day);
 CREATE INDEX IF NOT EXISTS llm_calls_model_time ON llm_calls (model, created_at);
+
+-- Cost of each request: the most it can be while it runs, then the real one (llm/budget.py).
+CREATE TABLE IF NOT EXISTS llm_costs (
+    call_id  INTEGER PRIMARY KEY REFERENCES llm_calls(id),
+    usd      REAL NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS runs (
     id            TEXT PRIMARY KEY,
@@ -104,6 +110,12 @@ CREATE TABLE IF NOT EXISTS runs (
     error         TEXT,
     started_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
+);
+
+-- Models a run started with, so that it is not continued with others.
+CREATE TABLE IF NOT EXISTS run_models (
+    run_id  TEXT PRIMARY KEY REFERENCES runs(id),
+    models  TEXT NOT NULL       -- JSON: model id by step
 );
 
 CREATE TABLE IF NOT EXISTS lessons (
@@ -639,6 +651,7 @@ def create_run(
     lesson_date: str,
     target_level: str,
     mode: str,
+    models: dict[str, str],
 ) -> None:
     """Record a new run with status "running".
 
@@ -648,7 +661,8 @@ def create_run(
         source: Source name.
         lesson_date: ISO date of the lesson.
         target_level: Target JLPT level.
-        mode: LLM mode.
+        mode: Profile.
+        models: Model id by step.
     """
     now = utcnow()
     conn.execute(
@@ -659,6 +673,23 @@ def create_run(
         """,
         (run_id, source, lesson_date, target_level, mode, now, now),
     )
+    conn.execute(
+        "INSERT INTO run_models (run_id, models) VALUES (?, ?)", (run_id, json.dumps(models))
+    )
+
+
+def run_models(conn: sqlite3.Connection, run_id: str) -> dict[str, str] | None:
+    """Models a run started with.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        Model id by step, or None if none are stored.
+    """
+    row = conn.execute("SELECT models FROM run_models WHERE run_id = ?", (run_id,)).fetchone()
+    return json.loads(row["models"]) if row else None
 
 
 def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
@@ -970,7 +1001,7 @@ def unfinished_runs(conn: sqlite3.Connection, *, failed_since: str) -> list[sqli
     return conn.execute(
         """
         SELECT * FROM runs
-        WHERE status IN ('running', 'paused_quota', 'interrupted')
+        WHERE status IN ('running', 'paused_quota', 'paused_spending', 'interrupted')
            OR (status = 'failed' AND updated_at >= ?)
         ORDER BY updated_at DESC, rowid DESC
         """,
@@ -1122,6 +1153,20 @@ def voice_speaker(conn: sqlite3.Connection, default: int) -> int:
     """
     speaker = get_setting(conn, "speaker")
     return speaker if isinstance(speaker, int) and not isinstance(speaker, bool) else default
+
+
+def monthly_limit(conn: sqlite3.Connection, default: float) -> float:
+    """What the requests of a month may cost: as set in the app, or as configured.
+
+    Args:
+        conn: Database connection.
+        default: llm.budget.monthly_eur from config.yaml.
+
+    Returns:
+        EUR.
+    """
+    limit = get_setting(conn, "monthly_eur")
+    return float(limit) if isinstance(limit, int | float) else default
 
 
 def content_exclusions(conn: sqlite3.Connection, default: Iterable[Exclusion]) -> list[Exclusion]:

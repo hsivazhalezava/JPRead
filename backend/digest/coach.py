@@ -1,4 +1,4 @@
-"""Coach: feedback on the learner's translations (LLM, lite). Runs on demand, outside the graph."""
+"""Coach: feedback on the learner's translations (LLM). Runs on demand, outside the graph."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, Field
 
 from digest import db
-from digest.config import Role, Settings
+from digest.config import Settings
 from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import Transient
@@ -95,7 +95,6 @@ def ask_coach(
         return []
 
     result = caller.call(
-        role=Role.LITE,
         node="coach",
         run_id=run_id,
         system=system,
@@ -148,21 +147,21 @@ def coach_lesson(
         conn: App database connection.
         lesson: The lesson.
         translations: The learner's English by sentence number.
-        client: Client of the lite model.
+        client: Client of the coach's model.
         tracer: Tracer.
 
     Raises:
         LLMError: If the LLM call fails. Nothing is stored then.
     """
     prompts = Prompts(settings.prompts_dir)
-    model = settings.target(Role.LITE).model
+    spec = settings.step("coach").spec
     caller = LLMCaller(
-        settings, Budget(conn, settings), {Role.LITE: client}, tracer, sleep=_limited_sleep()
+        settings, Budget(conn, settings), {spec.name: client}, tracer, sleep=_limited_sleep()
     )
     with tracer.run(
         name="coach-feedback",
         run_id=lesson.id,
-        tags=[f"lite:{model}", f"mode:{settings.mode}", f"prompt:{prompts.coach.tag}"],
+        tags=[f"coach:{spec.model}", f"mode:{settings.profile}", f"prompt:{prompts.coach.tag}"],
         metadata={"lesson_id": lesson.id},
         input={"sentences": sorted(translations)},
     ):
@@ -173,4 +172,4 @@ def coach_lesson(
             sentences=lesson.sentences,
             translations=translations,
         )
-    db.save_feedback(conn, lesson.id, feedback, model=model, prompt=prompts.coach.tag)
+    db.save_feedback(conn, lesson.id, feedback, model=spec.model, prompt=prompts.coach.tag)

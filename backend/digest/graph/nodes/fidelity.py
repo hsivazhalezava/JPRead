@@ -8,7 +8,6 @@ easiest unchecked one is, and the next one if that fails (D21).
 
 from __future__ import annotations
 
-from digest.config import Role
 from digest.grading.dates import date_notes
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
@@ -146,7 +145,6 @@ def fidelity(state: LessonState, deps: Deps) -> dict:
         story_rules=STORY_RULES if is_story(state) else "",
     )
     result = deps.caller.call(
-        role=Role.MAIN,
         node="fidelity_check",
         run_id=state["run_id"],
         system=system,

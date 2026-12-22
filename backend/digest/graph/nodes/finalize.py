@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from digest import db
-from digest.config import Mode
+from digest.config import Profile
 from digest.grading import common
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
@@ -87,7 +87,7 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         attribution=_attribution(article, adapted="translation" in state),
         dictionary_credit=common.CREDIT if from_dictionary else None,
         voice_credit=state.get("voice_credit"),
-        generated_in_dev_mode=state["mode"] == Mode.DEV,
+        generated_in_dev_mode=state["mode"] == Profile.LITE,
         trace_id=deps.trace.trace_id if deps.trace else None,
     )
     # The lesson first: a crash in between must not mark the part done without a lesson.

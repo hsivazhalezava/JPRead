@@ -286,7 +286,32 @@ def test_ctrl_c_is_recorded_and_the_run_resumes(
     assert messages[0] == f"Run {run_id}"  # shown before any work, so it is known if interrupted
 
 
-def test_resume_in_another_mode_is_refused(
+def test_spending_limit_pauses_and_a_higher_one_lets_the_run_continue(
+    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+) -> None:
+    add_article(conn)
+    # Enough for the small requests of the lite model, not for the simplifier.
+    db.set_setting(conn, "monthly_eur", 0.2)
+    paused, main, _, _ = run(
+        settings, conn, words, {}, {"CuratorChoice": [pick_first_candidate]}, cp=cp
+    )
+    assert paused.status == "paused_spending" and main.calls == []
+    assert "of 0.20 EUR" in db.get_run(conn, paused.run_id)["error"]
+
+    db.set_setting(conn, "monthly_eur", 5)
+    resumed, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"GrammarCheck": [CLEAN_GRAMMAR]},
+        resume=paused.run_id,
+        cp=cp,
+    )
+    assert resumed.status == "ready"
+
+
+def test_resume_with_other_models_is_refused(
     make_settings: Callable[..., Settings],
     conn: sqlite3.Connection,
     words: WordList,
@@ -294,8 +319,8 @@ def test_resume_in_another_mode_is_refused(
 ) -> None:
     add_article(conn)
     paused = pause_at_simplifier(make_settings(), conn, words, cp)
-    with pytest.raises(ResumeError, match="LLM_MODE=normal"):
-        run(make_settings(LLM_MODE="dev"), conn, words, {}, {}, resume=paused, cp=cp)
+    with pytest.raises(ResumeError, match="started with other models"):
+        run(make_settings(LLM_PROFILE="lite"), conn, words, {}, {}, resume=paused, cp=cp)
     assert db.get_run(conn, paused)["status"] == "paused_quota"
 
 

@@ -84,6 +84,10 @@ export const joinWords = (words: string[]): string => {
   return words.join('、');
 };
 
+export const euros = (amount: number): string => {
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(amount);
+};
+
 export const percent = (share: number): string => {
   return `${Math.round(share * 100)}%`;
 };

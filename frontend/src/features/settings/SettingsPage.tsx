@@ -9,11 +9,13 @@ import { PageHeader } from '../../components/PageHeader';
 import { RadioGroup } from '../../components/RadioGroup';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
+import { euros } from '../../utils/format';
 import { BudgetSection } from './BudgetSection';
 import { Credits } from './Credits';
 import { ExclusionSection } from './ExclusionSection';
 import { PlannedSettings } from './PlannedSettings';
 import styles from './SettingsPage.module.css';
+import { SpendingSection } from './SpendingSection';
 import { VoiceSection } from './VoiceSection';
 
 const SAVED_MS = 4000;
@@ -41,10 +43,7 @@ export const SettingsPage = () => {
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        note="Changes are saved at once. They apply to lessons and audio made from now on."
-      />
+      <PageHeader title="Settings" note="Changes apply to lessons and audio made from now on." />
       <div className={styles.messages}>
         <p role="status">{busy ? 'Saving...' : saved}</p>
         <ErrorText error={saveError} />
@@ -75,6 +74,13 @@ export const SettingsPage = () => {
           />
         </div>
         <div className={styles.column}>
+          <SpendingSection
+            spending={data.spending}
+            disabled={busy}
+            onLimitChange={(limit) =>
+              save({ monthly_eur: limit }, `The monthly limit is ${euros(limit)}.`)
+            }
+          />
           <BudgetSection settings={data} />
           <PlannedSettings />
         </div>

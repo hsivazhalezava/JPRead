@@ -8,6 +8,7 @@ import {
   makeMaking,
   makeRun,
   paused,
+  pausedSpending,
   renderAt,
   stopped,
 } from '../../test/helpers';
@@ -36,6 +37,15 @@ it('lets a paused run continue once the limit has reset', () => {
     vi.advanceTimersByTime(61_000);
   });
   expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+});
+
+it('lets a run at the spending limit continue at once, and links to the limit', async () => {
+  const state = pausedSpending(new Date(Date.now() + 86_400_000).toISOString());
+  const onStart = show(state);
+  expect(screen.getByText(/monthly spending limit was reached/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
+  expect(onStart).toHaveBeenCalledWith({ resume_run_id: 'run1' });
 });
 
 it('resumes an interrupted run', async () => {

@@ -13,7 +13,7 @@ import yaml
 from typer.testing import CliRunner
 
 from digest import cli
-from digest.config import REPO_ROOT, ConfigError, Role, Settings
+from digest.config import REPO_ROOT, STEPS, ConfigError, Settings
 from digest.evals.cases import load_coach_cases, load_fidelity_cases, load_simplifier_cases
 from digest.evals.report import (
     Report,
@@ -257,7 +257,8 @@ def test_changed_limits_and_checks_are_measured_again(
     if change == "checks":
         monkeypatch.setitem(SETS, "simplifier", replace(SETS["simplifier"], checks_version=99))
     elif change == "max_output_tokens":
-        changed = replace(eval_dir, max_output_tokens=dict.fromkeys(Role, 9999))
+        spec = replace(eval_dir.models["lite"], max_output_tokens=9999)
+        changed = replace(eval_dir, models={"lite": spec})
     else:
         changed = replace(eval_dir, max_repairs_per_run=1)
     report, client = evaluate("simplifier", [EASY, EASY], settings=changed)
@@ -558,12 +559,27 @@ def test_history_leaves_out_unfinished_runs(evaluate: Evaluate, eval_dir: Settin
 # --- settings and command -----------------------------------------------------------------------
 
 
-def test_one_model_is_used_for_both_roles_and_requests_are_left_for_lessons(
+def test_one_model_is_used_for_every_step_and_requests_are_left_for_lessons(
     settings: Settings,
 ) -> None:
     changed = eval_settings(settings, LITE)
-    assert {changed.target(r).model for r in changed.roles} == {LITE}
+    assert {changed.step(name).spec.model for name in STEPS} == {LITE}
     assert changed.limits[LITE].rpd == settings.limits[LITE].rpd - KEEP_REQUESTS
+
+
+@pytest.mark.parametrize("model", ["main", "gemini-4-hydrogen"])
+def test_a_step_is_measured_with_the_thinking_level_it_has_in_lessons(
+    settings: Settings, model: str
+) -> None:
+    changed = eval_settings(settings, model)
+    assert {changed.step(name).spec.name for name in STEPS} == {"main"}
+    assert changed.step("simplifier").thinking == "medium"
+    assert changed.step("coach").thinking is None  # has another model in lessons
+
+
+def test_a_model_that_is_not_configured_is_refused(settings: Settings) -> None:
+    with pytest.raises(ConfigError, match="No model 'gemini-9'"):
+        eval_settings(settings, "gemini-9")
 
 
 def test_evaluations_can_have_their_own_prompts(make_settings: Callable[..., Settings]) -> None:
@@ -574,14 +590,15 @@ def test_evaluations_can_have_their_own_prompts(make_settings: Callable[..., Set
 
 @pytest.mark.parametrize(("model", "tokens"), [(LITE, 8192), ("gemini-4-hydrogen", 32768)])
 def test_output_limit_follows_the_model(settings: Settings, model: str, tokens: int) -> None:
-    settings = replace(settings, max_output_tokens={Role.MAIN: 32768, Role.LITE: 8192})
-    assert eval_settings(settings, model).max_output_tokens == dict.fromkeys(Role, tokens)
+    assert eval_settings(settings, model).step("simplifier").spec.max_output_tokens == tokens
 
 
-@pytest.mark.parametrize("mode", ["normal", "dev"])
-def test_the_lite_model_is_the_default(make_settings: Callable[..., Settings], mode: str) -> None:
-    changed = eval_settings(make_settings(LLM_MODE=mode), None)
-    assert {changed.target(r).model for r in changed.roles} == {LITE}
+@pytest.mark.parametrize("profile", ["main", "lite"])
+def test_the_lite_model_is_the_default(
+    make_settings: Callable[..., Settings], profile: str
+) -> None:
+    changed = eval_settings(make_settings(LLM_PROFILE=profile), None)
+    assert {changed.step(name).spec.model for name in STEPS} == {LITE}
 
 
 @pytest.mark.parametrize(

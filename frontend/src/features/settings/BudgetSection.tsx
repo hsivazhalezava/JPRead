@@ -5,17 +5,19 @@ import { formatDateTime } from '../../utils/format';
 import styles from './SettingsPage.module.css';
 
 interface BudgetSectionProps {
-  settings: Pick<Settings, 'budget' | 'budget_resets_at' | 'mode'>;
+  settings: Pick<Settings, 'budget' | 'budget_resets_at' | 'profile'>;
 }
 
+const stepNames = (steps: string[]) => steps.join(', ').replaceAll('_', ' ');
+
 export const BudgetSection = ({ settings }: BudgetSectionProps) => {
-  const { budget, budget_resets_at: resetsAt, mode } = settings;
+  const { budget, budget_resets_at: resetsAt, profile } = settings;
   return (
     <Card>
-      <h2>AI budget today</h2>
+      <h2>AI requests today</h2>
       <p className={styles.hint}>
-        Free-tier limits. They reset at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
-        {mode === 'dev' && ' Dev mode: every step uses the cheaper model.'}
+        The daily limits reset at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
+        {profile === 'lite' && ' Lite profile: every step uses the cheaper model.'}
       </p>
       <ul className={styles.budget}>
         {budget.map((b) => (
@@ -24,7 +26,7 @@ export const BudgetSection = ({ settings }: BudgetSectionProps) => {
               <span>
                 {b.model}{' '}
                 <span className={styles.hint}>
-                  ({b.roles.length > 0 ? b.roles.join(', ') : 'not used in this mode'})
+                  ({b.steps.length > 0 ? stepNames(b.steps) : 'not used in this profile'})
                 </span>
               </span>
               <strong>

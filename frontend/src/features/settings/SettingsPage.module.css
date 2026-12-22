@@ -57,6 +57,13 @@ p.hint {
   margin-bottom: var(--space-2);
 }
 
+.limit {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
 .planned {
   display: flex;
   flex-wrap: wrap;

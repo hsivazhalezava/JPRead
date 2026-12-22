@@ -1,9 +1,13 @@
-"""Per-model request budget (SPEC section 7, docs/decisions.md D1, D2).
+"""Requests per model and day, and money per month (SPEC section 7, docs/decisions.md D2, D41).
 
 Every attempted request is a row in llm_calls. Before a request is sent, the row is reserved
 inside a BEGIN IMMEDIATE transaction after counting today's rows for that model, so two
 processes cannot both take the last request. The day is the Pacific calendar day, matching
 Google's reset.
+
+The same transaction reserves the most that the request can cost, as a row in llm_costs. The real
+cost replaces it when the request ends. If nobody knows it, after a timeout or a crash, the
+reservation stays.
 """
 
 from __future__ import annotations
@@ -14,8 +18,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from digest import db
 from digest.config import Settings
-from digest.llm.errors import DailyLimitReached
+from digest.llm.errors import DailyLimitReached, SpendingLimitReached
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
@@ -45,6 +50,29 @@ def next_reset(now: datetime) -> datetime:
     midnight = datetime(local.year, local.month, local.day, tzinfo=PACIFIC) + timedelta(days=1)
     # Normalise through UTC so a DST change on that day gives the real midnight.
     return midnight.astimezone(UTC)
+
+
+def next_month(now: datetime) -> datetime:
+    """The start of the next Pacific month, when the spending limit resets.
+
+    Args:
+        now: Aware datetime.
+
+    Returns:
+        That moment in UTC.
+    """
+    local = now.astimezone(PACIFIC)
+    year, month = (local.year + 1, 1) if local.month == 12 else (local.year, local.month + 1)
+    return datetime(year, month, 1, tzinfo=PACIFIC).astimezone(UTC)
+
+
+@dataclass
+class Spending:
+    """Cost of all requests this month, with what is reserved for those in progress."""
+
+    spent: float  # EUR
+    limit: float  # EUR
+    resets_at: datetime
 
 
 @dataclass
@@ -105,6 +133,26 @@ class Budget:
         used = self._used(model, budget_day(now))
         return Usage(model=model, used=used, limit=limit.rpd, resets_at=next_reset(now))
 
+    def spending(self) -> Spending:
+        """This month's cost against the limit, which can be changed in the app at any time.
+
+        Returns:
+            Spent, limit and reset time.
+        """
+        now = self.clock()
+        (usd,) = self.conn.execute(
+            """
+            SELECT COALESCE(SUM(k.usd), 0) FROM llm_costs k JOIN llm_calls c ON c.id = k.call_id
+            WHERE substr(c.budget_day, 1, 7) = ?
+            """,
+            (budget_day(now)[:7],),
+        ).fetchone()
+        return Spending(
+            spent=usd / self.settings.usd_per_eur,
+            limit=db.monthly_limit(self.conn, self.settings.monthly_eur),
+            resets_at=next_month(now),
+        )
+
     def reserve(
         self,
         *,
@@ -114,6 +162,7 @@ class Budget:
         mode: str,
         node: str,
         run_id: str | None,
+        max_usd: float,
         purpose: str = "call",
     ) -> Reservation:
         """Reserve one request, or say how long to wait for the per-minute window.
@@ -121,10 +170,11 @@ class Budget:
         Args:
             model: Model id.
             provider: Provider name.
-            role: Role making the call.
-            mode: LLM mode.
+            role: Short name of the model.
+            mode: Profile.
             node: Graph node making the call.
             run_id: Run the call belongs to.
+            max_usd: The most the request can cost.
             purpose: "call" or "repair".
 
         Returns:
@@ -132,6 +182,7 @@ class Budget:
 
         Raises:
             DailyLimitReached: When today's limit for the model is used up.
+            SpendingLimitReached: When the request could go over the monthly limit.
             ConfigError: If the model has no configured limit.
         """
         limits = self.settings.limit_for(model)  # unknown model -> ConfigError
@@ -141,8 +192,11 @@ class Budget:
         try:
             used = self._used(model, day)
             if used >= limits.rpd:
-                self.conn.execute("ROLLBACK")
                 raise DailyLimitReached(model, used, limits.rpd, next_reset(now), "local counter")
+            s = self.spending()
+            max_eur = max_usd / self.settings.usd_per_eur
+            if s.spent + max_eur > s.limit:
+                raise SpendingLimitReached(model, s.spent, s.limit, max_eur, s.resets_at)
             if limits.rpm:
                 window_start = (now - timedelta(seconds=60)).isoformat(timespec="seconds")
                 recent = self.conn.execute(
@@ -173,10 +227,11 @@ class Budget:
                     purpose,
                 ),
             )
+            self.conn.execute(
+                "INSERT INTO llm_costs (call_id, usd) VALUES (?, ?)", (cur.lastrowid, max_usd)
+            )
             self.conn.execute("COMMIT")
             return Reservation(call_id=cur.lastrowid)
-        except DailyLimitReached:
-            raise
         except BaseException:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
@@ -191,6 +246,7 @@ class Budget:
         input_tokens: int | None = None,
         output_tokens: int | None = None,
         duration_ms: int | None = None,
+        usd: float | None = None,
     ) -> None:
         """Record how a reserved request ended.
 
@@ -201,7 +257,10 @@ class Budget:
             input_tokens: Prompt tokens.
             output_tokens: Response tokens.
             duration_ms: Request duration.
+            usd: What it cost. None if unknown, which keeps the reservation.
         """
+        if usd is not None:
+            self.conn.execute("UPDATE llm_costs SET usd = ? WHERE call_id = ?", (usd, call_id))
         self.conn.execute(
             """
             UPDATE llm_calls SET outcome = ?, error = ?, input_tokens = ?, output_tokens = ?,

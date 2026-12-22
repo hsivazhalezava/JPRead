@@ -21,6 +21,6 @@ it('shows every label that applies, and nothing without any', () => {
     'Part 2 of 3',
     'Harder than requested',
     'Length off target',
-    'Dev: made with the cheaper model',
+    'Lite: made with the cheaper model',
   ]);
 });

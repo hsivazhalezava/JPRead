@@ -6,7 +6,6 @@ source whose curator has not done that, so a new source needs nothing of its own
 from __future__ import annotations
 
 from digest import db
-from digest.config import Role
 from digest.graph.deps import Deps
 from digest.graph.nodes.curator import MAX_ROUNDS, REASONS, NoCandidates
 from digest.graph.state import ContentCheck, LessonState, is_story
@@ -40,7 +39,6 @@ def _ask(
         ]
 
     result = deps.caller.call(
-        role=Role.LITE,
         node="content_check",
         run_id=state["run_id"],
         system=system,

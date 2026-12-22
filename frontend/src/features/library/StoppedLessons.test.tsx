@@ -9,6 +9,7 @@ import {
   makeRun,
   makeStatus,
   paused,
+  pausedSpending,
   renderAt,
   RUNNING,
   stopped,
@@ -115,7 +116,15 @@ it('says why each lesson stopped', async () => {
   expect(item('待つ').getByRole('cell', { name: /It resets at/ })).toBeVisible();
   expect(item('続く').getByRole('cell', { name: /It has reset since/ })).toBeVisible();
   expect(item('切る').getByRole('cell', { name: /The app stopped/ })).toBeVisible();
-  expect(item('別').getByRole('cell', { name: /another LLM mode/ })).toBeVisible();
+  expect(item('別').getByRole('cell', { name: /other AI models/ })).toBeVisible();
+});
+
+it('lets a lesson continue before the month ends, as the limit may be higher now', async () => {
+  const run = makeRun(pausedSpending(IN_HOURS));
+  await show([{ run, title: '新しい電車', can_continue: true }]);
+  await userEvent.click(await screen.findByRole('heading', { name: 'Stopped while being made 1' }));
+  expect(screen.getByRole('cell', { name: /Raise it in Settings/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
 });
 
 it('shows five lessons to a page', async () => {

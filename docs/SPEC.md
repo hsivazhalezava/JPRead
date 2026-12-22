@@ -12,7 +12,7 @@ This is also a public portfolio repo. The multi-agent workflow, tracing and eval
 | Where it runs | Locally, with Docker Compose. No hosted version. |
 | Sources in v1 | Japanese Wikinews, SCP Foundation Japan (Tales), Tadoku |
 | Source after v1 | Japanese Wikivoyage |
-| LLM | Gemini API free tier by default: Gemini 4 Hydrogen for the main role, Gemini 3.5 Flash-Lite for the lite role. A dev mode runs both roles on Flash-Lite, and is the configured default until M2 is stable. Other providers are allowed (D31). |
+| LLM | Gemini API. Two profiles say which model each step uses: `lite`, the default, runs everything on Gemini 3.5 Flash-Lite, and `main` uses Gemini 4 Neon and Gemini Helium for the harder steps and needs billing (section 7, D41). Other providers are allowed (D31). |
 | Orchestration | LangGraph (Python) |
 | Tracing and evaluation | Langfuse, optional: your own server or Langfuse Cloud, set by `LANGFUSE_BASE_URL` (D11, D28). The app must also run with no Langfuse keys. |
 | Speech | VOICEVOX Engine, CPU Docker image |
@@ -181,7 +181,7 @@ class LessonState(TypedDict):
     fidelity_reports: list[FidelityReport]
     translation: Translation | None
     lesson: Lesson | None
-    status: Literal["running", "paused_quota", "failed", "ready"]
+    status: Literal["running", "paused_quota", "paused_spending", "failed", "ready"]
 ```
 
 ### Untrusted text
@@ -213,74 +213,79 @@ The code stage also reports two warnings, which never fail a draft and are not s
 
 Dictionary meanings: JMdict (English, `JMdict_e`), CC BY-SA 4.0 (D13). Download it with a script and do not commit it. Acknowledge EDRDG on a sources screen and in CREDITS.md, and provide a way to update the data. Anything exported that contains JMdict text is CC BY-SA.
 
-## 7. LLM configuration and daily budget
+## 7. LLM configuration, request limits and spending
 
-### Roles and providers
+### Models, steps and profiles
 
-Two roles, set by environment variables:
+Everything is under `llm` in `config.yaml` (D41):
 
-| Variable | Default | Used by |
-|---|---|---|
-| `LLM_MAIN` | `gemini-4-hydrogen` | Simplifier, fidelity checker, translator |
-| `LLM_MAIN_PROVIDER` | `gemini` | |
-| `LLM_LITE` | `gemini-3.5-flash-lite` | Curator, grammar check, coach |
-| `LLM_LITE_PROVIDER` | `gemini` | |
-| `LLM_MODE` | `dev` in `config.yaml` | `normal` or `dev`. Stays `dev` until M2 is stable |
+- `models`: each model by a short name, with its provider, model id, price, output limit, accepted thinking levels and request limits.
+- `profiles`: which model each step uses, and optionally its thinking level. The steps are `curator`, `content_check`, `simplifier`, `grammar_check`, `fidelity_check`, `translator` and `coach`. A step that is not listed uses the profile's `default`.
+- `profile`: the profile in use. `LLM_PROFILE` in the environment overrides it.
 
-- `gemini` is the default provider (needs `GEMINI_API_KEY`) and the only one built so far. Others are allowed and are added in `llm/factory.py` (D31). Claude support was removed during development (D12) and can come back the same way.
-- At startup the app rejects a model that does not belong to its provider, and a provider whose key is missing.
+| Step | `main` | Thinking | `lite` |
+|---|---|---|---|
+| Curator, content check, coach | Flash-Lite | model default | Flash-Lite |
+| Simplifier, translator | Gemini 4 Neon | medium | Flash-Lite |
+| Grammar check, fidelity check | Gemini Helium | medium | Flash-Lite |
 
-### Dev mode
-
-`LLM_MODE=dev` runs both roles on the `LLM_LITE` model and provider. It is for building and debugging the graph without spending the main model's 20 daily requests.
-
-- The graph, prompts, retry rules and budget checks are the same as in normal mode. Only the model for the main role changes.
-- Every `llm_calls` row and Langfuse trace records the mode, so dev runs can be told apart.
-- Lessons made in dev mode carry `generated_in_dev_mode = true` and a small "dev" label in the UI.
-- `digest eval` ignores the mode. It uses the lite model unless `--model` names another, and every report names its model.
+- `lite` is the configured default. `main` needs a key with billing.
+- To move to a new model version, change `model` under `models`, check its price and limits, and run the evaluations (section 12).
+- `gemini` is the only provider built so far, and needs `GEMINI_API_KEY`. Others are allowed and are added in `llm/factory.py` (D31).
+- At startup the app rejects unknown steps, models and thinking levels, a model that does not belong to its provider, and a provider whose key is missing.
+- The graph, prompts, retry rules and limits are the same in both profiles.
+- A run stores the model of each step. It can be resumed only while the same models are configured, so that one lesson never mixes them.
+- Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
+- `digest eval` ignores the profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model.
 
 ### Daily request limits
 
-`MAX_DAILY_REQUESTS` caps requests **per model**, not per role. In dev mode both roles share the Flash-Lite limit.
+`rpd` and `rpm` cap requests **per model**, not per step.
 
-| Model | Max a day | Max a minute | Tokens a minute | Source of the default |
-|---|---|---|---|---|
-| `gemini-4-hydrogen` | 20 | 5 | 250K | The owner's AI Studio rate-limit page, 2026-12-19 (D33) |
-| `gemini-3.5-flash-lite` | 500 | 15 | 250K | The owner's AI Studio rate-limit page, 2026-12-17 (D2) |
+| Model | Max a day | Max a minute | Source of the default |
+|---|---|---|---|
+| `gemini-3.5-flash-lite` | 500 | 15 | The owner's AI Studio rate-limit page, 2026-12-17 (D2) |
+| `gemini-4-neon` | 500 | 60 | Our own cap (D41) |
+| `gemini-helium` | 500 | 60 | Our own cap (D41) |
 
-Tokens a minute are recorded but not enforced: one lesson part of about 1,200 characters stays far below 250K.
-
-- Configure in `config.yaml` under `llm.limits.<model id>`. `MAX_DAILY_REQUESTS` in the environment overrides it as JSON, for example `{"gemini-4-hydrogen": 20}`.
+- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits as JSON, for example `{"gemini-4-neon": 20}`.
 - A model with no configured limit is refused, so a typo cannot remove the cap.
 - Each user should check their own project's limits in AI Studio and lower the values if needed.
 - The daily window resets at midnight Pacific time for every model, matching Google's reset.
 
 | Per lesson | Normal | Worst case |
 |---|---|---|
-| Main: simplifier | 1-2 | 3 |
-| Main: fidelity checker | 1 | 3 |
-| Main: translator | 1 | 1 |
-| Main: repair attempts | 0 | 2 (hard cap per run) |
-| **Main total** | **3-4** | **9** |
-| Lite: curator, content check, grammar check | 3-4 | 9 plus repairs (6 for SCP) |
+| Simplifier | 1-2 | 3 |
+| Fidelity check | 1 | 3 |
+| Translator | 1 | 1 |
+| Curator, content check, grammar check | 3-4 | 9 (6 for SCP) |
+| Repair attempts | 0 | 2 (hard cap per run) |
 
-One lesson a day fits within 20 main-model requests, with room for one full rerun. In dev mode a worst-case lesson uses about 20 Flash-Lite requests out of 500.
+### Monthly spending limit
+
+`llm.budget.monthly_eur` limits what all requests of a calendar month (Pacific time) may cost together. Settings can change it, and the change applies to the next request.
+
+- Before a request, the app reserves the most it can cost: its input, and every output token it may write. If that would pass the limit, the request is not sent and the run becomes `paused_spending`.
+- After the answer, the real cost replaces the reservation. Thinking tokens count as output.
+- A request that Google answered with an error costs nothing. One that got no answer, such as a timeout, keeps its reservation, because Google may bill it. A blocked prompt counts its input only.
+- Costs are counted at list price, also on the free tier. Prices are in USD and the limit in EUR, at the fixed rate `usd_per_eur`.
+- A run paused by the limit can continue in the next month, or at once after the limit is raised.
 
 ### Enforcement
 
-- Record every attempted request in an `llm_calls` table, including failed ones and retries: time, model, provider, role, mode, node, run id, outcome, token counts.
-- Before each call, count today's rows for that model. If the count has reached the limit, do not send the request: treat it as a daily-limit stop (below).
-- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request.
+- Record every attempted request in an `llm_calls` table, including failed ones and retries: time, model, provider, the model's short name (column `role`), profile (column `mode`), node, run id, outcome, token counts. The cost is in `llm_costs`.
+- Before each call, count today's rows for that model and add up the month's costs. If a limit is reached, do not send the request: pause the run (below).
+- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request or the last of the money.
 - Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
 - On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
 - Log the raw body of every 429 until its format is confirmed (D8).
 - The coach answers a waiting learner, so its waits add up to at most 30 seconds: the request fails with a message, and trying again is up to the learner.
 - On a per-minute limit (Gemini 429 with a per-minute quota id): wait for the suggested delay and retry, up to 3 times.
-- On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later.
+- On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later. The spending limit does the same with `paused_spending`.
 - Never switch provider or model automatically.
 - Provider differences stay in one module, `llm/factory.py`. Send no sampling parameters (`temperature`, `top_p`, `top_k`) (D7).
 
-**Privacy:** Google may use free-tier content to improve its products. Check the same for any provider that is added. State this in the README and beside the translation and paste boxes.
+**Privacy:** Google may use free-tier content to improve its products, but not content sent with billing. Check the same for any provider that is added. State this in the README and beside the translation and paste boxes.
 
 ## 8. Speech
 
@@ -338,7 +343,7 @@ class Lesson(BaseModel):
     book: Book | None         # Tadoku: its level and the paths of its PDF and narration
 ```
 
-Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `settings`.
+Other tables: `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
 
 A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
@@ -350,7 +355,7 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, mode, tracing |
+| GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, profile, tracing |
 | GET | `/api/lessons/today` | Today's lesson, and the latest run for today |
 | GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
 | POST | `/api/lessons/{id}/audio` | Generate missing audio |
@@ -378,7 +383,7 @@ Screens:
 - **Today:** lesson with Listen, Read and Translate steps
 - **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
 - **Words:** all saved words, remove a word, export CSV
-- **Settings:** level, voice, content exclusions, remaining LLM budget
+- **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its presentation is designed in M7.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
@@ -398,12 +403,18 @@ The UI is built twice (D25).
 - On first start the backend downloads and imports the pinned Wikinews dump, the SCP dataset and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is downloaded by hand (section 6).
 
 ### Scheduling
-Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused on quota once the quota has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `scp_jp`, `tadoku`). A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused at a limit once that limit has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `scp_jp`, `tadoku`). A lock prevents duplicate runs.
+
+### Scheduler: to improve
+The scheduler (`Scheduler` in `digest/api/jobs.py`) is built and tested but not in use. Before turning it on:
+
+- **A raised spending limit is ignored.** A run in `paused_spending` is resumed only in the next month, also when the limit was raised in Settings (section 7 says it can continue at once). Until then no other scheduled lesson is started. Compare the month's cost with the current limit instead of waiting for the reset, and test it within one month.
+- **It starts only Wikinews lessons.** Rotation of sources comes later (section 13).
 
 ## 11. Langfuse
 
 - Langfuse is optional and not part of this repo (D28). Point `LANGFUSE_BASE_URL` at your own server or at Langfuse Cloud, and set that server's keys. Without keys, tracing is off and everything else works. For a server on the host, the app inside Compose also needs `LANGFUSE_DOCKER_URL=http://host.docker.internal:3100`; trace links keep `LANGFUSE_BASE_URL`.
-- One trace per lesson run, named `daily-lesson`, with one span per node. Tags: source, target level, model per role, LLM mode, prompt version.
+- One trace per lesson run, named `daily-lesson`, with one span per node. Tags: source, target level, model per step, profile, prompt version. Each generation has its cost.
 - Coach calls are separate traces, linked to the lesson id.
 - Keep prompts in `prompts/` in Git as the source of truth, and sync them to Langfuse with a command.
 - Scores: `level_pass`, `vocab_coverage`, `length_ratio`, `fidelity_pass`, `drafts_used`, and `learner_rating` if the learner rates the lesson. The rating is for evaluation and quality only. It is stored locally, so it is kept when Langfuse is off.
@@ -426,10 +437,10 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 - Every case made from an article states its source, author, URL, licence and changes, like a sample lesson (section 15).
 - `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`.
 - Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.
-- Evaluation is run by hand. It is not part of pytest or CI, which make no real LLM calls.
+- Evaluation is run by hand, by the owner or at the owner's request. It is never scheduled, and not part of pytest or CI, which make no real LLM calls.
 - The M5 sets and the coach set are scored by code, with no LLM as a judge (no access to other models for now)
 - A prompt change is compared with the committed baseline before it is accepted. `evals/history.csv` has one line for every finished run.
-- The README shows Gemini 4 Hydrogen against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
+- The README shows Gemini 4 Neon against Gemini 3.5 Flash-Lite on the same sets. Do not state results that have not been measured.
 
 ## 13. Milestones
 
@@ -468,7 +479,7 @@ The cases are in `evals/`, in Git. Files are the source of truth; they are synce
 
 Done before M4b. Working plan: end of this section.
 - [x] Refactoring finished with no change in behaviour: all backend and frontend checks pass, and the owner has reviewed it
-- [x] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Hydrogen can be chosen, and is measured in M8
+- [x] Simplifier and fidelity sets run on Flash-Lite, with reports and committed baselines. Neon can be chosen, and is measured in M8
 - [x] An evaluation that reaches its request limit stops cleanly, and the next one continues without repeating finished cases
 - [x] A prompt made worse on purpose is reported as a regression, with the cases that changed
 
@@ -506,10 +517,10 @@ Evals start after step 1 is committed, so that the baselines measure the cleaned
 - Done when pytest, ruff, and the frontend tests, lint and build pass, and one dev-mode lesson runs from start to finish.
 
 **2. Runner, with the simplifier set**
-- New module `digest/evals/` and command `digest eval --set <name> --model <id> [--max-requests N]`. `--model` is used for both roles.
+- New module `digest/evals/` and command `digest eval --set <name> --model <id> [--max-requests N]`. `--model` is used for every step.
 - It calls the real node functions (`simplifier`, then `guardrail` and `grade_code`) with a state built from the case, so the prompt, schema, validators and repair are tested together.
 - Cases: 15 parts of stored Wikinews articles, N4 and N3, chosen to cover numbers, relative dates, quotes, many names, and short and long texts.
-- Each finished case is saved in `data/evals/` (not in Git) with the model output. The key is the set, case, repeat number, provider, model and a hash of the rendered prompt, the output schema, the version of the node's output checks (`checks_version` in `sets.py`) and the output token and repair limits, so a forgotten `version:` bump cannot reuse an old result.
+- Each finished case is saved in `data/evals/` (not in Git) with the model output. The key is the set, case, repeat number, provider, model and a hash of the rendered prompt, the output schema, the version of the node's output checks (`checks_version` in `sets.py`) the thinking level, and the output token and repair limits, so a forgotten `version:` bump cannot reuse an old result.
 - Scores are computed from the saved output. Changing a grader threshold re-scores old outputs without any requests. Cases are then not compared with the baseline, which holds a hash of the thresholds and the word list, until a new one is saved.
 - Output that is still invalid after the repair counts as a failed case. Outages and quota stops are not saved, so the case runs again next time. A case that gets no answer is left out and the next one runs; three in a row stop the evaluation.
 - It leaves 10 requests a day of each model unused by default, enough for one worst-case lesson. `--max-requests` counts the requests of this evaluation, also past the daily reset.
@@ -525,7 +536,7 @@ Evals start after step 1 is committed, so that the baselines measure the cleaned
 **4. Baselines and comparison**
 - `--save-baseline` writes `evals/baselines/<set>.<model>.json`: scores, the result of each case and the prompt version. No article text.
 - Reports show the change from the baseline and list the cases that changed. One case is 5 to 7 points in sets this small, so a changed case is repeated 3 times, and counts as changed only if most repeats agree. No baseline is saved while attempts are missing, also ones that confirm a change.
-- Baselines for Flash-Lite. Hydrogen is an option (`--model gemini-4-hydrogen`): both sets need at least 35 requests, about 4 days at 10 a day.
+- Baselines for Flash-Lite. Neon is an option (`--model neon`): both sets need at least 35 requests, which are billed.
 - Check it by removing a rule from a prompt and confirming that the report shows the regression.
 
 **5. Documents**

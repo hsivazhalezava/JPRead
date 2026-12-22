@@ -12,7 +12,7 @@ import httpx
 import typer
 
 from digest import db
-from digest.config import ConfigError, Role, Settings, load_settings
+from digest.config import STEPS, ConfigError, Settings, load_settings
 from digest.evals.report import report_path
 from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
 from digest.evals.sets import SetName
@@ -21,7 +21,7 @@ from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
-from digest.llm.errors import DailyLimitReached, Fatal
+from digest.llm.errors import Fatal, LimitReached
 from digest.models import DEFAULT_SOURCE, Book, Lesson, RubySpan, RunSource, RunStatus
 from digest.runner import (
     ResumeError,
@@ -147,10 +147,9 @@ def _check_models(settings: Settings) -> None:
     except ConfigError as e:
         _fail(f"Configuration error: {e}", 2)
 
-    main_t, lite_t = settings.target(Role.MAIN), settings.target(Role.LITE)
+    models = ", ".join(dict.fromkeys(settings.run_models().values()))
     typer.secho(
-        f"Mode {settings.mode}: main={main_t.provider}/{main_t.model}, "
-        f"lite={lite_t.provider}/{lite_t.model}. Tracing: "
+        f"Profile {settings.profile}: {models}. Tracing: "
         f"{'Langfuse' if settings.langfuse_enabled else 'off (no Langfuse keys)'}",
         fg="cyan",
     )
@@ -176,7 +175,7 @@ def run(
 
     Raises:
         typer.Exit: Code 2 on bad arguments, configuration or missing word data, 1 if the
-            run is locked or failed, 3 if it paused on quota.
+            run is locked or failed, 3 if it paused at a limit.
     """
     settings = _settings()
     with closing(db.connect(settings.db_path)) as conn:
@@ -224,7 +223,7 @@ def _parse_day(lesson_date: str | None) -> date:
         _fail(f"--date must be a date like 2026-12-17, not {lesson_date!r}.", 2)
 
 
-def _report_pause(run_id: str, paused: DailyLimitReached) -> None:
+def _report_pause(run_id: str, paused: LimitReached) -> None:
     resets = paused.resets_at.astimezone()
     typer.secho(f"\nPaused: {paused}", fg="yellow")
     typer.secho(
@@ -267,7 +266,7 @@ def _print_summary(lesson: Lesson) -> None:
     flags = {
         "harder than requested": lesson.harder_than_requested,
         "length off target": lesson.length_off_target,
-        "dev": lesson.generated_in_dev_mode,
+        "lite": lesson.generated_in_dev_mode,
     }
     labels = "".join(f"  [{name}]" for name, is_set in flags.items() if is_set)
     typer.secho(f"{lesson.title}  ({lesson.published_on}){labels}", bold=True)
@@ -376,7 +375,7 @@ def speech(lesson_id: str) -> None:
 
 @app.command()
 def budget() -> None:
-    """Today's LLM requests per model against the configured limits.
+    """This month's cost and today's LLM requests per model, against the limits.
     \f
 
     Raises:
@@ -385,10 +384,16 @@ def budget() -> None:
     settings = _settings()
     with closing(db.connect(settings.db_path)) as conn:
         b = Budget(conn, settings)
-        typer.echo(f"Mode {settings.mode}")
-        for role in Role:
-            t = settings.target(role)
-            typer.echo(f"  {role}: {t.provider}/{t.model}")
+        typer.echo(f"Profile {settings.profile}")
+        for name in STEPS:
+            step = settings.step(name)
+            thinking = f", thinking {step.thinking}" if step.thinking else ""
+            typer.echo(f"  {name:14} {step.spec.provider}/{step.spec.model}{thinking}")
+        month = b.spending()
+        typer.echo(
+            f"{month.spent:.2f} of {month.limit:.2f} EUR this month, "
+            f"until {month.resets_at.astimezone():%Y-%m-%d %H:%M %Z}"
+        )
         for model, limits in settings.limits.items():
             u = b.usage(model)
             rpm = f", {limits.rpm}/min" if limits.rpm else ""
@@ -459,7 +464,7 @@ def _show_drafts(settings: Settings, run_id: str) -> None:
 @app.command("eval")
 def evaluate(
     name: Annotated[SetName, typer.Option("--set", help="Evaluation set")],
-    model: Annotated[str | None, typer.Option(help="Model id (default: the lite model)")] = None,
+    model: Annotated[str | None, typer.Option(help="Model (default: lite)")] = None,
     repeats: Annotated[int, typer.Option(min=1, help="Attempts at every case")] = 1,
     max_requests: Annotated[
         int | None, typer.Option(min=1, help="Stop after this many LLM requests")

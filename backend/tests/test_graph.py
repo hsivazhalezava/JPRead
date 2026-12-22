@@ -249,12 +249,12 @@ def test_licence_without_adaptation_is_packaged_unmodified(
     assert outcome.result.sentences[0].en is None and not outcome.result.glossary
 
 
-def test_dev_mode_runs_main_role_on_lite_model(
+def test_lite_profile_runs_every_step_on_the_lite_model(
     make_settings: Callable[..., Settings],
     open_db: Callable[[Settings], sqlite3.Connection],
     words: WordList,
 ) -> None:
-    settings = make_settings(LLM_MODE="dev")
+    settings = make_settings(LLM_PROFILE="lite")
     conn = open_db(settings)
     add_article(conn)
     tracer = RecordingTracer()
@@ -262,16 +262,22 @@ def test_dev_mode_runs_main_role_on_lite_model(
         settings,
         conn,
         words,
-        {"SimplifiedText": [EASY]},
-        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+        {},
+        {
+            "CuratorChoice": [pick_first_candidate],
+            "SimplifiedText": [EASY],
+            "GrammarCheck": [CLEAN_GRAMMAR],
+            "FidelityCheck": [FAITHFUL],
+            "Translation": [translate_all],
+        },
         tracer=tracer,
     )
     assert outcome.result.generated_in_dev_mode is True
     rows = conn.execute("SELECT DISTINCT model, mode FROM llm_calls").fetchall()
-    assert [tuple(r) for r in rows] == [("gemini-3.5-flash-lite", "dev")]
+    assert [tuple(r) for r in rows] == [("gemini-3.5-flash-lite", "lite")]
     [trace] = tracer.runs
-    assert trace["name"] == "daily-lesson" and trace["metadata"]["mode"] == "dev"
-    assert {"mode:dev", "main:gemini-3.5-flash-lite"} <= set(trace["tags"])
+    assert trace["name"] == "daily-lesson" and trace["metadata"]["mode"] == "lite"
+    assert {"mode:lite", "simplifier:gemini-3.5-flash-lite"} <= set(trace["tags"])
 
 
 def test_multi_part_text_continues_without_curator(

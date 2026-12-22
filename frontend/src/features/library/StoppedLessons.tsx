@@ -25,12 +25,14 @@ import styles from './LibraryPage.module.css';
 
 const STATUS_NAMES: Record<UnfinishedRun['status'], string> = {
   [RunStatus.PAUSED_QUOTA]: 'Paused',
+  [RunStatus.PAUSED_SPENDING]: 'Paused',
   [RunStatus.INTERRUPTED]: 'Interrupted',
   [RunStatus.FAILED]: 'Failed',
 };
 
 const STATUS_TONES: Record<UnfinishedRun['status'], ChipTone> = {
   [RunStatus.PAUSED_QUOTA]: 'warn',
+  [RunStatus.PAUSED_SPENDING]: 'warn',
   [RunStatus.INTERRUPTED]: 'neutral',
   [RunStatus.FAILED]: 'bad',
 };
@@ -131,7 +133,10 @@ const StoppedRow = ({ lesson, disabled, onResume }: StoppedRowProps) => {
       <td>
         <div className={styles.rowActions}>
           {canContinue && (
-            <Button disabled={disabled || !quotaBack} onClick={() => onResume(run.id)}>
+            <Button
+              disabled={disabled || !(quotaBack || run.status === RunStatus.PAUSED_SPENDING)}
+              onClick={() => onResume(run.id)}
+            >
               {resumeLabel(run.status)}
             </Button>
           )}
@@ -150,7 +155,12 @@ interface ReasonProps {
 const Reason = ({ lesson, quotaBack }: ReasonProps) => {
   const { run, can_continue: canContinue } = lesson;
   if (run.status === RunStatus.FAILED) return run.error;
-  if (!canContinue) return 'It was started in another LLM mode, so it cannot continue now.';
+  if (!canContinue) return 'It was started with other AI models, so it cannot continue now.';
+  if (run.status === RunStatus.PAUSED_SPENDING) {
+    return quotaBack
+      ? 'The monthly spending limit was reached. A new month has started since.'
+      : 'The monthly spending limit was reached. Raise it in Settings to go on now.';
+  }
   if (run.status !== RunStatus.PAUSED_QUOTA) return 'The app stopped while making it.';
   if (quotaBack) return 'The daily AI limit was reached. It has reset since.';
   return (

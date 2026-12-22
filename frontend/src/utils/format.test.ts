@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookLevel, count, formatDate, percent, yearsBefore } from './format';
+import { bookLevel, count, euros, formatDate, percent, yearsBefore } from './format';
 
 describe('format', () => {
   it('keeps a calendar date on its day in every timezone', () => {
@@ -26,6 +26,7 @@ describe('format', () => {
 
   it('formats shares and counts', () => {
     expect(percent(0.9444)).toBe('94%');
+    expect(euros(4.567)).toBe('€4.57');
     expect(count(1, 'draft')).toBe('1 draft');
     expect(count(0, 'draft')).toBe('0 drafts');
   });

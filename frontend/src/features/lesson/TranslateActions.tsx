@@ -88,7 +88,8 @@ export const TranslateActions = ({
       </section>
       <p className={styles.privacy}>
         What you type stays in this browser until you ask for feedback. Then it is stored with the
-        lesson and sent to Google Gemini&apos;s free tier, which may use it to improve its products.
+        lesson and sent to Google Gemini. On its free tier Google may use it to improve its
+        products.
       </p>
       <div className={styles.end}>{children}</div>
     </div>

@@ -67,13 +67,13 @@ def run(
     )
     main = FakeClient(
         "gemini",
-        settings.target("main").model,
+        settings.models["main"].model,
         script=main_script,
         defaults={"FidelityCheck": FAITHFUL, "Translation": translate_all},
     )
     lite = FakeClient(
         "gemini",
-        settings.target("lite").model,
+        settings.models["lite"].model,
         script=lite_script,
         defaults={"ContentCheck": {"found": []}},
     )

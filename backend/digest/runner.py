@@ -16,7 +16,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from digest import db
-from digest.config import Role, Settings
+from digest.config import RUN_STEPS, Settings
 from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
 from digest.graph.build import build_graph
@@ -25,7 +25,7 @@ from digest.graph.nodes.curator import NoCandidates
 from digest.graph.nodes.finalize import give_up_part
 from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
-from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError
+from digest.llm.errors import InvalidOutput, LimitReached, LLMError, SpendingLimitReached
 from digest.llm.factory import LLMClient, build_client
 from digest.models import ItemStatus, Lesson, RunStatus, Source
 from digest.prompts import Prompts
@@ -141,7 +141,7 @@ class RunOutcome:
     status: RunStatus
     result: Lesson | None
     trace_url: str | None
-    paused: DailyLimitReached | None = None
+    paused: LimitReached | None = None
     error: str | None = None
     resumable: bool = True
 
@@ -169,7 +169,7 @@ def run_lesson(
     resume_run_id: str | None = None,
     progress: Callable[[str], None] = print,
     on_node: Callable[[str, NodeState], None] = lambda name, state: None,
-    clients: dict[Role, LLMClient] | None = None,
+    clients: dict[str, LLMClient] | None = None,
     tracer: Tracer | None = None,
     words: WordList | None = None,
     speech: SpeechEngine | None = None,
@@ -193,7 +193,7 @@ def run_lesson(
             process can stop before the first checkpoint.
         progress: Receives progress messages.
         on_node: Called when a graph node starts and when it is done.
-        clients: LLM clients per role.
+        clients: LLM clients by short name of the model.
         tracer: Tracer.
         words: Word list.
         speech: Speech engine. Defaults to VOICEVOX with the voice chosen in the app.
@@ -201,16 +201,16 @@ def run_lesson(
         sleep: Used for rate limit and retry waits.
 
     Returns:
-        The outcome. Quota pauses and expected failures are reported in it. result is
+        The outcome. Pauses at a limit and expected failures are reported in it. result is
         None unless this call finished the run.
 
     Raises:
-        ResumeError: If resume_run_id does not exist, was started in another LLM mode, or is
+        ResumeError: If resume_run_id does not exist, was started with other models, or is
             for a part that another run has finished since, or ended without a faithful draft.
         WordDataMissing: If words is not given and JMdict or the JLPT list is missing.
     """
     if resume_run_id:
-        row = _stored_run(conn, resume_run_id, settings.mode)
+        row = _stored_run(conn, resume_run_id, settings)
         if row["status"] == RunStatus.READY:
             return RunOutcome(resume_run_id, RunStatus.READY, None, row["trace_url"])
         run = _Run(row["id"], row["source"], lesson_date.isoformat(), row["target_level"])
@@ -226,9 +226,10 @@ def run_lesson(
             clients = {}
             if adapted:
                 settings.require_llm()
-            for role in Role if adapted else ():
-                clients[role] = build_client(settings, role)
-                stack.callback(clients[role].close)
+                specs = {s.name: s for s in (settings.step(name).spec for name in RUN_STEPS)}
+                for name, spec in specs.items():
+                    clients[name] = build_client(settings, spec)
+                    stack.callback(clients[name].close)
         words = words or (WordList.load(settings) if adapted else WordList.from_entries([]))
         if speech is None:
             speech = stack.enter_context(
@@ -273,7 +274,8 @@ def run_lesson(
                 source=run.source,
                 lesson_date=run.lesson_date,
                 target_level=run.target_level,
-                mode=settings.mode,
+                mode=settings.profile,
+                models=settings.run_models(),
             )
         progress(f"Run {run.id}")
         return _traced_run(deps, graph, run)
@@ -315,15 +317,31 @@ def build_speech(settings: Settings, speaker: int | None = None) -> Voicevox:
     )
 
 
-def _stored_run(conn: sqlite3.Connection, run_id: str, mode: str) -> sqlite3.Row:
+def can_continue_with(settings: Settings, conn: sqlite3.Connection, row: sqlite3.Row) -> bool:
+    """Whether the models of a run are still the configured ones. The dev flag and the trace tags
+    describe the whole run, so one run uses one set of models.
+
+    Args:
+        settings: Settings.
+        conn: App database connection.
+        row: Row of the runs table.
+
+    Returns:
+        True if they are, or if the run needs none.
+    """
+    if not needs_llm(row["source"]):
+        return True
+    return db.run_models(conn, row["id"]) == settings.run_models()
+
+
+def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sqlite3.Row:
     row = db.get_run(conn, run_id)
     if row is None:
         raise ResumeError(f"No run {run_id}.")
-    if row["status"] != RunStatus.READY and row["mode"] != mode and needs_llm(row["source"]):
-        # The dev flag and the trace tags describe the whole run, so one run uses one mode.
+    if row["status"] != RunStatus.READY and not can_continue_with(settings, conn, row):
         raise ResumeError(
-            f"Run {run_id} was started in {row['mode']} mode, but the mode is now {mode}. "
-            f"Set LLM_MODE={row['mode']} to resume it, or start a new run."
+            f"Run {run_id} was started with other models (profile {row['mode']}, now "
+            f"{settings.profile}). Set them back in config.yaml to resume it, or start a new run."
         )
     return row
 
@@ -365,9 +383,8 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
     tags = [
         f"source:{run.source}",
         f"level:{run.target_level}",
-        f"main:{settings.target(Role.MAIN).model}",
-        f"lite:{settings.target(Role.LITE).model}",
-        f"mode:{settings.mode}",
+        f"mode:{settings.profile}",
+        *(f"{step}:{model}" for step, model in settings.run_models().items()),
         *(f"prompt:{t}" for t in deps.prompts.tags(run.source)),
     ]
     with deps.tracer.run(
@@ -377,7 +394,7 @@ def _traced_run(deps: Deps, graph: CompiledStateGraph, run: _Run) -> RunOutcome:
         metadata={
             "source": run.source,
             "target_level": run.target_level,
-            "mode": settings.mode,
+            "mode": settings.profile,
             "lesson_date": run.lesson_date,
         },
         input={
@@ -402,7 +419,7 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
             "lesson_date": run.lesson_date,
             "source": str(run.source),
             "target_level": run.target_level,
-            "mode": str(deps.settings.mode),
+            "mode": str(deps.settings.profile),
             "drafts": [],
             "grade_reports": [],
             "repairs_used": 0,
@@ -410,9 +427,11 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
         }
     try:
         final = graph.invoke(graph_input, run.config)
-    except DailyLimitReached as e:
-        db.update_run(deps.conn, run.id, status=RunStatus.PAUSED_QUOTA, error=str(e))
-        return RunOutcome(run.id, RunStatus.PAUSED_QUOTA, None, trace_url, paused=e)
+    except LimitReached as e:
+        spending = isinstance(e, SpendingLimitReached)
+        status = RunStatus.PAUSED_SPENDING if spending else RunStatus.PAUSED_QUOTA
+        db.update_run(deps.conn, run.id, status=status, error=str(e))
+        return RunOutcome(run.id, status, None, trace_url, paused=e)
     except (LLMError, NoCandidates, SourceError) as e:
         # Expected failures: recorded, and resumable from the last checkpoint.
         if isinstance(e, InvalidOutput) or (isinstance(e, SourceError) and e.gone):

@@ -1,8 +1,8 @@
 """Run an evaluation set on one model, and continue it on another day (SPEC section 12).
 
 Every finished attempt is saved with the node's output. The key is a hash of the rendered prompt,
-the output schema and checks, and the output limits: an unchanged case is never sent twice, and a
-changed prompt never reuses an old answer, also when its version was not raised.
+the output schema and checks, the output limits and the thinking level: an unchanged case is never
+sent twice, and a changed prompt never reuses an old answer, also when its version was not raised.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import Any, NoReturn
 
 from pydantic import BaseModel
 
-from digest.config import Mode, ModelTarget, Role, Settings
+from digest.config import STEPS, ConfigError, ModelSpec, Profile, Settings, StepModel
 from digest.evals.report import (
     Baseline,
     CaseResult,
@@ -41,7 +41,7 @@ from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.llm.budget import Budget, Reservation
 from digest.llm.caller import LLMCaller
-from digest.llm.errors import DailyLimitReached, InvalidOutput, LLMError, Transient
+from digest.llm.errors import InvalidOutput, LimitReached, LLMError, Transient
 from digest.llm.factory import LLMClient, build_client
 from digest.prompts import Prompt, Prompts
 from digest.runner import build_speech, build_tracer
@@ -124,20 +124,22 @@ class _KeyReader:
     def call(
         self,
         *,
-        role: Role,
+        node: str,
         system: str,
         user: str,
         schema: type[BaseModel],
         repairs_left: int,
         **_: object,
     ) -> NoReturn:
+        step = self._settings.step(node)
         request = [
             system,
             user,
             schema.model_json_schema(),
             self._checks_version,
-            self._settings.max_output_tokens[role],
+            step.spec.max_output_tokens,
             repairs_left,
+            step.thinking,
         ]
         text = json.dumps(request, sort_keys=True)
         raise _Request(hashlib.sha256(text.encode()).hexdigest()[:16])
@@ -169,7 +171,7 @@ class _EvalBudget(Budget):
         self._max_requests = max_requests
         self._sent = 0
 
-    def reserve(self, **request: str | None) -> Reservation:
+    def reserve(self, **request: str | float | None) -> Reservation:
         if self._max_requests is not None and self._sent >= self._max_requests:
             raise _RequestLimitReached(f"The limit of {self._max_requests} requests was reached.")
         reservation = super().reserve(**request)
@@ -178,13 +180,20 @@ class _EvalBudget(Budget):
         return reservation
 
 
+def _find_model(settings: Settings, model: str) -> ModelSpec:
+    for spec in settings.models.values():
+        if model in (spec.name, spec.model):
+            return spec
+    raise ConfigError(f"No model {model!r} under llm.models in config.yaml.")
+
+
 def eval_settings(settings: Settings, model: str | None) -> Settings:
-    """Settings for an evaluation: one model for both roles with its output limit, a lower
-    daily limit, and the prompts being worked on.
+    """Settings for an evaluation: one model for every step, a lower daily limit, and the prompts
+    being worked on. A step that has the model in the main profile keeps its thinking level.
 
     Args:
         settings: App settings.
-        model: Model id. Defaults to the lite model, in any LLM mode.
+        model: Model id or short name. Defaults to that of the lite profile, whichever is set.
 
     Returns:
         The changed settings.
@@ -192,17 +201,15 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     Raises:
         ConfigError: If the model, its key or its limit is not configured.
     """
-    lite = settings.roles[Role.LITE]
-    target = ModelTarget(lite.provider, model or lite.model)
-    limits = settings.limit_for(target.model)
+    lite, main = settings.profiles[Profile.LITE], settings.profiles[Profile.MAIN]
+    spec = _find_model(settings, model) if model else lite["coach"].spec
+    limits = settings.limit_for(spec.model)
     allowed = max(0, limits.rpd - KEEP_REQUESTS)
-    output_role = Role.LITE if target.model == lite.model else Role.MAIN
+    steps = {name: main[name] if main[name].spec == spec else StepModel(spec) for name in STEPS}
     changed_settings = replace(
         settings,
-        mode=Mode.NORMAL,
-        roles={role: target for role in Role},
-        limits={**settings.limits, target.model: replace(limits, rpd=allowed)},
-        max_output_tokens=dict.fromkeys(Role, settings.max_output_tokens[output_role]),
+        profiles=dict.fromkeys(Profile, steps),
+        limits={**settings.limits, spec.model: replace(limits, rpd=allowed)},
         prompts_dir=settings.eval_prompts_dir or settings.prompts_dir,
     )
     changed_settings.require_llm()
@@ -251,13 +258,13 @@ class _Evaluation:
     def _call(self, case: Any, n: int, key: str) -> SavedAttempt | None:
         state = self.eval_set.state(case)
         name = self.eval_set.name
-        model = self.deps.settings.target(Role.MAIN).model
+        model = self.deps.settings.step("coach").spec.model  # the same for every step
         update, error = None, None
         try:
             with self.deps.tracer.run(
                 name=f"eval-{name}",
                 run_id=f"eval-{name}-{model}",
-                tags=["eval", f"main:{model}", f"prompt:{self.prompt.tag}"],
+                tags=["eval", f"model:{model}", f"prompt:{self.prompt.tag}"],
                 metadata={"case": case.id, "attempt": str(n)},
                 input={"case": case.id},
             ):
@@ -265,7 +272,7 @@ class _Evaluation:
         except InvalidOutput as e:
             error = str(e)
         # The rest are not results of the model: the case is tried again next time.
-        except (DailyLimitReached, _RequestLimitReached) as e:
+        except (LimitReached, _RequestLimitReached) as e:
             self.stopped = str(e)
             return None
         except Transient as e:
@@ -332,7 +339,7 @@ def run_set(
         WordDataMissing: If the set needs JMdict or the JLPT list and one is missing.
     """
     eval_set = SETS[name]
-    target = settings.target(Role.MAIN)
+    target = settings.step("coach").spec  # the same for every step
     cases = eval_set.load(settings.evals_dir / "cases" / f"{name}.yaml")
     prompts = Prompts(settings.prompts_dir)
     prompt: Prompt = getattr(prompts, eval_set.prompt)
@@ -347,7 +354,7 @@ def run_set(
     with ExitStack() as stack:
         stack.callback(tracer.flush)
         if client is None:
-            client = build_client(settings, Role.MAIN)
+            client = build_client(settings, target)
             stack.callback(client.close)
         deps = Deps(
             settings=settings,
@@ -355,7 +362,7 @@ def run_set(
             caller=LLMCaller(
                 settings,
                 _EvalBudget(conn, settings, max_requests),
-                {role: client for role in Role},
+                {target.name: client},
                 tracer,
                 on_wait=progress,
                 **({"sleep": sleep} if sleep else {}),

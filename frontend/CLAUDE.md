@@ -41,10 +41,10 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M7 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; its Corrections section wins over the rest of it. M3 can take its structure and wording, not its styling.
 
 Screens:
-- **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota`, show when the limit resets.
+- **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota` and `paused_spending`, show when the limit resets. A spending pause can be resumed at once, because the limit may have been raised.
 - **Library:** past lessons with New / Started / Done (D16), filter by source and level, and the form to paste text.
 - **Words:** saved words, remove a word, export CSV.
-- **Settings:** level, rotation, voice, content exclusions, remaining LLM budget.
+- **Settings:** level, rotation, voice, content exclusions, monthly spending limit, remaining LLM requests.
 - **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M7. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
 
 Lesson steps:

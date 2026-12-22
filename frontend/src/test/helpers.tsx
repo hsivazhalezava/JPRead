@@ -280,6 +280,10 @@ export const paused = (resets_at: string) => {
   return { status: 'paused_quota', active: false, resumable: true, resets_at } satisfies RunState;
 };
 
+export const pausedSpending = (resets_at: string) => {
+  return { ...paused(resets_at), status: 'paused_spending' } satisfies RunState;
+};
+
 type RunChanges = Partial<Pick<Run, 'id' | 'source' | 'error' | 'trace_url'>>;
 
 export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) => {
@@ -288,7 +292,7 @@ export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) 
     source: 'wikinews',
     lesson_date: '2026-12-18',
     target_level: 'N3',
-    mode: 'normal',
+    mode: 'main',
     error: null,
     trace_url: null,
     started_at: '2026-12-18T07:00:00Z',
@@ -303,7 +307,7 @@ export const makeStatus = (changes: Partial<AppStatus> = {}): AppStatus => {
     setup: { state: 'idle', message: null, missing: [], word_list_url: 'https://kaggle.test/list' },
     llm_ready: true,
     llm_error: null,
-    mode: 'normal',
+    profile: 'main',
     tracing: false,
     schedule: false,
     ...changes,
@@ -325,9 +329,18 @@ export const makeSettings = (changes: Partial<Settings> = {}): Settings => {
     },
     exclude: ['sexual_content', 'graphic_self_harm'],
     exclude_options: ['sexual_content', 'graphic_self_harm'],
-    mode: 'normal',
-    budget: [{ model: 'gemini-4-hydrogen', roles: ['main'], used: 4, limit: 20, remaining: 16 }],
+    profile: 'main',
+    budget: [
+      {
+        model: 'gemini-4-hydrogen',
+        steps: ['simplifier', 'fidelity_check'],
+        used: 4,
+        limit: 20,
+        remaining: 16,
+      },
+    ],
     budget_resets_at: '2026-12-19T08:00:00Z',
+    spending: { spent: 1.25, limit: 5, resets_at: '2027-01-01T08:00:00Z' },
     schedule: false,
     ...changes,
   };
@@ -380,7 +393,7 @@ export const makeCall = (changes: Partial<LLMCall> = {}): LLMCall => {
     purpose: 'call',
     role: 'main',
     model: 'gemini-4-hydrogen',
-    mode: 'normal',
+    mode: 'main',
     outcome: 'ok',
     error: null,
     input_tokens: 100,

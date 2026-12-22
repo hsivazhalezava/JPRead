@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import closing
+from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
 from google.genai import errors as genai_errors
 from pydantic import BaseModel
 
-from digest.config import Settings
+from digest.config import Settings, ThinkingLevel
 from digest.llm.errors import Fatal, InvalidOutput, RateLimited, Transient
 from digest.llm.factory import (
     GeminiClient,
@@ -60,20 +60,29 @@ def quota_body(quota_id: str, retry_delay: str | None = "17s") -> dict:
 # --- building clients ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["normal", "dev"])
-def test_gemini_clients_have_retries_off(make_settings: Callable[..., Settings], mode: str) -> None:
-    s = make_settings(LLM_MODE=mode)
-    for role in ("main", "lite"):
-        with closing(build_client(s, role)) as client:
+def test_gemini_clients_have_retries_off(settings: Settings) -> None:
+    for spec in settings.models.values():
+        with closing(build_client(settings, spec)) as client:
             assert isinstance(client, GeminiClient)
-            assert client.model == s.target(role).model
+            assert client.model == spec.model
             assert client._client._api_client._http_options.retry_options.attempts == 1
 
 
-def test_dev_mode_builds_lite_model_for_main(make_settings: Callable[..., Settings]) -> None:
-    s = make_settings(LLM_MODE="dev")
-    with closing(build_client(s, "main")) as client:
-        assert client.model == "gemini-3.5-flash-lite"
+def test_an_unknown_provider_is_refused(settings: Settings) -> None:
+    spec = replace(settings.models["main"], provider="other")
+    with pytest.raises(Fatal, match="Unknown provider 'other'"):
+        build_client(settings, spec)
+
+
+@pytest.mark.parametrize("level", get_args(ThinkingLevel))
+def test_gemini_request_has_the_thinking_level(level: ThinkingLevel) -> None:
+    with closing(GeminiClient("gemini-4-neon", "k")) as client:
+        config = client.generation_config(
+            system="s", schema=Out, max_output_tokens=100, thinking=level
+        )
+        default = client.generation_config(system="s", schema=Out, max_output_tokens=100)
+    assert config.thinking_config.thinking_level.value == level.upper()
+    assert default.thinking_config is None  # the model's own default
 
 
 def test_gemini_request_has_no_sampling_parameters() -> None:
@@ -139,10 +148,11 @@ def test_gemini_daily_429_maps_to_rate_limited_day() -> None:
 
 
 def test_gemini_5xx_is_transient_and_400_fatal() -> None:
-    with pytest.raises(Transient):
+    with pytest.raises(Transient) as e:
         gemini_raising(genai_errors.ServerError(503, {"error": {"code": 503}})).generate(
             system="s", user="u", schema=Out, max_output_tokens=10
         )
+    assert e.value.answered
     with pytest.raises(Fatal):
         gemini_raising(genai_errors.ClientError(400, {"error": {"code": 400}})).generate(
             system="s", user="u", schema=Out, max_output_tokens=10
@@ -160,8 +170,9 @@ def test_gemini_5xx_is_transient_and_400_fatal() -> None:
     ids=lambda e: type(e).__name__,
 )
 def test_gemini_timeouts_and_connection_errors_are_transient(error: Exception) -> None:
-    with pytest.raises(Transient, match=str(error)):
+    with pytest.raises(Transient, match=str(error)) as e:
         gemini_raising(error).generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert not e.value.answered
 
 
 def test_gemini_bug_is_not_hidden_as_an_outage() -> None:
@@ -187,6 +198,34 @@ def test_gemini_empty_response_is_invalid_output_with_the_reason(
     with pytest.raises(InvalidOutput, match=f"finish reason {reason}\\)") as e:
         client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
     assert e.value.raw == "" and e.value.input_tokens == 12
+
+
+@pytest.mark.parametrize(
+    ("candidates", "output_tokens"),
+    [([], 0), ([SimpleNamespace(finish_reason="SAFETY")], None)],
+    ids=["blocked prompt", "blocked answer"],
+)
+def test_gemini_blocked_prompt_has_no_output_tokens(
+    candidates: list[SimpleNamespace], output_tokens: int | None
+) -> None:
+    usage = SimpleNamespace(
+        prompt_token_count=12, candidates_token_count=None, thoughts_token_count=None
+    )
+    response = SimpleNamespace(text=None, candidates=candidates, usage_metadata=usage)
+    client = GeminiClient("gemini-4-neon", "k", sdk_client=_SDK(response=response))
+    with pytest.raises(InvalidOutput) as e:
+        client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert (e.value.input_tokens, e.value.output_tokens) == (12, output_tokens)
+
+
+def test_gemini_output_tokens_include_the_thinking_tokens() -> None:
+    usage = SimpleNamespace(
+        prompt_token_count=12, candidates_token_count=3, thoughts_token_count=400
+    )
+    response = SimpleNamespace(text='{"text": "a"}', candidates=[], usage_metadata=usage)
+    client = GeminiClient("gemini-4-neon", "k", sdk_client=_SDK(response=response))
+    result = client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert (result.input_tokens, result.output_tokens) == (12, 403)
 
 
 def test_gemini_invalid_json_is_invalid_output() -> None:

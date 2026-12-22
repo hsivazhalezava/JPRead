@@ -7,7 +7,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from digest.config import Level, Mode, Role
+from digest.config import Level, Profile
 from digest.grading.glossary import DictionarySource
 from digest.graph.deps import NodeState
 from digest.graph.history import DraftRecord
@@ -133,7 +133,7 @@ class RunOut(BaseModel):
     error: str | None
     active: bool  # being generated now, by the server or the CLI
     resumable: bool  # POST /api/runs with this id continues from the last checkpoint
-    resets_at: datetime | None  # when a quota pause can end
+    resets_at: datetime | None  # when the limit that paused it resets
     trace_url: str | None
     started_at: datetime
     updated_at: datetime
@@ -233,10 +233,18 @@ class MakingOf(BaseModel):
 
 class BudgetOut(BaseModel):
     model: str
-    roles: list[Role]  # roles using this model in the current mode
+    steps: list[str]  # steps using this model in the current profile
     used: int
     limit: int
     remaining: int
+
+
+class SpendingOut(BaseModel):
+    """Cost of this month's requests in EUR, with what is reserved for those in progress."""
+
+    spent: float
+    limit: float
+    resets_at: datetime
 
 
 class VoiceOut(BaseModel):
@@ -253,9 +261,10 @@ class SettingsOut(BaseModel):
     voice: VoiceOut
     exclude: list[Exclusion]  # topics left out of lessons
     exclude_options: list[Exclusion]
-    mode: Mode
+    profile: Profile
     budget: list[BudgetOut]
     budget_resets_at: datetime
+    spending: SpendingOut
     schedule: bool
 
 
@@ -265,6 +274,7 @@ class SettingsIn(BaseModel):
     level: Level | None = None
     speaker: int | None = None  # a style id from voice.available
     exclude: list[Exclusion] | None = None  # the whole list; empty leaves nothing out
+    monthly_eur: float | None = Field(default=None, ge=0, le=1000, allow_inf_nan=False)
 
 
 class SetupOut(BaseModel):
@@ -278,6 +288,6 @@ class StatusOut(BaseModel):
     setup: SetupOut
     llm_ready: bool
     llm_error: str | None
-    mode: Mode
+    profile: Profile
     tracing: bool
     schedule: bool

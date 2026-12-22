@@ -19,7 +19,7 @@ A model rewrites the text, code and other models check it, and a draft that fail
 ## What you need
 
 - Docker with Compose
-- A Gemini API key from [Google AI Studio](https://aistudio.google.com/). The free tier is enough. Google may use free-tier content to improve its products.
+- A Gemini API key from [Google AI Studio](https://aistudio.google.com/). The free tier is enough for the default settings. Google may use free-tier content to improve its products.
 - The JLPT word list, downloaded by hand (free Kaggle account). See [data/jlpt/README.md](data/jlpt/README.md).
 
 ## Run it
@@ -77,7 +77,7 @@ Run these from `backend/`. With the Docker app, put `docker compose exec backend
 | `uv run digest run` | Makes a lesson in the terminal, with progress messages. `--source scp_jp` for a story, `--source tadoku` for a book |
 | `uv run digest run --resume <run id>` | Continues a paused, failed or interrupted run |
 | `uv run digest speech <lesson id>` | Makes missing audio |
-| `uv run digest budget` | LLM requests used and left today |
+| `uv run digest budget` | LLM requests used and left today, and what this month cost |
 
 The run id is in the address of the "How it was made" page, which shows the same details in the browser. `docker compose logs -f backend` follows the server log.
 
@@ -85,12 +85,15 @@ Common problems:
 
 - **The button to make a lesson is disabled.** The Today screen says what is missing. `GET /api/status` has the same information.
 - **The lesson is paused.** The daily limit of LLM requests is used up. It resets at midnight Pacific time. Resume the lesson on Today, or on a later day under "Unfinished lessons" in Library.
+- **The monthly spending limit was reached.** Raise it in Settings and press Resume, or wait for the next month.
 - **Gemini 503.** The model is overloaded. Finished steps are saved, so try again later.
 - **No audio.** VOICEVOX was not running. Start it and press "Generate audio" in the lesson.
 - **"Today" is the wrong day in Docker.** Set `TZ` in `.env`.
 - **Database errors after an update.** There are no migrations. Deleting `data/digest.sqlite` fixes it, but also deletes your lessons and today's request count.
 
-`LLM_MODE=dev`, the default in [config.yaml](config.yaml), uses the cheaper model for every step. The main model allows only 20 requests a day on the free tier.
+[config.yaml](config.yaml) has two profiles that say which model each step uses. `lite`, the default, uses Gemini 3.5 Flash-Lite for everything. `main` uses Gemini 4 Neon and Gemini Helium to rewrite, translate and check. It needs a key with billing, and a lesson costs roughly 0.15 USD. Change `profile` there, or set `LLM_PROFILE=main`. Model versions and thinking levels are in the same file.
+
+The app stops before it spends more than 5 EUR a month. Change the limit in Settings. It counts at list prices, also on the free tier, where nothing is billed. For a second limit on Google's side, set a spend cap in AI Studio.
 
 Tracing with [Langfuse](https://langfuse.com/) is optional: set the keys in `.env`.
 

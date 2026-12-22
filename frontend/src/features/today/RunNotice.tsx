@@ -12,13 +12,14 @@ import { Card } from '../../components/Card';
 import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { formatDateTime, resumeLabel } from '../../utils/format';
-import { makingRoute } from '../../utils/routes';
+import { AppRoute, makingRoute } from '../../utils/routes';
 import { DraftChecks } from './DraftChecks';
 import { RunTitle } from './RunTitle';
 import styles from './Today.module.css';
 
 const TITLES: Record<UnfinishedRun['status'], string> = {
   [RunStatus.PAUSED_QUOTA]: 'The lesson is paused',
+  [RunStatus.PAUSED_SPENDING]: 'The lesson is paused',
   [RunStatus.INTERRUPTED]: 'The lesson was interrupted',
   [RunStatus.FAILED]: 'The lesson could not be made',
 };
@@ -47,7 +48,7 @@ export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) =>
         {run.resumable ? (
           <Button
             variant="primary"
-            disabled={disabled || !quotaBack}
+            disabled={disabled || !(quotaBack || run.status === RunStatus.PAUSED_SPENDING)}
             onClick={() => onStart(retry)}
           >
             {resumeLabel(run.status)}
@@ -55,7 +56,7 @@ export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) =>
         ) : (
           <p>
             <strong>This one cannot be continued.</strong>{' '}
-            {run.status !== RunStatus.FAILED && 'It was started in another LLM mode.'}
+            {run.status !== RunStatus.FAILED && 'It was started with other AI models.'}
           </p>
         )}
       </Card>
@@ -99,6 +100,30 @@ const WhatHappened = ({ run, quotaBack }: WhatHappenedProps) => {
           <RequestsLeft key={String(quotaBack)} />
         </>
       );
+    case RunStatus.PAUSED_SPENDING:
+      return (
+        <>
+          <p>
+            <strong>
+              The monthly spending limit was reached.{' '}
+              {quotaBack ? (
+                'A new month has started since.'
+              ) : (
+                <>
+                  It starts again at{' '}
+                  <time dateTime={run.resets_at}>{formatDateTime(run.resets_at)}</time>.
+                </>
+              )}
+            </strong>
+          </p>
+          {run.resumable && !quotaBack && (
+            <p>
+              To go on now, raise the limit in <Link to={AppRoute.SETTINGS}>Settings</Link> and
+              press Resume.
+            </p>
+          )}
+        </>
+      );
     case RunStatus.INTERRUPTED:
       return <p>The app stopped while making it. Finished steps are kept.</p>;
     case RunStatus.FAILED:
@@ -111,7 +136,7 @@ const WhatHappened = ({ run, quotaBack }: WhatHappenedProps) => {
 /** Give it a new key to count again. */
 const RequestsLeft = () => {
   const { data } = useGet<Settings>(apiPaths.settings);
-  const used = data?.budget.filter((b) => b.roles.length > 0) ?? [];
+  const used = data?.budget.filter((b) => b.steps.length > 0) ?? [];
   if (used.length === 0) return null;
   return (
     <ul className={styles.budget} aria-label="AI requests left today">

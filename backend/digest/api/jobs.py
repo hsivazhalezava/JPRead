@@ -28,10 +28,11 @@ from digest.config import Settings
 from digest.grading.common import common_words_path
 from digest.grading.wordlist import WordList, require_word_data
 from digest.graph.deps import NodeState
-from digest.llm.budget import budget_day, next_reset
+from digest.llm.budget import next_month, next_reset
 from digest.models import DEFAULT_SOURCE, ItemStatus, RunStatus, Source
 from digest.runner import (
     ResumeError,
+    can_continue_with,
     checkpoint_values,
     lock_held,
     needs_llm,
@@ -201,7 +202,8 @@ class RunManager:
                         source=source,
                         lesson_date=lesson_date.isoformat(),
                         target_level=level,
-                        mode=self.settings.mode,
+                        mode=self.settings.profile,
+                        models=self.settings.run_models(),
                     )
                 else:
                     run_id = resume_run_id
@@ -330,11 +332,18 @@ def article_failed(settings: Settings, conn: sqlite3.Connection, run_id: str) ->
     return item is not None and item.status == ItemStatus.FAILED
 
 
-def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut:
+# When a paused run can go on, from the time it paused.
+_RESETS = {RunStatus.PAUSED_QUOTA: next_reset, RunStatus.PAUSED_SPENDING: next_month}
+
+
+def run_out(
+    settings: Settings, conn: sqlite3.Connection, row: sqlite3.Row, manager: RunManager
+) -> RunOut:
     """API view of a run, with what the stored status leaves out.
 
     Args:
         settings: Settings.
+        conn: Database connection.
         row: Row of the runs table.
         manager: Run manager.
 
@@ -352,9 +361,9 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         active = manager.active is None and lock_held(settings.data_dir / "run.lock")
         if not active:
             status = RunStatus.INTERRUPTED
-    if row["mode"] != settings.mode and needs_llm(row["source"]):
-        resumable = False  # runner._stored_run refuses it: one run, one LLM mode
-    elif status in (RunStatus.PAUSED_QUOTA, RunStatus.INTERRUPTED):
+    if not can_continue_with(settings, conn, row):
+        resumable = False  # runner._stored_run refuses it
+    elif status in (*_RESETS, RunStatus.INTERRUPTED):
         resumable = not active
     elif status == RunStatus.FAILED:
         values = checkpoint_values(settings, row["id"])
@@ -372,7 +381,7 @@ def run_out(settings: Settings, row: sqlite3.Row, manager: RunManager) -> RunOut
         error=error,
         active=active,
         resumable=resumable,
-        resets_at=next_reset(updated_at) if status == RunStatus.PAUSED_QUOTA else None,
+        resets_at=_RESETS[status](updated_at) if status in _RESETS else None,
         trace_url=row["trace_url"],
         started_at=row["started_at"],
         updated_at=updated_at,
@@ -397,7 +406,7 @@ def unfinished_runs(
     failed_since = (now - FAILED_SHOWN_FOR).isoformat(timespec="seconds")
     found = []
     for row in db.unfinished_runs(conn, failed_since=failed_since):
-        run = run_out(settings, row, manager)
+        run = run_out(settings, conn, row, manager)
         values = checkpoint_values(settings, run.id) or {}
         finished = part_finished(conn, values)
         if run.status == RunStatus.RUNNING or (run.status != RunStatus.FAILED and finished):
@@ -505,7 +514,7 @@ class Setup:
 class Scheduler:
     """Only when app.schedule is on (it is off by default): on start, and then every
     schedule_minutes, makes sure today's lesson exists (SPEC section 10). It resumes an
-    interrupted run, or one paused on quota once the quota has reset, also from an earlier day.
+    interrupted run, or one paused at a limit once that has reset, also from an earlier day.
     If there is none, it starts a new run. A failed run is left for the learner to retry, so a
     broken article or an outage does not use up the day's requests."""
 
@@ -576,7 +585,7 @@ class Scheduler:
             if db.latest_lesson_for_date(conn, day.isoformat()):
                 return None
             row = db.latest_run_for_date(conn, day.isoformat())
-            if row and run_out(self.settings, row, self.manager).status in (
+            if row and run_out(self.settings, conn, row, self.manager).status in (
                 RunStatus.FAILED,
                 RunStatus.RUNNING,
             ):
@@ -584,11 +593,7 @@ class Scheduler:
             unfinished = unfinished_runs(self.settings, conn, self.manager, self.now())
         resumable = (u.run for u in unfinished if u.run.resumable)
         waiting = next((r for r in resumable if r.status != RunStatus.FAILED), None)
-        if (
-            waiting
-            and waiting.status == RunStatus.PAUSED_QUOTA
-            and budget_day(self.now()) <= budget_day(waiting.updated_at)
-        ):
+        if waiting and waiting.resets_at and self.now() < waiting.resets_at:
             return None
         resume = waiting.id if waiting else None
         try:

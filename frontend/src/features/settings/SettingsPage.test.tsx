@@ -98,3 +98,30 @@ it('says that the rotation is not available and credits JMdict', async () => {
     screen.getByRole('link', { name: /Electronic Dictionary Research and Development Group/ }),
   ).toBeVisible();
 });
+
+it('changes the monthly spending limit', async () => {
+  answer('/settings', makeSettings());
+  const spending = { spent: 1.25, limit: 20, resets_at: '2027-01-01T08:00:00Z' };
+  const saved = accept('put', '/settings', makeSettings({ spending }));
+  render(<SettingsPage />);
+  expect(await screen.findByText('€1.25 spent')).toBeVisible();
+  expect(screen.getByText('€3.75 of €5.00 left')).toBeVisible();
+  const limit = screen.getByRole('spinbutton', { name: 'Monthly limit in EUR' });
+  const button = screen.getByRole('button', { name: 'Save limit' });
+  expect(button).toBeDisabled(); // nothing to save yet
+
+  await userEvent.clear(limit);
+  await userEvent.click(button); // an empty field is not sent as 0
+  await userEvent.type(limit, '20');
+  await userEvent.click(button);
+  expect(await screen.findByText('€18.75 of €20.00 left')).toBeVisible();
+  expect(saved).toEqual([{ monthly_eur: 20 }]);
+  expect(screen.getByText('Saved. The monthly limit is €20.00.')).toBeVisible();
+});
+
+it('names the steps of each model, and the lite profile', async () => {
+  answer('/settings', makeSettings({ profile: 'lite' }));
+  render(<SettingsPage />);
+  expect(await screen.findByText('(simplifier, fidelity check)')).toBeVisible();
+  expect(screen.getByText(/every step uses the cheaper model/)).toBeVisible();
+});

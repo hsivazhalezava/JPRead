@@ -8,7 +8,7 @@ Design decisions, and the facts and edge cases behind them. [SPEC.md](SPEC.md) s
 
 | Topic | Entries |
 |---|---|
-| [LLM](#llm) | D1, D2, D6, D7, D8, D12, D31, D33 |
+| [LLM](#llm) | D1, D2, D6, D7, D8, D12, D31, D33, D41 |
 | [Sources and licences](#sources-and-licences) | D3, D4, D15, D29, D30, D36, D38 |
 | [Level and length](#level-and-length) | D5, D14, D17, D18, D19, D20, D23, D37 |
 | [Facts and meaning](#facts-and-meaning) | D21, D24, D34 |
@@ -21,13 +21,22 @@ Design decisions, and the facts and edge cases behind them. [SPEC.md](SPEC.md) s
 
 ## LLM
 
-### D1, D2, D33. Models and limits
+### D1, D2, D33. Request limits
 
-- Main role: `gemini-4-hydrogen`. Lite role: `gemini-3.5-flash-lite`. Both are free on the free tier; Gemini 4 Neon is paid only.
-- `mode: dev` runs both roles on Flash-Lite, because the main model allows only 20 requests a day. A worst-case lesson needs 9 of them, so one full rerun fits.
-- Requests are capped per model, not per role, because Google's limits are per model.
-- Google publishes no free-tier numbers. The limits in `config.yaml` come from the owner's AI Studio page (2026-12-17 and 2026-12-19). They are per project and can change: check again if 429s appear below them.
-- The main role may write 32,768 tokens, because thinking tokens count towards the output on Gemini 4. Flash-Lite stays at 8,192.
+- Requests are capped per model, not per step, because Google's limits are per model.
+- Google publishes no free-tier numbers. The limits of Flash-Lite come from the owner's AI Studio page (2026-12-17). They are per project and can change: check again if 429s appear below them.
+
+### D41. Profiles and the spending limit
+
+- The owner chose the models of `main`: Neon rewrites and translates, Helium checks grammar and meaning, Flash-Lite does the rest. `lite` stays the default until billing is set up.
+- This replaced the main and lite roles, which tied the simplifier, translator and fidelity check to one model.
+- Thinking is `medium` for the four paid steps. This is not measured yet, and the translator and grammar check have no evaluation set. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
+- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. A `main` lesson is estimated at about 0.15 USD, not measured.
+- `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, about 0.23 EUR for Neon, so the last part of a month's limit can stay unused.
+- The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
+- The count is meant to be too high rather than too low: list prices on the free tier too, no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
+- Neon and Helium have a high cap of our own, 500 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters for them.
+- `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
 
 ### D12, D31. Providers
 

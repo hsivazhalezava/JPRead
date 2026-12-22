@@ -7,6 +7,7 @@ commands such as `digest import` work without any keys.
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -23,15 +24,26 @@ Provider = Literal["gemini"]
 Level = Literal["N4", "N3", "N2", "N1"]  # levels a lesson can have
 
 
-class Role(StrEnum):
+ThinkingLevel = Literal["minimal", "low", "medium", "high", "xhigh"]
+
+
+class Profile(StrEnum):
+    """Which model does which step. Stored as the mode of runs and LLM calls."""
+
     MAIN = "main"
-    LITE = "lite"
+    LITE = "lite"  # the cheap model for every step
 
 
-class Mode(StrEnum):
-    NORMAL = "normal"
-    DEV = "dev"  # both roles use the lite model
-
+# Steps that call a model, by their node name in llm_calls. The coach is not part of a run.
+RUN_STEPS = (
+    "curator",
+    "content_check",
+    "simplifier",
+    "grammar_check",
+    "fidelity_check",
+    "translator",
+)
+STEPS = (*RUN_STEPS, "coach")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -44,9 +56,39 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True)
-class ModelTarget:
+class Price:
+    """USD per 1M tokens."""
+
+    input: float
+    output: float  # thinking tokens too
+
+    def usd(self, input_tokens: int, output_tokens: int) -> float:
+        """Cost of a request.
+
+        Args:
+            input_tokens: Prompt tokens.
+            output_tokens: Response tokens, with the thinking tokens.
+
+        Returns:
+            USD.
+        """
+        return (input_tokens * self.input + output_tokens * self.output) / 1_000_000
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    name: str  # short name in config.yaml
     provider: Provider
     model: str
+    price: Price
+    max_output_tokens: int
+    thinking_levels: tuple[ThinkingLevel, ...] = ()
+
+
+@dataclass(frozen=True)
+class StepModel:
+    spec: ModelSpec
+    thinking: ThinkingLevel | None = None  # None: the model's own default
 
 
 @dataclass(frozen=True)
@@ -57,10 +99,12 @@ class ModelLimits:
 
 @dataclass(frozen=True)
 class Settings:
-    mode: Mode
-    roles: dict[Role, ModelTarget]  # as configured, before dev mode is applied
-    limits: dict[str, ModelLimits]
-    max_output_tokens: dict[Role, int]
+    profile: Profile
+    models: dict[str, ModelSpec]  # by short name
+    profiles: dict[Profile, dict[str, StepModel]]  # each has a model for all of STEPS
+    limits: dict[str, ModelLimits]  # by model id
+    monthly_eur: float  # spending limit, unless changed in the app
+    usd_per_eur: float
     max_repairs_per_run: int
     default_level: Level
     stretch_words: int
@@ -162,18 +206,24 @@ class Settings:
         """
         return bool(self.langfuse_public_key and self.langfuse_secret_key)
 
-    def target(self, role: Role) -> ModelTarget:
-        """Model used for a role. In dev mode both roles use the lite model.
+    def step(self, name: str) -> StepModel:
+        """Model used for a step in the current profile.
 
         Args:
-            role: Role of the caller.
+            name: One of STEPS.
 
         Returns:
-            The provider and model to call.
+            The model and its thinking level.
         """
-        if self.mode == Mode.DEV:
-            return self.roles[Role.LITE]
-        return self.roles[role]
+        return self.profiles[self.profile][name]
+
+    def run_models(self) -> dict[str, str]:
+        """Models that a lesson run uses in the current profile.
+
+        Returns:
+            Model id by step.
+        """
+        return {name: self.step(name).spec.model for name in RUN_STEPS}
 
     def limit_for(self, model: str) -> ModelLimits:
         """Request limits configured for a model.
@@ -192,27 +242,27 @@ class Settings:
         except KeyError:
             raise ConfigError(
                 f"No daily request limit configured for model {model!r}. "
-                f"Add it under llm.limits in config.yaml or to MAX_DAILY_REQUESTS."
+                f"Set its rpd under llm.models in config.yaml."
             ) from None
 
     def require_llm(self) -> None:
-        """Fail early if a role's model, provider, key or limit is wrong.
+        """Fail early if a step's model, provider, key or limit is wrong.
 
         Raises:
             ConfigError: On the first problem found.
         """
-        for role in Role:
-            t = self.target(role)
+        for step in STEPS:
+            t = self.step(step).spec
             prefix = PROVIDER_MODEL_PREFIX.get(t.provider)
             if prefix is None:
-                raise ConfigError(f"Unknown provider {t.provider!r} for role {role}.")
+                raise ConfigError(f"Unknown provider {t.provider!r} for step {step}.")
             if not t.model.startswith(prefix):
                 raise ConfigError(
-                    f"Model {t.model!r} does not belong to provider {t.provider!r} (role {role})."
+                    f"Model {t.model!r} does not belong to provider {t.provider!r} (step {step})."
                 )
             if not self.api_keys.get(t.provider):
                 raise ConfigError(
-                    f"Role {role} uses {t.provider}, but {PROVIDER_KEY_ENV[t.provider]} is not set."
+                    f"Step {step} uses {t.provider}, but {PROVIDER_KEY_ENV[t.provider]} is not set."
                 )
             self.limit_for(t.model)
 
@@ -222,29 +272,78 @@ def _env(name: str, env: dict[str, str]) -> str | None:
     return value.strip() if value and value.strip() else None
 
 
-def _model_target(role: Role, llm: dict, env: dict[str, str]) -> ModelTarget:
-    cfg = llm.get(role, {})
-    upper = role.upper()
-    provider = _env(f"LLM_{upper}_PROVIDER", env) or cfg.get("provider", "gemini")
-    model = _env(f"LLM_{upper}", env) or cfg.get("model")
-    if not model:
-        raise ConfigError(f"No model configured for role {role}.")
-    return ModelTarget(provider=provider, model=model)
-
-
-def _mode(llm: dict, env: dict[str, str]) -> Mode:
-    mode = _env("LLM_MODE", env) or llm.get("mode", Mode.NORMAL)
+def _profile(llm: dict, env: dict[str, str]) -> Profile:
+    profile = _env("LLM_PROFILE", env) or llm.get("profile", Profile.LITE)
     try:
-        return Mode(mode)
+        return Profile(profile)
     except ValueError:
-        raise ConfigError(f"LLM_MODE must be 'normal' or 'dev', not {mode!r}.") from None
+        raise ConfigError(f"LLM_PROFILE must be 'main' or 'lite', not {profile!r}.") from None
+
+
+def _model(name: str, cfg: dict) -> ModelSpec:
+    where = f"llm.models.{name}"
+    try:
+        spec = ModelSpec(
+            name=name,
+            provider=cfg.get("provider", "gemini"),
+            model=cfg["model"],
+            price=Price(input=float(cfg["price"]["input"]), output=float(cfg["price"]["output"])),
+            max_output_tokens=int(cfg.get("max_output_tokens", 8192)),
+            thinking_levels=tuple(cfg.get("thinking", ())),
+        )
+    except KeyError as e:
+        raise ConfigError(f"{where} has no {e.args[0]}.") from None
+    except TypeError, ValueError:
+        raise ConfigError(f"{where}: price and max_output_tokens must be numbers.") from None
+    if not (0 <= spec.price.input < math.inf and 0 <= spec.price.output < math.inf):
+        raise ConfigError(f"{where}: a price cannot be negative.")
+    if unknown := set(spec.thinking_levels) - set(get_args(ThinkingLevel)):
+        raise ConfigError(f"{where}: unknown thinking level {', '.join(sorted(unknown))}.")
+    return spec
+
+
+def _steps(profile: Profile, llm: dict, models: dict[str, ModelSpec]) -> dict[str, StepModel]:
+    """The model of every step in a profile."""
+    where = f"llm.profiles.{profile}"
+    cfg = (llm.get("profiles") or {}).get(profile) or {}
+    if "default" not in cfg:
+        raise ConfigError(f"{where} has no default model.")
+    if unknown := set(cfg) - {"default", *STEPS}:
+        raise ConfigError(f"{where}: unknown step {', '.join(sorted(unknown))}.")
+    steps = {}
+    for step in STEPS:
+        chosen = cfg.get(step, cfg["default"])
+        name, thinking = chosen.get("model"), chosen.get("thinking")
+        if name not in models:
+            raise ConfigError(f"{where}: {step} uses {name!r}, which is not in llm.models.")
+        levels = models[name].thinking_levels
+        if thinking is not None and thinking not in levels:
+            raise ConfigError(
+                f"{where}: {step} has thinking {thinking!r}, but {name} accepts "
+                f"{', '.join(levels) or 'none'}."
+            )
+        steps[step] = StepModel(models[name], thinking)
+    return steps
+
+
+def _budget(llm: dict) -> tuple[float, float]:
+    """The monthly limit in EUR, and what one EUR is in USD."""
+    cfg = llm.get("budget") or {}
+    try:
+        limit, rate = float(cfg["monthly_eur"]), float(cfg["usd_per_eur"])
+    except KeyError, TypeError, ValueError:
+        raise ConfigError("llm.budget needs the numbers monthly_eur and usd_per_eur.") from None
+    if not (0 <= limit < math.inf and 0 < rate < math.inf):
+        raise ConfigError("llm.budget: monthly_eur cannot be negative, usd_per_eur must be above 0")
+    return limit, rate
 
 
 def _limits(llm: dict, env: dict[str, str]) -> dict[str, ModelLimits]:
-    """Limits from config.yaml, with the daily ones replaced by those in MAX_DAILY_REQUESTS."""
+    """Limits from llm.models, with the daily ones replaced by those in MAX_DAILY_REQUESTS."""
     limits = {
-        model: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
-        for model, v in (llm.get("limits") or {}).items()
+        v["model"]: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
+        for v in (llm.get("models") or {}).values()
+        if "rpd" in v
     }
     for model, rpd in _daily_overrides(env).items():
         rpm = limits[model].rpm if model in limits else None
@@ -286,7 +385,7 @@ def load_settings(
         The settings.
 
     Raises:
-        ConfigError: If a role has no model, or LLM_MODE, MAX_DAILY_REQUESTS,
+        ConfigError: If a value under llm, LLM_PROFILE, MAX_DAILY_REQUESTS,
             lesson.default_level, app.schedule_minutes, content.exclude or
             sources.tadoku.start_level is invalid.
     """
@@ -297,6 +396,8 @@ def load_settings(
     path = config_path or Path(_env("DIGEST_CONFIG", env) or REPO_ROOT / "config.yaml")
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     llm = raw.get("llm", {})
+    models = {name: _model(name, cfg) for name, cfg in (llm.get("models") or {}).items()}
+    monthly_eur, usd_per_eur = _budget(llm)
     lesson = raw.get("lesson", {})
     speech = raw.get("speech", {})
     server = raw.get("app", {})
@@ -325,12 +426,12 @@ def load_settings(
         raise ConfigError(f"app.schedule_minutes must be at least 1, not {schedule_minutes}.")
 
     return Settings(
-        mode=_mode(llm, env),
-        roles={role: _model_target(role, llm, env) for role in Role},
+        profile=_profile(llm, env),
+        models=models,
+        profiles={p: _steps(p, llm, models) for p in Profile},
         limits=_limits(llm, env),
-        max_output_tokens={
-            role: int(llm.get("max_output_tokens", {}).get(role, 8192)) for role in Role
-        },
+        monthly_eur=monthly_eur,
+        usd_per_eur=usd_per_eur,
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
         default_level=default_level,
         stretch_words=int(lesson.get("stretch_words", 10)),

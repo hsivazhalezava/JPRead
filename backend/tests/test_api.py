@@ -115,13 +115,13 @@ def fake_run_options(settings: Settings, speech: FakeSpeech) -> Callable[[], dic
     def options() -> dict[str, Any]:
         main = FakeClient(
             "gemini",
-            settings.target("main").model,
+            settings.models["main"].model,
             script={"SimplifiedText": [EASY]},
             defaults={"FidelityCheck": {"issues": []}, "Translation": translate_all},
         )
         lite = FakeClient(
             "gemini",
-            settings.target("lite").model,
+            settings.models["lite"].model,
             defaults={
                 "CuratorChoice": pick_first_candidate,
                 "ContentCheck": {"found": []},
@@ -241,6 +241,17 @@ def client(make_client: Callable[..., ApiClient], conn: sqlite3.Connection) -> A
     return make_client()
 
 
+# Models of the main profile in the test config.
+MAIN_MODELS = {
+    "curator": "gemini-3.5-flash-lite",
+    "content_check": "gemini-3.5-flash-lite",
+    "simplifier": "gemini-4-hydrogen",
+    "grammar_check": "gemini-3.5-flash-lite",
+    "fidelity_check": "gemini-4-hydrogen",
+    "translator": "gemini-4-hydrogen",
+}
+
+
 def stored_run(conn: sqlite3.Connection, run_id: str, source: str = "wikinews") -> None:
     """A run row as another process leaves it: status "running", and no checkpoint.
 
@@ -255,7 +266,8 @@ def stored_run(conn: sqlite3.Connection, run_id: str, source: str = "wikinews") 
         source=source,
         lesson_date=DAY.isoformat(),
         target_level="N3",
-        mode="normal",
+        mode="main",
+        models=MAIN_MODELS,
     )
 
 
@@ -431,7 +443,7 @@ def test_a_run_from_another_llm_mode_is_not_resumed_and_a_new_run_starts(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)
-    dev = make_client(LLM_MODE="dev", MAX_DAILY_REQUESTS='{"gemini-3.5-flash-lite": 0}')
+    dev = make_client(LLM_PROFILE="lite", MAX_DAILY_REQUESTS='{"gemini-3.5-flash-lite": 0}')
     paused = start_and_wait(dev)
     assert dev.get(f"/api/runs/{paused}").json()["resumable"]
 
@@ -524,7 +536,7 @@ def test_settings_store_the_level_and_show_the_budget(client: ApiClient) -> None
     flash = next(b for b in s["budget"] if b["model"] == "gemini-4-hydrogen")
     assert flash == {
         "model": "gemini-4-hydrogen",
-        "roles": ["main"],
+        "steps": ["simplifier", "fidelity_check", "translator"],
         "used": 0,
         "limit": 20,
         "remaining": 20,
@@ -534,6 +546,21 @@ def test_settings_store_the_level_and_show_the_budget(client: ApiClient) -> None
     assert client.put("/api/settings", json={"level": "N5"}).status_code == 422
     run_id = start_and_wait(client)
     assert client.get(f"/api/runs/{run_id}").json()["target_level"] == "N2"
+
+
+def test_the_spending_limit_is_set_in_the_settings(client: ApiClient) -> None:
+    s = client.get("/api/settings").json()
+    assert s["profile"] == "main"
+    assert s["spending"]["spent"] == 0 and s["spending"]["limit"] == 5
+    assert datetime.fromisoformat(s["spending"]["resets_at"]) > datetime.now(UTC)
+
+    changed = client.put("/api/settings", json={"monthly_eur": 12.5}).json()
+    assert changed["spending"]["limit"] == 12.5
+    assert client.put("/api/settings", json={"level": "N2"}).json()["spending"]["limit"] == 12.5
+    for wrong in (-1, 1001, "much"):
+        assert client.put("/api/settings", json={"monthly_eur": wrong}).status_code == 422
+    start_and_wait(client)
+    assert client.get("/api/settings").json()["spending"]["spent"] > 0
 
 
 def test_settings_store_what_is_left_out_of_stories(client: ApiClient) -> None:
@@ -929,6 +956,20 @@ def test_schedule_resumes_a_quota_pause_only_after_the_reset(
     client.manager.join(10)
 
 
+def test_schedule_resumes_a_spending_pause_in_the_next_month(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    db.set_setting(conn, "monthly_eur", 0)
+    run_id = start_and_wait(client)
+    stopped = client.get(f"/api/runs/{run_id}").json()
+    assert stopped["status"] == "paused_spending" and stopped["resumable"]
+    assert scheduler(client).tick() is None
+    db.set_setting(conn, "monthly_eur", 5)
+    assert scheduler(client, now=datetime(2099, 1, 1, tzinfo=UTC)).tick() == run_id
+    client.manager.join(10)
+    assert client.get(f"/api/runs/{run_id}").json()["status"] == "ready"
+
+
 def test_schedule_resumes_a_run_of_an_earlier_day_instead_of_making_a_second_lesson(
     client: ApiClient, conn: sqlite3.Connection
 ) -> None:
@@ -1165,11 +1206,11 @@ def test_a_deleted_book_file_is_downloaded_again(
             assert requested == [f"{UPLOADS}/{name}"]  # once, from where it came
 
 
-def test_a_stopped_book_run_resumes_without_word_data_and_in_another_llm_mode(
+def test_a_stopped_book_run_resumes_without_word_data_and_with_another_profile(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection, book_files: dict[str, bytes]
 ) -> None:
-    stored_run(conn, "left", source="tadoku")  # in normal mode
-    client = make_client(LLM_MODE="dev", GEMINI_API_KEY="")
+    stored_run(conn, "left", source="tadoku")  # with the main profile
+    client = make_client(LLM_PROFILE="lite", GEMINI_API_KEY="")
     assert client.get("/api/runs/left").json()["resumable"]
     assert start_and_wait(client, resume_run_id="left") == "left"
     assert client.get("/api/lessons/today").json()["lesson"]["source"] == "tadoku"

@@ -36,6 +36,7 @@ class RunStatus(StrEnum):
 
     RUNNING = "running"
     PAUSED_QUOTA = "paused_quota"
+    PAUSED_SPENDING = "paused_spending"  # the monthly limit in EUR
     FAILED = "failed"
     READY = "ready"
     INTERRUPTED = "interrupted"  # the process stopped mid-run
@@ -190,6 +191,6 @@ class Lesson(BaseModel):
     attribution: str
     dictionary_credit: str | None = None  # set if a meaning comes from JMdict (CC BY-SA)
     voice_credit: str | None = None  # set if there is audio
-    generated_in_dev_mode: bool
+    generated_in_dev_mode: bool  # made with the lite profile, which was called dev mode
     trace_id: str | None = None
     book: Book | None = None  # set for Tadoku, which has no text here

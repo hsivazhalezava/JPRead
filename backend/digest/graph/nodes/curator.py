@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from digest import db
-from digest.config import Role
 from digest.graph.deps import Deps
 from digest.graph.state import CuratorChoice, LessonState, RejectReason, StoryChoice
 from digest.models import Article, CatalogItem, Exclusion, ItemStatus, Source
@@ -141,7 +140,6 @@ def _ask[C: (CuratorChoice, StoryChoice)](
     """
     system, user = prompt
     result = deps.caller.call(
-        role=Role.LITE,
         node="curator",
         run_id=state["run_id"],
         system=system,

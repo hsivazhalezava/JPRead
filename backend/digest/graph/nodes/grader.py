@@ -3,7 +3,6 @@ the code stage passes (SPEC section 6)."""
 
 from __future__ import annotations
 
-from digest.config import Role
 from digest.grading.levels import LEVEL_NUM, steps_above
 from digest.grading.rules import GradeReport, grade_code
 from digest.graph.deps import Deps
@@ -77,7 +76,6 @@ def grader(state: LessonState, deps: Deps) -> dict:
             ]
 
         result = deps.caller.call(
-            role=Role.LITE,
             node="grammar_check",
             run_id=state["run_id"],
             system=system,

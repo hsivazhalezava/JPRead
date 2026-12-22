@@ -1,23 +1,56 @@
 # App configuration. Environment variables override the llm.* values (see .env.example).
 
 llm:
-  mode: dev            # normal | dev (dev: both roles use the lite model)
-  main:
-    provider: gemini
-    model: gemini-4-hydrogen
-  lite:
-    provider: gemini
-    model: gemini-3.5-flash-lite
-  max_output_tokens:
-    main: 32768  # includes the thinking tokens of Gemini 4
-    lite: 8192  # in dev mode the translator runs on this role too
+  # Which of the profiles below lessons and the coach use: main | lite.
+  # main needs the key of a project with billing
+  profile: lite
+  # Models by the short name used in the profiles. To move to a new version, change `model`, check
+  # its price and limits, and run the evaluations (SPEC section 12).
+  #   price: USD per 1M tokens
+  #   max_output_tokens: with thinking tokens. A request reserves the price of all of them
+  #   thinking: levels the model accepts
+  #   rpd, rpm: requests per day (Pacific day) and per minute
+  models:
+    flash-lite:
+      provider: gemini
+      model: gemini-3.5-flash-lite
+      price: {input: 0.30, output: 2.50}
+      max_output_tokens: 8192
+      thinking: [minimal, low, medium, high]
+      rpd: 500  # owner's AI Studio rate-limit page (docs/decisions.md D2)
+      rpm: 15
+    neon:
+      provider: gemini
+      model: gemini-4-neon
+      price: {input: 3.00, output: 15.00}
+      max_output_tokens: 16384
+      thinking: [low, medium, high, xhigh]
+      rpd: 250  # our own cap: with billing Google's limits are higher
+      rpm: 60
+    helium:
+      provider: gemini
+      model: gemini-helium
+      price: {input: 1.50, output: 7.50}
+      max_output_tokens: 16384
+      thinking: [minimal, low, medium, high, xhigh]
+      rpd: 250  # our own cap: with billing Google's limits are higher
+      rpm: 60
+  # Steps: curator, content_check, simplifier, grammar_check, fidelity_check, translator, coach.
+  # A step that is not listed uses `default`. Without `thinking`, the model's own default applies.
+  profiles:
+    main:
+      default: {model: flash-lite}
+      simplifier: {model: neon, thinking: medium}
+      translator: {model: neon, thinking: medium}
+      grammar_check: {model: helium, thinking: medium}
+      fidelity_check: {model: helium, thinking: medium}
+    lite:
+      default: {model: flash-lite}
+  budget:
+    monthly_eur: 5  # until changed in Settings. Counts every request at the prices above
+    usd_per_eur: 1.069  # ECB, 2026-12-22. Fixed, so update it now and then
   # Hard cap on repair attempts for invalid structured output, per run (SPEC section 7).
   max_repairs_per_run: 2
-  # Per-model limits. rpd = requests per day (Pacific day), rpm = requests per minute.
-  # Gemini numbers: owner's AI Studio rate-limit page (docs/decisions.md D2, D33).
-  limits:
-    gemini-4-hydrogen: {rpd: 20, rpm: 5}
-    gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
 
 lesson:
   default_level: N3

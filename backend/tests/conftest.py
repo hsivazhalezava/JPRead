@@ -27,13 +27,30 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG = textwrap.dedent(
     """
     llm:
-      mode: normal
-      main: {provider: gemini, model: gemini-4-hydrogen}
-      lite: {provider: gemini, model: gemini-3.5-flash-lite}
+      profile: main
+      models:
+        main:
+          model: gemini-4-hydrogen
+          price: {input: 3, output: 15}
+          max_output_tokens: 32768
+          thinking: [low, medium]
+          rpd: 20
+          rpm: 5
+        lite:
+          model: gemini-3.5-flash-lite
+          price: {input: 0.3, output: 2.5}
+          rpd: 500
+          rpm: 15
+      profiles:
+        main:
+          default: {model: lite}
+          simplifier: {model: main, thinking: medium}
+          fidelity_check: {model: main}
+          translator: {model: main}
+        lite:
+          default: {model: lite}
+      budget: {monthly_eur: 5, usd_per_eur: 1.25}
       max_repairs_per_run: 2
-      limits:
-        gemini-4-hydrogen: {rpd: 20, rpm: 5}
-        gemini-3.5-flash-lite: {rpd: 500, rpm: 15}
     lesson:
       default_level: N3
       stretch_words: 5
@@ -216,9 +233,16 @@ class FakeClient:
     # Used when the script has nothing for a schema. Same kinds of values as in script.
     defaults: dict[str, object] = field(default_factory=dict)
     calls: list[tuple[str, str, str]] = field(default_factory=list)  # (schema, system, user)
+    thinking: str | None = None  # level of the last call
 
     def generate(
-        self, *, system: str, user: str, schema: type[pydantic.BaseModel], max_output_tokens: int
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[pydantic.BaseModel],
+        max_output_tokens: int,
+        thinking: str | None = None,
     ) -> LLMResult:
         """Return the next scripted response for the schema.
 
@@ -227,6 +251,7 @@ class FakeClient:
             user: User prompt.
             schema: Expected output model.
             max_output_tokens: Ignored.
+            thinking: Kept in self.thinking.
 
         Returns:
             The response with fixed token counts.
@@ -237,6 +262,7 @@ class FakeClient:
             InvalidOutput: If the response does not match the schema.
         """
         self.calls.append((schema.__name__, system, user))
+        self.thinking = thinking
         queue = self.script.get(schema.__name__)
         if queue:
             response = queue.pop(0)

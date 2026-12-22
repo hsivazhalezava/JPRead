@@ -147,7 +147,7 @@ def run_book(
     Returns:
         The outcome, the nodes that ran, and the fakes.
     """
-    clients = {r: FakeClient("gemini", settings.target(r).model) for r in ("main", "lite")}
+    clients = {r: FakeClient("gemini", settings.models[r].model) for r in ("main", "lite")}
     speech = FakeSpeech(settings.audio_dir)
     nodes: list[str] = []
     outcome = run_lesson(
@@ -481,7 +481,7 @@ def test_a_book_run_resumes_after_the_llm_mode_changed(
     site.down[".pdf"] = 503
     failed = run_book(settings, conn, cp).outcome
     site.down.clear()
-    resumed = run_book(make_settings(LLM_MODE="dev"), conn, cp, resume=failed.run_id).outcome
+    resumed = run_book(make_settings(LLM_PROFILE="lite"), conn, cp, resume=failed.run_id).outcome
     assert resumed.status == "ready" and not resumed.result.generated_in_dev_mode
 
 

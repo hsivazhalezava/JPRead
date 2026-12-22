@@ -8,24 +8,33 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from digest import db
-from digest.config import Role, Settings
-from digest.llm.budget import Budget, Reservation, budget_day, next_reset
-from digest.llm.errors import DailyLimitReached
+from digest.config import Settings
+from digest.llm.budget import Budget, Reservation, budget_day, next_month, next_reset
+from digest.llm.errors import DailyLimitReached, SpendingLimitReached
 
 
-def reserve(budget: Budget, model: str = "gemini-4-hydrogen", role: Role = "main") -> Reservation:
+def reserve(
+    budget: Budget, model: str = "gemini-4-hydrogen", role: str = "main", max_usd: float = 0.0
+) -> Reservation:
     """Reserve one request with fixed test values.
 
     Args:
         budget: Budget.
         model: Model id.
-        role: Role.
+        role: Short name of the model.
+        max_usd: The most it can cost.
 
     Returns:
         The reservation.
     """
     return budget.reserve(
-        model=model, provider="gemini", role=role, mode="normal", node="test", run_id="r1"
+        model=model,
+        provider="gemini",
+        role=role,
+        mode="main",
+        node="test",
+        run_id="r1",
+        max_usd=max_usd,
     )
 
 
@@ -124,6 +133,60 @@ def test_per_minute_limit_asks_to_wait_until_the_oldest_request_is_a_minute_old(
 
     clock.now += timedelta(seconds=refused.wait_seconds)
     assert reserve(budget).call_id is not None
+
+
+# --- spending: the test config has 5 EUR a month and 1.25 USD per EUR, so 6.25 USD ---------------
+
+
+def test_a_request_that_could_go_over_the_monthly_limit_is_refused(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    clock = Clock(datetime(2026, 12, 17, 20, 0, tzinfo=UTC))
+    budget = Budget(conn, settings, clock)
+    reserve(budget, max_usd=5.0)
+    with pytest.raises(SpendingLimitReached, match=r"4\.00 of 5\.00 EUR .* up to 1\.60 EUR") as e:
+        reserve(budget, max_usd=2.0)
+    assert e.value.resets_at == datetime(2027, 1, 1, 8, 0, tzinfo=UTC)
+    assert budget.usage("gemini-4-hydrogen").used == 1  # a refused request is not counted
+    # The limit is for all models together.
+    with pytest.raises(SpendingLimitReached):
+        reserve(budget, model="gemini-3.5-flash-lite", role="lite", max_usd=2.0)
+    assert reserve(budget, max_usd=1.25).call_id is not None  # exactly up to the limit
+
+
+def test_the_real_cost_replaces_the_reservation(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    budget = Budget(conn, settings)
+    known, unknown = reserve(budget, max_usd=2.5), reserve(budget, max_usd=2.5)
+    assert budget.spending().spent == pytest.approx(4.0)
+    budget.finish(known.call_id, outcome="ok", usd=0.25)
+    budget.finish(unknown.call_id, outcome="transient_error")
+    assert budget.spending().spent == pytest.approx(2.2)
+
+
+def test_the_limit_set_in_the_app_counts_at_once(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    budget = Budget(conn, settings)
+    db.set_setting(conn, "monthly_eur", 0)
+    with pytest.raises(SpendingLimitReached):
+        reserve(budget, max_usd=0.01)
+    db.set_setting(conn, "monthly_eur", 20)
+    assert reserve(budget, max_usd=20.0).call_id is not None
+    assert budget.spending().limit == 20
+
+
+def test_spending_starts_again_with_the_pacific_month(
+    settings: Settings, conn: sqlite3.Connection
+) -> None:
+    clock = Clock(datetime(2027, 1, 1, 7, 59, tzinfo=UTC))  # 31 December in California
+    budget = Budget(conn, settings, clock)
+    reserve(budget, max_usd=6.0)
+    assert next_month(clock.now) == datetime(2027, 1, 1, 8, 0, tzinfo=UTC)
+    clock.now = datetime(2027, 1, 1, 8, 0, tzinfo=UTC)
+    assert budget.spending().spent == 0
+    assert next_month(clock.now) == datetime(2027, 2, 1, 8, 0, tzinfo=UTC)
 
 
 def test_unknown_model_is_refused(settings: Settings, conn: sqlite3.Connection) -> None:

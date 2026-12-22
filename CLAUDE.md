@@ -30,7 +30,7 @@ uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
-uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; Flash-Lite unless --model is given; SPEC section 12
+uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; Flash-Lite unless --model names one from config.yaml; SPEC section 12
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 
@@ -44,11 +44,12 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 - Use common characters for our english strings, do not use obscure or japanese ones unless needed
 - Every LLM request goes through `llm/caller.py`, which reserves budget and records it in `llm_calls`. SDK retries stay off.
 - Provider code lives only in `llm/factory.py`. Gemini is the default and the only one built so far; others are allowed (D31). No `temperature`, `top_p` or `top_k`.
-- Never switch model or provider automatically.
+- Never switch model or provider automatically. Models, prices and the model of each step are in `config.yaml` under `llm` (D41).
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
-- After a prompt change, run its evaluation set and compare with the baseline in `evals/baselines/` before accepting it.
+- Never start `digest eval` on your own, also not in Docker, a script or a subagent. The owner runs it, or asks for it in the conversation. `.claude/settings.json` makes Claude Code ask first.
+- A prompt change is accepted only after its evaluation set was compared with the baseline in `evals/baselines/`. Say which set is needed and leave the run to the owner.
 - The app must work with no Langfuse keys, for development use current langfuse server
 - There are no DB migrations. `db.py` uses `CREATE TABLE IF NOT EXISTS`, so a changed column does not reach an existing `data/digest.sqlite`.
 - Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` says where to get the word list.
@@ -57,4 +58,4 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 
 ## LLM calls cost real quota
 
-`digest run` calls the Gemini free tier. The main model allows 20 requests a day. `config.yaml` stays on `mode: dev` (both roles on Flash-Lite) until M2 is stable. Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.
+`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (every step on Flash-Lite, 500 requests a day) until the owner turns billing on. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.

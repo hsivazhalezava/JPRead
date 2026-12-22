@@ -8,7 +8,8 @@ export const Source = {
   PASTE: 'paste',
 } as const;
 export type Source = (typeof Source)[keyof typeof Source];
-export type Mode = 'normal' | 'dev';
+/** Which models are used, from config.yaml. */
+export type Profile = 'main' | 'lite';
 
 export interface RubySpan {
   text: string;
@@ -163,7 +164,12 @@ interface RunInfo {
 export type RunState =
   | { status: 'running'; active: true; resumable: false; resets_at: null }
   | { status: 'ready'; active: false; resumable: false; resets_at: null }
-  | { status: 'paused_quota'; active: false; resumable: boolean; resets_at: string }
+  | {
+      status: 'paused_quota' | 'paused_spending';
+      active: false;
+      resumable: boolean;
+      resets_at: string;
+    }
   | { status: 'failed' | 'interrupted'; active: false; resumable: boolean; resets_at: null };
 
 export type Run = RunInfo & RunState;
@@ -172,6 +178,7 @@ export const RunStatus = {
   RUNNING: 'running',
   READY: 'ready',
   PAUSED_QUOTA: 'paused_quota',
+  PAUSED_SPENDING: 'paused_spending',
   FAILED: 'failed',
   INTERRUPTED: 'interrupted',
 } as const;
@@ -361,10 +368,17 @@ export interface Voice {
 
 export interface BudgetUsage {
   model: string;
-  roles: string[];
+  steps: string[]; // that use the model now
   used: number;
   limit: number;
   remaining: number;
+}
+
+/** What the AI requests of this month cost, in EUR. */
+export interface Spending {
+  spent: number;
+  limit: number;
+  resets_at: string;
 }
 
 export type Exclusion = 'sexual_content' | 'graphic_self_harm';
@@ -376,9 +390,10 @@ export interface Settings {
   voice: { speaker: number; credit: string | null; available: Voice[] };
   exclude: Exclusion[]; // topics left out of lessons
   exclude_options: Exclusion[];
-  mode: Mode;
+  profile: Profile;
   budget: BudgetUsage[];
   budget_resets_at: string;
+  spending: Spending;
   schedule: boolean;
 }
 
@@ -386,6 +401,7 @@ export interface SettingsChange {
   level?: Level;
   speaker?: number;
   exclude?: Exclusion[]; // the whole list
+  monthly_eur?: number;
 }
 
 export type SetupItem = 'wikinews' | 'scp' | 'jmdict' | 'word_list';
@@ -399,7 +415,7 @@ export interface AppStatus {
   };
   llm_ready: boolean;
   llm_error: string | null;
-  mode: Mode;
+  profile: Profile;
   tracing: boolean;
   schedule: boolean;
 }

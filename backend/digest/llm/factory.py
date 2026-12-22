@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 import pydantic
 
-from digest.config import ModelTarget, Role, Settings
+from digest.config import ModelSpec, Settings, ThinkingLevel
 from digest.llm.errors import Fatal, InvalidOutput, LimitWindow, RateLimited, Transient
 
 REQUEST_TIMEOUT_SECONDS = 300
@@ -31,7 +31,7 @@ class LLMResult[M: pydantic.BaseModel]:
     raw: str
     parsed: M
     input_tokens: int | None
-    output_tokens: int | None
+    output_tokens: int | None  # as billed, so with the thinking tokens
 
 
 class LLMClient(Protocol):
@@ -39,7 +39,13 @@ class LLMClient(Protocol):
     model: str
 
     def generate[M: pydantic.BaseModel](
-        self, *, system: str, user: str, schema: type[M], max_output_tokens: int
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[M],
+        max_output_tokens: int,
+        thinking: ThinkingLevel | None = None,
     ) -> LLMResult[M]:
         """Send one request.
 
@@ -47,7 +53,8 @@ class LLMClient(Protocol):
             system: System prompt.
             user: User prompt.
             schema: Model the output must match.
-            max_output_tokens: Output limit.
+            max_output_tokens: Output limit, with the thinking tokens.
+            thinking: Thinking level. None for the model's own default.
 
         Returns:
             The raw and parsed response with token counts.
@@ -117,6 +124,15 @@ def classify_gemini_429(details: Any) -> tuple[LimitWindow, float | None]:
     return kind, retry_after
 
 
+def _output_tokens(usage: Any) -> int | None:
+    """Billed output tokens. Gemini counts thinking tokens apart from those of the answer."""
+    answer = getattr(usage, "candidates_token_count", None)
+    thoughts = getattr(usage, "thoughts_token_count", None)
+    if answer is None and thoughts is None:
+        return None
+    return (answer or 0) + (thoughts or 0)
+
+
 class GeminiClient:
     provider = "gemini"
 
@@ -142,29 +158,46 @@ class GeminiClient:
         self._client.close()
 
     def generation_config(
-        self, *, system: str, schema: type[pydantic.BaseModel], max_output_tokens: int
+        self,
+        *,
+        system: str,
+        schema: type[pydantic.BaseModel],
+        max_output_tokens: int,
+        thinking: ThinkingLevel | None = None,
     ) -> Any:
         """Request config. No sampling parameters.
 
         Args:
             system: System prompt.
             schema: Response schema.
-            max_output_tokens: Output limit.
+            max_output_tokens: Output limit, with the thinking tokens.
+            thinking: Thinking level. None for the model's own default.
 
         Returns:
             A GenerateContentConfig.
         """
         from google.genai import types
 
+        thinking_config = None
+        if thinking:
+            level = types.ThinkingLevel(thinking.upper())
+            thinking_config = types.ThinkingConfig(thinking_level=level)
         return types.GenerateContentConfig(
             system_instruction=system,
             response_mime_type="application/json",
             response_schema=schema,
             max_output_tokens=max_output_tokens,
+            thinking_config=thinking_config,
         )
 
     def generate[M: pydantic.BaseModel](
-        self, *, system: str, user: str, schema: type[M], max_output_tokens: int
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[M],
+        max_output_tokens: int,
+        thinking: ThinkingLevel | None = None,
     ) -> LLMResult[M]:
         """Send one request to Gemini and map its errors.
 
@@ -172,7 +205,8 @@ class GeminiClient:
             system: System prompt.
             user: User prompt.
             schema: Model the output must match.
-            max_output_tokens: Output limit.
+            max_output_tokens: Output limit, with the thinking tokens.
+            thinking: Thinking level. None for the model's own default.
 
         Returns:
             The raw and parsed response with token counts.
@@ -186,7 +220,7 @@ class GeminiClient:
         from google.genai import errors as genai_errors
 
         config = self.generation_config(
-            system=system, schema=schema, max_output_tokens=max_output_tokens
+            system=system, schema=schema, max_output_tokens=max_output_tokens, thinking=thinking
         )
         try:
             response = self._client.models.generate_content(
@@ -205,20 +239,22 @@ class GeminiClient:
                 raise Transient(f"Gemini {code}: {detail[:500]}") from None
             raise Fatal(f"Gemini {code}: {detail[:500]}") from None
         except (TimeoutError, ConnectionError) as e:
-            raise Transient(f"Gemini connection error: {e}") from None
+            raise Transient(f"Gemini connection error: {e}", answered=False) from None
         except Exception as e:  # httpx transport errors and similar
             if type(e).__module__.startswith(("httpx", "httpcore", "aiohttp")):
-                raise Transient(f"Gemini transport error: {e}") from None
+                raise Transient(f"Gemini transport error: {e}", answered=False) from None
             raise
 
         raw = response.text or ""
         usage = getattr(response, "usage_metadata", None)
         input_tokens = getattr(usage, "prompt_token_count", None)
-        output_tokens = getattr(usage, "candidates_token_count", None)
+        output_tokens = _output_tokens(usage)
         if not raw:
             reason = ""
             if response.candidates:
                 reason = str(getattr(response.candidates[0], "finish_reason", ""))
+            elif output_tokens is None:
+                output_tokens = 0  # a blocked prompt: only the input is counted
             raise InvalidOutput(
                 f"Empty response from Gemini (finish reason {reason})",
                 raw,
@@ -231,12 +267,12 @@ class GeminiClient:
 # --- factory ------------------------------------------------------------------------------------
 
 
-def build_client(settings: Settings, role: Role) -> LLMClient:
-    """Create the client for a role.
+def build_client(settings: Settings, spec: ModelSpec) -> LLMClient:
+    """Create the client of a model.
 
     Args:
         settings: Settings.
-        role: Role the client is for.
+        spec: The model.
 
     Returns:
         The client.
@@ -244,8 +280,7 @@ def build_client(settings: Settings, role: Role) -> LLMClient:
     Raises:
         Fatal: If the provider is unknown.
     """
-    target: ModelTarget = settings.target(role)
-    key = settings.api_keys.get(target.provider, "")
-    if target.provider == "gemini":
-        return GeminiClient(target.model, key)
-    raise Fatal(f"Unknown provider {target.provider!r}")
+    key = settings.api_keys.get(spec.provider, "")
+    if spec.provider == "gemini":
+        return GeminiClient(spec.model, key)
+    raise Fatal(f"Unknown provider {spec.provider!r}")

@@ -5,7 +5,6 @@ On a retry it gets the previous draft and the exact problems the grader or fidel
 
 from __future__ import annotations
 
-from digest.config import Role
 from digest.grading.dates import date_notes
 from digest.grading.levels import length_band, length_range
 from digest.grading.rules import MAX_TOPIC_WORDS
@@ -105,7 +104,6 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         return errors
 
     result = deps.caller.call(
-        role=Role.MAIN,
         node="simplifier",
         run_id=state["run_id"],
         system=system,

@@ -45,6 +45,7 @@ from digest.api.schemas import (
     SentenceOut,
     SettingsIn,
     SettingsOut,
+    SpendingOut,
     StatusOut,
     TodayOut,
     UnfinishedRun,
@@ -52,7 +53,7 @@ from digest.api.schemas import (
     WordIn,
 )
 from digest.coach import coach_lesson
-from digest.config import ConfigError, Level, Role
+from digest.config import STEPS, ConfigError, Level
 from digest.export import words_csv
 from digest.grading.common import WordDataMissing
 from digest.grading.glossary import dictionary_meaning
@@ -60,7 +61,7 @@ from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, next_node, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
-from digest.llm.errors import Blocked, DailyLimitReached, LLMError, Transient
+from digest.llm.errors import Blocked, LimitReached, LLMError, Transient
 from digest.models import (
     DEFAULT_SOURCE,
     Article,
@@ -179,7 +180,7 @@ def status(ctx: Ctx) -> StatusOut:
         setup=ctx.setup.out(),
         llm_ready=llm_error is None,
         llm_error=llm_error,
-        mode=ctx.settings.mode,
+        profile=ctx.settings.profile,
         tracing=ctx.settings.langfuse_enabled,
         schedule=ctx.settings.schedule,
     )
@@ -197,7 +198,8 @@ def _speaker(ctx: AppContext, conn: sqlite3.Connection) -> int:
 
 @router.get("/settings")
 def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
-    """Level, voice (with the voices to choose from) and today's remaining LLM requests.
+    """Level, voice (with the voices to choose from), today's remaining LLM requests and what this
+    month's cost.
     \f
 
     Args:
@@ -218,10 +220,11 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
     usage = []
     for model in s.limits:
         u = budget.usage(model)
-        roles = [r for r in Role if s.target(r).model == model]
+        steps = [name for name in STEPS if s.step(name).spec.model == model]
         usage.append(
-            BudgetOut(model=model, roles=roles, used=u.used, limit=u.limit, remaining=u.remaining)
+            BudgetOut(model=model, steps=steps, used=u.used, limit=u.limit, remaining=u.remaining)
         )
+    spending = budget.spending()
     return SettingsOut(
         level=db.target_level(conn, s.default_level),
         levels=list(LENGTH_BANDS),
@@ -229,17 +232,20 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
         voice=VoiceOut(speaker=speaker, credit=credit, available=available),
         exclude=db.content_exclusions(conn, s.content_exclude),
         exclude_options=list(get_args(Exclusion)),
-        mode=s.mode,
+        profile=s.profile,
         budget=usage,
         budget_resets_at=next_reset(datetime.now(UTC)),
+        spending=SpendingOut(
+            spent=spending.spent, limit=spending.limit, resets_at=spending.resets_at
+        ),
         schedule=s.schedule,
     )
 
 
 @router.put("/settings")
 def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
-    """Change the level, the voice or the topics left out of lessons. Changes apply to runs and
-    audio made from now on.
+    """Change the level, the voice, the topics left out of lessons or the monthly spending limit.
+    Changes apply to runs and audio made from now on, the limit from the next LLM request.
 
     A voice is checked against VOICEVOX first: 503 if it does not answer, 422 if it has no such
     voice. Nothing is changed then.
@@ -270,6 +276,8 @@ def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
         db.set_setting(conn, "level", body.level)
     if body.exclude is not None:
         db.set_setting(conn, "exclude", body.exclude)
+    if body.monthly_eur is not None:
+        db.set_setting(conn, "monthly_eur", body.monthly_eur)
     return get_settings(ctx, conn)
 
 
@@ -296,7 +304,7 @@ def today(ctx: Ctx, conn: Conn) -> TodayOut:
     return TodayOut(
         date=day,
         lesson=_lesson_out(conn, lesson) if lesson else None,
-        run=run_out(ctx.settings, row, ctx.manager) if row else None,
+        run=run_out(ctx.settings, conn, row, ctx.manager) if row else None,
     )
 
 
@@ -445,8 +453,8 @@ def coach_feedback(
     Raises:
         HTTPException: 404 if there is no such lesson. 409 for a Tadoku book, or if the LLM is
             not configured. 422 for a sentence the lesson does not have, or if the guardrail
-            stopped the call (llm/guard.py). 429 when today's requests are used up, 503 if the
-            model is busy, 502 if its answer cannot be used.
+            stopped the call (llm/guard.py). 429 when today's requests or this month's money are
+            used up, 503 if the model is busy, 502 if its answer cannot be used.
     """
     found = _text_lesson(conn, lesson_id, "A Tadoku book is not translated.")
     translations = {t.sentence: t.translation.strip() for t in body.translations}
@@ -454,13 +462,13 @@ def coach_feedback(
         raise HTTPException(422, f"The lesson has no sentence {min(unknown)}.")
     try:
         ctx.settings.require_llm()
-        with closing(ctx.client(Role.LITE)) as client:
+        with closing(ctx.client(ctx.settings.step("coach").spec)) as client:
             coach_lesson(ctx.settings, conn, found, translations, client=client, tracer=ctx.tracer)
     except ConfigError as e:
         raise HTTPException(409, f"Configuration error: {e}") from None
     except Blocked as e:
         raise HTTPException(422, f"No feedback. {e}") from None
-    except DailyLimitReached as e:
+    except LimitReached as e:
         raise HTTPException(429, str(e)) from None
     except Transient as e:
         raise HTTPException(503, f"No feedback this time. {e}") from None
@@ -750,7 +758,7 @@ def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
         if (
             row
             and row["source"] == source
-            and run_out(ctx.settings, row, ctx.manager).resumable
+            and run_out(ctx.settings, conn, row, ctx.manager).resumable
             and not article_failed(ctx.settings, conn, row["id"])
         ):
             resume = row["id"]
@@ -801,7 +809,7 @@ def get_run(run_id: str, ctx: Ctx, conn: Conn) -> RunOut:
     Raises:
         HTTPException: 404 if there is no such run.
     """
-    return run_out(ctx.settings, _run_row(conn, run_id), ctx.manager)
+    return run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
 
 
 @dataclass
@@ -832,7 +840,7 @@ def _stream(
         return _Stream(events, seen, None)
     # Its own connection: a dependency's would stay open for as long as the stream.
     with closing(db.connect(ctx.settings.db_path)) as conn:
-        stored = run_out(ctx.settings, _run_row(conn, run_id), ctx.manager)
+        stored = run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
     if last_event_id == stored.status:
         raise HTTPException(204)  # this status was sent before
     return _Stream(None, 0, stored)
@@ -890,7 +898,7 @@ def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
     Raises:
         HTTPException: 404 if there is no such run.
     """
-    run = run_out(ctx.settings, _run_row(conn, run_id), ctx.manager)
+    run = run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
     values = checkpoint_values(ctx.settings, run_id) or {}
     article = validated(Article, values.get("article"))
     part_index = values.get("part_index")

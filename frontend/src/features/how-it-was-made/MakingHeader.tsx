@@ -38,8 +38,8 @@ export const MakingHeader = ({ making }: MakingHeaderProps) => {
           <p className={styles.summary}>{summaryOf(run)}</p>
         </div>
         <div className={styles.stats}>
-          {run.mode === 'dev' && !isBook && (
-            <Chip tone="dashed">dev: every model step uses the cheaper model</Chip>
+          {run.mode === 'lite' && !isBook && (
+            <Chip tone="dashed">lite: every model step uses the cheaper model</Chip>
           )}
           {!isBook && (
             <>
@@ -81,6 +81,13 @@ const RunState = ({ run }: RunStateProps) => {
         <Notice tone="warn">
           <strong>Paused.</strong> The daily AI limit was reached. There is no lesson from this run
           yet.
+        </Notice>
+      );
+    case RunStatus.PAUSED_SPENDING:
+      return (
+        <Notice tone="warn">
+          <strong>Paused.</strong> The monthly spending limit was reached. There is no lesson from
+          this run yet.
         </Notice>
       );
     case RunStatus.INTERRUPTED:

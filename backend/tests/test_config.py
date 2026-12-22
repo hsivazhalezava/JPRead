@@ -2,28 +2,87 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from digest.config import ConfigError, ModelTarget, Settings, load_settings
+from digest.config import STEPS, ConfigError, Settings, load_settings
+from tests.conftest import REPO_ROOT
 
 
-def test_defaults_use_gemini_for_both_roles(settings: Settings) -> None:
-    assert settings.target("main") == ModelTarget("gemini", "gemini-4-hydrogen")
-    assert settings.target("lite") == ModelTarget("gemini", "gemini-3.5-flash-lite")
+def edit_config(tmp_path: Path, old: str, new: str) -> None:
+    """Change the config that make_settings reads.
+
+    Args:
+        tmp_path: Temporary directory of the test.
+        old: Text to replace, which must be there.
+        new: Its replacement.
+    """
+    config = tmp_path / "config.yaml"
+    text = config.read_text(encoding="utf-8")
+    assert old in text
+    config.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def test_main_profile_has_a_model_for_each_step(settings: Settings) -> None:
+    models = {name: settings.step(name).spec.name for name in STEPS}
+    assert models == {
+        "curator": "lite",
+        "content_check": "lite",
+        "simplifier": "main",
+        "grammar_check": "lite",
+        "fidelity_check": "main",
+        "translator": "main",
+        "coach": "lite",
+    }
+    assert settings.step("simplifier").thinking == "medium"
+    assert settings.step("translator").thinking is None
+    assert settings.run_models()["simplifier"] == "gemini-4-hydrogen"
+    assert "coach" not in settings.run_models()
     settings.require_llm()
 
 
-def test_dev_mode_runs_both_roles_on_lite(make_settings: Callable[..., Settings]) -> None:
-    s = make_settings(LLM_MODE="dev")
-    assert s.target("main") == s.target("lite") == ModelTarget("gemini", "gemini-3.5-flash-lite")
+def test_lite_profile_uses_one_model(make_settings: Callable[..., Settings]) -> None:
+    s = make_settings(LLM_PROFILE="lite")
+    assert {s.step(name).spec.model for name in STEPS} == {"gemini-3.5-flash-lite"}
 
 
-def test_model_must_belong_to_provider(make_settings: Callable[..., Settings]) -> None:
-    s = make_settings(LLM_MAIN="claude-haiku-5-5")  # not a Gemini model
+def test_the_config_in_the_repo_is_valid() -> None:
+    s = load_settings(REPO_ROOT / "config.yaml", env={"GEMINI_API_KEY": "k"}, load_env_file=False)
+    for profile in s.profiles:
+        replace(s, profile=profile).require_llm()
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("simplifier: {model: main,", "simplifier: {model: other,", "'other', which is not in"),
+        ("simplifier: {model: main,", "simplify: {model: main,", "unknown step simplify"),
+        ("thinking: medium}", "thinking: high}", "'high', but main accepts low, medium"),
+        ("thinking: [low, medium]", "thinking: [low, medium, max]", "unknown thinking level max"),
+        ("price: {input: 3, output: 15}", "price: {input: 3}", "llm.models.main has no output"),
+        ("price: {input: 3, output: 15}", "price: {input: -3, output: 15}", "cannot be negative"),
+        ("price: {input: 3, output: 15}", "price: {input: x, output: 15}", "must be numbers"),
+        ("monthly_eur: 5, ", "", "llm.budget needs"),
+        ("usd_per_eur: 1.25", "usd_per_eur: 0", "must be above 0"),
+        ("profile: main", "profile: other", "must be 'main' or 'lite', not 'other'"),
+    ],
+)
+def test_wrong_model_settings_are_refused(
+    make_settings: Callable[..., Settings], tmp_path: Path, old: str, new: str, message: str
+) -> None:
+    edit_config(tmp_path, old, new)
+    with pytest.raises(ConfigError, match=message):
+        make_settings()
+
+
+def test_model_must_belong_to_provider(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    edit_config(tmp_path, "model: gemini-4-hydrogen", "model: claude-haiku-5-5")
     with pytest.raises(ConfigError, match="does not belong"):
-        s.require_llm()
+        make_settings().require_llm()
 
 
 def test_missing_key_is_reported(make_settings: Callable[..., Settings]) -> None:
@@ -32,10 +91,12 @@ def test_missing_key_is_reported(make_settings: Callable[..., Settings]) -> None
         s.require_llm()
 
 
-def test_model_without_limit_is_refused(make_settings: Callable[..., Settings]) -> None:
-    s = make_settings(LLM_LITE="gemini-9-flash")
+def test_model_without_limit_is_refused(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    edit_config(tmp_path, "rpd: 500", "")
     with pytest.raises(ConfigError, match="No daily request limit"):
-        s.require_llm()
+        make_settings().require_llm()
 
 
 def test_max_daily_requests_env_overrides_rpd_and_keeps_rpm(
