@@ -1,9 +1,9 @@
 """Curator: choose one of up to N unused candidates (LLM, lite). Skipped for a multi-part
 text that is still in progress, and for pasted texts, which the learner chose.
 
-News is sampled by date and chosen from the title and opening. SCP stories are taken shortest
-first and read in full, because the curator also finds what has to be left out
-(docs/areas/sources.md)."""
+Candidates are sampled anew for each run. News is chosen from the title and opening. SCP stories
+are sampled from the shortest ones and read in full, because the curator also finds what has to be
+left out (docs/areas/sources.md)."""
 
 from __future__ import annotations
 
@@ -158,7 +158,7 @@ def _choose_news(state: LessonState, deps: Deps) -> dict:
         deps.conn,
         source,
         deps.settings.curator_candidates,
-        seed=state["lesson_date"],
+        seed=state["run_id"],
         without_tags=_exclude(deps),
     )
     if not candidates:
@@ -201,15 +201,20 @@ def _story_errors(choice: StoryChoice, ids: set[str], reasons: list[RejectReason
 
 
 def _choose_story(state: LessonState, deps: Deps) -> dict:
-    """Choose among the shortest stories. A rejected one gets the reasons as content tags, so it
-    is not read again, and comes back if the learner stops leaving that content out."""
+    """Choose among some of the shortest stories. A rejected one gets the reasons as content tags,
+    so it is not read again, and comes back if the learner stops leaving that content out."""
     source = state["source"]
     reasons = [*_exclude(deps), UNREADABLE]
     repairs_used = state.get("repairs_used", 0)
 
     for _ in range(MAX_ROUNDS):
-        candidates = db.shortest_unused(
-            deps.conn, source, deps.settings.curator_candidates, without_tags=reasons
+        candidates = db.sample_shortest_unused(
+            deps.conn,
+            source,
+            deps.settings.curator_candidates,
+            seed=state["run_id"],
+            without_tags=reasons,
+            pool=deps.settings.curator_story_pool,
         )
         if not candidates:
             raise _no_candidates(source, deps)
@@ -244,6 +249,6 @@ def _choose_story(state: LessonState, deps: Deps) -> dict:
             item = next(c for c in candidates if c.id == choice.candidate_id)
             return _chosen(deps, item, choice, repairs_used)
     raise NoCandidates(
-        f"None of the {MAX_ROUNDS * deps.settings.curator_candidates} shortest stories can be "
+        f"None of the {MAX_ROUNDS * deps.settings.curator_candidates} stories read can be "
         "used. They will not be read again: start a new lesson to look further."
     )

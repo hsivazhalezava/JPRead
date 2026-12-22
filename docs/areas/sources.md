@@ -21,7 +21,7 @@ Rules for all sources:
 ## SCP Foundation Japan
 - Import from the [TeamDelta/scp-wiki-jp](https://huggingface.co/datasets/TeamDelta/scp-wiki-jp) dataset, pinned to one revision. Never fetch from Wikidot: its terms prohibit automated reading (D30).
 - Use original Japanese works only: Tales and SCP articles. Skip translated works, because most do not name the original author.
-- Pick the shortest ones first.
+- Pick from the shortest unread ones (`curator_story_pool`), sampled anew for each run.
 - Keep redactions (█) as they are. They are part of the SCP style.
 - Licence: the works are CC BY-SA 3.0, or 4.0 where the credit box of the page says so. The dataset is CC BY-SA 4.0. Credit the wiki, the author, the title, the URL and the licence. Adapted lessons are CC BY-SA 4.0, which 3.0 allows. Skip pages with another licence.
 - Text only. Do not download images: their licences vary and some are not CC BY-SA.
@@ -67,9 +67,9 @@ A private "paste text" option for the learner's own study. It is marked `licence
 - Also skipped: artwork and manga (the pictures carry the story) and jokes (broken or playful Japanese).
 - Redactions (█) stay. They are part of the style.
 
-The curator reads stories in full, shortest first, because tags and keywords miss excluded content.
+The curator reads stories in full, because tags and keywords miss excluded content. To keep that cheap, they are a sample of the shortest unread ones. News is sampled for each run too, from all articles.
 
-- It also rejects unreadable texts such as ciphers and lyrics. Otherwise they would stay among the shortest candidates and crowd out the rest. That reason is narrow and needs a quote: with a broader one, Flash-Lite rejected nearly every story it did not pick.
+- It also rejects unreadable texts such as ciphers and lyrics. Otherwise they would stay among the shortest stories and take up places in the sample. That reason is narrow and needs a quote: with a broader one, Flash-Lite rejected nearly every story it did not pick.
 - A rejection is stored as a content tag, not as a failure, so a story comes back when the learner allows its category.
 
 Stories have their own curator and simplifier prompts. The fidelity prompt is shared, with extra rules added only for stories, so that what is sent for news stays the same. Relative dates such as 昨年 are left as they are, because in fiction they do not count from the publication date.

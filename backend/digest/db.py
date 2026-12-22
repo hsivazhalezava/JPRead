@@ -409,7 +409,7 @@ _UNUSED_WITHOUT_TAGS = """
 def sample_unused(
     conn: sqlite3.Connection, source: str, limit: int, seed: str, without_tags: Iterable[str]
 ) -> list[CatalogItem]:
-    """Deterministic sample per seed (the lesson date), so a rerun sees the same candidates.
+    """Deterministic sample per seed (the run id), so a resumed run sees the same candidates.
 
     Args:
         conn: Database connection.
@@ -422,29 +422,41 @@ def sample_unused(
         Up to limit unused items.
     """
     rows = conn.execute(_UNUSED_WITHOUT_TAGS, (source, json.dumps(list(without_tags)))).fetchall()
+    return _sample(rows, limit, seed)
+
+
+def _sample(rows: list[sqlite3.Row], limit: int, seed: str) -> list[CatalogItem]:
     rows = sorted(rows, key=lambda r: hashlib.sha256(f"{seed}:{r['id']}".encode()).hexdigest())
     return [_catalog_item(r) for r in rows[:limit]]
 
 
-def shortest_unused(
-    conn: sqlite3.Connection, source: str, limit: int, without_tags: Iterable[str]
+def sample_shortest_unused(
+    conn: sqlite3.Connection,
+    source: str,
+    limit: int,
+    seed: str,
+    without_tags: Iterable[str],
+    *,
+    pool: int,
 ) -> list[CatalogItem]:
-    """The shortest unused items of a source.
+    """Like sample_unused, but only from the shortest unused items.
 
     Args:
         conn: Database connection.
         source: Source name.
         limit: Maximum number of items.
+        seed: Sampling seed.
         without_tags: Articles with one of these content tags are left out.
+        pool: How many of the shortest items to sample from.
 
     Returns:
-        Up to limit items, the shortest first.
+        Up to limit unused items.
     """
     rows = conn.execute(
         f"{_UNUSED_WITHOUT_TAGS} ORDER BY LENGTH(a.text), c.id LIMIT ?",
-        (source, json.dumps(list(without_tags)), limit),
+        (source, json.dumps(list(without_tags)), pool),
     ).fetchall()
-    return [_catalog_item(r) for r in rows]
+    return _sample(rows, limit, seed)
 
 
 def newest_unused(

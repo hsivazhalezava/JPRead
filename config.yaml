@@ -62,6 +62,7 @@ lesson:
   part_chars: 1200
   max_drafts: 3
   curator_candidates: 8
+  curator_story_pool: 200  # SCP: the candidates are sampled from this many of the shortest stories
   glossary_max_unlisted: 15  # words without a JLPT level in the glossary, at most
 
 speech:

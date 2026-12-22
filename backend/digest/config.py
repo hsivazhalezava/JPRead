@@ -114,6 +114,7 @@ class Settings:
     part_chars: int
     max_drafts: int
     curator_candidates: int
+    curator_story_pool: int  # SCP candidates are sampled from this many of the shortest stories
     glossary_max_unlisted: int
     voicevox_url: str
     voicevox_speaker: int
@@ -445,6 +446,7 @@ def load_settings(
         part_chars=int(lesson.get("part_chars", 1200)),
         max_drafts=int(lesson.get("max_drafts", 3)),
         curator_candidates=int(lesson.get("curator_candidates", 8)),
+        curator_story_pool=int(lesson.get("curator_story_pool", 200)),
         glossary_max_unlisted=int(lesson.get("glossary_max_unlisted", 15)),
         voicevox_url=_env("VOICEVOX_URL", env) or speech.get("url", "http://127.0.0.1:50021"),
         voicevox_speaker=int(speech.get("speaker", 21)),

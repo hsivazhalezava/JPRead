@@ -24,7 +24,7 @@ uv run digest import wikinews      # downloads the pinned dump once
 uv run digest import scp           # downloads the pinned SCP-JP dataset once
 uv run digest wordlist fetch       # JMdict, needed before a run
 uv run digest run --source wikinews
-uv run digest run --source scp_jp   # shortest unread stories first, the curator picks one
+uv run digest run --source scp_jp   # the curator picks one of a few short unread stories
 uv run digest run --source tadoku   # next unread book from tadoku.org, no LLM calls
 uv run digest run --source paste    # the text pasted last in the app
 uv run digest run --resume <run id>

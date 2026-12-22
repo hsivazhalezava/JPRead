@@ -34,7 +34,7 @@ Open http://127.0.0.1:8080 and press "Make today's lesson".
 
 On the first start the app downloads the Wikinews archive, the JMdict dictionary and the SCP stories (200 MB). The Today screen shows the progress and lists anything that is still missing. A lesson takes a few minutes to make.
 
-For fiction, choose SCP Foundation Japan as the source. The app takes original Japanese works, the shortest first. Many are horror.
+For fiction, choose SCP Foundation Japan as the source. The app takes short original Japanese works. Many are horror.
 
 Settings has topics to leave out of lessons, from any source except Tadoku: sexual content and graphic self-harm. A model checks each text for them, so it can miss some.
 

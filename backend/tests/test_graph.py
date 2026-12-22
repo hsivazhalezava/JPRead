@@ -467,6 +467,31 @@ def repaired_nodes(conn: sqlite3.Connection) -> list[str]:
     return [r["node"] for r in rows]
 
 
+def test_news_candidates_differ_between_runs_of_the_same_day(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    words: WordList,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A database that was cleared must not lead to the same lessons again."""
+    for n in range(30):
+        add_article(conn, article_id=f"wikinews:{n}")
+    offered = []
+    for run_id in ("first", "second"):
+        monkeypatch.setattr("digest.runner.new_run_id", lambda run_id=run_id: run_id)
+        _, _, lite, _ = run(
+            settings,
+            conn,
+            words,
+            {"SimplifiedText": [EASY]},
+            {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+        )
+        offered.append(lite.calls[0][2])
+        conn.execute("UPDATE catalog_items SET status = 'unused'")
+        conn.commit()
+    assert offered[0] != offered[1]
+
+
 def test_curator_choosing_an_unknown_article_is_repaired(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:

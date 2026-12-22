@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -76,13 +78,43 @@ def test_a_story_is_adapted_with_its_own_prompts_and_credit(
     assert "redaction" in prompts["FidelityCheck"]
 
 
-def test_the_shortest_stories_are_offered_first(
-    settings: Settings, conn: sqlite3.Connection, words: WordList
+def offered(user: str) -> list[str]:
+    """Ids of the stories in a curator prompt.
+
+    Args:
+        user: User prompt.
+
+    Returns:
+        The ids, in order.
+    """
+    return re.findall(r"^id: (\S+)", user, re.MULTILINE)
+
+
+def test_each_run_is_offered_other_stories_from_the_shortest(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    words: WordList,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for n in range(settings.curator_candidates + 2):
-        add_story(conn, f"s{n}", SOURCE_TEXT + "あ" * (20 - n))
-    shortest = db.shortest_unused(conn, "scp_jp", settings.curator_candidates, without_tags=[])
-    assert [c.title for c in shortest] == [f"s{n}" for n in range(9, 1, -1)]
+    settings = replace(settings, curator_story_pool=20)
+    ids = [add_story(conn, f"s{n:02}", SOURCE_TEXT + "あ" * n) for n in range(30)]
+    seen = []
+    for run_id in ("first", "second"):
+        monkeypatch.setattr("digest.runner.new_run_id", lambda run_id=run_id: run_id)
+        lite = {
+            "StoryChoice": [lambda system, user, schema: choice(offered(user)[0])],
+            "GrammarCheck": [CLEAN_GRAMMAR],
+        }
+        _, _, lite_llm, _ = run(
+            settings, conn, words, {"SimplifiedText": [EASY]}, lite, source="scp_jp"
+        )
+        seen.append(offered(lite_llm.calls[0][2]))
+        conn.execute("UPDATE catalog_items SET status = 'unused'")  # as in a cleared database
+        conn.commit()
+    assert set(seen[0]) != set(seen[1])
+    for sample in seen:
+        assert len(sample) == settings.curator_candidates
+        assert set(sample) <= set(ids[:20])
 
 
 def test_rejected_stories_are_not_read_again_until_the_learner_allows_them(
@@ -119,7 +151,10 @@ def test_a_rejection_keeps_the_tags_a_story_has(
     run(settings, conn, words, {"SimplifiedText": [EASY]}, lite, source="scp_jp")
 
     assert db.get_article(conn, tagged).content_tags == ["graphic_self_harm", "sexual_content"]
-    assert db.shortest_unused(conn, "scp_jp", 8, without_tags=["sexual_content"]) == []
+    left = db.sample_shortest_unused(
+        conn, "scp_jp", 8, seed="x", without_tags=["sexual_content"], pool=200
+    )
+    assert left == []
 
 
 def test_stories_that_were_not_imported_are_asked_for(
@@ -132,19 +167,18 @@ def test_stories_that_were_not_imported_are_asked_for(
 def test_more_stories_are_read_when_all_are_rejected_up_to_a_limit(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
-    per_round = settings.curator_candidates
-    ids = [
-        add_story(conn, f"s{n:02}", SOURCE_TEXT + "あ" * n) for n in range(per_round * MAX_ROUNDS)
-    ]
-    answers = [
-        choice("", *((i, "unreadable") for i in ids[start : start + per_round]))
-        for start in range(0, len(ids), per_round)
-    ]
+    ids = [add_story(conn, f"s{n}") for n in range(settings.curator_candidates * MAX_ROUNDS)]
+
+    def reject_all(system: str, user: str, schema: type) -> dict:
+        return choice("", *((i, "unreadable") for i in offered(user)))
+
     outcome, _, lite_llm, _ = run(
-        settings, conn, words, {}, {"StoryChoice": answers}, source="scp_jp"
+        settings, conn, words, {}, {"StoryChoice": [reject_all] * MAX_ROUNDS}, source="scp_jp"
     )
     assert outcome.status == "failed" and "start a new lesson" in outcome.error
     assert len(lite_llm.calls) == MAX_ROUNDS
+    read = [i for _, _, user in lite_llm.calls for i in offered(user)]
+    assert sorted(read) == sorted(ids)  # none twice
 
 
 @pytest.mark.parametrize(
