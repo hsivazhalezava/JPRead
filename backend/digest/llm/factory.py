@@ -1,7 +1,7 @@
-"""All provider differences live here (SPEC section 7).
+"""All provider differences live here (docs/areas/llm.md).
 
 - Hidden SDK retries are off; every retry goes through `digest.llm.caller` and is counted
-  (docs/decisions.md D6).
+  (docs/areas/llm.md D6).
 - No sampling parameters are sent (D7).
 - Structured output: Gemini `response_schema`. The raw text is validated by our own Pydantic
   call, so invalid output surfaces as `InvalidOutput` with the raw text for one repair attempt.
@@ -98,7 +98,7 @@ def classify_gemini_429(details: Any) -> tuple[LimitWindow, float | None]:
 
     Google APIs report the exhausted quota in a QuotaFailure detail whose quotaId names the
     window (…PerMinute…, …PerDay…). Not yet confirmed against a real Gemini free-tier 429:
-    see docs/decisions.md D8. Anything unrecognised is "unknown".
+    see docs/areas/llm.md D8. Anything unrecognised is "unknown".
 
     Args:
         details: Error body.

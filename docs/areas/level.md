@@ -1,0 +1,94 @@
+# Level, length, word list and dictionary
+
+## Level and length
+
+Length is measured in Japanese characters, excluding whitespace, relative to the source part.
+
+| Level | Target length | Adaptation |
+|---|---|---|
+| N4 | 50-60% | Short sentences, key points only |
+| N3 (default) | 70-85% | Keep all main content; simplify grammar and rare words |
+| N2 | 90-100% | Replace only what is above N2 |
+| N1 | 100% | No adaptation; glossary and notes only |
+
+- Texts of up to `full_length_chars` (default 600) are simplified but not shortened: 90-110% at every level below N1 (D18).
+- Split long texts at paragraph boundaries into parts of about 1,200 source characters. A paragraph that would fill more than one part is cut at line breaks or between sentences. Never compress to avoid a split.
+- `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
+- `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
+- `max_unlisted_share` (default 15%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
+- The UI can show the source text beside the adapted text, at every level (D40).
+- JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
+
+## Level grader
+
+Code stage:
+1. Tokenise with SudachiPy and normalise to dictionary form.
+2. Ignore particles, punctuation, numbers, proper nouns, unknown katakana words and terms from the SCP glossary.
+3. Look up each remaining word in the JLPT word list, and classify it as at or below target, one level above, two or more levels above, or unlisted.
+4. Pass when all of these hold:
+   - at least 85% of content words are at or below target, not counting unlisted words, compared as a whole percentage
+   - distinct words from the next level up are within `stretch_words`
+   - distinct words two or more levels above are within `hard_words`, not counting glossed topic words (maximum 3)
+   - distinct words without a JLPT level are within `max_unlisted_share`, not counting topic words
+   - length is not a pass condition (D23). A length outside the range above, with 5 points of tolerance, is reported and labelled `length_off_target`.
+5. Report unlisted words separately and pass them to the LLM stage.
+
+LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Hard unlisted words are warnings and do not fail a draft (D17).
+
+`GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar and length ratio. The thresholds are in `config.yaml` under `lesson` and in `digest/grading/rules.py`.
+
+Word levels: the JLPT word list, supplied by the learner and not committed (D5). `data/jlpt/README.md` says where to save it and in which format. Without it the app starts and names the missing file, but cannot generate lessons. No level is changed by code.
+
+The code stage also reports two warnings, which never fail a draft and are not sent back to the simplifier (D14): sentences over 50 (N4), 70 (N3) or 90 (N2) characters without punctuation, and kanji two or more levels above target.
+
+Dictionary meanings: JMdict (English, `JMdict_e`), CC BY-SA 4.0 (D13). Download it with a script and do not commit it. Acknowledge EDRDG in Settings, and provide a way to update the data. Anything exported that contains JMdict text is CC BY-SA.
+
+## Decisions
+
+### D5. JLPT word list
+
+There is no official list, so levels are estimates. The learner supplies the list: their own JLPT set, or [Robin Pourtaud's Kaggle dataset](https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level) (CC BY-NC 4.0, from Jonathan Waller's tanos.co.uk lists), brought into the format of `data/jlpt/README.md`. It is not in Git.
+
+- A word without a row counts as unlisted, not as N1.
+- Spelling and reading must both match. Matching either one gave 種 read しゅ the level of たね.
+- Another spelling with the same reading counts only if it has the same kanji (上る for 上がる) or the same normalized form in Sudachi (できる for 出来る). One shared kanji is not enough: 本島 was taken for 本当, and 内戦 for 内線.
+- A word in kana that the list has only in kanji gets the easiest level with that reading, unless Sudachi knows which word it is. This is a guess: おく is usually 置く, but can be 奥.
+- Affixes such as ～回 match by spelling only, because their reading changes: 三本 is さんぼん.
+- The limits in "Level grader" and "Level and length" above are judgement calls.
+
+### D17, D19, D20. Limits on hard and unlisted words
+
+- Many ordinary words (サッカー, 容疑者) have no JLPT level, so a single one must not fail a draft. A share of the distinct content words may be unlisted (`max_unlisted_share`). The model's opinion of them is only a warning.
+- Words are counted once each, not per occurrence. In an article about an arrest, 容疑者 alone was almost half of the unlisted share.
+- Not counted: proper nouns, katakana words Sudachi does not know (mostly foreign names), SCP terms, and topic words with their parts.
+- The feedback says how many words to replace, and to keep names. Given only a list, the model replaced nearly everything: 厚生労働省 became 国の役所.
+
+Rejected:
+
+- Recognising ministries and laws by their capitalised English name in JMdict. It also caught ordinary words such as 立ち入り禁止 ("Keep Out"). Ministries therefore still count as unlisted.
+- Counting frequent unlisted words as N3. Many of them are hard, such as 喚問 and 派閥.
+
+### D14. Kanji and sentence length are warnings
+
+Long sentences and hard kanji are reported, but do not fail a draft and are not sent to the simplifier. The sentence limits are guesses, and a kanji's level is only that of the easiest listed word written with it.
+
+### D18, D23. Length
+
+- Length never fails a draft. It used up most retries while the level was already fine. A lesson outside the range gets the `length_off_target` label.
+- The range is still given to the simplifier as a guide. A draft that goes back for another reason gets a length note with it.
+- Texts of up to 600 characters are not shortened. Asked to cut a 413-character article, the model dropped its last paragraph.
+- A lost main fact is caught by the fidelity check, not by length.
+
+### D37. Texts with several parts
+
+- Five of six unused SCP works have more than one part. Short ones come first, so this shows late.
+- A failed part used to end the whole text. The owner chose to try it once more. A second failure ends the text, so that it cannot block its source. A text with one part is still given up at once.
+- 58 stored texts had a part of over 2,400 characters, up to 30,000, because they have no blank lines. Such a paragraph is now cut at line breaks or between sentences.
+
+### D13. JMdict and the glossary
+
+- [EDRDG's licence](https://www.edrdg.org/edrdg/licence.html) is CC BY-SA 4.0. It asks for credit on a sources screen and a way to update the data (`digest wordlist fetch --refresh`). Only the English meanings are used, since other languages have separate copyright holders.
+- A lesson or export that contains JMdict meanings is CC BY-SA 4.0, also when its text is CC BY.
+- JMdict is parsed once into an SQLite index, because reading the whole file took over a second, twice per run.
+- Meanings come from the translator, which knows the context. JMdict fills the gaps. A compound it does not have is explained by its parts (容疑 + 者), but only if every part has a meaning. Otherwise the word is listed without one.
+- Grammar notes that do not match the text are dropped, not repaired.

@@ -1,5 +1,5 @@
-"""SCP Foundation Japan, imported once from a pinned Hugging Face dataset (SPEC 4.2,
-docs/decisions.md D30). Wikidot itself is never fetched.
+"""SCP Foundation Japan, imported once from a pinned Hugging Face dataset (docs/areas/sources.md,
+D30). Wikidot itself is never fetched.
 
 Only original Japanese Tales and SCP articles are taken. The text is made from the wikitext,
 because the dataset's plain text still has credit boxes, styles and template variables. A page
@@ -325,7 +325,7 @@ def to_article(page: Page) -> Article:
 
 def attribution(article: Article, adapted: bool) -> str:
     """Credit line required by CC BY-SA. An adaptation may use a later version of the licence,
-    and a lesson uses 4.0, like the dataset (docs/decisions.md D30).
+    and a lesson uses 4.0, like the dataset (docs/areas/sources.md D30).
 
     Args:
         article: SCP work.

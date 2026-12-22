@@ -1,1 +1,1 @@
-"""HTTP API for the frontend (SPEC section 10)."""
+"""HTTP API for the frontend (docs/areas/api-data.md)."""

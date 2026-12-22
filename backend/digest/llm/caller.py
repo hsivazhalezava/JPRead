@@ -1,4 +1,4 @@
-"""One place where LLM requests are made: budget, retries, repair and tracing (SPEC section 7)."""
+"""One place where LLM requests are made: budget, retries, repair, tracing (docs/areas/llm.md)."""
 
 from __future__ import annotations
 

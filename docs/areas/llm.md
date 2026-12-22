@@ -1,0 +1,96 @@
+# LLM configuration, limits and spending
+
+## Models, steps and profiles
+
+Everything is under `llm` in `config.yaml` (D41):
+
+- `models`: each model by a short name, with its provider, model id, price, output limit, accepted thinking levels and request limits.
+- `profiles`: which model each step uses, and optionally its thinking level. The steps are `curator`, `content_check`, `simplifier`, `grammar_check`, `fidelity_check`, `translator` and `coach`. A step that is not listed uses the profile's `default`.
+- `profile`: the profile in use. `LLM_PROFILE` in the environment overrides it.
+- `lite` is the configured default. `main` needs a key with billing.
+- To move to a new model version, change `model` under `models`, check its price and limits, and run the evaluations ([evaluation.md](evaluation.md)).
+- `gemini` is the only provider built so far, and needs `GEMINI_API_KEY`. Others are allowed and are added in `llm/factory.py` (D31).
+- At startup the app rejects unknown steps, models and thinking levels, a model that does not belong to its provider, and a provider whose key is missing.
+- The graph, prompts, retry rules and limits are the same in both profiles.
+- A run stores the model of each step. It can be resumed only while the same models are configured, so that one lesson never mixes them.
+- Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
+- `digest eval` ignores the profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model.
+
+## Daily request limits
+
+`rpd` and `rpm` in `config.yaml` cap requests **per model**, not per step (D1).
+
+- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits as JSON, for example `{"gemini-4-neon": 20}`.
+- A model with no configured limit is refused, so a typo cannot remove the cap.
+- Each user should check their own project's limits in AI Studio and lower the values if needed.
+- The daily window resets at midnight Pacific time for every model, matching Google's reset.
+
+| Per lesson | Normal | Worst case |
+|---|---|---|
+| Simplifier | 1-2 | 3 |
+| Fidelity check | 1 | 3 |
+| Translator | 1 | 1 |
+| Curator, content check, grammar check | 3-4 | 9 (6 for SCP) |
+| Repair attempts | 0 | 2 (hard cap per run) |
+
+## Monthly spending limit
+
+`llm.budget.monthly_eur` limits what all requests of a calendar month (Pacific time) may cost together. Settings can change it, and the change applies to the next request.
+
+- Before a request, the app reserves the most it can cost: its input, and every output token it may write. If that would pass the limit, the request is not sent and the run becomes `paused_spending`.
+- After the answer, the real cost replaces the reservation. Thinking tokens count as output.
+- A request that Google answered with an error costs nothing. One that got no answer, such as a timeout, keeps its reservation, because Google may bill it. A blocked prompt counts its input only.
+- Costs are counted at list price, also on the free tier. Prices are in USD and the limit in EUR, at the fixed rate `usd_per_eur`.
+- A run paused by the limit can continue in the next month, or at once after the limit is raised.
+
+## Enforcement
+
+- Record every attempted request in an `llm_calls` table, including failed ones and retries: time, model, provider, the model's short name (column `role`), profile (column `mode`), node, run id, outcome, token counts. The cost is in `llm_costs`.
+- Before each call, count today's rows for that model and add up the month's costs. If a limit is reached, do not send the request: pause the run (below).
+- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request or the last of the money.
+- Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
+- On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
+- Log the raw body of every 429 until its format is confirmed (D8).
+- The coach answers a waiting learner, so its waits add up to at most 30 seconds: the request fails with a message, and trying again is up to the learner.
+- On a per-minute limit (Gemini 429 with a per-minute quota id): wait for the suggested delay and retry, up to 3 times.
+- On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later. The spending limit does the same with `paused_spending`.
+- Never switch provider or model automatically.
+- Provider differences stay in one module, `llm/factory.py`. Send no sampling parameters (`temperature`, `top_p`, `top_k`) (D7).
+
+**Privacy:** Google may use free-tier content to improve its products, but not content sent with billing. Check the same for any provider that is added. State this in the README and beside the translation and paste boxes.
+
+## Decisions
+
+### D1, D2, D33. Request limits
+
+- Requests are capped per model, not per step, because Google's limits are per model.
+- Google publishes no free-tier numbers. The limits of Flash-Lite come from the owner's AI Studio page (2026-12-17). They are per project and can change: check again if 429s appear below them.
+
+### D41. Profiles and the spending limit
+
+- The owner chose the models of `main`: Neon rewrites and translates, Helium checks grammar and meaning, Flash-Lite does the rest. `lite` stays the default until billing is set up.
+- This replaced the main and lite roles, which tied the simplifier, translator and fidelity check to one model.
+- Thinking is `medium` for the four paid steps. This is not measured yet, and the translator and grammar check have no evaluation set. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
+- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. A `main` lesson is estimated at about 0.15 USD, not measured.
+- `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, about 0.23 EUR for Neon, so the last part of a month's limit can stay unused.
+- The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
+- The count is meant to be too high rather than too low: list prices on the free tier too, no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
+- Neon and Helium have a high cap of our own, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters for them.
+- `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
+
+### D12, D31. Providers
+
+- Gemini is the only provider built. Others are allowed and go in `llm/factory.py`. Claude support was removed during development to keep to the free tier.
+- The app never switches model or provider by itself.
+
+### D6, D7. No hidden retries, no sampling parameters
+
+- SDK retries are off, so that every attempt is counted against the daily cap. `HttpRetryOptions(attempts=1)` has to be set explicitly: without it, the async Gemini client still retries connection errors once.
+- `temperature`, `top_p` and `top_k` are never sent. Current Claude models reject them, which matters if that provider comes back.
+
+### D8. Telling per-minute and per-day 429s apart (open)
+
+Gemini's docs do not show how a 429 names the quota that was hit. `classify_gemini_429` assumes the usual Google format, a `QuotaFailure` whose id contains `PerMinute` or `PerDay`. No real 429 has been recorded yet (2026-12-19).
+
+- Until one is, a 429 that remains after 3 retries counts as the daily limit and pauses the run. If in doubt, the app pauses.
+- The body is stored in `llm_calls.error`. When the first one appears, check the function against it, save the redacted body as a test fixture and close this entry.

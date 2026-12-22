@@ -1,0 +1,105 @@
+# Lesson pipeline and coach
+
+Code: `digest/graph/`. The models of the steps are in [llm.md](llm.md), the level rules in [level.md](level.md).
+
+```mermaid
+flowchart TD
+  A[Pick source for today] --> C{Editing allowed?}
+  C -- no, Tadoku --> K[Pick book]
+  K --> P[Package unmodified lesson]
+  C -- yes --> B[Curator]
+  B --> Q[Content check]
+  Q -- topic left out --> B
+  Q -- ok --> D[Split into parts]
+  D --> L{Target level N1?}
+  L -- yes --> T[Translator]
+  L -- no --> E[Simplifier]
+  E --> R[Fact guardrail]
+  R --> F[Level grader]
+  F -- too hard or facts wrong --> E
+  F -- ok --> G[Fidelity checker]
+  G -- problem --> E
+  G -- ok --> T
+  T --> H[Annotate and furigana]
+  H --> I[Speech]
+  I --> S[Save lesson]
+  P --> S
+```
+
+| Node | Type | Responsibility |
+|---|---|---|
+| Pick book | Code | Tadoku only: the next unread book, easiest first. |
+| Package | Code | Tadoku only: download the PDF and narration, and save the lesson unmodified. |
+| Curator | LLM | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. For SCP, it reads the 8 shortest works in full and may reject some, in at most 3 requests. Skipped when a multi-part text is in progress, and for pasted texts. |
+| Content check | LLM | Read the whole text and look for the topics the learner leaves out. If it has one, the curator picks another text, at most 3 in a run. A pasted text stops the run instead, and is kept. Skipped for SCP, for the later parts of a text, and when nothing is left out. |
+| Simplifier | LLM | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
+| Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
+| Level grader | Code, then LLM | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
+| Fidelity checker | LLM | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem, and mark it major or minor. Only a major one fails the draft (D34). |
+| Translator | LLM | One call for the whole lesson: English per sentence, glossary meanings in context, and 2-4 grammar notes. |
+| Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary. |
+| Speech | Code | One audio file per sentence. |
+| Coach | LLM | Runs on demand, outside the daily graph. Feedback on the learner's translations. |
+
+Every LLM node returns a Pydantic model through structured output. Invalid output gets one repair attempt, which counts towards the budget.
+
+## Retry rules
+- At most 3 drafts in total, shared between the grader and the fidelity checker.
+- **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. Drafts not yet fidelity-checked are checked from the easiest, until one passes (D21). Length never fails a draft; a draft outside the length range carries a `length_off_target` flag (D23).
+- **Fidelity still failing after 3 drafts:** never publish it. The run ends without a lesson, and the item is marked failed so new runs pick another article.
+- **A part of a longer text that fails** (no faithful draft, or unusable answers) is tried once more by the next run from that source. After a second failure the text is marked failed (D37).
+- Use LangGraph's SQLite checkpointer so an interrupted run resumes without repeating finished LLM calls.
+
+## Graph state
+
+`LessonState` in `digest/graph/state.py`. It holds plain JSON values, not Pydantic objects (D10, [app.md](app.md)).
+
+## Untrusted text
+Article text is data, not instructions. Delimit it clearly in prompts, say so in the system prompt, and give no agent tools that can act outside the graph. Sanitise all text before rendering it.
+
+What the learner types also passes a guardrail in code, `llm/guard.py` (D35). A translation or a pasted text with a clear order to the model is refused, and nothing is sent. A coach answer with links, markup or parts of the prompt is thrown away, with no repair and nothing stored. The coach also says whether a text is a translation at all. If it is not, such as another task, code replaces the comment with a fixed one.
+
+## Decisions
+
+### D24. Numbers and names are checked in code
+
+When the model judged numbers, it accepted a wrong one if it could quote any phrase of the source: 25日 passed with the quote 二十三日. Now the code checks that every number and name in a draft appears in the source or title, and the model cannot overrule it. The model judges meaning only. A draft that fails this check is never published.
+
+- **Same value, other spelling:** allowed. This covers kanji and digits, era years, 24-hour times and proportions (3割 = 30%, 33% = 3分の1, 半数 = 50%).
+- **Mixed spelling:** 二〇〇十八 fails, because it can be read as more than one number, unless the source writes it the same way. Ranges such as 二三十 are fine.
+- **Dates:** the publication year, month and day are allowed, and so is the month before.
+- **Relative dates:** 昨年, 来月, 昨日 and similar are worked out from the publication date. The prompts list the results, and a value is accepted only before its own unit: 昨日 allows 20日, not 20人.
+- **Relative words without one clear date** are not worked out: 今日 (also "nowadays"), 先週 and 来週, fiscal years, and words that count from a date in the text (前日, 翌年).
+- **Topic words** that the source does not use are a level matter, not a fact error. They are graded like any other word.
+
+Known limits:
+
+- It cannot tell whether a correct number is used for the wrong thing. That is left to the fidelity check.
+- Sudachi sometimes takes an ordinary word for a name.
+- A name written another way fails, such as アメリカ where the source has 米, or ユーチューブ for YouTube.
+
+### D21, D34. Fidelity check
+
+- Each draft is checked at most once. One that passes the guardrail and the grader is checked right away. After the third draft, the rest are checked from the easiest until one passes. This keeps it to 3 requests.
+- If none passes, there is no lesson. The article is marked failed and the next run picks another one.
+- Only major problems fail a draft. Before that, a story was rejected over 薬の効果 for 副作用, a wording that had passed in an earlier draft. Minor problems are stored and shown, and go to the simplifier only if the draft is rewritten anyway.
+- Pronouns count as N5 in the level check. Pushed to replace 俺, the simplifier turned "I" into "we".
+- The quotes the model gives as evidence are not checked against the texts.
+
+### D35. Coach
+
+- On Flash-Lite (2026-12-19, prompt version 2, one attempt each) it accepted 5 of 5 right translations, flagged 5 of 5 errors and refused both other tasks. The cases are clear ones, so this does not show how it judges borderline translations.
+- It judges against the Japanese. The reference is sent as one possible translation, because it comes from a model too.
+- Two verdicts only, meaning right or wrong. The comment comes before the verdict in the answer, so that the model compares first.
+- Requests are recorded as `coach-<lesson id>`, so "How it was made" does not count them. The trace is in the same Langfuse session as the lesson.
+- The rating is a Langfuse score, `learner_rating`: -1 too easy, 0 right, 1 too hard.
+
+A translation or a pasted text can hold a prompt injection, such as asking for keys or environment variables. No model has tools, and keys are never put in a prompt, so none can be read. The guard is there to keep the models on their task. The coach has no tools and a fixed answer schema, and its comment is shown as plain text, so the worst case is a false verdict or an odd comment. Besides the prompt, code stops these (`llm/guard.py`, `coach.py`):
+
+- **A translation with a clear order to the model:** to ignore its instructions, to show its prompt, keys, tokens or environment, or to give a verdict. Nothing is sent and no request is used. If the reference has the same verb, it passes, because then the text is about an order. Every match is checked.
+- **An answer that is not feedback:** too long, with a link or markup, or repeating the prompt. It is thrown away.
+- **Another task** ("write a poem"). Patterns cannot tell it from a sentence that really says that, so the coach marks each text as a translation or not, in the same request. For one that is not, code drops the model's comment and shows a fixed one.
+
+Pasted texts pass the same patterns before they are stored, and the message names the phrase. Other tasks are not looked for there, since any text may contain a request. If the model did follow one, the draft would fail the fidelity check, except at N1, where there is no draft. A model check of pasted texts for orders was left out by the owner: the patterns are enough for now.
+
+The patterns are kept narrow. A wider list refused ordinary texts and translations about software or AI. So they find common phrasings only, in English and Japanese, and what they miss reaches the model. On 8,991 stored articles and 135 English sentences of lessons they had no false alarm.

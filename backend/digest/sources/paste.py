@@ -1,4 +1,4 @@
-"""Text the learner pastes for their own study (SPEC section 4.4). Private: it may be adapted
+"""Text the learner pastes for their own study (docs/areas/sources.md). Private: it may be adapted
 here, and is never exported."""
 
 from __future__ import annotations

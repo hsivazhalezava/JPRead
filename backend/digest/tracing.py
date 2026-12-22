@@ -1,4 +1,4 @@
-"""Langfuse tracing (SPEC section 11). Without Langfuse keys every call here is a no-op.
+"""Langfuse tracing (docs/areas/app.md). Without Langfuse keys every call here is a no-op.
 
 One trace per lesson run, named "daily-lesson", with one span per graph node and one
 generation per LLM request. Nodes are given the trace id and root span id explicitly, so

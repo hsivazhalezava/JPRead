@@ -2,7 +2,7 @@
 
 A local app that turns one openly licensed Japanese article a day into a lesson at your JLPT level: adapted text with furigana, audio, a glossary and translations. For personal use.
 
-Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. You can save words and export them for Anki, get feedback on your translations, and paste your own text. The UI is made for a desktop window from 1920 x 1080. What is left is in [docs/SPEC.md](docs/SPEC.md), section 13.
+Work in progress. Lessons from Wikinews and SCP stories work from start to finish, and Tadoku graded books can be listened to and read as they are. You can save words and export them for Anki, get feedback on your translations, and paste your own text. The UI is made for a desktop window from 1920 x 1080. What is left is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## How it was made
 
@@ -107,8 +107,8 @@ Tracing with [Langfuse](https://langfuse.com/) is optional: set the keys in `.en
 | `frontend/src/features/` | One folder per screen |
 | `prompts/` | LLM prompts |
 | `data/` | Database, downloads and audio, mostly not in Git |
-| [docs/SPEC.md](docs/SPEC.md) | What is being built |
-| [docs/decisions.md](docs/decisions.md) | Why it works the way it does |
+| [docs/areas/](docs/areas/) | How each part works, and why |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is still to be built |
 
 ## Licence and credits
 

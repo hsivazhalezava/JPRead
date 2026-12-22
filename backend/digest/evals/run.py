@@ -1,4 +1,4 @@
-"""Run an evaluation set on one model, and continue it on another day (SPEC section 12).
+"""Run an evaluation set on one model, and continue it on another day (docs/areas/evaluation.md).
 
 Every finished attempt is saved with the node's output. The key is a hash of the rendered prompt,
 the output schema and checks, the output limits and the thinking level: an unchanged case is never
@@ -47,7 +47,8 @@ from digest.prompts import Prompt, Prompts
 from digest.runner import build_speech, build_tracer
 from digest.tracing import Tracer
 
-# Requests a day that an evaluation leaves for lessons. A worst-case lesson needs 9 (SPEC 7).
+# Requests a day that an evaluation leaves for lessons. A worst-case lesson needs 9
+# (docs/areas/llm.md).
 KEEP_REQUESTS = 10
 # Attempts at a case whose result differs from the baseline, before it counts as changed.
 CONFIRM_ATTEMPTS = 3

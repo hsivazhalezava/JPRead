@@ -1,0 +1,41 @@
+# API and stored data
+
+Code: `digest/api/` and `digest/db.py`. The models are in `digest/models.py`, and the requests and responses in `digest/api/schemas.py`.
+
+## Stored data
+
+Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
+
+A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
+
+Only words of the lesson can be saved: the server takes the reading and meaning from the lesson or JMdict, not from the request.
+
+The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in Anki's `#` header lines, because Anki would import a normal header row as a card. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, profile, tracing |
+| GET | `/api/lessons/today` | Today's lesson, and the latest run for today |
+| GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
+| POST | `/api/lessons/{id}/audio` | Generate missing audio |
+| GET | `/api/audio/{file}` | A sentence's audio |
+| GET | `/api/lessons/{id}/book.pdf` and `book.mp3` | The files of a Tadoku lesson, unchanged |
+| GET | `/api/meanings` | JMdict meaning of a word that is not in the lesson's glossary |
+| POST | `/api/runs` | Start or resume generation. A new run can name its source |
+| GET | `/api/runs/unfinished` | Paused and interrupted runs of any day, and runs that failed in the last 2 days |
+| GET | `/api/runs/{id}` | Run status |
+| GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |
+| GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls |
+| POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call. Stored with the translations, and part of the lesson from then on |
+| PUT | `/api/lessons/{id}/progress` | Last step opened, and whether the lesson is finished |
+| POST | `/api/lessons/{id}/rating` | Optional: too easy, right or too hard |
+| GET, POST | `/api/words` | List and add saved words |
+| DELETE | `/api/words/{id}` | Remove a saved word |
+| GET | `/api/words/export.csv` | Download the word list as CSV |
+| GET | `/api/paste` | The pasted text the next lesson would use, if one is waiting or has parts left |
+| POST | `/api/paste` | Store a private article. A run with the source `paste` makes its lesson |
+| GET, PUT | `/api/settings` | Level, voice, exclusions, monthly spending limit |
+
+Bind services to `127.0.0.1` only.

@@ -1,4 +1,4 @@
-"""Evaluation cases, read from evals/cases/*.yaml (SPEC section 12)."""
+"""Evaluation cases, read from evals/cases/*.yaml (docs/areas/evaluation.md)."""
 
 from __future__ import annotations
 

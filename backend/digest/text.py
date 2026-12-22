@@ -1,4 +1,4 @@
-"""Length, sentence and part splitting rules (SPEC section 3)."""
+"""Length, sentence and part splitting rules (docs/areas/level.md)."""
 
 from __future__ import annotations
 

@@ -1,0 +1,73 @@
+# Screens and learning flow
+
+Code: `frontend/`, with its own rules in `frontend/CLAUDE.md`. The design is in [design/HANDOFF.md](../design/HANDOFF.md); its Corrections section wins over the rest of it.
+
+## Daily experience
+
+1. The learner opens the app and presses "Make today's lesson", or today's lesson is already there. Generation shows its progress.
+2. **Listen:** text hidden, play all or sentence by sentence, speed 0.75x / 1x / 1.25x.
+3. **Read:** text shown, furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted.
+4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they press "Reveal" or "Reveal all references".
+5. **Coach feedback:** the coach comments on meaning, not exact wording.
+6. **Words:** add unknown words to your word list, and export it as CSV for Anki or another memorisation app.
+7. **Rate (optional):** "too easy", "right" or "too hard". The screen says this is data for development (evaluation and quality), and that it does not change the lessons or the level.
+
+Tadoku lessons use a shorter flow: listen and read only ([sources.md](sources.md)).
+
+The learner chooses the source of each lesson on the Today screen. An unfinished multi-part text is continued by the next lesson from its source.
+
+## Screens
+
+- **Today:** lesson with Listen, Read and Translate steps
+- **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
+- **Words:** all saved words, remove a word, export CSV
+- **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
+- **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen.
+
+Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
+
+## Rules from the design work
+
+- Colours, fonts, font sizes, spacing and radii come from `frontend/src/styles/tokens.css`. `pnpm lint` fails otherwise.
+- Every screen has its loading, empty and error states.
+- Everything works by keyboard alone, and text contrast meets WCAG AA in both themes.
+- A verdict is always written in words, never shown by colour alone.
+- Left and Right belong to the player. Books turn pages with buttons or Page Up and Page Down.
+- "How it was made" has no total time, because the time between start and end includes pauses.
+- Look at a changed screen in a browser at 1920 x 1080, in both themes, with real lessons. Do not make lessons or ask for coach feedback to check a screen: both use quota. Show states that are hard to reach, such as paused or failed, with mocked responses.
+
+## Decisions
+
+### D25, D27. Design direction
+
+- The direction is "A, Paper", in [design/HANDOFF.md](../design/HANDOFF.md). Its Corrections section lists where it does not match the app. The current version is from 2026-12-20 (D40).
+- No phone layout for now.
+- The lesson title is the original Japanese one. An English title may be added later as something the learner opens.
+- "How it was made" shows only data that is stored, with nothing estimated. Tadoku books have no such page, because no model is used.
+
+### D39. Tokens, theme, fonts and the PDF library
+
+- `frontend/src/styles/tokens.css` is the only file with raw colours, fonts, font sizes, spacing and radii. Stylelint (`frontend/stylelint.config.js`) checks the other CSS files as part of `pnpm lint`, also for token names that do not exist. Each colour is one `light-dark()` value, so a theme cannot miss one.
+- The theme follows the system until it is switched, and is kept in the browser, not in the backend settings. Switching back to the system's theme follows the system again.
+- The dark theme is a soft brown with dimmed text, about 9.6:1. This contrast works better for people with eye issues than the 14:1 of the near-black mockups, where bright text can seem to blur. Keep it under about 10:1 for body text, and at least 4.5:1 for all text, also furigana on the highlighted sentence.
+- Literata comes from `@fontsource-variable/literata` (OFL 1.1) and is served by the app. Japanese uses the system's fonts: Noto Sans JP would add many files, and a Mac shows Hiragino anyway.
+- `pdfjs-dist` for the Tadoku reader. `react-pdf` wraps it with 8 more packages and no controls of its own, EmbedPDF loads a WebAssembly engine of about 2.7 MB (its developer's figure), and page images from the backend need a cache and blur when zoomed.
+- pdf.js needs data files beside its code: without the character maps, some Japanese text in the books is missing. Vite adds them to the build from the package (`pdfBook.ts`), and the browser fetches only those that a book asks for.
+- Finish and rating stay at the end of the last step: Tadoku books have no rating, and the backend stores the steps.
+
+### D40. Second version of the design
+
+- The owner reviewed a new version of the design on 2026-12-20. It decides how the UI looks and behaves, also where it differs from these docs. The app still wins on facts, licences and data it does not have: see Corrections in [design/HANDOFF.md](../design/HANDOFF.md).
+- The target is a 1920 x 1080 desktop window. Library, Words and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
+- The original text is offered at every level, not only from N3 up.
+- The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
+
+### D16. Learning loop
+
+- No spaced review in the app. Saved words are exported as CSV for Anki or another app. The file has words, readings and meanings but no source sentence, so that no article text is exported. An import with the `anki` library was checked (2026-12-19): the `#` header lines are read, and the learner matches the columns to the fields of a note type.
+- The rating is optional and is development data. It does not change the level, and the screen says so.
+- The translation coach is called "coach feedback" everywhere, not "review".
+- A lesson is New, Started or Done. Done is set by a "Finish lesson" button, not guessed from the steps visited, since steps can be skipped. The last step is stored, so that a lesson reopens there.
+- Started means played, or another step opened. Being shown on Today is not enough, because a new lesson appears there by itself.
+- Typed translations stay in the browser until they are sent to the coach. Then they are stored with the feedback.
+- Tadoku books have progress but no rating: the app did not make them.

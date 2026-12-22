@@ -1,4 +1,4 @@
-"""What each evaluation set runs and how it is scored (SPEC section 12).
+"""What each evaluation set runs and how it is scored (docs/areas/evaluation.md).
 
 A set calls the real graph node on a state built from the case, so the prompt, the output schema
 and the validators are tested together. The coach is not in the graph, so its set wraps the call.

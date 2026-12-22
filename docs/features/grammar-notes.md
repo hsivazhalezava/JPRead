@@ -1,0 +1,54 @@
+# Grammar notes
+
+Goal: lessons have some new grammar, which is easy to find in the text, explained with examples, and not explained again once it is known.
+Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](../areas/api-data.md), [ui](../areas/ui.md).
+
+## Behaviour
+
+**Highlight in Read**
+- A "Grammar" switch in the toolbar, off at first. It marks the phrase of each note with a soft background.
+- The mark looks different from the current sentence and from the line under words, in both themes.
+- A click on a word still opens its card. If the word is in a marked phrase, the card has a line with the pattern, which opens the note in the side column. This also works by keyboard.
+- Lessons that exist already have it too, because every note stores its exact phrase. If a phrase is in the sentence twice, the first one is marked.
+
+**More notes and examples**
+- 4 to 6 notes per lesson, now 2 to 4. A short text can have fewer.
+- Each note has two short example sentences with English, written in the same request as the translation. They have furigana, and the pattern is highlighted in them.
+- Code drops an example with a word above the target level, or without the phrase it is meant to show. Known words are allowed. A note may end up with one example or none.
+- The app says that the examples are written by a model.
+- Lessons that exist already get no examples.
+
+**Known grammar**
+- "I know this" on a note adds its pattern to a list, with undo. The list is on the Words page, where patterns can be removed.
+- Later lessons do not explain these patterns. The prompt names them, and code drops a note that still has one.
+- A known pattern passes the level check, whatever its level. "Why?" and "How it was made" name the known patterns that were not counted, and the estimated level does not use the list.
+- The model writes the same pattern in several ways, such as 〜の疑いがある and 〜疑いがある, or 〜によると and 〜によると / 〜によれば. Compare them without 〜, spaces and a leading の, and compare each part around a slash.
+- When the list is empty, the prompt has no line about it.
+
+**Some grammar above the level**
+- Now one pattern above the target sends a draft back, and the simplifier is told to use none. In the 17 lessons of 2026-12-22 the check found none in any of the 18 drafts it read, so either the lessons have no new grammar or the check misses it.
+- Up to 2 different patterns per lesson may come from the next level up (`stretch_grammar` in `config.yaml`), and none from two or more levels up. Known grammar does not count.
+- The simplifier prompts say that up to 2 such patterns may stay where the source uses them. Changing only the check would do nothing.
+- Each of these patterns always gets a note.
+
+## Steps
+
+- [ ] 1. Highlight and switch in Read, and the line in the word card. Frontend only
+- [ ] 2. More notes, and examples: prompt, schema, checks, furigana
+- [ ] 3. Examples in the Grammar tab
+- [ ] 4. Table `known_grammar`, its endpoints, and the filter in the translator and the level check
+- [ ] 5. "I know this" on a note, and the list on the Words page
+- [ ] 6. Grammar check set ([evaluation sets](evaluation-sets.md)), run by the owner. If the check misses grammar above the level, fix its prompt first
+- [ ] 7. The allowance: level check, the three simplifier prompts, and the patterns that need a note sent to the translator
+
+## Acceptance criteria
+
+- [ ] The highlight works on a lesson made before this feature, by keyboard and in both themes, with text contrast of WCAG AA
+- [ ] A test: an example with a word above the target level is dropped, and the note stays
+- [ ] A test: a known pattern is dropped in each of the spellings above
+- [ ] A test: a draft whose only problem is a known pattern above the target passes. Evaluations do not read the list
+- [ ] A test: 2 patterns from the next level pass, a third one fails, and so does one that is two levels up
+- [ ] The owner has compared `simplifier` and `simplifier_scp` with their baselines. They do not measure grammar, only that nothing else got worse. The prompt for pasted texts has no set (D36)
+- [ ] Old lessons and unfinished runs without examples still open and resume
+- [ ] The longest lesson part stays under the output limit of Flash-Lite with the longer answer
+- [ ] The owner has read the notes and examples of 3 new lessons and accepts them. The translator prompt has no evaluation set (D41)

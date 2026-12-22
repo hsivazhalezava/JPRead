@@ -1,4 +1,4 @@
-"""Requests per model and day, and money per month (SPEC section 7, docs/decisions.md D2, D41).
+"""Requests per model and day, and money per month (docs/areas/llm.md, D2, D41).
 
 Every attempted request is a row in llm_calls. Before a request is sent, the row is reserved
 inside a BEGIN IMMEDIATE transaction after counting today's rows for that model, so two

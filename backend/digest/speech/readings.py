@@ -1,4 +1,4 @@
-"""Compare the reading VOICEVOX uses with Sudachi's (SPEC section 8)."""
+"""Compare the reading VOICEVOX uses with Sudachi's (docs/areas/speech.md)."""
 
 from __future__ import annotations
 

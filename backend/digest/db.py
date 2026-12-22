@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS tadoku_books (
     listed_at  TEXT NOT NULL
 );
 
--- Every attempted LLM request, including failures and retries (SPEC section 7).
+-- Every attempted LLM request, including failures and retries (docs/areas/llm.md).
 CREATE TABLE IF NOT EXISTS llm_calls (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at     TEXT NOT NULL,      -- UTC ISO timestamp

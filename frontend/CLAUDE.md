@@ -2,7 +2,7 @@
 
 React 19 + TypeScript 6 single-page app, built with Vite 8. Versions checked on npm on 2026-12-18: react 19.3, typescript 6.0 (not 7, see D28), vite 8.4, vitest 5.1, msw 3.0, eslint 10.17. Check the current official docs before coding against any of them.
 
-The screens and API are in `docs/SPEC.md` sections 2, 4.3 and 10. The root `CLAUDE.md` rules apply here too.
+The screens are in `docs/areas/ui.md`, the API in `docs/areas/api-data.md` and Tadoku in `docs/areas/sources.md`. The root `CLAUDE.md` rules apply here too.
 
 ## Commands
 
@@ -38,14 +38,14 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 
 ## UI requirements
 
-From the spec. Each of these is part of the milestone's acceptance criteria. M3 builds them as plain, functional UI: browser defaults and only the CSS a feature needs. Visual design is M7 (SPEC section 10, "Two UI passes"). The design is in `docs/design/HANDOFF.md`; its Corrections section wins over the rest of it. M3 can take its structure and wording, not its styling.
+The design is in `docs/design/HANDOFF.md`; its Corrections section wins over the rest of it.
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota` and `paused_spending`, show when the limit resets. A spending pause can be resumed at once, because the limit may have been raised.
 - **Library:** past lessons with New / Started / Done (D16), filter by source and level, and the form to paste text.
 - **Words:** saved words, remove a word, export CSV.
-- **Settings:** level, rotation, voice, content exclusions, monthly spending limit, remaining LLM requests.
-- **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen; its design is M7. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
+- **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests. Weekly rotation is only a placeholder card.
+- **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
 
 Lesson steps:
 - **Listen:** text hidden; play all or sentence by sentence; speed 0.75x / 1x / 1.25x, changed in the browser with pitch preserved (`preservesPitch`).

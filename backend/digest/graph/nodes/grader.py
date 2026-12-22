@@ -1,5 +1,5 @@
 """Level grader: code checks first; the LLM (lite) checks grammar and unlisted words only if
-the code stage passes (SPEC section 6)."""
+the code stage passes (docs/areas/level.md)."""
 
 from __future__ import annotations
 

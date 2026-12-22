@@ -1,4 +1,4 @@
-"""VOICEVOX Engine client (SPEC section 8). One WAV per sentence, cached by content."""
+"""VOICEVOX Engine client (docs/areas/speech.md). One WAV per sentence, cached by content."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Japanese Wikinews, imported once from the official dump (SPEC 4.1, docs/decisions.md D3, D4).
+"""Japanese Wikinews, imported once from the official dump (docs/areas/sources.md, D3, D4).
 
 The wiki is closed and read-only, so one pinned dump is the whole archive. The dump is
 downloaded once, verified by SHA-1, and never fetched again.

@@ -2,13 +2,14 @@
 
 Japanese Daily Digest: a local app that turns one openly licensed Japanese text a day into a lesson at the learner's JLPT level. For personal use.
 
-- `docs/SPEC.md` is the build spec. Work one milestone at a time, stop after each and show the acceptance criteria passing.
-- `docs/decisions.md` records verified facts and owner decisions. Where it is newer than the spec, check which one is current. Items marked **VERIFY** get checked before building on them, and the result goes there.
+- `docs/README.md` is the index: read it first, then only the files the work touches. `docs/ROADMAP.md` lists the open work, `docs/features/` has a file per planned feature, and `docs/areas/` says how each part works now and why (the D entries).
+- Work on one feature at a time, one step at a time. Stop after each step, and show the acceptance criteria passing at the end. When a feature is done, move its lasting facts to `docs/areas/`, then delete its file and its roadmap line.
+- Keep each fact in one place. Check an assumption before building on it, and record the result in the area file.
 - Check current official docs for LangGraph, Langfuse, the Gemini SDK and VOICEVOX before coding against them.
 
 ## State
 
-M1 to M6 are built: Wikinews import and curator -> content check (D38) -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. M7, the visual design of the frontend, is in progress: the steps, with what is done, are in "Working plan for M7" in `docs/SPEC.md` (D25, D27, D39). Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). SCP lessons (`digest/sources/scp_jp.py`, from a Hugging Face dataset, never from Wikidot, D30) have their own curator and simplifier prompts (`prompts/*_scp.md`). The learning loop (M6) is outside the graph: coach (`digest/coach.py`, with a prompt injection guardrail in `digest/llm/guard.py`, D35), saved words, progress and rating. Pasted texts are the source `paste` (D36). Evals are in `digest/evals/` (D31, D32). `docker-compose.yml` runs the frontend, backend and VOICEVOX.
+Everything in `docs/areas/` is built. The pipeline: Wikinews import and curator -> content check (D38) -> split -> simplifier <-> guardrail (facts, code) + grader <-> fidelity (model) -> translator -> annotate (furigana, glossary) -> speech -> finalize, run from the CLI or the API (`digest/api/`, D26). Lessons are saved in the `lessons` table. Tadoku books take a path of their own, pick_book -> package, with no model, word data or speech (D29). SCP lessons (`digest/sources/scp_jp.py`, from a Hugging Face dataset, never from Wikidot, D30) have their own curator and simplifier prompts (`prompts/*_scp.md`). The learning loop is outside the graph: coach (`digest/coach.py`, with a prompt injection guardrail in `digest/llm/guard.py`, D35), saved words, progress and rating. Pasted texts are the source `paste` (D36). Evals are in `digest/evals/` (D31, D32). `docker-compose.yml` runs the frontend, backend and VOICEVOX.
 
 ## Commands
 
@@ -30,7 +31,7 @@ uv run digest run --resume <run id>
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest budget
-uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; Flash-Lite unless --model names one from config.yaml; SPEC section 12
+uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; Flash-Lite unless --model names one from config.yaml; docs/areas/evaluation.md
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 

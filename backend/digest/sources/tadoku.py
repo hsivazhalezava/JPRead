@@ -1,4 +1,4 @@
-"""Tadoku graded books, from the list on tadoku.org (SPEC 4.3, docs/decisions.md D29).
+"""Tadoku graded books, from the list on tadoku.org (docs/areas/sources.md, D29).
 
 One page lists every free book. It is stored and read again only when it is old or used up. Of a
 book's own page, only that of the book being opened is read.

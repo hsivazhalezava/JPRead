@@ -1,4 +1,4 @@
-"""Domain models shared across sources, grading and the graph (SPEC section 9)."""
+"""Domain models shared across sources, grading and the graph (docs/areas/api-data.md)."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ class Source(StrEnum):
 RunSource = Literal[Source.WIKINEWS, Source.SCP_JP, Source.TADOKU, Source.PASTE]
 DEFAULT_SOURCE = Source.WIKINEWS
 
-# Topics the learner can leave out of lessons (SPEC section 4). A text that has one keeps it as a
-# content tag.
+# Topics the learner can leave out of lessons (docs/areas/sources.md). A text that has one keeps
+# it as a content tag.
 Exclusion = Literal["sexual_content", "graphic_self_harm"]
 
 

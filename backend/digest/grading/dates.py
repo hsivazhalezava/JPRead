@@ -1,4 +1,5 @@
-"""Dates of words that count from the publication date: 昨年, 来月, 昨日 (docs/decisions.md D24).
+"""Dates of words that count from the publication date: 昨年, 来月, 昨日
+(docs/areas/pipeline.md D24).
 
 The lesson must not sound recent, so the simplifier replaces these words with dates. The dates
 are worked out here: the prompts list them, and the fact guardrail accepts them.

@@ -5,7 +5,7 @@ llm:
   # main needs the key of a project with billing
   profile: lite
   # Models by the short name used in the profiles. To move to a new version, change `model`, check
-  # its price and limits, and run the evaluations (SPEC section 12).
+  # its price and limits, and run the evaluations (docs/areas/evaluation.md).
   #   price: USD per 1M tokens
   #   max_output_tokens: with thinking tokens. A request reserves the price of all of them
   #   thinking: levels the model accepts
@@ -17,7 +17,7 @@ llm:
       price: {input: 0.30, output: 2.50}
       max_output_tokens: 8192
       thinking: [minimal, low, medium, high]
-      rpd: 500  # owner's AI Studio rate-limit page (docs/decisions.md D2)
+      rpd: 500  # owner's AI Studio rate-limit page (D2, docs/areas/llm.md)
       rpm: 15
     neon:
       provider: gemini
@@ -49,7 +49,7 @@ llm:
   budget:
     monthly_eur: 5  # until changed in Settings. Counts every request at the prices above
     usd_per_eur: 1.069  # ECB, 2026-12-22. Fixed, so update it now and then
-  # Hard cap on repair attempts for invalid structured output, per run (SPEC section 7).
+  # Hard cap on repair attempts for invalid structured output, per run (docs/areas/llm.md).
   max_repairs_per_run: 2
 
 lesson:
@@ -70,7 +70,7 @@ speech:
 app:
   # Off by default: lessons are started by hand (Today screen or `digest run`). When true, the
   # server creates today's lesson if it is missing, on start and then every schedule_minutes,
-  # and resumes an interrupted run or a quota pause after the reset (SPEC section 10). Each
+  # and resumes an interrupted run or a quota pause after the reset (docs/areas/app.md). Each
   # run uses LLM requests.
   schedule: false
   schedule_minutes: 60

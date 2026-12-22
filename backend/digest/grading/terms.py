@@ -1,4 +1,4 @@
-"""Recurring terms of the SCP stories, from data/scp_terms.yaml (SPEC section 4.2)."""
+"""Recurring terms of the SCP stories, from data/scp_terms.yaml (docs/areas/sources.md)."""
 
 from __future__ import annotations
 

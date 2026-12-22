@@ -1,6 +1,6 @@
 """Find numbers in a draft that the source does not contain.
 
-A plain comparison of values, part of the fact guardrail (docs/decisions.md D24). It cannot
+A plain comparison of values, part of the fact guardrail (docs/areas/pipeline.md D24). It cannot
 tell whether a number is used for the right thing; the fidelity checker (the model) judges that.
 """
 

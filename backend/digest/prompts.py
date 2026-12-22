@@ -1,4 +1,4 @@
-"""Prompts live in prompts/*.md, in Git (SPEC section 11).
+"""Prompts live in prompts/*.md, in Git (docs/areas/app.md).
 
 File format:
 

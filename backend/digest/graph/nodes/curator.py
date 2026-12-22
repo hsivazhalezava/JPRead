@@ -2,7 +2,8 @@
 text that is still in progress, and for pasted texts, which the learner chose.
 
 News is sampled by date and chosen from the title and opening. SCP stories are taken shortest
-first and read in full, because the curator also finds what has to be left out (SPEC 4.2)."""
+first and read in full, because the curator also finds what has to be left out
+(docs/areas/sources.md)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The graph (SPEC section 5):
+"""The graph (docs/areas/pipeline.md):
 
 curator -> content_check -> split -> simplifier -> guardrail -> grader -> fidelity -> translator
 -> annotate -> speech -> finalize. content_check sends a text with a topic the learner leaves out
