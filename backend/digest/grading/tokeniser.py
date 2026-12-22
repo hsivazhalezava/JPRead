@@ -129,12 +129,19 @@ def normalized_form(word: str) -> str:
 
 def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
     surface = m.surface()
+    form = m.dictionary_form()
+    conjugation = m.part_of_speech()[4]
     reading = surface_reading = katakana_to_hiragana(m.reading_form())
-    if m.dictionary_form() != surface:
-        reading = lemma_reading(m.dictionary_form(), reading, m.part_of_speech()[4]) or reading
+    if form != surface:
+        reading = lemma_reading(form, reading, conjugation) or reading
+    # Sudachi takes 感じた for the old verb 感ずる. A text that has 感ずる itself keeps it.
+    stem = form.removesuffix("ずる")
+    if conjugation == "サ行変格" and stem != form and surface.startswith(f"{stem}じ"):
+        form = f"{stem}じる"
+        reading = f"{reading.removesuffix('ずる')}じる"
     return Token(
         surface=surface,
-        dictionary_form=m.dictionary_form(),
+        dictionary_form=form,
         normalized_form=m.normalized_form(),
         reading=reading,
         pos=tuple(m.part_of_speech()),

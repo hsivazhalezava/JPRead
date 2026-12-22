@@ -53,6 +53,7 @@ There is no official list, so levels are estimates. The learner supplies the lis
 - Spelling and reading must both match. Matching either one gave 種 read しゅ the level of たね.
 - A reading that differs only by rendaku (箱 read ばこ) or kana spelling (身近 read みじか) counts as the listed one, unless it has its own row. The list has other readings of a word, such as 言う read ゆう, as rows of their own.
 - Another spelling with the same reading counts only if it has the same kanji (上る for 上がる) or the same normalized form in Sudachi (できる for 出来る). One shared kanji is not enough: 本島 was taken for 本当, and 内戦 for 内線.
+- Sudachi takes 感じた for the old verb 感ずる. It counts as 感じる, but a text that has 感ずる or 感ぜず keeps the old verb and its level.
 - A word in kana that the list has only in kanji gets the easiest level with that reading, unless Sudachi knows which word it is. This is a guess: おく is usually 置く, but can be 奥.
 - Affixes such as ～回 match by spelling only, because their reading changes: 三本 is さんぼん.
 - The limits in "Level grader" and "Level and length" above are judgement calls.

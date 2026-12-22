@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
 from digest.grading.tokeniser import tokenize
 
 
@@ -11,3 +13,22 @@ def test_threads_can_tokenize_at_the_same_time() -> None:
     expected = {text: tokenize(text) for text in texts}
     with ThreadPoolExecutor(8) as pool:
         assert list(pool.map(tokenize, texts)) == [expected[text] for text in texts]
+
+
+@pytest.mark.parametrize(
+    ("text", "form", "reading"),
+    [
+        ("寒さを感じた。", "感じる", "かんじる"),
+        ("神を信じない。", "信じる", "しんじる"),
+        # The old verb, where the text has it.
+        ("寒さを感ずる。", "感ずる", "かんずる"),
+        ("寒さを感ずれば。", "感ずる", "かんずる"),
+        ("寒さを感ぜず。", "感ずる", "かんずる"),
+        # Other verbs in ずる.
+        ("板を削った。", "削る", "けずる"),
+        ("席を譲った。", "譲る", "ゆずる"),
+    ],
+)
+def test_jiru_verbs_are_not_taken_for_old_zuru_verbs(text: str, form: str, reading: str) -> None:
+    verb = tokenize(text)[2]
+    assert (verb.dictionary_form, verb.reading) == (form, reading)
