@@ -1,4 +1,4 @@
-"""Request and response models of the HTTP API (SPEC section 10)."""
+"""Request and response models of the HTTP API (docs/areas/api-data.md)."""
 
 from __future__ import annotations
 
@@ -281,7 +281,6 @@ class SetupOut(BaseModel):
     state: SetupState
     message: str | None
     missing: list[SetupItem]
-    word_list_url: str
 
 
 class StatusOut(BaseModel):

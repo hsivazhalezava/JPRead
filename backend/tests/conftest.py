@@ -55,6 +55,7 @@ CONFIG = textwrap.dedent(
       default_level: N3
       stretch_words: 5
       hard_words: 0
+      max_unlisted_share: 0.15
       full_length_chars: 0
       part_chars: 1200
       max_drafts: 3
@@ -147,7 +148,7 @@ def cp() -> Iterator[sqlite3.Connection]:
     c.close()
 
 
-# Small word list: enough to grade the test drafts. Levels follow the tanos lists.
+# Small word list: enough to grade the test drafts. Levels are rough.
 WORDS = [
     ("日本", "にほん", "N5"),
     ("会社", "かいしゃ", "N5"),

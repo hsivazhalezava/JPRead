@@ -1,4 +1,4 @@
-"""SudachiPy tokenisation with content-word filtering (SPEC section 6, steps 1-2)."""
+"""SudachiPy tokenisation with content-word filtering (docs/areas/level.md, steps 1-2)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import re
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import takewhile
 
 from sudachipy import Dictionary, Morpheme, SplitMode, Tokenizer
 
@@ -86,12 +87,30 @@ def _tokenizer() -> Tokenizer:
 
 
 @lru_cache(maxsize=20000)
-def _lemma_reading(dictionary_form: str) -> str | None:
-    """Reading of a dictionary form, e.g. 引き上げる -> ひきあげる."""
-    for entry in _dictionary().lookup(dictionary_form):
-        if entry.surface() == dictionary_form:
-            return katakana_to_hiragana(entry.reading_form())
-    return None
+def lemma_reading(
+    dictionary_form: str, surface_reading: str = "", conjugation: str = ""
+) -> str | None:
+    """Reading of a dictionary form, e.g. 引き上げる -> ひきあげる.
+
+    Args:
+        dictionary_form: Dictionary form of a word.
+        surface_reading: Hiragana reading of the word as written. Tells 触れる read ふれる from
+            触れる read さわれる.
+        conjugation: Sudachi's conjugation type. Tells 来る read くる from 来る read きたる, where
+            the reading of 来た (き) would mislead.
+
+    Returns:
+        The reading, or None if Sudachi does not have the word.
+    """
+    entries = [e for e in _dictionary().lookup(dictionary_form) if e.surface() == dictionary_form]
+    same_type = [e for e in entries if e.part_of_speech()[4] == conjugation]
+    readings = [katakana_to_hiragana(e.reading_form()) for e in same_type or entries]
+
+    def shared_start(reading: str) -> int:
+        pairs = zip(reading, surface_reading, strict=False)
+        return sum(1 for _ in takewhile(lambda p: p[0] == p[1], pairs))
+
+    return max(readings, key=shared_start, default=None)
 
 
 @lru_cache(maxsize=20000)
@@ -112,7 +131,7 @@ def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
     surface = m.surface()
     reading = surface_reading = katakana_to_hiragana(m.reading_form())
     if m.dictionary_form() != surface:
-        reading = _lemma_reading(m.dictionary_form()) or reading
+        reading = lemma_reading(m.dictionary_form(), reading, m.part_of_speech()[4]) or reading
     return Token(
         surface=surface,
         dictionary_form=m.dictionary_form(),

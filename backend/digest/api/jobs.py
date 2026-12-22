@@ -25,7 +25,7 @@ from digest.api.schemas import (
     UnfinishedRun,
 )
 from digest.config import Settings
-from digest.grading.common import common_words_path
+from digest.grading.jmdict import jmdict_path
 from digest.grading.wordlist import WordList, require_word_data
 from digest.graph.deps import NodeState
 from digest.llm.budget import next_month, next_reset
@@ -44,7 +44,6 @@ from digest.runner import (
 
 log = logging.getLogger(__name__)
 
-WORD_LIST_URL = "https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level"
 FAILED_SHOWN_FOR = timedelta(days=2)
 KEPT_LOGS = 5  # event logs kept for browsers that reconnect; older runs show their stored status
 
@@ -424,12 +423,12 @@ def unfinished_runs(
 
 
 def _download(settings: Settings, item: SetupItem) -> None:
-    from digest.grading import common
+    from digest.grading import jmdict
     from digest.sources import scp_jp, wikinews
 
     downloads, user_agent = settings.downloads_dir, settings.user_agent
     if item == "jmdict":
-        common.fetch_jmdict(downloads, user_agent)
+        jmdict.fetch_jmdict(downloads, user_agent)
     elif item == "scp":
         dataset = scp_jp.ensure_dataset(downloads, user_agent)
         with closing(db.connect(settings.db_path)) as conn:
@@ -472,7 +471,7 @@ class Setup:
         out: list[SetupItem] = []
         if not news:
             out.append("wikinews")
-        if not common_words_path(self.settings.downloads_dir).exists():
+        if not jmdict_path(self.settings.downloads_dir).exists():
             out.append("jmdict")
         if not stories:  # after what every lesson needs: it is the largest download
             out.append("scp")
@@ -507,13 +506,12 @@ class Setup:
             state=self.state,
             message=self.message,
             missing=self.missing(),
-            word_list_url=WORD_LIST_URL,
         )
 
 
 class Scheduler:
     """Only when app.schedule is on (it is off by default): on start, and then every
-    schedule_minutes, makes sure today's lesson exists (SPEC section 10). It resumes an
+    schedule_minutes, makes sure today's lesson exists (docs/areas/app.md). It resumes an
     interrupted run, or one paused at a limit once that has reset, also from an earlier day.
     If there is none, it starts a new run. A failed run is left for the learner to retry, so a
     broken article or an outage does not use up the day's requests."""

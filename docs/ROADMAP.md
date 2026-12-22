@@ -18,7 +18,8 @@ Not planned in detail yet:
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases.
 - **[Scheduler](features/scheduler.md):** what is missing before it can be turned on.
 - **Weekly rotation of sources.** A source for each day of the week. Needs the scheduler. Settings has a placeholder for it (`PlannedSettings.tsx`).
-- **Correct wrong furigana.** `data/readings.yaml` corrects the audio only (D22).
+- **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
+- **Correct wrong furigana.** By hand, for names and what the item above misses. `data/readings.yaml` corrects the audio only (D22).
 - **Measure the `main` profile.** Quality, cost and thinking levels are not measured (D41). Needs billing.
 - **Confirm the format of Gemini's 429 errors.** Waits until the first one is recorded. What to do then is in D8.
 

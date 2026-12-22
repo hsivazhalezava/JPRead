@@ -55,9 +55,9 @@ llm:
 
 lesson:
   default_level: N3
-  stretch_words: 10     # distinct words one level above the target
-  hard_words: 3        # distinct words two or more levels above, besides topic words
-  max_unlisted_share: 0.15  # share of distinct words without a JLPT level, besides topic words
+  stretch_words: 12     # distinct words one level above the target
+  hard_words: 4        # distinct words two or more levels above, besides topic words
+  max_unlisted_share: 0.12  # share of distinct words without a JLPT level, besides topic words
   full_length_chars: 600  # originals up to this length are simplified but not shortened
   part_chars: 1200
   max_drafts: 3

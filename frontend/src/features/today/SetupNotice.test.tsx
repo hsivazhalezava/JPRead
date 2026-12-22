@@ -17,14 +17,9 @@ it('explains how to add the word list, and shows the download', () => {
       state: 'running',
       message: 'Downloading jmdict',
       missing: ['jmdict', 'word_list'],
-      word_list_url: 'https://kaggle.test/list',
     },
   });
   expect(screen.getByRole('status')).toHaveTextContent('Downloading jmdict');
-  expect(screen.getByRole('link', { name: 'Kaggle' })).toHaveAttribute(
-    'href',
-    'https://kaggle.test/list',
-  );
   expect(screen.getByText('data/jlpt/jlpt_vocab.csv')).toBeVisible();
 });
 

@@ -16,7 +16,7 @@ from digest.config import STEPS, ConfigError, Settings, load_settings
 from digest.evals.report import report_path
 from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
 from digest.evals.sets import SetName
-from digest.grading.common import WordDataMissing
+from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
@@ -120,7 +120,7 @@ def _report_import(report: ImportReport, counts: dict[str, int]) -> None:
 def wordlist_fetch(
     refresh: Annotated[bool, typer.Option(help="Download JMdict again")] = False,
 ) -> None:
-    """Download JMdict (not committed; see docs/decisions.md D13).
+    """Download JMdict (not committed; see docs/areas/level.md D13).
     \f
 
     Args:
@@ -129,15 +129,15 @@ def wordlist_fetch(
     Raises:
         typer.Exit: Code 2 if the configuration is invalid, 1 if the download fails.
     """
-    from digest.grading import common
+    from digest.grading import jmdict
 
     settings = _settings()
     try:
-        path = common.fetch_jmdict(settings.downloads_dir, settings.user_agent, refresh=refresh)
+        path = jmdict.fetch_jmdict(settings.downloads_dir, settings.user_agent, refresh=refresh)
     except httpx.HTTPError as e:
         _fail(f"Download failed: {e}", 1)
     typer.echo(path)
-    typer.echo(common.CREDIT)
+    typer.echo(jmdict.CREDIT)
 
 
 def _check_models(settings: Settings) -> None:

@@ -163,7 +163,7 @@ class Settings:
 
     @property
     def word_list_path(self) -> Path:
-        """The JLPT word list, downloaded by hand (data/jlpt/README.md).
+        """The JLPT word list, added by hand (data/jlpt/README.md).
 
         Returns:
             The path under data_dir.
@@ -438,9 +438,9 @@ def load_settings(
         usd_per_eur=usd_per_eur,
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
         default_level=default_level,
-        stretch_words=int(lesson.get("stretch_words", 10)),
-        hard_words=int(lesson.get("hard_words", 3)),
-        max_unlisted_share=float(lesson.get("max_unlisted_share", 0.15)),
+        stretch_words=int(lesson.get("stretch_words", 12)),
+        hard_words=int(lesson.get("hard_words", 4)),
+        max_unlisted_share=float(lesson.get("max_unlisted_share", 0.12)),
         full_length_chars=int(lesson.get("full_length_chars", 600)),
         part_chars=int(lesson.get("part_chars", 1200)),
         max_drafts=int(lesson.get("max_drafts", 3)),

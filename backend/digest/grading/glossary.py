@@ -1,4 +1,4 @@
-"""Choose which words of a lesson go into the glossary (SPEC section 3)."""
+"""Choose which words of a lesson go into the glossary (docs/areas/level.md)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from digest.grading.common import lookup_meanings
+from digest.grading.jmdict import lookup_meanings
 from digest.grading.levels import UNADAPTED_LEVEL, steps_above
 from digest.grading.rules import MAX_TOPIC_WORDS, token_levels, topic_forms
 from digest.grading.tokeniser import tokenize

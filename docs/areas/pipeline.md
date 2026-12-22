@@ -83,7 +83,6 @@ Known limits:
 - Each draft is checked at most once. One that passes the guardrail and the grader is checked right away. After the third draft, the rest are checked from the easiest until one passes. This keeps it to 3 requests.
 - If none passes, there is no lesson. The article is marked failed and the next run picks another one.
 - Only major problems fail a draft. Before that, a story was rejected over 薬の効果 for 副作用, a wording that had passed in an earlier draft. Minor problems are stored and shown, and go to the simplifier only if the draft is rewritten anyway.
-- Pronouns count as N5 in the level check. Pushed to replace 俺, the simplifier turned "I" into "we".
 - The quotes the model gives as evidence are not checked against the texts.
 
 ### D35. Coach

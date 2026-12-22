@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from digest import db
 from digest.config import Profile
-from digest.grading import common
+from digest.grading import jmdict
 from digest.grading.rules import GradeReport
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
@@ -85,7 +85,7 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         length_ratio=round(length_ratio(text, source_text), 4),
         # A translation is an adaptation too.
         attribution=_attribution(article, adapted="translation" in state),
-        dictionary_credit=common.CREDIT if from_dictionary else None,
+        dictionary_credit=jmdict.CREDIT if from_dictionary else None,
         voice_credit=state.get("voice_credit"),
         generated_in_dev_mode=state["mode"] == Profile.LITE,
         trace_id=deps.trace.trace_id if deps.trace else None,

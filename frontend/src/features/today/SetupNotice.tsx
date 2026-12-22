@@ -103,28 +103,18 @@ const ItemHelp = ({ item, state, setup }: ItemHelpProps) => {
         </div>
       );
     case 'missing':
-      return item === 'word_list' ? (
-        <WordListSteps url={setup.word_list_url} />
-      ) : (
-        <p>The app downloads it when it starts.</p>
-      );
+      return item === 'word_list' ? <WordListSteps /> : <p>The app downloads it when it starts.</p>;
   }
 };
 
-interface WordListStepsProps {
-  url: string;
-}
-
-const WordListSteps = ({ url }: WordListStepsProps) => {
+const WordListSteps = () => {
   return (
     <>
       <p>Level checks need it, and it has to be added by hand:</p>
       <ol>
         <li>
-          Download it from <a href={url}>Kaggle</a> (a free account is needed).
-        </li>
-        <li>
-          Save it as <code>data/jlpt/jlpt_vocab.csv</code> in the app folder.
+          Save it as <code>data/jlpt/jlpt_vocab.csv</code> in the app folder. The README there
+          describes the format.
         </li>
         <li>Press Check again.</li>
       </ol>

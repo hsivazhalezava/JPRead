@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from digest.grading import common, furigana
+from digest.grading import furigana, jmdict
 from digest.grading.glossary import GlossaryWord, glossary_words, pick_meaning, word_parts
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
@@ -56,7 +56,7 @@ def annotate(state: LessonState, deps: Deps) -> dict:
     lookup = {w.word: w.reading for w in missing} | {
         p.word: p.reading for ps in parts.values() for p in ps
     }
-    from_dictionary = common.lookup_meanings(deps.settings.downloads_dir, lookup) if lookup else {}
+    from_dictionary = jmdict.lookup_meanings(deps.settings.downloads_dir, lookup) if lookup else {}
     glossary = []
     for w in wanted:
         if w.word in in_context:

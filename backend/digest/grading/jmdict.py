@@ -1,5 +1,4 @@
-"""JMdict: common words from its newspaper frequency bands, and English meanings
-(docs/decisions.md D5, D13).
+"""JMdict: English meanings (docs/areas/level.md D13).
 
 JMdict is (c) EDRDG, CC BY-SA 4.0. It is downloaded, not committed. The file changes daily
 and has no checksum, so the download is verified by TLS only.
@@ -16,6 +15,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
 from contextlib import closing
@@ -28,20 +28,20 @@ import httpx
 from digest.grading.tokeniser import katakana_to_hiragana
 
 URL = "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz"
-# Bands nf01, nf02, ... hold 500 words each, so 4 is the top 2,000.
-TOP_BANDS = 4
 CREDIT = "JMdict (c) Electronic Dictionary Research and Development Group, CC BY-SA 4.0"
 MAX_SENSES = 3  # meanings shown per word
 MAX_GLOSSES = 2  # English words per meaning
 # Bump when the index tables or what goes into them change, so old indexes are rebuilt.
-INDEX_VERSION = 1
+INDEX_VERSION = 2
+# The API looks words up in several threads: one builds the index, the others wait for it.
+_index_lock = threading.Lock()
 
 
 class WordDataMissing(FileNotFoundError):
     pass
 
 
-def common_words_path(downloads_dir: Path) -> Path:
+def jmdict_path(downloads_dir: Path) -> Path:
     """Where the JMdict download lives.
 
     Args:
@@ -65,7 +65,7 @@ def require_jmdict(downloads_dir: Path) -> Path:
     Raises:
         WordDataMissing: If it is not there.
     """
-    download = common_words_path(downloads_dir)
+    download = jmdict_path(downloads_dir)
     if not download.exists():
         raise WordDataMissing(f"{download} is missing. Run `digest wordlist fetch` first.")
     return download
@@ -85,7 +85,7 @@ def fetch_jmdict(downloads_dir: Path, user_agent: str, *, refresh: bool = False)
     Raises:
         httpx.HTTPError: If the download fails.
     """
-    path = common_words_path(downloads_dir)
+    path = jmdict_path(downloads_dir)
     if refresh or not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         r = httpx.get(URL, headers={"User-Agent": user_agent}, timeout=300)
@@ -177,17 +177,6 @@ def _xml_entries(source: IO[bytes]) -> Iterator[ET.Element]:
             root.clear()
 
 
-def _common_forms(entry: ET.Element, wanted: set[str]) -> set[str]:
-    """Written forms in the wanted bands. Readings count only for entries written in kana."""
-    kanji = entry.findall("k_ele")
-    tag, form, priority = ("k_ele", "keb", "ke_pri") if kanji else ("r_ele", "reb", "re_pri")
-    return {
-        element.findtext(form)
-        for element in entry.findall(tag)
-        if wanted & {p.text for p in element.findall(priority)}
-    }
-
-
 def _entry(element: ET.Element) -> Entry:
     return Entry(
         kanji=frozenset(e.text for e in element.iter("keb") if e.text),
@@ -207,22 +196,19 @@ def _entry(element: ET.Element) -> Entry:
 
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE common (form TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE entries (id INTEGER PRIMARY KEY, data TEXT NOT NULL);  -- in JMdict order
 CREATE TABLE forms (form TEXT NOT NULL, entry_id INTEGER NOT NULL);
 """
 
 
-def build_index(source: IO[bytes], path: Path, stamp: str, top_bands: int = TOP_BANDS) -> None:
+def build_index(source: IO[bytes], path: Path, stamp: str) -> None:
     """Write the index of a JMdict file. The old index stays readable until the new one is done.
 
     Args:
         source: JMdict XML, read as a stream.
         path: Index file to write.
         stamp: Identifies the download, so a changed one is noticed.
-        top_bands: Number of nf bands that count as common.
     """
-    wanted = {f"nf{n:02}" for n in range(1, top_bands + 1)}
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".part", dir=path.parent)
     os.close(fd)
@@ -230,17 +216,14 @@ def build_index(source: IO[bytes], path: Path, stamp: str, top_bands: int = TOP_
     try:
         with closing(sqlite3.connect(tmp)) as conn:
             conn.executescript(_SCHEMA)
-            common: set[str] = set()
             entries: list[tuple[int, str]] = []
             forms: list[tuple[str, int]] = []
             for entry_id, element in enumerate(_xml_entries(source)):
-                common |= _common_forms(element, wanted)
                 entry = _entry(element)
                 entries.append((entry_id, entry.to_json()))
                 forms.extend((form, entry_id) for form in entry.kanji | entry.kana)
             conn.executemany("INSERT INTO entries (id, data) VALUES (?, ?)", entries)
             conn.executemany("INSERT INTO forms (form, entry_id) VALUES (?, ?)", forms)
-            conn.executemany("INSERT INTO common (form) VALUES (?)", ((f,) for f in common))
             conn.execute("CREATE INDEX forms_form ON forms (form)")
             conn.execute("INSERT INTO meta (key, value) VALUES ('stamp', ?)", (stamp,))
             conn.commit()
@@ -252,7 +235,7 @@ def build_index(source: IO[bytes], path: Path, stamp: str, top_bands: int = TOP_
 
 def _stamp(download: Path) -> str:
     stat = download.stat()
-    return f"{INDEX_VERSION}:{TOP_BANDS}:{stat.st_size}:{stat.st_mtime_ns}"
+    return f"{INDEX_VERSION}:{stat.st_size}:{stat.st_mtime_ns}"
 
 
 def _stored_stamp(path: Path) -> str | None:
@@ -280,43 +263,16 @@ def ensure_index(downloads_dir: Path) -> Path:
     """
     download = require_jmdict(downloads_dir)
     path = index_path(downloads_dir)
-    stamp = _stamp(download)
-    if _stored_stamp(path) != stamp:
-        with gzip.open(download) as f:
-            build_index(f, path, stamp)
+    with _index_lock:
+        stamp = _stamp(download)
+        if _stored_stamp(path) != stamp:
+            with gzip.open(download) as f:
+                build_index(f, path, stamp)
     return path
 
 
 def _open_index(path: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-
-
-def common_words(index: Path) -> frozenset[str]:
-    """Written forms in the top frequency bands.
-
-    Args:
-        index: Index file from build_index.
-
-    Returns:
-        The forms.
-    """
-    with closing(_open_index(index)) as conn:
-        return frozenset(row[0] for row in conn.execute("SELECT form FROM common"))
-
-
-def load_common_words(downloads_dir: Path) -> frozenset[str]:
-    """Common words of the downloaded JMdict.
-
-    Args:
-        downloads_dir: Downloads directory.
-
-    Returns:
-        The common written forms.
-
-    Raises:
-        WordDataMissing: If JMdict has not been downloaded.
-    """
-    return common_words(ensure_index(downloads_dir))
 
 
 def _senses(entry: Entry, word: str, reading: str) -> list[str]:

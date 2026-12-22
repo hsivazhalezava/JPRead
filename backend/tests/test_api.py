@@ -27,7 +27,7 @@ from digest.api.jobs import KEPT_LOGS, RunManager, Scheduler, Setup, SetupItem
 from digest.api.routes import audio
 from digest.coach import NOT_A_TRANSLATION
 from digest.config import Settings
-from digest.grading.common import WordDataMissing, common_words_path
+from digest.grading.jmdict import WordDataMissing, jmdict_path
 from digest.grading.wordlist import WordList
 from digest.llm.errors import LLMError, RateLimited, Transient
 from digest.models import ListedBook, Sentence
@@ -203,7 +203,7 @@ def make_client(
             load_words=lambda: fakes.load_words(),
             run_options=lambda: fakes.run_options(),
         )
-        for path in (settings.word_list_path, common_words_path(settings.downloads_dir)):
+        for path in (settings.word_list_path, jmdict_path(settings.downloads_dir)):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
         setup = Setup(settings, download=lambda s, item: None)
@@ -1036,7 +1036,7 @@ def test_setup_downloads_what_is_missing_but_never_the_word_list(
     assert downloaded == ["jmdict"]
     assert setup.state == "failed" and "disk full" in setup.message
 
-    path = common_words_path(settings.downloads_dir)
+    path = jmdict_path(settings.downloads_dir)
     path.parent.mkdir(parents=True)
     path.write_bytes(b"")
     setup.run()
@@ -1054,7 +1054,7 @@ JMDICT = """<JMdict>
 
 
 def test_the_meaning_of_a_word_outside_the_glossary(client: ApiClient) -> None:
-    common_words_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
 
     def ask(word: str, reading: str) -> tuple[str | None, str | None]:
         r = client.get("/api/meanings", params={"word": word, "reading": reading}).json()
@@ -1432,7 +1432,7 @@ def lesson_with_hard_word(client: ApiClient) -> str:
 
 
 def test_words_are_saved_once_with_their_meaning_and_can_be_removed(client: ApiClient) -> None:
-    common_words_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
     run_id = lesson_with_hard_word(client)
 
     def save(word: str, reading: str) -> httpx.Response:
@@ -1504,7 +1504,7 @@ def test_pasted_text_becomes_a_private_lesson(client: ApiClient, conn: sqlite3.C
     assert "curator" not in [c["node"] for c in making["llm_calls"]]
 
     # A word of it can be exported, but nothing that tells what the text is.
-    common_words_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
     word = {"lesson_id": run_id, "word": "会社", "reading": "かいしゃ"}
     assert client.post("/api/words", json=word).status_code == 201
     csv = client.get("/api/words/export.csv").text

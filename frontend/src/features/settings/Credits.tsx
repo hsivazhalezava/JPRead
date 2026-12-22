@@ -52,6 +52,7 @@ export const Credits = () => {
         <div>
           <dt>Word levels</dt>
           <dd>
+            The JLPT word list, for example from{' '}
             <a href="https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level">
               JLPT vocabulary by level
             </a>{' '}

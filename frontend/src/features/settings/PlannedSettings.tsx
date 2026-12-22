@@ -2,7 +2,7 @@ import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import styles from './SettingsPage.module.css';
 
-/** Placeholder: the rotation is not in a milestone yet. */
+/** Placeholder: the rotation is not built yet, see docs/ROADMAP.md. */
 export const PlannedSettings = () => {
   return (
     <Card>

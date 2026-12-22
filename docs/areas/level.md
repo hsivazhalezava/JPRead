@@ -13,9 +13,9 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 
 - Texts of up to `full_length_chars` (default 600) are simplified but not shortened: 90-110% at every level below N1 (D18).
 - Split long texts at paragraph boundaries into parts of about 1,200 source characters. A paragraph that would fill more than one part is cut at line breaks or between sentences. Never compress to avoid a split.
-- `stretch_words` (default 10) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
-- `hard_words` (default 3) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
-- `max_unlisted_share` (default 15%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
+- `stretch_words` (default 12) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
+- `hard_words` (default 4) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
+- `max_unlisted_share` (default 12%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
 - The UI can show the source text beside the adapted text, at every level (D40).
 - JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
 
@@ -26,7 +26,7 @@ Code stage:
 2. Ignore particles, punctuation, numbers, proper nouns, unknown katakana words and terms from the SCP glossary.
 3. Look up each remaining word in the JLPT word list, and classify it as at or below target, one level above, two or more levels above, or unlisted.
 4. Pass when all of these hold:
-   - at least 85% of content words are at or below target, not counting unlisted words, compared as a whole percentage
+   - at least 82% of content words are at or below target, not counting unlisted words, compared as a whole percentage
    - distinct words from the next level up are within `stretch_words`
    - distinct words two or more levels above are within `hard_words`, not counting glossed topic words (maximum 3)
    - distinct words without a JLPT level are within `max_unlisted_share`, not counting topic words
@@ -51,6 +51,7 @@ There is no official list, so levels are estimates. The learner supplies the lis
 
 - A word without a row counts as unlisted, not as N1.
 - Spelling and reading must both match. Matching either one gave 種 read しゅ the level of たね.
+- A reading that differs only by rendaku (箱 read ばこ) or kana spelling (身近 read みじか) counts as the listed one, unless it has its own row. The list has other readings of a word, such as 言う read ゆう, as rows of their own.
 - Another spelling with the same reading counts only if it has the same kanji (上る for 上がる) or the same normalized form in Sudachi (できる for 出来る). One shared kanji is not enough: 本島 was taken for 本当, and 内戦 for 内線.
 - A word in kana that the list has only in kanji gets the easiest level with that reading, unless Sudachi knows which word it is. This is a guess: おく is usually 置く, but can be 奥.
 - Affixes such as ～回 match by spelling only, because their reading changes: 三本 is さんぼん.
@@ -89,6 +90,6 @@ Long sentences and hard kanji are reported, but do not fail a draft and are not 
 
 - [EDRDG's licence](https://www.edrdg.org/edrdg/licence.html) is CC BY-SA 4.0. It asks for credit on a sources screen and a way to update the data (`digest wordlist fetch --refresh`). Only the English meanings are used, since other languages have separate copyright holders.
 - A lesson or export that contains JMdict meanings is CC BY-SA 4.0, also when its text is CC BY.
-- JMdict is parsed once into an SQLite index, because reading the whole file took over a second, twice per run.
+- JMdict is parsed once into an SQLite index, because reading the whole file took over a second, twice per run. Loading the word list builds it, so a bad download fails before any LLM request.
 - Meanings come from the translator, which knows the context. JMdict fills the gaps. A compound it does not have is explained by its parts (容疑 + 者), but only if every part has a meaning. Otherwise the word is listed without one.
 - Grammar notes that do not match the text are dropped, not repaired.

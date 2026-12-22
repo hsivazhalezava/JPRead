@@ -1,4 +1,4 @@
-"""Graph tests with a fake LLM for every branch (SPEC section 14). No network. How runs stop and
+"""Graph tests with a fake LLM for every branch (docs/areas/app.md). No network. How runs stop and
 resume is in test_runner.py."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import pytest
 
 from digest import db
 from digest.config import Settings
-from digest.grading.common import common_words_path
+from digest.grading.jmdict import jmdict_path
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
@@ -954,7 +954,7 @@ PARTS_JMDICT = """<JMdict>
 def test_glossary_word_without_a_meaning_is_kept_and_compounds_use_their_parts(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
-    path = common_words_path(settings.downloads_dir)
+    path = jmdict_path(settings.downloads_dir)
     path.parent.mkdir(parents=True)
     path.write_bytes(gzip.compress(PARTS_JMDICT))
     add_article(conn, text=SOURCE_TEXT + "容疑者は逮捕された。")

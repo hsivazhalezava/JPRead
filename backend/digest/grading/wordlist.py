@@ -1,59 +1,73 @@
-"""JLPT word list by Robin Pourtaud (from Jonathan Waller's tanos.co.uk lists), CC BY-NC 4.0.
-
-Not committed; data/jlpt/README.md says where to get it (docs/decisions.md D5). JLPT has no
-official list, so levels are estimates ("about N3").
+"""JLPT word list: a CSV the owner supplies (data/jlpt/README.md, docs/areas/level.md D5). JLPT has
+no official list, so levels are estimates ("about N3").
 """
 
 from __future__ import annotations
 
 import csv
-import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from digest.config import Settings
-from digest.grading.common import WordDataMissing, load_common_words, require_jmdict
+from digest.grading.jmdict import WordDataMissing, ensure_index, require_jmdict
 from digest.grading.levels import LEVEL_NUM
-from digest.grading.tokeniser import normalized_form
-
-COMMON_LEVEL = "N3"
+from digest.grading.tokeniser import lemma_reading, normalized_form
 
 
-def kanji_in(text: str) -> set[str]:
-    """Kanji (and 々) in a string.
+def kanji_in(text: str) -> list[str]:
+    """Kanji (and 々) in a string, in order.
 
     Args:
         text: Any text.
 
     Returns:
-        The distinct characters.
+        The characters.
     """
-    return {ch for ch in text if "一" <= ch <= "鿿" or ch == "々"}
+    return [ch for ch in text if "一" <= ch <= "鿿" or ch == "々"]
 
 
 def require_word_data(settings: Settings) -> None:
-    """Check that the files a word list is loaded from exist, without reading them.
+    """Check that the word data a lesson needs exists, without reading it.
 
     Args:
         settings: Settings, for the paths.
 
     Raises:
-        WordDataMissing: If JMdict or the JLPT list has not been downloaded.
+        WordDataMissing: If JMdict or the JLPT word list is missing.
     """
     require_jmdict(settings.downloads_dir)
     if not settings.word_list_path.exists():
         raise WordDataMissing(
-            f"{settings.word_list_path} is missing. See data/jlpt/README.md for where to get it."
+            f"{settings.word_list_path} is missing. See data/jlpt/README.md for its format."
         )
+
+
+# First kana of a word without its voicing: 箱 is ばこ in ゴミ箱.
+_UNVOICED = str.maketrans(
+    "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ",
+    "かきくけこさしすせそたちつてとはひふへほはひふへほ",
+)
+# 身近 is みぢか or みじか, and Sudachi reads 或いは as あるいわ.
+_SAME_SOUND = str.maketrans("ぢづは", "じずわ")
+
+
+def _sound(reading: str) -> str:
+    """A reading without what differs between two forms of one word."""
+    return reading[:1].translate(_UNVOICED) + reading[1:].translate(_SAME_SOUND)
+
+
+def _easiest(levels: Iterable[str]) -> str | None:
+    return max(levels, key=LEVEL_NUM.__getitem__, default=None)
 
 
 @dataclass
 class WordList:
-    """Easiest level per written form, plus (form, level) entries per reading."""
+    """Levels by spelling and reading. 種 read たね and 種 read しゅ are two words."""
 
-    by_form: dict[str, str]
-    by_reading: dict[str, list[tuple[str, str]]]
-    by_kanji: dict[str, str]
-    common: frozenset[str] = frozenset()  # frequent in news, capped at COMMON_LEVEL
+    levels: dict[tuple[str, str], str] = field(default_factory=dict)
+    by_reading: dict[str, dict[str, str]] = field(default_factory=dict)  # spelling -> level
+    by_sound: dict[tuple[str, str], str] = field(default_factory=dict)  # spelling and _sound
+    by_kanji: dict[str, str] = field(default_factory=dict)
     suffixes: dict[str, str] = field(default_factory=dict)  # listed as ～回, ～側
     prefixes: dict[str, str] = field(default_factory=dict)  # listed as 各～, 同～
 
@@ -68,38 +82,48 @@ class WordList:
         """
         return self.by_kanji.get(kanji)
 
-    def level_of(self, *forms: str, reading: str | None = None) -> str | None:
-        """Easiest level among matching entries.
+    def level_of(self, form: str, reading: str, normalized: str | None = None) -> str | None:
+        """Level of a word.
 
-        A reading match counts when the token is written in kana, or when the entry's written
-        form shares a kanji with the token (上がる matches 上る/あがる, but 勝つ does not match
-        割/かつ). An entry listed only in kana matches a kanji token if it normalizes to one of
-        the token's forms (できる matches 出来る, but どう does not match 銅).
+        The spelling with its reading decides, also if the reading is only voiced (箱 read ばこ)
+        or spelled in another way (身近 read みじか). Then Sudachi's normalized form with its own
+        reading (使える is 使う). Otherwise the list may have the word in another spelling with
+        the same reading: できる for 出来る, or 上る for 上がる. A word in kana that the list has
+        only in kanji takes the easiest of them (いま is 今, not 居間), unless Sudachi knows
+        which word it is: クモ is 蜘蛛, not 雲.
 
         Args:
-            *forms: Written forms of the token.
-            reading: Hiragana reading.
+            form: Dictionary form.
+            reading: Its reading in hiragana.
+            normalized: Its normalized form, if it is another one.
 
         Returns:
             The level, or None if unlisted.
         """
-        found = [self.by_form[f] for f in forms if f and f in self.by_form]
-        if reading and reading in self.by_reading:
-            token_kanji = set().union(*(kanji_in(f) for f in forms if f))
-            for entry_form, level in self.by_reading[reading]:
-                entry_kanji = kanji_in(entry_form)
-                if entry_kanji:
-                    same_word = not token_kanji or bool(token_kanji & entry_kanji)
-                else:
-                    same_word = not token_kanji or normalized_form(entry_form) in forms
-                if same_word:
-                    found.append(level)
-        if not found:
-            return None
-        return self._capped(max(found, key=LEVEL_NUM.__getitem__), forms)  # easiest match wins
+        normalized = normalized or form
+        if level := self.levels.get((form, reading)):
+            return level
+        if kanji_in(form) and (level := self.by_sound.get((form, _sound(reading)))):
+            return level
+        if normalized != form:
+            level = self.levels.get((normalized, lemma_reading(normalized, reading) or reading))
+            if level:
+                return level
+        others = self.by_reading.get(reading, {})
+        if not kanji_in(form):
+            in_kana = [level for other, level in others.items() if not kanji_in(other)]
+            if in_kana or not kanji_in(normalized):
+                return _easiest(in_kana or others.values())
+        kanji = kanji_in(form) or kanji_in(normalized)
+        return _easiest(
+            level
+            for other, level in others.items()
+            if kanji_in(other) == kanji or normalized_form(other) == normalized
+        )
 
     def affix_level(self, *forms: str, after_word: bool, before_word: bool) -> str | None:
-        """Level of a word the list only has as an affix, such as ～回 or 各～.
+        """Level of a word the list only has as an affix, such as ～回 or 各～. The reading does
+        not count, because it changes with the word: 三本 is さんぼん.
 
         Args:
             *forms: Written forms of the token.
@@ -110,45 +134,42 @@ class WordList:
             The level, or None if no affix matches in that position.
         """
         tables = [self.suffixes] * after_word + [self.prefixes] * before_word
-        found = [table[f] for table in tables for f in forms if f in table]
-        if not found:
-            return None
-        return self._capped(max(found, key=LEVEL_NUM.__getitem__), forms)
-
-    def _capped(self, level: str, forms: tuple[str, ...]) -> str:
-        if LEVEL_NUM[level] < LEVEL_NUM[COMMON_LEVEL] and self.common.intersection(forms):
-            return COMMON_LEVEL
-        return level
+        return _easiest(table[f] for table in tables for f in forms if f in table)
 
     @classmethod
-    def from_entries(cls, entries: list[tuple[str, str, str]]) -> WordList:
+    def from_entries(cls, entries: Iterable[tuple[str, str, str]]) -> WordList:
         """Build the lookup tables.
 
         Args:
-            entries: (written form, reading in hiragana, level) tuples.
+            entries: (spelling, reading in hiragana, level) tuples. An affix has a ～ where the
+                word goes.
 
         Returns:
-            The word list, without common words.
+            The word list.
         """
-        by_form: dict[str, str] = {}
-        by_reading: dict[str, list[tuple[str, str]]] = {}
-        by_kanji: dict[str, str] = {}
+        out = cls()
+
+        def keep[K](table: dict[K, str], key: K, level: str) -> None:
+            table[key] = _easiest([level, table.get(key, level)]) or level
+
         for form, reading, level in entries:
-            forms = _variants(form)
+            if "～" in form:
+                affix = form.strip("～")
+                # The normalized spelling covers variants: か月 also finds ヶ月 and カ月.
+                for f in {affix, normalized_form(affix)}:
+                    keep(out.suffixes if form.startswith("～") else out.prefixes, f, level)
+                continue
+            keep(out.levels, (form, reading), level)
+            keep(out.by_sound, (form, _sound(reading)), level)
+            keep(out.by_reading.setdefault(reading, {}), form, level)
             for k in kanji_in(form):
-                if k not in by_kanji or LEVEL_NUM[level] > LEVEL_NUM[by_kanji[k]]:
-                    by_kanji[k] = level
-            for key in forms + _variants(reading):  # the kana spelling is a written form too
-                if key not in by_form or LEVEL_NUM[level] > LEVEL_NUM[by_form[key]]:
-                    by_form[key] = level
-            for r in _variants(reading):
-                for f in forms or [r]:
-                    by_reading.setdefault(r, []).append((f, level))
-        return cls(by_form=by_form, by_reading=by_reading, by_kanji=by_kanji)
+                keep(out.by_kanji, k, level)
+        return out
 
     @classmethod
     def load(cls, settings: Settings) -> WordList:
-        """Load the list and common words. Builds the JMdict index first if it is missing.
+        """Read the JLPT word list. Builds the JMdict index too if it is missing or old, so that a
+        bad download fails here and not after the LLM requests of a run.
 
         Args:
             settings: Settings, for the paths.
@@ -157,59 +178,11 @@ class WordList:
             The word list.
 
         Raises:
-            WordDataMissing: If JMdict or the JLPT list has not been downloaded.
+            WordDataMissing: If JMdict or the JLPT word list is missing.
         """
         require_word_data(settings)
-        common = load_common_words(settings.downloads_dir)
-        entries: list[tuple[str, str, str]] = []
-        suffixes: dict[str, str] = {}
-        prefixes: dict[str, str] = {}
-        with settings.word_list_path.open(encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f):
-                level = row["JLPT Level"].strip()
-                reading = next(iter(_headwords(row["Furigana"])), "")
-                for form in _headwords(row["Original"]):
-                    entries.append((form, reading, level))
-                for table, forms in zip(
-                    (suffixes, prefixes), _affixes(row["Original"]), strict=True
-                ):
-                    # The normalized spelling covers variants: か月 also finds ヶ月 and カ月.
-                    for form in {*forms, *map(normalized_form, forms)}:
-                        if form not in table or LEVEL_NUM[level] > LEVEL_NUM[table[form]]:
-                            table[form] = level
-        words = cls.from_entries(entries)
-        words.suffixes, words.prefixes = suffixes, prefixes
-        words.common = common
-        return words
-
-
-def _cell_parts(text: str) -> list[str]:
-    """Entries in one CSV cell, without usage notes like こす (みずを～)."""
-    text = re.sub(r"[(（][^)）]*[～〜][^)）]*[)）]|\s+[(（][^)）]*[)）]", "", text)
-    return [p for part in re.split(r"[;,、]", text) if (p := part.strip())]
-
-
-def _headwords(text: str) -> list[str]:
-    """Words in one CSV cell. Affixes are left to _affixes."""
-    return [p for p in _cell_parts(text) if not set(p) & set("～〜")]
-
-
-def _affixes(text: str) -> tuple[list[str], list[str]]:
-    """Suffixes (～回) and prefixes (各～) in one CSV cell, not patterns like いくら～ても."""
-    parts = _cell_parts(text)
-    suffixes = [m[1] for p in parts if (m := re.fullmatch(r"[～〜]([^～〜\s()（）]+)", p))]
-    prefixes = [m[1] for p in parts if (m := re.fullmatch(r"([^～〜\s()（）]+)[～〜]", p))]
-    return suffixes, prefixes
-
-
-def _variants(text: str) -> list[str]:
-    """Entries like 'お・金持ち' or '(お)茶' cover several spellings."""
-    if not text:
-        return []
-    text = text.replace("（", "(").replace("）", ")")
-    out = {text.replace("・", "").replace("(", "").replace(")", "")}
-    if "・" in text:
-        out.add(text.split("・", 1)[1])
-    if "(" in text:
-        out.add(re.sub(r"\([^)]*\)", "", text))
-    return [v.strip() for v in out if v.strip()]
+        ensure_index(settings.downloads_dir)
+        with settings.word_list_path.open(encoding="utf-8", newline="") as f:
+            return cls.from_entries(
+                (row["Original"], row["Furigana"], row["JLPT Level"]) for row in csv.DictReader(f)
+            )

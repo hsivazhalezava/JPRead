@@ -1,4 +1,4 @@
-"""Code stage of the level grader (SPEC section 6).
+"""Code stage of the level grader (docs/areas/level.md).
 
 Thresholds are starting points, to be tuned with the evaluation set.
 """
@@ -26,9 +26,9 @@ from digest.grading.tokeniser import Token, tokenize
 from digest.grading.wordlist import WordList, kanji_in
 from digest.text import char_count, length_ratio, split_sentences
 
-MIN_COVERAGE = 0.85
+MIN_COVERAGE = 0.82
 MAX_TOPIC_WORDS = 3
-# Characters per sentence without punctuation. Guesses, warning only (docs/decisions.md D14).
+# Characters per sentence without punctuation. Guesses, warning only (docs/areas/level.md D14).
 MAX_SENTENCE_CHARS = {"N4": 50, "N3": 70, "N2": 90}
 
 
@@ -56,7 +56,7 @@ class GrammarIssue(BaseModel):
 
 
 def _percent(value: float) -> int:
-    """Ratios are compared as the whole percentages shown in messages, so 84.6% passes 85%."""
+    """Ratios are compared as the whole percentages shown in messages, so 81.6% passes 82%."""
     return round(value * 100)
 
 
@@ -162,7 +162,7 @@ def token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[Tok
         if not token.is_content_word:
             continue
         forms = (token.dictionary_form, token.normalized_form, token.surface)
-        level = words.level_of(*forms, reading=token.reading)
+        level = words.level_of(token.dictionary_form, token.reading, token.normalized_form)
         if level is None:
             level = words.affix_level(
                 *forms,
@@ -201,7 +201,7 @@ def graded_tokens(text: str, terms: Iterable[str] = ()) -> list[Token]:
 
 
 def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordStats:
-    """Look up the level of every content word. A pronoun counts as N5 (D34).
+    """Look up the level of every content word.
 
     Args:
         text: Japanese text.
@@ -214,8 +214,6 @@ def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordSta
     stats = WordStats()
     for token, level in token_levels(graded_tokens(text, terms), words):
         lemma = token.dictionary_form
-        if token.pos[0] == "代名詞":
-            level = "N5"
         if level is None:
             stats.unlisted.setdefault(lemma, token.surface)
             continue
@@ -323,7 +321,7 @@ def kanji_warnings(
     for token in graded_tokens(text, terms):
         if not token.is_content_word or {token.surface, token.dictionary_form} & exempt:
             continue
-        for k in sorted(kanji_in(token.surface)):
+        for k in sorted(set(kanji_in(token.surface))):
             level = words.kanji_level(k)
             if level and steps_above(level, target) >= 2:
                 hard[k] = level

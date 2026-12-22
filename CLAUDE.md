@@ -53,7 +53,7 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 - A prompt change is accepted only after its evaluation set was compared with the baseline in `evals/baselines/`. Say which set is needed and leave the run to the owner.
 - The app must work with no Langfuse keys, for development use current langfuse server
 - There are no DB migrations. `db.py` uses `CREATE TABLE IF NOT EXISTS`, so a changed column does not reach an existing `data/digest.sqlite`.
-- Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` says where to get the word list.
+- Licences: skip items whose licence or author can't be determined. Do not commit dumps, JMdict, Tadoku files, the JLPT word list, audio or databases. `data/jlpt/README.md` describes the word list.
 - Do not commit or stage the changes unless requested specifically.
 
 

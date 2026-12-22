@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import shutil
+import gzip
 from typing import Any
 
 import pytest
 
-from digest.config import REPO_ROOT, Settings
-from digest.grading.common import WordDataMissing, common_words_path
+from digest.config import Settings
+from digest.grading.jmdict import WordDataMissing, jmdict_path
 from digest.grading.rules import GradeReport, grade_code, word_stats
-from digest.grading.wordlist import WordList, _affixes, _headwords, _variants
+from digest.grading.wordlist import WordList
 from digest.text import char_count
 from tests.conftest import EASY_SENTENCE, HARD_SENTENCE, SOURCE_TEXT, text_of_ratio
 
@@ -93,25 +93,88 @@ def test_proper_nouns_and_numbers_do_not_count(words: WordList) -> None:
     assert not set(grade(draft, words).unlisted_words) & {"東京", "3"}
 
 
-def test_reading_match_needs_shared_kanji() -> None:
-    words = WordList.from_entries([("上る", "あがる", "N4"), ("割", "かつ", "N1")])
-    assert words.level_of("上がる", reading="あがる") == "N4"
-    assert words.level_of("勝つ", reading="かつ") is None
-    assert words.level_of("あがる", reading="あがる") == "N4"
+def test_a_level_applies_to_one_reading() -> None:
+    words = WordList.from_entries(
+        [
+            ("種", "たね", "N3"),
+            ("側", "そば", "N1"),
+            ("そば", "そば", "N5"),
+        ]
+    )
+    assert words.level_of("種", "たね") == "N3"
+    assert words.level_of("種", "しゅ") is None
+    assert words.level_of("側", "そば") == "N1"
+    assert words.level_of("そば", "そば") == "N5"
+
+
+def test_a_voiced_or_respelled_reading_is_the_same_word() -> None:
+    words = WordList.from_entries(
+        [
+            ("箱", "はこ", "N5"),
+            ("身近", "みぢか", "N3"),
+            ("版", "はん", "N3"),
+            ("版", "ばん", "N1"),
+            ("或いは", "あるいは", "N2"),
+        ]
+    )
+    assert words.level_of("箱", "ばこ") == "N5"
+    assert words.level_of("身近", "みじか") == "N3"
+    assert words.level_of("或いは", "あるいわ") == "N2"
+    assert words.level_of("版", "ばん") == "N1"  # its own level
+    assert words.level_of("ばこ", "ばこ") is None  # kana could be any word
+
+
+def test_the_reading_of_a_conjugated_word_is_its_own() -> None:
+    # Sudachi also has 過ぎる as よぎる, 強い as しい, 来る as きたる and 触れる as さわれる.
+    words = WordList.from_entries(
+        [
+            ("過ぎる", "すぎる", "N4"),
+            ("触れる", "ふれる", "N3"),
+            ("強い", "つよい", "N5"),
+            ("来る", "くる", "N5"),
+        ]
+    )
+    stats = word_stats("時が過ぎた。強くなる。人が来た。手が触れた。", words)
+    assert stats.words_by_level == {
+        "N4": {"過ぎる": "過ぎ"},
+        "N3": {"触れる": "触れ"},
+        "N5": {"強い": "強く", "来る": "来"},
+    }
+
+
+def test_a_normalized_form_counts_with_its_own_reading() -> None:
+    words = WordList.from_entries([("使う", "つかう", "N5")])
+    assert words.level_of("使える", "つかえる", "使う") == "N5"
+
+
+def test_another_spelling_needs_the_same_kanji() -> None:
+    words = WordList.from_entries([("上る", "あがる", "N4"), ("本当", "ほんとう", "N5")])
+    assert words.level_of("上がる", "あがる") == "N4"
+    assert words.level_of("あがる", "あがる", "上がる") == "N4"
+    assert words.level_of("本島", "ほんとう") is None
 
 
 def test_kana_entry_matches_a_kanji_token_only_if_it_is_the_same_word() -> None:
     words = WordList.from_entries(
         [("どう", "どう", "N5"), ("銅", "どう", "N2"), ("できる", "できる", "N5")]
     )
-    assert words.level_of("銅", reading="どう") == "N2"
-    assert words.level_of("同", reading="どう") is None
-    assert words.level_of("出来る", reading="できる") == "N5"
+    assert words.level_of("銅", "どう") == "N2"
+    assert words.level_of("同", "どう") is None
+    assert words.level_of("出来る", "できる") == "N5"
 
 
-def test_variants() -> None:
-    assert set(_variants("お・金持ち")) == {"お金持ち", "金持ち"}
-    assert set(_variants("(お)茶")) == {"お茶", "茶"}
+def test_a_kana_word_listed_only_in_kanji_takes_the_easiest() -> None:
+    words = WordList.from_entries(
+        [
+            ("今", "いま", "N5"),
+            ("居間", "いま", "N3"),
+            ("雲", "くも", "N4"),
+            ("すいか", "すいか", "N5"),
+        ]
+    )
+    assert words.level_of("いま", "いま") == "N5"
+    assert words.level_of("クモ", "くも", "蜘蛛") is None  # a spider, not a cloud
+    assert words.level_of("スイカ", "すいか") == "N5"
 
 
 def test_long_sentence_warns_without_failing(words: WordList) -> None:
@@ -130,15 +193,15 @@ def test_kanji_warning_skips_topic_words() -> None:
 
 
 def test_coverage_is_compared_as_the_shown_percentage(words: WordList) -> None:
-    # 39 of 46 content words is 84.8%, shown as 85%, which meets the threshold.
-    draft = "町。" * 39 + "住民。" * 7
+    # 31 of 38 content words is 81.6%, shown as 82%, which meets the threshold.
+    draft = "町。" * 31 + "住民。" * 7
     report = grade_code(draft, draft + "あ" * 30, "N3", words, stretch_words=5)
-    assert report.coverage < 0.85
+    assert report.coverage < 0.82
     assert report.passed, report.problems
-    # 38 of 45 is 84.4%, shown as 84%.
-    draft = "町。" * 38 + "住民。" * 7
+    # 30 of 37 is 81.1%, shown as 81%.
+    draft = "町。" * 30 + "住民。" * 7
     report = grade_code(draft, draft + "あ" * 30, "N3", words, stretch_words=5)
-    assert len(report.problems) == 1 and report.problems[0].startswith("Only 84%")
+    assert len(report.problems) == 1 and report.problems[0].startswith("Only 81%")
 
 
 def test_hard_words_are_allowed_up_to_the_limit(words: WordList) -> None:
@@ -164,54 +227,27 @@ def test_words_above_the_target_are_listed_also_within_the_limits(words: WordLis
 
 
 def test_affix_levels_apply_only_to_attached_words() -> None:
-    words = WordList.from_entries([("会社", "かいしゃ", "N5")])
-    words.suffixes = {"社": "N2", "回": "N5", "とき": "N5"}
-    words.prefixes = {"同": "N2"}
+    words = WordList.from_entries(
+        [
+            ("会社", "かいしゃ", "N5"),
+            ("～社", "～しゃ", "N2"),
+            ("～回", "～かい", "N5"),
+            ("～か月", "～かげつ", "N5"),
+            ("～とき", "～とき", "N5"),
+            ("同～", "どう～", "N2"),
+        ]
+    )
 
     def levels(text: str) -> tuple[dict[str, dict[str, str]], set[str]]:
         stats = word_stats(text, words)
         return stats.words_by_level, set(stats.unlisted)
 
     assert levels("3回") == ({"N5": {"回": "回"}}, set())
+    assert levels("3ヶ月") == ({"N5": {"ヶ月": "ヶ月"}}, set())
     assert levels("赤十字社") == ({"N2": {"社": "社"}}, set())
     assert levels("社は") == ({}, {"社"})  # on its own it is another word
     assert levels("会社のとき")[1] == set()  # とき attaches to a phrase
     assert levels("同会社")[0] == {"N2": {"同": "同"}, "N5": {"会社": "会社"}}
-
-
-def test_affixes_are_read_from_the_word_list() -> None:
-    assert _affixes("～ころ; ～ごろ") == (["ころ", "ごろ"], [])
-    assert _affixes("各～") == ([], ["各"])
-    assert _affixes("いくら～ても") == ([], [])
-    assert _affixes("こす (みずを～)") == ([], [])
-
-
-@pytest.fixture
-def no_common_words(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    """JMdict is there, but has no common words.
-
-    Args:
-        settings: Test settings.
-        monkeypatch: Pytest monkeypatch.
-    """
-    jmdict = common_words_path(settings.downloads_dir)
-    jmdict.parent.mkdir(parents=True)
-    jmdict.touch()
-    monkeypatch.setattr("digest.grading.wordlist.load_common_words", lambda path: frozenset())
-
-
-REPO_WORD_LIST = REPO_ROOT / "data" / "jlpt" / "jlpt_vocab.csv"
-
-
-@pytest.mark.skipif(not REPO_WORD_LIST.exists(), reason="the JLPT list is not in Git")
-@pytest.mark.usefixtures("no_common_words")
-def test_jlpt_list_has_affix_levels(settings: Settings) -> None:
-    settings.word_list_path.parent.mkdir()
-    shutil.copy(REPO_WORD_LIST, settings.word_list_path)
-    words = WordList.load(settings)
-    stats = word_stats("16時に3回。3ヶ月。各選手。", words)
-    assert stats.unlisted == {}
-    assert set(stats.words_by_level["N5"]) == {"時", "回", "ヶ月"}
 
 
 # 18 different words from the test word list, all easy enough for N3.
@@ -247,15 +283,21 @@ def test_unlisted_words_are_counted_once(words: WordList) -> None:
     assert padded.unlisted_share == round(3 / 21, 4) and not padded.passed
 
 
-@pytest.mark.usefixtures("no_common_words")
-def test_jlpt_list_is_read_from_the_data_directory(settings: Settings) -> None:
+def test_word_list_is_read_from_the_data_directory(settings: Settings) -> None:
+    jmdict = jmdict_path(settings.downloads_dir)
+    jmdict.parent.mkdir(parents=True)
+    jmdict.write_bytes(gzip.compress(b"<JMdict/>"))
     with pytest.raises(WordDataMissing, match="README.md") as e:
         WordList.load(settings)
     assert str(settings.data_dir) in str(e.value)
 
     settings.word_list_path.parent.mkdir()
     settings.word_list_path.write_text("Original,Furigana,JLPT Level\n町,まち,N5\n", "utf-8")
-    assert WordList.load(settings).level_of("町") == "N5"
+    assert WordList.load(settings).level_of("町", "まち") == "N5"
+
+    jmdict.write_bytes(b"<html>")
+    with pytest.raises(gzip.BadGzipFile):  # before a run makes any LLM request
+        WordList.load(settings)
 
 
 def test_too_many_unlisted_words_fail_with_the_words(words: WordList) -> None:
@@ -340,17 +382,3 @@ def test_verdict_names_the_actual_problem(words: WordList) -> None:
     hard = grade(text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.6) + HARD_SENTENCE, words)
     assert hard.verdict == "too hard"
     assert grade(HARD_SENTENCE, words).verdict == "too hard, length off target"
-
-
-def test_headwords_drop_usage_notes_and_affixes() -> None:
-    assert _headwords("こす (みずを～)") == ["こす"]
-    assert _headwords("(花を〜) 生ける, 活ける") == ["生ける", "活ける"]
-    assert _headwords("～画") == []
-    assert _headwords("(お)茶") == ["(お)茶"]
-
-
-def test_pronouns_count_as_known_words(words: WordList) -> None:
-    stats = word_stats("俺は本を読みました。", words)
-
-    assert "俺" in stats.words_by_level["N5"]
-    assert "俺" not in stats.unlisted

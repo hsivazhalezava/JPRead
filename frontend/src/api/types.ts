@@ -411,7 +411,6 @@ export interface AppStatus {
     state: 'idle' | 'running' | 'done' | 'failed';
     message: string | null;
     missing: SetupItem[];
-    word_list_url: string;
   };
   llm_ready: boolean;
   llm_error: string | null;

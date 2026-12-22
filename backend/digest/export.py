@@ -1,11 +1,11 @@
-"""The word list as CSV (SPEC section 9). It holds single words and no lesson text."""
+"""The word list as CSV (docs/areas/api-data.md). It holds single words and no lesson text."""
 
 from __future__ import annotations
 
 import csv
 import io
 
-from digest.grading.common import CREDIT
+from digest.grading.jmdict import CREDIT
 from digest.models import SavedWord
 
 

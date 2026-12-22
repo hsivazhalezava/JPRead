@@ -190,10 +190,7 @@ def grading_hash(settings: Settings, words: WordList, terms: dict[str, str] | No
         settings.hard_words,
         settings.max_unlisted_share,
         settings.full_length_chars,
-        words.by_form,
-        # WordList.load adds these in no fixed order.
-        {reading: sorted(entries) for reading, entries in words.by_reading.items()},
-        sorted(words.common),
+        words.by_reading,
         words.suffixes,
         words.prefixes,
     ]

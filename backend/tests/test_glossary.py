@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from digest.grading import glossary
-from digest.grading.common import build_index, meanings
 from digest.grading.glossary import (
     GlossaryWord,
     dictionary_meaning,
@@ -14,6 +13,7 @@ from digest.grading.glossary import (
     meaning_from_parts,
     word_parts,
 )
+from digest.grading.jmdict import build_index, meanings
 from digest.grading.wordlist import WordList
 from tests.conftest import WORDS
 

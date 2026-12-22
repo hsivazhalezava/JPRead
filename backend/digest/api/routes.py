@@ -1,5 +1,5 @@
-"""HTTP routes under /api (SPEC section 10). Handlers are synchronous (D10); FastAPI runs them
-in its thread pool, and each request gets its own database connection.
+"""HTTP routes under /api (docs/areas/api-data.md). Handlers are synchronous (D10); FastAPI runs
+them in its thread pool, and each request gets its own database connection.
 
 The \\f in a docstring ends the part shown in the API docs.
 """
@@ -55,8 +55,8 @@ from digest.api.schemas import (
 from digest.coach import coach_lesson
 from digest.config import STEPS, ConfigError, Level
 from digest.export import words_csv
-from digest.grading.common import WordDataMissing
 from digest.grading.glossary import dictionary_meaning
+from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, next_node, validated
 from digest.graph.nodes.speech import regenerate_audio

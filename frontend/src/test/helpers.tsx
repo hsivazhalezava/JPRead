@@ -304,7 +304,7 @@ export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) 
 
 export const makeStatus = (changes: Partial<AppStatus> = {}): AppStatus => {
   return {
-    setup: { state: 'idle', message: null, missing: [], word_list_url: 'https://kaggle.test/list' },
+    setup: { state: 'idle', message: null, missing: [] },
     llm_ready: true,
     llm_error: null,
     profile: 'main',
