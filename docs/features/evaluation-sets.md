@@ -18,7 +18,6 @@ Evaluations use real quota. The owner runs them.
 
 ## Baselines and reports
 
-- [ ] Coach: has a report but no baseline
 - [ ] Fidelity: the baseline is for prompt version 3, the prompt is at version 5. The last run of version 5 had the same score.
 - [ ] Simplifier, SCP: the baseline is for prompt version 1, the prompt is at version 3, accepted by the owner (D30)
 

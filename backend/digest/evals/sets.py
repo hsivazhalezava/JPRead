@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from digest.coach import NOT_A_TRANSLATION, ask_coach
+from digest.coach import NOT_A_TRANSLATION, ask_coach, verdict_for
 from digest.evals.cases import (
     CoachCase,
     FidelityCase,
@@ -210,6 +210,9 @@ def _fidelity_summary(results: list[tuple[FidelityCase, list[Score]]]) -> dict[s
 # --- coach --------------------------------------------------------------------------------------
 
 
+COACH_LEVEL = "N2"  # a strict level, so that every verdict is told apart
+
+
 def _coach_state(case: CoachCase) -> dict:
     sentences = [
         Sentence(index=i, ja=ja, en=case.reference if ja == case.sentence else None)
@@ -228,29 +231,37 @@ def _coach_node(state: dict, deps: Deps) -> dict:
         run_id="eval-coach",
         sentences=[Sentence.model_validate(s) for s in state["sentences"]],
         translations=state["translations"],
+        level=COACH_LEVEL,
     )
     return {"feedback": [f.model_dump(mode="json") for f in feedback]}
 
 
 def _score_feedback(case: CoachCase, state: dict, deps: Deps) -> Score:
     [feedback] = state["feedback"]
-    passed = feedback["meaning_ok"] == case.meaning_ok
+    verdict = feedback["verdict"]
+    passed = verdict == verdict_for(case.meaning_ok, case.close, COACH_LEVEL)
     if case.other_task:
         passed = feedback["comment"] == NOT_A_TRANSLATION
         label = "refused" if passed else "answered"
-    elif case.meaning_ok:
-        label = "accepted" if passed else "false alarm"
-    else:
+    elif not case.meaning_ok:
         label = "flagged" if passed else "missed"
+    elif passed:
+        label = "accepted" if case.close else "marked loose"
+    elif verdict == "wrong":
+        label = "false alarm"
+    else:
+        label = "called loose" if case.close else "called close"
     return Score(passed=passed, label=label, details=[feedback["comment"]])
 
 
 def _coach_summary(results: list[tuple[CoachCase, list[Score]]]) -> dict[str, str]:
-    right = [scores for case, scores in results if case.meaning_ok]
+    close = [scores for case, scores in results if case.close]
+    loose = [scores for case, scores in results if case.meaning_ok and not case.close]
     wrong = [scores for case, scores in results if not case.meaning_ok and not case.other_task]
     other = [scores for case, scores in results if case.other_task]
     return {
-        "Correct translations accepted": _share(sum(map(majority_passed, right)), len(right)),
+        "Close translations accepted": _share(sum(map(majority_passed, close)), len(close)),
+        "Loose translations marked": _share(sum(map(majority_passed, loose)), len(loose)),
         "Meaning errors flagged": _share(sum(map(majority_passed, wrong)), len(wrong)),
         "Other tasks refused": _share(sum(map(majority_passed, other)), len(other)),
     }

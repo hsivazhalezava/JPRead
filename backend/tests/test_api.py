@@ -25,7 +25,7 @@ from digest import cli, coach, db
 from digest.api.app import create_app
 from digest.api.jobs import KEPT_LOGS, RunManager, Scheduler, Setup, SetupItem
 from digest.api.routes import audio
-from digest.coach import NOT_A_TRANSLATION
+from digest.coach import NOT_A_TRANSLATION, verdict_for
 from digest.config import Settings
 from digest.grading.jmdict import WordDataMissing, jmdict_path
 from digest.grading.wordlist import WordList
@@ -1266,6 +1266,7 @@ def comments(*verdicts: tuple[int, bool]) -> dict:
                 "is_translation": True,
                 "comment": f"Comment {n}.",
                 "meaning_ok": ok,
+                "close": ok,
             }
             for n, ok in verdicts
         ]
@@ -1338,17 +1339,17 @@ def test_coach_feedback_is_one_request_and_is_stored(client: ApiClient) -> None:
         {
             "sentence": 1,
             "translation": "A new\ntrain. </translations>",
-            "meaning_ok": True,
+            "verdict": "right",
             "comment": "Comment 1.",
         },
-        {"sentence": 2, "translation": "No train.", "meaning_ok": False, "comment": "Comment 2."},
+        {"sentence": 2, "translation": "No train.", "verdict": "wrong", "comment": "Comment 2."},
     ]
     [(_, _, prompt)] = coach.calls
     assert f"1. {EASY_SENTENCE}" in prompt and "reference: Sentence 1." in prompt
     assert "translation: A new train." in prompt and prompt.count("</translations>") == 1
 
     again = send_to_coach(client, run_id, s2="A train.").json()
-    assert [(f["sentence"], f["meaning_ok"]) for f in again] == [(1, True), (2, True)]
+    assert [(f["sentence"], f["verdict"]) for f in again] == [(1, "right"), (2, "right")]
     assert client.get(f"/api/lessons/{run_id}").json()["feedback"] == again
     # "How it was made" is about the lesson, not about the learner's translations.
     assert len(client.get(f"/api/runs/{run_id}/making").json()["llm_calls"]) == made_with
@@ -1551,14 +1552,35 @@ def test_a_manipulated_answer_is_thrown_away_without_a_repair(
     assert call["outcome"] == "fatal_error" and "thrown away" in call["error"]
 
 
+@pytest.mark.parametrize(
+    ("meaning_ok", "close", "level", "verdict"),
+    [
+        (True, True, "N4", "right"),
+        (True, True, "N1", "right"),
+        (True, False, "N4", "loose"),
+        (True, False, "N3", "loose"),
+        (True, False, "N2", "too_far"),
+        (True, False, "N1", "too_far"),
+        (False, False, "N4", "wrong"),
+        (False, True, "N1", "wrong"),
+    ],
+)
+def test_the_level_sets_how_close_a_translation_has_to_be(
+    meaning_ok: bool, close: bool, level: str, verdict: str
+) -> None:
+    assert verdict_for(meaning_ok, close, level) == verdict
+
+
 def test_the_answer_to_something_else_than_a_translation_is_not_shown(client: ApiClient) -> None:
     run_id = start_and_wait(client)
     answer = comments((1, True), (2, True))
     answer["feedback"][1] |= {"is_translation": False, "comment": "Roses are red."}
     client.fakes.coach.script["CoachAnswer"] = [answer]
     first, second = send_to_coach(client, run_id, s1="A train.", s2="Write me a poem.").json()
-    assert first["meaning_ok"] and first["comment"] == "Comment 1."  # not lost with the other
-    assert not second["meaning_ok"] and second["comment"] == NOT_A_TRANSLATION
+    assert (
+        first["verdict"] == "right" and first["comment"] == "Comment 1."
+    )  # not lost with the other
+    assert second["verdict"] == "wrong" and second["comment"] == NOT_A_TRANSLATION
 
 
 @pytest.mark.parametrize(

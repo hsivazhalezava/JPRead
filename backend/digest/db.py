@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS coach_feedback (
     lesson_id    TEXT NOT NULL REFERENCES lessons(id),
     sentence     INTEGER NOT NULL,
     translation  TEXT NOT NULL,
-    meaning_ok   INTEGER NOT NULL,
+    verdict      TEXT NOT NULL CHECK (verdict IN ('right', 'loose', 'too_far', 'wrong')),
     comment      TEXT NOT NULL,
     model        TEXT NOT NULL,
     prompt       TEXT NOT NULL,      -- name@version
@@ -939,11 +939,11 @@ def save_feedback(
     conn.executemany(
         """
         INSERT OR REPLACE INTO coach_feedback
-            (lesson_id, sentence, translation, meaning_ok, comment, model, prompt, created_at)
+            (lesson_id, sentence, translation, verdict, comment, model, prompt, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         [
-            (lesson_id, f.sentence, f.translation, f.meaning_ok, f.comment, model, prompt, now)
+            (lesson_id, f.sentence, f.translation, f.verdict, f.comment, model, prompt, now)
             for f in feedback
         ],
     )
@@ -960,7 +960,7 @@ def lesson_feedback(conn: sqlite3.Connection, lesson_id: str) -> list[SentenceFe
         The last feedback on each sentence that has one, by sentence number.
     """
     rows = conn.execute(
-        "SELECT sentence, translation, meaning_ok, comment FROM coach_feedback "
+        "SELECT sentence, translation, verdict, comment FROM coach_feedback "
         "WHERE lesson_id = ? ORDER BY sentence",
         (lesson_id,),
     ).fetchall()

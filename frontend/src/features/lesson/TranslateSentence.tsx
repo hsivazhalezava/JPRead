@@ -1,4 +1,4 @@
-import type { Sentence, SentenceFeedback } from '../../api/types';
+import type { CoachVerdict, Sentence, SentenceFeedback } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { FuriganaText } from '../../components/FuriganaText';
@@ -7,6 +7,14 @@ import { RubyText } from '../../components/RubyText';
 import styles from './TranslateStep.module.css';
 
 const MAX_LENGTH = 1000; // as in backend/digest/api/schemas.py
+
+const VERDICTS: Record<CoachVerdict, { title: string; mark: string; tone: 'ok' | 'warn' | 'bad' }> =
+  {
+    right: { title: 'Meaning correct.', mark: '✓', tone: 'ok' },
+    loose: { title: 'Meaning correct, but loose.', mark: '~', tone: 'warn' },
+    too_far: { title: 'Too far from the sentence.', mark: '!', tone: 'bad' },
+    wrong: { title: 'Meaning changed.', mark: '!', tone: 'bad' },
+  };
 
 interface TranslateSentenceProps {
   sentence: Sentence;
@@ -67,10 +75,9 @@ export const TranslateSentence = ({
           </div>
         )}
         {feedback && (
-          <Notice tone={feedback.meaning_ok ? 'ok' : 'bad'}>
-            <span aria-hidden="true">{feedback.meaning_ok ? '✓' : '!'}</span>{' '}
-            <strong>{feedback.meaning_ok ? 'Meaning correct.' : 'Meaning changed.'}</strong>{' '}
-            {feedback.comment}
+          <Notice tone={VERDICTS[feedback.verdict].tone}>
+            <span aria-hidden="true">{VERDICTS[feedback.verdict].mark}</span>{' '}
+            <strong>{VERDICTS[feedback.verdict].title}</strong> {feedback.comment}
           </Notice>
         )}
       </div>

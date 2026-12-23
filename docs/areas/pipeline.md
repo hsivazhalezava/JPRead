@@ -87,9 +87,10 @@ Known limits:
 
 ### D35. Coach
 
-- On Flash-Lite (2026-12-19, prompt version 2, one attempt each) it accepted 5 of 5 right translations, flagged 5 of 5 errors and refused both other tasks. The cases are clear ones, so this does not show how it judges borderline translations.
+- On Flash-Lite (2026-12-23, prompt version 3, three attempts each) it accepted 5 of 5 close translations, marked 3 of 3 loose ones, flagged 5 of 5 errors and refused both other tasks. One loose case was called close once. The rules of the prompt were written with the loose cases in view, so this is likely better than it would do on new ones.
 - It judges against the Japanese. The reference is sent as one possible translation, because it comes from a model too.
-- Two verdicts only, meaning right or wrong. The comment comes before the verdict in the answer, so that the model compares first.
+- The model answers two questions: is the meaning right, and is the translation close, which means it makes the same main statement in the same way. It is loose when the main statement is turned around, a part is dropped or the style changes, even if the facts are the same. The comment comes before both answers, so that the model compares first.
+- Code turns the answers into a verdict by the level of the lesson, so the level does not go to the model. A wrong meaning is `wrong`, a close translation is `right`, and a loose one is `loose` (a warning) at N4 and N3 and `too_far` (failed) at N2 and N1. The owner wants the higher levels to stay close to the text.
 - Requests are recorded as `coach-<lesson id>`, so "How it was made" does not count them. The trace is in the same Langfuse session as the lesson.
 - The rating is a Langfuse score, `learner_rating`: -1 too easy, 0 right, 1 too hard.
 

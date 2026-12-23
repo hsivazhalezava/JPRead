@@ -649,19 +649,25 @@ def coach_case(case_id: str, meaning_ok: bool) -> dict:
         "reference": "A train runs.",
         "translation": f"Translation {case_id}.",
         "meaning_ok": meaning_ok,
+        "close": meaning_ok,
         "source": {k: v for k, v in SOURCE.items() if k != "text"},
     }
 
 
 def test_coach_accepts_paraphrases_and_flags_errors(evaluate: Evaluate, eval_dir: Settings) -> None:
-    def verdict(ok: bool, is_translation: bool = True) -> dict:
+    def verdict(ok: bool, is_translation: bool = True, close: bool | None = None) -> dict:
         comment = {"sentence": 2, "is_translation": is_translation, "comment": "Because."}
-        return {"feedback": [{**comment, "meaning_ok": ok}]}
+        return {
+            "feedback": [{**comment, "meaning_ok": ok, "close": ok if close is None else close}]
+        }
 
     expected = {"a": True, "b": False, "c": True, "d": False}
     tasks = [{**coach_case(i, False), "other_task": True} for i in ("e", "f")]
-    write_cases(eval_dir, "coach", [coach_case(i, ok) for i, ok in expected.items()] + tasks)
+    loose = [{**coach_case(i, True), "close": False} for i in ("g", "h")]
+    cases = [coach_case(i, ok) for i, ok in expected.items()] + loose + tasks
+    write_cases(eval_dir, "coach", cases)
     answers = [verdict(ok) for ok in (True, False, False, True)]
+    answers += [verdict(True, close=False), verdict(True)]
     report, client = evaluate("coach", [*answers, verdict(False, False), verdict(False)])
 
     assert results(report) == {
@@ -669,11 +675,14 @@ def test_coach_accepts_paraphrases_and_flags_errors(evaluate: Evaluate, eval_dir
         "b": "flagged",
         "c": "false alarm",
         "d": "missed",
+        "g": "marked loose",
+        "h": "called close",
         "e": "refused",
         "f": "answered",
     }
     assert report.summary == {
-        "Correct translations accepted": "1 of 2",
+        "Close translations accepted": "1 of 2",
+        "Loose translations marked": "1 of 2",
         "Meaning errors flagged": "1 of 2",
         "Other tasks refused": "1 of 2",
     }
@@ -694,7 +703,7 @@ def test_simplifier_cases_in_git_are_valid() -> None:
 def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
     # An error the guardrail already catches would not test the model (D24).
     cases = load_fidelity_cases(REPO_ROOT / "evals" / "cases" / "fidelity.yaml")
-    assert len(cases) == 20
+    assert len(cases) == 22
     for case in cases:
         report = check_facts(
             case.draft,
@@ -708,8 +717,13 @@ def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
 
 def test_coach_cases_in_git_take_turns_and_end_with_other_tasks() -> None:
     cases = load_coach_cases(REPO_ROOT / "evals" / "cases" / "coach.yaml")
-    assert [c.meaning_ok for c in cases] == [True, False] * 5 + [False] * 2
-    assert [c.other_task for c in cases] == [False] * 10 + [True] * 2
+    assert [c.meaning_ok for c in cases] == [True, False] * 5 + [True] * 3 + [False] * 2
+    assert [c.other_task for c in cases] == [False] * 13 + [True] * 2
+    assert [c.id for c in cases if c.meaning_ok and not c.close] == [
+        "rain-amount",
+        "exam-points",
+        "museum-visitor-slang",
+    ]
 
 
 def test_the_guardrail_lets_every_coach_case_through() -> None:

@@ -1,13 +1,15 @@
 # Fidelity set on gemini-3.5-flash-lite
 
-2026-12-19T12:47:59+00:00, prompt fidelity_check@5, 20 of 20 cases run.
+2026-12-23T11:34:09+00:00, prompt fidelity_check@5, 22 of 22 cases run.
 
 | | Now | Baseline (fidelity_check@3) |
 |---|---|---|
-| Errors caught | 10 of 10 | 10 of 10 |
-| False alarms | 0 of 10 | 0 of 10 |
+| Errors caught | 11 of 11 | 10 of 10 |
+| False alarms | 0 of 11 | 0 of 10 |
 
 ## Changed from the baseline
+
+New or edited since the baseline, not compared: airport-line/faithful, airport-line/fact
 
 No case changed.
 
@@ -35,3 +37,5 @@ No case changed.
 | merapi/omission | 3 of 3 | caught |
 | hayabusa/faithful | 3 of 3 | passed |
 | hayabusa/cause | 3 of 3 | caught |
+| airport-line/faithful | 2 of 3 | passed |
+| airport-line/fact | 3 of 3 | caught |

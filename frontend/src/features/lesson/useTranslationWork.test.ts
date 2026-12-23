@@ -13,7 +13,7 @@ it('takes translations sent to the coach from the server, unless there is a newe
   const sent = [1, 2].map((sentence) => ({
     sentence,
     translation: 'Sent.',
-    meaning_ok: true,
+    verdict: 'right' as const,
     comment: '',
   }));
   const { result } = renderHook(() => useTranslationWork('run1', sent));

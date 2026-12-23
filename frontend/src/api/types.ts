@@ -80,10 +80,13 @@ export interface ProgressChange {
 export type Rating = 'too_easy' | 'right' | 'too_hard';
 
 /** The coach's answer to a translation, with the translation it is about. */
+/** The coach on a translation: loose passes with a warning, too_far and wrong fail. */
+export type CoachVerdict = 'right' | 'loose' | 'too_far' | 'wrong';
+
 export interface SentenceFeedback {
   sentence: number; // its index
   translation: string;
-  meaning_ok: boolean;
+  verdict: CoachVerdict;
   comment: string;
 }
 

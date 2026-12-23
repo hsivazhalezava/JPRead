@@ -2,7 +2,7 @@ import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
-import type { Lesson, ProgressChange } from '../../api/types';
+import type { Lesson, ProgressChange, CoachVerdict, SentenceFeedback } from '../../api/types';
 import { accept, makeLesson, makeSentences, renderAt, server } from '../../test/helpers';
 import { LessonView } from './LessonView';
 
@@ -96,7 +96,12 @@ it('offers to finish the audio when only some sentences have it', () => {
 
 const DONE: Lesson['progress'] = { status: 'done', last_step: 'translate' };
 const STARTED = { status: 'started', last_step: 'listen' };
-const CORRECT = { sentence: 1, translation: 'A company.', meaning_ok: true, comment: 'Fine.' };
+const CORRECT: SentenceFeedback = {
+  sentence: 1,
+  translation: 'A company.',
+  verdict: 'right',
+  comment: 'Fine.',
+};
 
 it('reopens at the step it was left at, unless the address has one', () => {
   const lesson = makeLesson({ progress: { status: 'started', last_step: 'translate' } });
@@ -193,8 +198,19 @@ it('asks for feedback on filled in sentences, without revealing the references',
   expect(screen.getByRole('button', { name: 'Get feedback on 1 translation' })).toBeEnabled();
 });
 
+it.each<[CoachVerdict, string]>([
+  ['right', 'Meaning correct.'],
+  ['loose', 'Meaning correct, but loose.'],
+  ['too_far', 'Too far from the sentence.'],
+  ['wrong', 'Meaning changed.'],
+])('says in words that a translation is %s', async (verdict, title) => {
+  show(makeLesson({ feedback: [{ ...CORRECT, verdict }] }), '/?step=translate');
+  await openColumn('Your translations');
+  expect(screen.getByText(title)).toBeVisible();
+});
+
 it('shows stored feedback again, and why a request failed', async () => {
-  const wrong = { ...CORRECT, meaning_ok: false, comment: '会社 is a company.' };
+  const wrong: SentenceFeedback = { ...CORRECT, verdict: 'wrong', comment: '会社 is a company.' };
   accept('post', '/lessons/run1/coach_feedback', { detail: 'No feedback this time.' }, 503);
   show(makeLesson({ feedback: [wrong] }), '/?step=translate');
   await openColumn('Your translations');

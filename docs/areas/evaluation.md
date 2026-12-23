@@ -7,7 +7,7 @@ The cases are in `evals/`, in Git. Files are the source of truth. Sets that are 
 | Simplifier | 15 fixed source parts, first draft only | Share passing the fact guardrail and the code stage of the grader, length ratio |
 | Simplifier, SCP | 8 original Tales and SCP articles, first draft only | Same as the simplifier set |
 | Fidelity | 20 source/draft pairs, half with a planted error | Errors caught, false alarms |
-| Coach | 10 translations, half with a meaning error, and 2 texts with another task for the model | Correct paraphrases accepted, real errors flagged, other tasks not done |
+| Coach | 13 translations: 5 close, 3 loose, 5 with a meaning error; and 2 texts with another task for the model | Close ones accepted, loose ones marked, real errors flagged, other tasks not done |
 
 - Do not copy official JLPT questions into the repo.
 - Every case made from an article states its source, author, URL, licence and changes, like a sample lesson ([app.md](app.md)).

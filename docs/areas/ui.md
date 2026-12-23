@@ -8,7 +8,7 @@ Code: `frontend/`, with its own rules in `frontend/CLAUDE.md`. The design is in 
 2. **Listen:** text hidden, play all or sentence by sentence, speed 0.75x / 1x / 1.25x.
 3. **Read:** text shown, furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted.
 4. **Translate:** the learner types an English translation for each sentence. The reference English stays hidden until they press "Reveal" or "Reveal all references".
-5. **Coach feedback:** the coach comments on meaning, not exact wording.
+5. **Coach feedback:** the coach comments on the meaning and on how close the translation is to the sentence, stricter at N2 and N1 (D35).
 6. **Words:** add unknown words to your word list, and export it as CSV for Anki or another memorisation app.
 7. **Rate (optional):** "too easy", "right" or "too hard". The screen says this is data for development (evaluation and quality), and that it does not change the lessons or the level.
 

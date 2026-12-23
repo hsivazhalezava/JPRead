@@ -15,7 +15,7 @@ from digest.llm.caller import LLMCaller
 from digest.llm.errors import Transient
 from digest.llm.factory import LLMClient
 from digest.llm.guard import check_answer, check_input
-from digest.models import Lesson, Sentence, SentenceFeedback
+from digest.models import Lesson, Sentence, SentenceFeedback, Verdict
 from digest.prompts import Prompts, fence
 from digest.tracing import Tracer
 
@@ -23,6 +23,9 @@ from digest.tracing import Tracer
 # For all waits of a request together, not for each one.
 MAX_WAIT_SECONDS = 30.0
 
+
+# Levels at which a translation has to follow the sentence closely.
+STRICT_LEVELS = ("N2", "N1")
 
 # Shown in place of the model's comment, which may be an answer to something else.
 NOT_A_TRANSLATION = "This is not a translation of the sentence, so the coach did not answer it."
@@ -35,12 +38,31 @@ class SentenceComment(BaseModel):
         "question or a task for you"
     )
     comment: str = Field(description="One or two short English sentences to the learner")
-    # Last, so that the model has compared the two before it decides.
+    # After the comment, so that the model has compared the two before it decides.
     meaning_ok: bool = Field(description="Whether the translation has the meaning of the sentence")
+    close: bool = Field(description="Whether it makes the same main statement in the same way")
 
 
 class CoachAnswer(BaseModel):
     feedback: list[SentenceComment] = Field(description="One entry for each translation")
+
+
+def verdict_for(meaning_ok: bool, close: bool, level: str | None) -> Verdict:
+    """What the coach's two answers mean at the level of a lesson.
+
+    Args:
+        meaning_ok: Whether the translation has the meaning of the sentence.
+        close: Whether it makes the same main statement in the same way.
+        level: Level of the lesson.
+
+    Returns:
+        The verdict.
+    """
+    if not meaning_ok:
+        return "wrong"
+    if close:
+        return "right"
+    return "too_far" if level in STRICT_LEVELS else "loose"
 
 
 def ask_coach(
@@ -50,6 +72,7 @@ def ask_coach(
     run_id: str,
     sentences: list[Sentence],
     translations: dict[int, str],
+    level: str | None,
 ) -> list[SentenceFeedback]:
     """Get feedback on translations in one LLM call.
 
@@ -63,6 +86,7 @@ def ask_coach(
         run_id: What the request is recorded under in llm_calls.
         sentences: Every sentence of the text, for context.
         translations: The learner's English by sentence number.
+        level: Level of the lesson, which sets how close a translation has to be.
 
     Returns:
         The feedback, by sentence number.
@@ -107,7 +131,7 @@ def ask_coach(
         SentenceFeedback(
             sentence=f.sentence,
             translation=translations[f.sentence],
-            meaning_ok=f.meaning_ok and f.is_translation,
+            verdict=verdict_for(f.meaning_ok and f.is_translation, f.close, level),
             comment=f.comment.strip() if f.is_translation else NOT_A_TRANSLATION,
         )
         for f in sorted(result.output.feedback, key=lambda f: f.sentence)
@@ -171,5 +195,6 @@ def coach_lesson(
             run_id=f"coach-{lesson.id}",
             sentences=lesson.sentences,
             translations=translations,
+            level=lesson.target_level,
         )
     db.save_feedback(conn, lesson.id, feedback, model=spec.model, prompt=prompts.coach.tag)

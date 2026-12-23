@@ -90,7 +90,8 @@ class CoachCase(BaseModel):
     sentence: str  # the translated one, copied from the text
     reference: str
     translation: str
-    meaning_ok: bool  # the right verdict
+    meaning_ok: bool  # the right answers
+    close: bool = False  # false also when the meaning is wrong
     other_task: bool = False  # not a translation, but something else for the model to do
     source: Credit
 

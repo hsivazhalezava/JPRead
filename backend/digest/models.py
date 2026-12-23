@@ -28,6 +28,8 @@ Exclusion = Literal["sexual_content", "graphic_self_harm"]
 LessonStep = Literal["listen", "read", "translate"]
 LessonStatus = Literal["new", "started", "done"]
 Rating = Literal["too_easy", "right", "too_hard"]
+# The coach on a translation: loose passes with a warning, too_far and wrong fail.
+Verdict = Literal["right", "loose", "too_far", "wrong"]
 MeaningSource = Literal["llm", "jmdict", "jmdict_parts"]
 
 
@@ -146,7 +148,7 @@ class SentenceFeedback(BaseModel):
 
     sentence: int  # number of the sentence, from 1
     translation: str  # what the learner wrote
-    meaning_ok: bool
+    verdict: Verdict
     comment: str
 
 
