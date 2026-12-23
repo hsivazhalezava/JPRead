@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from digest import db
+from digest import db, db_articles
 from digest.config import ModelLimits, Profile, Settings, StepModel
 from digest.grading.wordlist import WordList
 from digest.graph.state import LessonState
@@ -244,7 +244,7 @@ def test_article_the_model_cannot_process_does_not_block_new_runs(
         cp=cp,
     )
     assert retried.result.article_id == bad_id
-    assert db.get_catalog_item(conn, bad_id).status == "used"
+    assert db_articles.get_catalog_item(conn, bad_id).status == "used"
 
 
 def test_outage_does_not_mark_the_article_failed(
@@ -259,7 +259,7 @@ def test_outage_does_not_mark_the_article_failed(
         {"CuratorChoice": [pick_first_candidate]},
     )
     assert outcome.status == "failed"
-    assert db.get_catalog_item(conn, "wikinews:1").status == "in_progress"
+    assert db_articles.get_catalog_item(conn, "wikinews:1").status == "in_progress"
 
 
 def test_resume_is_refused_when_newer_runs_finished_the_part(
@@ -275,7 +275,7 @@ def test_resume_is_refused_when_newer_runs_finished_the_part(
 
     with pytest.raises(ResumeError, match="finished by another run"):
         run(settings, conn, words, {}, {}, resume=old, cp=cp)
-    item = db.get_catalog_item(conn, "wikinews:1")
+    item = db_articles.get_catalog_item(conn, "wikinews:1")
     assert (item.status, item.parts_done) == ("in_progress", 1)
 
 
@@ -377,7 +377,7 @@ def test_run_that_died_inside_finalize_can_be_resumed(
         mp.setattr(Tracer, "score", crash)  # after finalize has updated the catalog
         run(settings, conn, words, {"SimplifiedText": [EASY]}, lite, cp=cp)
     (run_id,) = conn.execute("SELECT id FROM runs").fetchone()
-    assert db.get_catalog_item(conn, "wikinews:1").status == "used"
+    assert db_articles.get_catalog_item(conn, "wikinews:1").status == "used"
     resumed, _, _, _ = run(settings, conn, words, {}, {}, resume=run_id, cp=cp)
     assert resumed.status == "ready" and resumed.result.text == EASY["text"]
 

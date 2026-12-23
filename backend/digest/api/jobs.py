@@ -15,7 +15,7 @@ from contextlib import ExitStack, closing
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from digest import db
+from digest import db, db_articles, db_lessons
 from digest.api.schemas import (
     RunEvent,
     RunOut,
@@ -328,7 +328,7 @@ def article_failed(settings: Settings, conn: sqlite3.Connection, run_id: str) ->
         True if it was. Resuming the run would try the same article again.
     """
     item_id = (checkpoint_values(settings, run_id) or {}).get("catalog_item_id")
-    item = db.get_catalog_item(conn, item_id) if item_id else None
+    item = db_articles.get_catalog_item(conn, item_id) if item_id else None
     return item is not None and item.status == ItemStatus.FAILED
 
 
@@ -467,8 +467,8 @@ class Setup:
             The missing items.
         """
         with closing(db.connect(self.settings.db_path)) as conn:
-            news = bool(db.catalog_counts(conn, Source.WIKINEWS))
-            stories = bool(db.catalog_counts(conn, Source.SCP_JP))
+            news = bool(db_articles.catalog_counts(conn, Source.WIKINEWS))
+            stories = bool(db_articles.catalog_counts(conn, Source.SCP_JP))
         out: list[SetupItem] = []
         if not news:
             out.append("wikinews")
@@ -581,7 +581,7 @@ class Scheduler:
             return None
         day = self.today()
         with closing(db.connect(self.settings.db_path)) as conn:
-            if db.latest_lesson_for_date(conn, day.isoformat()):
+            if db_lessons.latest_lesson_for_date(conn, day.isoformat()):
                 return None
             row = db.latest_run_for_date(conn, day.isoformat())
             if row and run_out(self.settings, conn, row, self.manager).status in (

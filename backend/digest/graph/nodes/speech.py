@@ -7,7 +7,7 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
-from digest import db
+from digest import db_lessons
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
 from digest.models import Lesson, Sentence
@@ -92,7 +92,7 @@ def regenerate_audio(
     if any(s.audio_path is None for s in sentences):
         return None
     updated = lesson.model_copy(update={"sentences": sentences, "voice_credit": credit})
-    db.save_lesson(conn, updated)
+    db_lessons.save_lesson(conn, updated)
     return updated
 
 

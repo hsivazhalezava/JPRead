@@ -7,25 +7,34 @@ The \\f in a docstring ends the part shown in the API docs.
 from __future__ import annotations
 
 import re
-import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Annotated, Literal, get_args
+from typing import Annotated, get_args
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from digest import db
-from digest.api.context import AppContext
-from digest.api.jobs import EventLog, article_failed, run_out, unfinished_runs
+from digest import db, db_articles, db_lessons
+from digest.api.jobs import article_failed, run_out, unfinished_runs
+from digest.api.route_helpers import (
+    Conn,
+    Ctx,
+    EventStream,
+    audio_state,
+    available_voices,
+    book_file,
+    book_lesson,
+    current_speaker,
+    event_stream,
+    lesson_out,
+    run_row,
+    stored_lesson,
+    text_lesson,
+)
 from digest.api.schemas import (
     ArticleOut,
-    AudioState,
-    BookOut,
     BudgetOut,
     CoachRequest,
     KnownGrammarIn,
@@ -44,7 +53,6 @@ from digest.api.schemas import (
     RunOut,
     RunRequest,
     RunStarted,
-    SentenceOut,
     SettingsIn,
     SettingsOut,
     SpendingOut,
@@ -68,10 +76,8 @@ from digest.llm.errors import Blocked, LimitReached, LLMError, Transient
 from digest.models import (
     DEFAULT_SOURCE,
     Article,
-    Book,
     Exclusion,
     KnownGrammar,
-    Lesson,
     Progress,
     Rating,
     RunStatus,
@@ -79,86 +85,18 @@ from digest.models import (
     SentenceFeedback,
 )
 from digest.runner import RunLocked, checkpoint_values
-from digest.sources import paste, tadoku
-from digest.speech.voicevox import SpeechUnavailable, Voice
+from digest.sources import paste
+from digest.speech.voicevox import SpeechUnavailable
 from digest.tracing import TraceHandle
 
 router = APIRouter()
 
+
 # Values of the learner_rating score in Langfuse.
 RATING_SCORES: dict[Rating, float] = {"too_easy": -1.0, "right": 0.0, "too_hard": 1.0}
 
+
 _AUDIO_NAME = re.compile(r"^[0-9a-f]{32}\.wav$")
-
-
-def _ctx(request: Request) -> AppContext:
-    return request.app.state.ctx
-
-
-def _conn(ctx: Annotated[AppContext, Depends(_ctx)]) -> Iterator[sqlite3.Connection]:
-    with closing(db.connect(ctx.settings.db_path)) as conn:
-        yield conn
-
-
-Ctx = Annotated[AppContext, Depends(_ctx)]
-Conn = Annotated[sqlite3.Connection, Depends(_conn)]
-
-
-def _lesson_out(conn: sqlite3.Connection, lesson: Lesson) -> LessonOut:
-    sentences = [
-        SentenceOut(
-            **s.model_dump(),
-            audio_url=f"/api/audio/{Path(s.audio_path).name}" if s.audio_path else None,
-        )
-        for s in lesson.sentences
-    ]
-    book = None
-    if lesson.book is not None:
-        files = f"/api/lessons/{lesson.id}/book"
-        book = BookOut(
-            level=lesson.book.level,
-            pdf_url=f"{files}.pdf",
-            audio_url=f"{files}.mp3",
-        )
-    changed = {"sentences": sentences, "book": book}
-    return LessonOut(
-        **{**lesson.model_dump(), **changed},
-        source=db.lesson_source(conn, lesson.id),
-        progress=db.lessons_progress(conn, lesson.id).get(lesson.id, Progress()),
-        rating=db.lesson_rating(conn, lesson.id),
-        feedback=db.lesson_feedback(conn, lesson.id),
-    )
-
-
-def _audio(lesson: Lesson) -> AudioState:
-    if lesson.book is not None:
-        return "all"
-    have = [s.audio_path is not None for s in lesson.sentences]
-    if not any(have):
-        return "none"
-    return "all" if all(have) else "some"
-
-
-def _stored_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson:
-    found = db.get_lesson(conn, lesson_id)
-    if found is None:
-        raise HTTPException(404, f"No lesson {lesson_id}.")
-    return found
-
-
-def _text_lesson(conn: sqlite3.Connection, lesson_id: str, for_books: str) -> Lesson:
-    """A lesson that is not a Tadoku book. for_books says why a book is refused."""
-    found = _stored_lesson(conn, lesson_id)
-    if found.book is not None:
-        raise HTTPException(409, for_books)
-    return found
-
-
-def _run_row(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row:
-    row = db.get_run(conn, run_id)
-    if row is None:
-        raise HTTPException(404, f"No run {run_id}.")
-    return row
 
 
 # --- status and settings -------------------------------------------------------------------
@@ -190,16 +128,6 @@ def status(ctx: Ctx) -> StatusOut:
     )
 
 
-def _voices(ctx: AppContext, speaker: int) -> list[Voice]:
-    """The voices VOICEVOX offers. Raises SpeechUnavailable if it does not answer."""
-    with closing(ctx.speech(speaker)) as engine:
-        return engine.voices()
-
-
-def _speaker(ctx: AppContext, conn: sqlite3.Connection) -> int:
-    return db.voice_speaker(conn, ctx.settings.voicevox_speaker)
-
-
 @router.get("/settings")
 def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
     """Level, voice (with the voices to choose from), today's remaining LLM requests and what this
@@ -214,9 +142,9 @@ def get_settings(ctx: Ctx, conn: Conn) -> SettingsOut:
         The settings.
     """
     s = ctx.settings
-    speaker = _speaker(ctx, conn)
+    speaker = current_speaker(ctx, conn)
     try:
-        available = _voices(ctx, speaker)
+        available = available_voices(ctx, speaker)
     except SpeechUnavailable:
         available = []
     credit = next((v.credit for v in available if v.speaker == speaker), None)
@@ -270,7 +198,7 @@ def put_settings(body: SettingsIn, ctx: Ctx, conn: Conn) -> SettingsOut:
     """
     if body.speaker is not None:
         try:
-            available = _voices(ctx, body.speaker)
+            available = available_voices(ctx, body.speaker)
         except SpeechUnavailable as e:
             raise HTTPException(
                 503, f"VOICEVOX does not answer, so the voice is unchanged: {e}"
@@ -303,13 +231,13 @@ def today(ctx: Ctx, conn: Conn) -> TodayOut:
         The lesson and the run, each None if there is none.
     """
     day = ctx.today()
-    lesson = db.latest_lesson_for_date(conn, day.isoformat())
+    lesson = db_lessons.latest_lesson_for_date(conn, day.isoformat())
     # A run resumed from an earlier day gets today's date only once its word list is loaded.
     active = ctx.manager.active
     row = db.get_run(conn, active) if active else db.latest_run_for_date(conn, day.isoformat())
     return TodayOut(
         date=day,
-        lesson=_lesson_out(conn, lesson) if lesson else None,
+        lesson=lesson_out(conn, lesson) if lesson else None,
         run=run_out(ctx.settings, conn, row, ctx.manager) if row else None,
     )
 
@@ -329,16 +257,16 @@ def lessons(
     Returns:
         One summary per lesson.
     """
-    progress = db.lessons_progress(conn)
+    progress = db_lessons.lessons_progress(conn)
     return [
         LessonSummary(
             **lesson.model_dump(include=set(LessonSummary.model_fields)),
             source=src,
             book_level=lesson.book.level if lesson.book else None,
-            audio=_audio(lesson),
+            audio=audio_state(lesson),
             status=progress.get(lesson.id, Progress()).status,
         )
-        for src, lesson in db.list_lessons(conn, source=source, level=level)
+        for src, lesson in db_lessons.list_lessons(conn, source=source, level=level)
     ]
 
 
@@ -357,7 +285,7 @@ def lesson(lesson_id: str, conn: Conn) -> LessonOut:
     Raises:
         HTTPException: 404 if there is no such lesson.
     """
-    return _lesson_out(conn, _stored_lesson(conn, lesson_id))
+    return lesson_out(conn, stored_lesson(conn, lesson_id))
 
 
 @router.post("/lessons/{lesson_id}/audio")
@@ -379,13 +307,13 @@ def generate_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> LessonOut:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 503 if some audio
             could not be made.
     """
-    found = _text_lesson(conn, lesson_id, "A Tadoku book only has its own narration.")
+    found = text_lesson(conn, lesson_id, "A Tadoku book only has its own narration.")
     messages: list[str] = []
-    with closing(ctx.speech(_speaker(ctx, conn))) as engine:
+    with closing(ctx.speech(current_speaker(ctx, conn))) as engine:
         updated = regenerate_audio(conn, found, engine, ctx.settings.data_dir, messages.append)
     if updated is None:
         raise HTTPException(503, "Audio not made. " + " ".join(messages))
-    return _lesson_out(conn, updated)
+    return lesson_out(conn, updated)
 
 
 @router.put("/lessons/{lesson_id}/progress")
@@ -404,9 +332,9 @@ def put_progress(lesson_id: str, body: ProgressIn, conn: Conn) -> Progress:
     Raises:
         HTTPException: 404 if there is no such lesson.
     """
-    _stored_lesson(conn, lesson_id)
-    db.save_progress(conn, lesson_id, step=body.step, finished=body.finished)
-    return db.lessons_progress(conn, lesson_id)[lesson_id]
+    stored_lesson(conn, lesson_id)
+    db_lessons.save_progress(conn, lesson_id, step=body.step, finished=body.finished)
+    return db_lessons.lessons_progress(conn, lesson_id)[lesson_id]
 
 
 @router.post("/lessons/{lesson_id}/rating")
@@ -427,8 +355,8 @@ def rate_lesson(lesson_id: str, body: RatingIn, ctx: Ctx, conn: Conn) -> RatingI
     Raises:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book.
     """
-    found = _text_lesson(conn, lesson_id, "A Tadoku book was not made by the app, so not rated.")
-    db.save_rating(conn, lesson_id, body.rating)
+    found = text_lesson(conn, lesson_id, "A Tadoku book was not made by the app, so not rated.")
+    db_lessons.save_rating(conn, lesson_id, body.rating)
     ctx.tracer.score(
         TraceHandle(found.trace_id, None, None),
         "learner_rating",
@@ -462,7 +390,7 @@ def coach_feedback(
             stopped the call (llm/guard.py). 429 when today's requests or this month's money are
             used up, 503 if the model is busy, 502 if its answer cannot be used.
     """
-    found = _text_lesson(conn, lesson_id, "A Tadoku book is not translated.")
+    found = text_lesson(conn, lesson_id, "A Tadoku book is not translated.")
     translations = {t.sentence: t.translation.strip() for t in body.translations}
     if unknown := translations.keys() - {s.index for s in found.sentences}:
         raise HTTPException(422, f"The lesson has no sentence {min(unknown)}.")
@@ -480,33 +408,7 @@ def coach_feedback(
         raise HTTPException(503, f"No feedback this time. {e}") from None
     except LLMError as e:
         raise HTTPException(502, f"No feedback: {type(e).__name__}: {e}") from None
-    return db.lesson_feedback(conn, lesson_id)
-
-
-def _book_lesson(conn: sqlite3.Connection, lesson_id: str) -> tuple[Lesson, Book]:
-    found = db.get_lesson(conn, lesson_id)
-    if found is None or found.book is None:
-        raise HTTPException(404, f"No book lesson {lesson_id}.")
-    return found, found.book
-
-
-def _book_file(
-    ctx: AppContext,
-    conn: sqlite3.Connection,
-    lesson: Lesson,
-    stored_path: str,
-    asset: Literal["pdf", "audio"],
-) -> Path:
-    """A file of a book. If it was deleted, it is downloaded again from the address stored with
-    the book."""
-    path = ctx.settings.data_dir / stored_path
-    if not path.is_file():
-        article = db.get_article(conn, lesson.article_id)
-        try:
-            tadoku.fetch_file(article.asset_urls[asset], path, ctx.settings.user_agent)
-        except tadoku.SourceError as e:
-            raise HTTPException(502, f"The file is missing and cannot be downloaded: {e}") from None
-    return path
+    return db_lessons.lesson_feedback(conn, lesson_id)
 
 
 @router.get("/lessons/{lesson_id}/book.pdf")
@@ -526,8 +428,8 @@ def book_pdf(lesson_id: str, ctx: Ctx, conn: Conn) -> FileResponse:
         HTTPException: 404 if the lesson has no book, 502 if its file was deleted and cannot be
             downloaded again.
     """
-    lesson, book = _book_lesson(conn, lesson_id)
-    path = _book_file(ctx, conn, lesson, book.pdf_path, "pdf")
+    lesson, book = book_lesson(conn, lesson_id)
+    path = book_file(ctx, conn, lesson, book.pdf_path, "pdf")
     return FileResponse(path, media_type="application/pdf")
 
 
@@ -548,8 +450,8 @@ def book_audio(lesson_id: str, ctx: Ctx, conn: Conn) -> FileResponse:
         HTTPException: 404 if the lesson has no book, 502 if its file was deleted and cannot be
             downloaded again.
     """
-    lesson, book = _book_lesson(conn, lesson_id)
-    path = _book_file(ctx, conn, lesson, book.audio_path, "audio")
+    lesson, book = book_lesson(conn, lesson_id)
+    path = book_file(ctx, conn, lesson, book.audio_path, "audio")
     return FileResponse(path, media_type="audio/mpeg")
 
 
@@ -610,7 +512,7 @@ def words(conn: Conn) -> list[SavedWord]:
     Returns:
         The words.
     """
-    return db.saved_words(conn)
+    return db_lessons.saved_words(conn)
 
 
 @router.post("/words", status_code=201)
@@ -634,7 +536,7 @@ def add_word(body: WordIn, ctx: Ctx, conn: Conn) -> SavedWord:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
             does not have the word.
     """
-    found = _text_lesson(conn, body.lesson_id, "Words of a Tadoku book cannot be saved.")
+    found = text_lesson(conn, body.lesson_id, "Words of a Tadoku book cannot be saved.")
     item = next((g for g in found.glossary if g.word == body.word), None)
     if item is not None:
         reading, meaning, source = item.reading, item.meaning, item.meaning_source
@@ -644,7 +546,7 @@ def add_word(body: WordIn, ctx: Ctx, conn: Conn) -> SavedWord:
             raise HTTPException(422, f"The lesson does not have the word {body.word}.")
         reading = body.reading
         meaning, source = dictionary_meaning(ctx.settings.downloads_dir, body.word, reading)
-    return db.save_word(
+    return db_lessons.save_word(
         conn,
         word=body.word,
         reading=reading,
@@ -666,7 +568,7 @@ def export_words(conn: Conn) -> Response:
         The file.
     """
     return Response(
-        words_csv(db.saved_words(conn)),
+        words_csv(db_lessons.saved_words(conn)),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="japanese-words.csv"'},
     )
@@ -684,7 +586,7 @@ def remove_word(word_id: int, conn: Conn) -> None:
     Raises:
         HTTPException: 404 if there is no such word.
     """
-    if not db.delete_word(conn, word_id):
+    if not db_lessons.delete_word(conn, word_id):
         raise HTTPException(404, f"No saved word {word_id}.")
 
 
@@ -702,7 +604,7 @@ def known_grammar(conn: Conn) -> list[KnownGrammar]:
     Returns:
         The patterns.
     """
-    return db.known_grammar(conn)
+    return db_lessons.known_grammar(conn)
 
 
 @router.post("/known_grammar", status_code=201)
@@ -722,11 +624,11 @@ def add_known_grammar(body: KnownGrammarIn, conn: Conn) -> KnownGrammar:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
             has no note with the pattern.
     """
-    found = _text_lesson(conn, body.lesson_id, "A Tadoku book has no grammar notes.")
+    found = text_lesson(conn, body.lesson_id, "A Tadoku book has no grammar notes.")
     if body.pattern not in {n.pattern for n in found.grammar_notes}:
         raise HTTPException(422, f"The lesson has no grammar note on {body.pattern}.")
-    known = (k for k in db.known_grammar(conn) if same_pattern(k.pattern, body.pattern))
-    return next(known, None) or db.add_known_grammar(conn, body.pattern, found.id)
+    known = (k for k in db_lessons.known_grammar(conn) if same_pattern(k.pattern, body.pattern))
+    return next(known, None) or db_lessons.add_known_grammar(conn, body.pattern, found.id)
 
 
 @router.get("/lessons/{lesson_id}/known_grammar")
@@ -744,8 +646,8 @@ def known_notes(lesson_id: str, conn: Conn) -> list[KnownNote]:
     Raises:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book.
     """
-    found = _text_lesson(conn, lesson_id, "A Tadoku book has no grammar notes.")
-    known = db.known_grammar(conn)
+    found = text_lesson(conn, lesson_id, "A Tadoku book has no grammar notes.")
+    known = db_lessons.known_grammar(conn)
     matches = {
         n.pattern: [k.id for k in known if same_pattern(k.pattern, n.pattern)]
         for n in found.grammar_notes
@@ -765,7 +667,7 @@ def remove_known_grammar(grammar_id: int, conn: Conn) -> None:
     Raises:
         HTTPException: 404 if there is no such pattern.
     """
-    if not db.delete_known_grammar(conn, grammar_id):
+    if not db_lessons.delete_known_grammar(conn, grammar_id):
         raise HTTPException(404, f"No known pattern {grammar_id}.")
 
 
@@ -785,7 +687,7 @@ def next_pasted(ctx: Ctx, conn: Conn) -> NextPasted | None:
         The text, or null.
     """
     exclude = db.content_exclusions(conn, ctx.settings.content_exclude)
-    item = db.next_pasted(conn, without_tags=exclude)
+    item = db_articles.next_pasted(conn, without_tags=exclude)
     if item is None:
         return None
     return NextPasted(title=item.title, part=item.parts_done + 1, parts_total=item.parts_total)
@@ -896,45 +798,11 @@ def get_run(run_id: str, ctx: Ctx, conn: Conn) -> RunOut:
     Raises:
         HTTPException: 404 if there is no such run.
     """
-    return run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
-
-
-@dataclass
-class _Stream:
-    events: EventLog | None  # None for a run this server did not start
-    start: int  # first event to send
-    stored: RunOut | None  # the stored run, when there is no event log. Its status is the event id
-
-
-def _stream(
-    run_id: str,
-    ctx: Ctx,
-    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
-) -> _Stream:
-    """Decided before the stream starts: 404 for an unknown run, and 204 for a client that
-    reconnects after it has had every event. 204 is how a server tells a browser's EventSource
-    to stop reconnecting.
-
-    The client may have the id of an event from before a server restart. It then still gets the
-    run's current status, so it learns that the run was interrupted."""
-    seen = int(last_event_id) + 1 if last_event_id and last_event_id.isdigit() else 0
-    events = ctx.manager.event_log(run_id)
-    if events is not None:
-        if seen > len(events.events):  # the run was resumed after the restart: a new log
-            seen = 0
-        if events.done and seen >= len(events.events):
-            raise HTTPException(204)
-        return _Stream(events, seen, None)
-    # Its own connection: a dependency's would stay open for as long as the stream.
-    with closing(db.connect(ctx.settings.db_path)) as conn:
-        stored = run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
-    if last_event_id == stored.status:
-        raise HTTPException(204)  # this status was sent before
-    return _Stream(None, 0, stored)
+    return run_out(ctx.settings, conn, run_row(conn, run_id), ctx.manager)
 
 
 @router.get("/runs/{run_id}/events", response_class=EventSourceResponse)
-def run_events(stream: Annotated[_Stream, Depends(_stream)]) -> Iterator[ServerSentEvent]:
+def run_events(stream: Annotated[EventStream, Depends(event_stream)]) -> Iterator[ServerSentEvent]:
     """Progress of a run as server-sent events: "progress" messages, then "status" events.
 
     The stream ends after the run stops, and a reconnect after that gets 204, which stops the
@@ -943,7 +811,7 @@ def run_events(stream: Annotated[_Stream, Depends(_stream)]) -> Iterator[ServerS
     \f
 
     Args:
-        stream: The events to send, from _stream.
+        stream: The events to send, from event_stream.
 
     Yields:
         The events.
@@ -985,13 +853,13 @@ def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
     Raises:
         HTTPException: 404 if there is no such run.
     """
-    run = run_out(ctx.settings, conn, _run_row(conn, run_id), ctx.manager)
+    run = run_out(ctx.settings, conn, run_row(conn, run_id), ctx.manager)
     values = checkpoint_values(ctx.settings, run_id) or {}
     article = validated(Article, values.get("article"))
     part_index = values.get("part_index")
     return MakingOf(
         run=run,
-        lesson_id=run_id if db.get_lesson(conn, run_id) else None,
+        lesson_id=run_id if db_lessons.get_lesson(conn, run_id) else None,
         article=ArticleOut(
             id=article.id,
             title=article.title,

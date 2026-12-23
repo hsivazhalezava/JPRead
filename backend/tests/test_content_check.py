@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from digest import db
+from digest import db, db_articles
 from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.graph.nodes.curator import MAX_ROUNDS
@@ -44,8 +44,13 @@ def test_a_news_text_with_a_left_out_topic_is_replaced_by_another_one(
 
     assert outcome.status == "ready"
     (left_out,) = {"wikinews:0", "wikinews:1"} - {outcome.result.article_id}
-    assert db.get_article(conn, left_out).content_tags == ["graphic_self_harm", "transport"]
-    assert db.get_catalog_item(conn, left_out).status == "unused"  # comes back if it is allowed
+    assert db_articles.get_article(conn, left_out).content_tags == [
+        "graphic_self_harm",
+        "transport",
+    ]
+    assert (
+        db_articles.get_catalog_item(conn, left_out).status == "unused"
+    )  # comes back if it is allowed
     assert [c[0] for c in main.calls].count("SimplifiedText") == 1  # nothing spent on the first
     checks = [user for schema, _, user in lite_llm.calls if schema == "ContentCheck"]
     assert ending in checks[0]  # the whole text, not only the opening
@@ -66,7 +71,7 @@ def test_the_search_stops_after_some_texts(
     outcome, main, _, _ = run(settings, conn, words, {}, lite)
     assert outcome.status == "failed" and f"{MAX_ROUNDS} texts in a row" in outcome.error
     assert main.calls == []
-    unused = db.sample_unused(conn, "wikinews", 8, "x", without_tags=["sexual_content"])
+    unused = db_articles.sample_unused(conn, "wikinews", 8, "x", without_tags=["sexual_content"])
     assert len(unused) == 1
 
 

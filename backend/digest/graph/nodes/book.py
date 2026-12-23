@@ -3,7 +3,7 @@ No model, word list or speech engine is used here."""
 
 from __future__ import annotations
 
-from digest import db
+from digest import db_articles, db_lessons
 from digest.graph.deps import Deps
 from digest.graph.nodes.curator import NoCandidates
 from digest.graph.state import LessonState
@@ -95,8 +95,8 @@ def package(state: LessonState, deps: Deps) -> dict:
             audio_path=audio.relative_to(settings.data_dir).as_posix(),
         ),
     )
-    db.save_lesson(deps.conn, lesson)
-    db.finish_part(deps.conn, state["catalog_item_id"], parts_done=1, parts_total=1)
+    db_lessons.save_lesson(deps.conn, lesson)
+    db_articles.finish_part(deps.conn, state["catalog_item_id"], parts_done=1, parts_total=1)
     deps.progress("package: saved, unmodified")
     # A plain string, see graph/state.py.
     return {"result": lesson.model_dump(mode="json"), "status": RunStatus.READY.value}

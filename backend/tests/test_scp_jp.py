@@ -10,7 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from digest import db
+from digest import db, db_articles
 from digest.sources import scp_jp
 from digest.sources.archive import SkipPage
 
@@ -196,8 +196,8 @@ def test_import_dataset(tmp_path: Path) -> None:
     assert (first.pages_seen, first.imported) == (2, 1)
     assert first.skipped == {"not_original_japanese": 1}
     assert (second.imported, second.unchanged) == (0, 1)
-    assert db.catalog_counts(conn, "scp_jp") == {"unused": 1}
-    assert db.get_article(conn, "scp_jp:a-tale").text == BODY.strip()
+    assert db_articles.catalog_counts(conn, "scp_jp") == {"unused": 1}
+    assert db_articles.get_article(conn, "scp_jp:a-tale").text == BODY.strip()
     conn.close()
 
 
@@ -206,13 +206,13 @@ def test_a_new_import_updates_the_text_and_keeps_what_the_curator_found(
 ) -> None:
     write_dataset(tmp_path / "data", page())
     scp_jp.import_dataset(conn, tmp_path / "data")
-    db.set_content_tags(conn, "scp_jp:a-tale", ["unreadable"])
+    db_articles.set_content_tags(conn, "scp_jp:a-tale", ["unreadable"])
     write_dataset(tmp_path / "data", page(raw_source=WIKITEXT + "追記。"))
 
     report = scp_jp.import_dataset(conn, tmp_path / "data")
 
     assert (report.imported, report.updated) == (0, 1)
-    article = db.get_article(conn, "scp_jp:a-tale")
+    article = db_articles.get_article(conn, "scp_jp:a-tale")
     assert article.text.endswith("追記。")
     assert article.content_tags == ["unreadable"]
 

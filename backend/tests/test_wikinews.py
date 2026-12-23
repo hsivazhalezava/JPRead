@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from digest import db
+from digest import db_articles
 from digest.config import Settings
 from digest.sources import wikinews as w
 
@@ -140,8 +140,8 @@ def test_import_dump_and_reimport_is_unchanged(tmp_path: Path, conn: sqlite3.Con
     report = w.import_dump(conn, dump)
     assert report.imported == 1 and report.pages_seen == 3
     assert report.skipped == {"not_article_namespace": 1, "redirect": 1}
-    assert db.catalog_counts(conn, "wikinews") == {"unused": 1}
-    assert db.get_article(conn, "wikinews:42").published_on == date(2008, 1, 26)
+    assert db_articles.catalog_counts(conn, "wikinews") == {"unused": 1}
+    assert db_articles.get_article(conn, "wikinews:42").published_on == date(2008, 1, 26)
 
     again = w.import_dump(conn, dump)
     assert again.imported == 0 and again.unchanged == 1
@@ -168,11 +168,11 @@ def test_database_can_be_read_during_a_large_import(
 def test_reimport_keeps_catalog_status(tmp_path: Path, conn: sqlite3.Connection) -> None:
     dump = write_dump(tmp_path / "d.xml.bz2", [page()])
     w.import_dump(conn, dump)
-    db.update_catalog_item(conn, "wikinews:42", status="used")
+    db_articles.update_catalog_item(conn, "wikinews:42", status="used")
     write_dump(tmp_path / "d.xml.bz2", [page(revision_id="1002")])
     report = w.import_dump(conn, dump)
     assert report.updated == 1
-    assert db.get_catalog_item(conn, "wikinews:42").status == "used"
+    assert db_articles.get_catalog_item(conn, "wikinews:42").status == "used"
 
 
 def test_reimport_refreshes_text_when_the_cleaning_changed(
@@ -180,11 +180,11 @@ def test_reimport_refreshes_text_when_the_cleaning_changed(
 ) -> None:
     dump = write_dump(tmp_path / "d.xml.bz2", [page()])
     w.import_dump(conn, dump)
-    clean = db.get_article(conn, "wikinews:42").text
+    clean = db_articles.get_article(conn, "wikinews:42").text
     conn.execute("UPDATE articles SET text = '__NOTOC__' || text")  # as an older version left it
     report = w.import_dump(conn, dump)
     assert (report.updated, report.unchanged) == (1, 0)
-    assert db.get_article(conn, "wikinews:42").text == clean
+    assert db_articles.get_article(conn, "wikinews:42").text == clean
 
 
 def test_attribution_mentions_licence_and_adaptation() -> None:

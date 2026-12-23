@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 
-from digest import db
+from digest import db_articles
 from digest.models import Article, CatalogItem
 
 
@@ -105,18 +105,18 @@ def import_pages[P](
                 report.skipped[e.reason] += 1
                 continue
             article = source_page.article
-            known = db.article_version(conn, article.id)
+            known = db_articles.article_version(conn, article.id)
             if known == (source_page.revision_id, article.text):
                 report.unchanged += 1
                 continue
-            db.upsert_article(
+            db_articles.upsert_article(
                 conn,
                 article,
                 raw_text=source_page.raw_text,
                 revision_id=source_page.revision_id,
                 revised_at=source_page.revised_at,
             )
-            db.ensure_catalog_item(
+            db_articles.ensure_catalog_item(
                 conn,
                 CatalogItem(
                     id=article.id,

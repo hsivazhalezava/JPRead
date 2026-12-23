@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 
-from digest import db
+from digest import db_lessons
 from digest.config import Settings
 from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
@@ -197,4 +197,4 @@ def coach_lesson(
             translations=translations,
             level=lesson.target_level,
         )
-    db.save_feedback(conn, lesson.id, feedback, model=spec.model, prompt=prompts.coach.tag)
+    db_lessons.save_feedback(conn, lesson.id, feedback, model=spec.model, prompt=prompts.coach.tag)

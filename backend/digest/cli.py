@@ -10,7 +10,7 @@ from typing import Annotated, NoReturn
 import httpx
 import typer
 
-from digest import db
+from digest import db, db_articles, db_lessons
 from digest.config import STEPS, ConfigError, Settings, load_settings
 from digest.evals.report import report_path
 from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
@@ -81,7 +81,7 @@ def import_wikinews(
     typer.echo(f"Dump: {path} (SHA-1 verified)")
     with closing(db.connect(settings.db_path)) as conn:
         report = wikinews.import_dump(conn, path)
-        _report_import(report, db.catalog_counts(conn, wikinews.SOURCE))
+        _report_import(report, db_articles.catalog_counts(conn, wikinews.SOURCE))
 
 
 @import_app.command("scp")
@@ -101,7 +101,9 @@ def import_scp() -> None:
         _fail(f"Download failed: {e}", 1)
     typer.echo(f"Dataset: {path} (SHA-256 verified)")
     with closing(db.connect(settings.db_path)) as conn:
-        _report_import(scp_jp.import_dataset(conn, path), db.catalog_counts(conn, scp_jp.SOURCE))
+        _report_import(
+            scp_jp.import_dataset(conn, path), db_articles.catalog_counts(conn, scp_jp.SOURCE)
+        )
 
 
 def _report_import(report: ImportReport, counts: dict[str, int]) -> None:
@@ -365,7 +367,7 @@ def speech(lesson_id: str) -> None:
     """
     settings = _settings()
     with closing(db.connect(settings.db_path)) as conn:
-        lesson = db.get_lesson(conn, lesson_id)
+        lesson = db_lessons.get_lesson(conn, lesson_id)
         if lesson is None:
             _fail(f"No lesson {lesson_id}", 1)
         speaker = db.voice_speaker(conn, settings.voicevox_speaker)
@@ -436,7 +438,7 @@ def show(run_id: str, drafts: bool = typer.Option(False, help="Show every draft"
             typer.echo(f"  {c['node']:14} {c['purpose']:7} {c['model']:24} {c['outcome']}")
         if drafts:
             _show_drafts(settings, run_id)
-        elif lesson := db.get_lesson(conn, run_id):
+        elif lesson := db_lessons.get_lesson(conn, run_id):
             _print_lesson(lesson)
 
 

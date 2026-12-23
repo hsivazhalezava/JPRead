@@ -1,6 +1,6 @@
 # API and stored data
 
-Code: `digest/api/` and `digest/db.py`. The models are in `digest/models.py`, and the requests and responses in `digest/api/schemas.py`.
+Code: `digest/api/`, and `db.py`, `db_articles.py` and `db_lessons.py` in `digest/`. The models are in `digest/models.py`, and the requests and responses in `digest/api/schemas.py`.
 
 ## Stored data
 

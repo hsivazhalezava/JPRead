@@ -9,7 +9,7 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from digest import cli, db
+from digest import cli, db, db_articles, db_lessons
 from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.models import Lesson, Sentence
@@ -73,7 +73,7 @@ def test_import_scp_stores_the_stories_and_reports_what_was_skipped(
 
     assert result.exit_code == 0, result.exception
     assert "1 new" in result.stdout and "not_original_japanese" in result.stdout
-    assert db.catalog_counts(conn, "scp_jp") == {"unused": 1}
+    assert db_articles.catalog_counts(conn, "scp_jp") == {"unused": 1}
 
 
 def test_bug_in_a_run_is_not_hidden_as_a_user_mistake(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -134,7 +134,7 @@ def saved_lesson(settings: Settings) -> str:
             attribution="test",
             generated_in_dev_mode=False,
         )
-        db.save_lesson(conn, lesson)
+        db_lessons.save_lesson(conn, lesson)
     return lesson.id
 
 
@@ -151,7 +151,7 @@ def test_speech_command_adds_the_missing_audio_in_the_chosen_voice(
     monkeypatch.setattr(cli, "build_speech", build)
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert result.exit_code == 0, result.output
-    lesson = db.get_lesson(conn, saved_lesson)
+    lesson = db_lessons.get_lesson(conn, saved_lesson)
     assert all(s.audio_path for s in lesson.sentences)
     assert lesson.voice_credit == "VOICEVOX:剣崎雌雄"
     [engine] = engines
@@ -166,7 +166,7 @@ def test_speech_command_with_voicevox_down_exits_1_and_keeps_the_lesson(
     )
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert result.exit_code == 1 and "connection refused" in result.output
-    lesson = db.get_lesson(conn, saved_lesson)
+    lesson = db_lessons.get_lesson(conn, saved_lesson)
     assert lesson.voice_credit is None and not any(s.audio_path for s in lesson.sentences)
 
 
@@ -178,7 +178,7 @@ def test_speech_command_that_fails_midway_keeps_the_old_voice_and_its_credit(
 
     use(FakeSpeech(settings.audio_dir, speaker=21))
     assert CliRunner().invoke(cli.app, ["speech", saved_lesson]).exit_code == 0
-    before = db.get_lesson(conn, saved_lesson)
+    before = db_lessons.get_lesson(conn, saved_lesson)
 
     other_voice = FakeSpeech(settings.audio_dir, speaker=3)
     speak = other_voice.speak
@@ -193,7 +193,7 @@ def test_speech_command_that_fails_midway_keeps_the_old_voice_and_its_credit(
     result = CliRunner().invoke(cli.app, ["speech", saved_lesson])
     assert other_voice.spoken  # the first sentence worked
     assert result.exit_code == 1 and "The lesson is unchanged" in result.stderr
-    assert db.get_lesson(conn, saved_lesson) == before
+    assert db_lessons.get_lesson(conn, saved_lesson) == before
 
 
 def test_speech_command_for_an_unknown_lesson_exits_1() -> None:

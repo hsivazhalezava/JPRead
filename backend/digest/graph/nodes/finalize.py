@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from digest import db
+from digest import db_articles, db_lessons
 from digest.config import Profile
 from digest.grading import jmdict
 from digest.grading.rules import GradeReport
@@ -91,8 +91,8 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         trace_id=deps.trace.trace_id if deps.trace else None,
     )
     # The lesson first: a crash in between must not mark the part done without a lesson.
-    db.save_lesson(deps.conn, lesson)
-    db.finish_part(
+    db_lessons.save_lesson(deps.conn, lesson)
+    db_articles.finish_part(
         deps.conn, state["catalog_item_id"], parts_done=lesson.part, parts_total=lesson.parts_total
     )
 
@@ -119,7 +119,7 @@ def give_up_part(state: LessonState, deps: Deps) -> None:
         deps: Node dependencies.
     """
     part = state.get("part_index", 0)
-    given_up = db.fail_part(
+    given_up = db_articles.fail_part(
         deps.conn,
         state["catalog_item_id"],
         part,

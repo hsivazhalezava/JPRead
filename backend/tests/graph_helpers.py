@@ -1,4 +1,4 @@
-"""Runs a lesson with the fake LLM, for the graph and runner tests."""
+"""Runs a lesson with the fake LLM, and answers for it, for the graph and runner tests."""
 
 from __future__ import annotations
 
@@ -6,11 +6,13 @@ import sqlite3
 from dataclasses import replace
 from datetime import date
 
+from digest import db_lessons
 from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.runner import RunOutcome, run_lesson
 from digest.tracing import Tracer
 from tests.conftest import (
+    CLEAN_GRAMMAR,
     EASY_SENTENCE,
     FAITHFUL,
     HARD_SENTENCE,
@@ -101,3 +103,69 @@ def run(
         if own_cp:
             cp.close()
     return outcome, main, lite, messages
+
+
+def grammar_issue(level: str) -> dict:
+    """GrammarCheck answer with one issue.
+
+    Args:
+        level: Level of the reported pattern.
+
+    Returns:
+        The answer as a dict.
+    """
+    issue = {
+        "phrase": EASY_SENTENCE[:6],
+        "pattern": "〜ざるを得ない",
+        "level": level,
+        "suggestion": "〜しかない",
+    }
+    return {**CLEAN_GRAMMAR, "offending_grammar": [issue]}
+
+
+def unfaithful(n: int) -> list[dict]:
+    """Fidelity answers that each report an added fact.
+
+    Args:
+        n: Number of answers.
+
+    Returns:
+        The answers.
+    """
+    issue = {"kind": "added", "source_quote": "", "draft_quote": "電車", "explanation": "Added."}
+    return [{"issues": [issue]} for _ in range(n)]
+
+
+def know(conn: sqlite3.Connection, *patterns: str) -> None:
+    """Mark patterns as known, from a lesson that is stored for it.
+
+    Args:
+        conn: Database connection.
+        *patterns: The patterns.
+    """
+    conn.execute(
+        "INSERT INTO lessons (id, lesson_date, source, article_id, part, target_level, data, "
+        "created_at) SELECT 'old', '2026-12-01', source, id, 1, 'N3', '{\"title\": \"Old\"}', '' "
+        "FROM articles LIMIT 1"
+    )
+    for pattern in patterns:
+        db_lessons.add_known_grammar(conn, pattern, "old")
+
+
+def grammar_issues(*issues: tuple[str, str]) -> dict:
+    """GrammarCheck answer with several patterns.
+
+    Args:
+        *issues: Pattern and level of each.
+
+    Returns:
+        The answer as a dict.
+    """
+    found = [
+        {"phrase": EASY_SENTENCE[:6], "pattern": p, "level": level, "suggestion": "〜"}
+        for p, level in issues
+    ]
+    return {**CLEAN_GRAMMAR, "offending_grammar": found}
+
+
+TWO_PATTERNS = [("〜に加え", "N2"), ("〜に加え / 〜に加えて", "N2"), ("〜ものの", "N2")]

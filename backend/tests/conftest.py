@@ -15,12 +15,14 @@ from typing import Any
 import pydantic
 import pytest
 
-from digest import db
+from digest import db, db_articles
 from digest.config import Settings, load_settings
 from digest.grading.wordlist import WordList
 from digest.llm.errors import LLMError
 from digest.llm.factory import LLMResult, parse_output
 from digest.models import Article, CatalogItem, Licence
+
+pytest_plugins = ["tests.api_helpers"]  # fixtures of the API tests
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -448,8 +450,10 @@ def add_article(
             ),
         ),
     )
-    db.upsert_article(conn, article, raw_text=text, revision_id="1", revised_at="2012-10-21")
-    db.ensure_catalog_item(
+    db_articles.upsert_article(
+        conn, article, raw_text=text, revision_id="1", revised_at="2012-10-21"
+    )
+    db_articles.ensure_catalog_item(
         conn,
         CatalogItem(
             id=article.id,

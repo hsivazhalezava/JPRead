@@ -5,7 +5,7 @@ source whose curator has not done that, so a new source needs nothing of its own
 
 from __future__ import annotations
 
-from digest import db
+from digest import db, db_articles
 from digest.graph.deps import Deps
 from digest.graph.nodes.curator import MAX_ROUNDS, REASONS, NoCandidates
 from digest.graph.state import ContentCheck, LessonState, is_story
@@ -17,7 +17,7 @@ from digest.text import show_readings
 def _needs_check(state: LessonState, deps: Deps) -> bool:
     if is_story(state):
         return False  # the curator read it in full
-    item = db.get_catalog_item(deps.conn, state["catalog_item_id"])
+    item = db_articles.get_catalog_item(deps.conn, state["catalog_item_id"])
     return item is None or item.parts_total is None  # else it was checked before its first part
 
 
@@ -71,7 +71,7 @@ def content_check(state: LessonState, deps: Deps) -> dict:
     exclude = db.content_exclusions(deps.conn, deps.settings.content_exclude)
     if not exclude or not _needs_check(state, deps):
         return {"left_out": False}
-    article = db.get_article(deps.conn, state["article"]["id"])
+    article = db_articles.get_article(deps.conn, state["article"]["id"])
     if article is None:
         raise LookupError(f"Article {state['article']['id']} is not stored.")
 
@@ -86,7 +86,7 @@ def content_check(state: LessonState, deps: Deps) -> dict:
         deps.progress("content_check: none of the topics you leave out")
         return {"left_out": False, "repairs_used": repairs_used}
 
-    db.set_content_tags(deps.conn, article.id, sorted({*article.content_tags, *found}))
+    db_articles.set_content_tags(deps.conn, article.id, sorted({*article.content_tags, *found}))
     topics = ", ".join(kind.replace("_", " ") for kind in found)
     deps.progress(f'content_check: left out "{article.title}": {topics}')
     if article.source == Source.PASTE:

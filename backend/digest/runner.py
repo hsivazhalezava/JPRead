@@ -15,7 +15,7 @@ from pathlib import Path
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 
-from digest import db
+from digest import db, db_articles, db_lessons
 from digest.config import RUN_STEPS, Settings
 from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
@@ -278,7 +278,7 @@ def run_lesson(
             speech=speech,
             lesson_date=run.lesson_date,
             scp_terms=load_terms(settings.scp_terms_path),
-            known_grammar=[k.pattern for k in db.known_grammar(conn)],
+            known_grammar=[k.pattern for k in db_lessons.known_grammar(conn)],
             progress=progress,
             on_node=on_node,
         )
@@ -426,7 +426,7 @@ def part_finished(conn: sqlite3.Connection, values: dict) -> bool:
         True if it is. False also when the run has no article yet.
     """
     item_id = values.get("catalog_item_id")
-    item = db.get_catalog_item(conn, item_id) if item_id else None
+    item = db_articles.get_catalog_item(conn, item_id) if item_id else None
     return item is not None and (
         item.status == ItemStatus.USED or item.parts_done > values.get("part_index", 0)
     )

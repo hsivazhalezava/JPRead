@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from digest import db
+from digest import db_articles
 from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.runner import RunOutcome
@@ -110,7 +110,7 @@ def test_the_next_lessons_continue_a_text_to_its_last_part(
         assert (lesson.part, lesson.parts_total) == (n + 1, 3)
         assert lesson.source_text.startswith(f"町の駅{'あいう'[n]}。")
         assert lesson.source_text in main.calls[0][2]  # each step sees its own part
-        done = db.get_catalog_item(conn, article.id)
+        done = db_articles.get_catalog_item(conn, article.id)
         assert (done.parts_done, done.status) == (n + 1, "used" if n == 2 else "in_progress")
 
 
@@ -131,9 +131,9 @@ def test_a_failed_part_is_tried_once_more_and_then_the_text_is_given_up(
 
     # A failure of one part does not count against the next one.
     make_part(settings, conn, words, "wikinews", faithful=False)
-    assert db.get_catalog_item(conn, article.id).status == "in_progress"
+    assert db_articles.get_catalog_item(conn, article.id).status == "in_progress"
     _, _, _, messages = make_part(settings, conn, words, "wikinews", faithful=False)
-    assert db.get_catalog_item(conn, article.id).status == "failed"
+    assert db_articles.get_catalog_item(conn, article.id).status == "failed"
     assert "New runs will skip this article." in messages
 
 
@@ -147,7 +147,7 @@ def test_a_part_with_unusable_answers_is_tried_once_more(
     ):
         outcome, *_ = run(settings, conn, words, {"SimplifiedText": ["", ""]}, curator)
         assert outcome.status == "failed"
-        assert db.get_catalog_item(conn, article.id).status == status
+        assert db_articles.get_catalog_item(conn, article.id).status == status
 
 
 def test_a_text_pasted_last_comes_before_the_one_in_progress(

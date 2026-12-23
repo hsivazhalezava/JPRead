@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from digest import db
+from digest import db, db_articles
 from digest.config import REPO_ROOT, Settings
 from digest.grading.rules import grade_code
 from digest.grading.terms import load_terms, terms_note
@@ -68,7 +68,7 @@ def test_a_story_is_adapted_with_its_own_prompts_and_credit(
 
     assert outcome.status == "ready" and "SCP Foundation Japan" in outcome.result.attribution
     assert "CC BY-SA 4.0" in outcome.result.attribution
-    assert db.get_article(conn, story).content_tags == ["horror"]
+    assert db_articles.get_article(conn, story).content_tags == ["horror"]
     assert "昨年の話だ。" in lite_llm.calls[0][2]  # the whole text, not only the opening
     prompts = {schema: system + user for schema, system, user in main_llm.calls}
     for schema in ("SimplifiedText", "FidelityCheck"):
@@ -144,14 +144,17 @@ def test_a_rejection_keeps_the_tags_a_story_has(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
     tagged, good = add_story(conn, "tagged"), add_story(conn, "good")
-    db.set_content_tags(conn, tagged, ["sexual_content"])
+    db_articles.set_content_tags(conn, tagged, ["sexual_content"])
     db.set_setting(conn, "exclude", ["graphic_self_harm"])
     answer = choice(good, (tagged, "graphic_self_harm"))
     lite = {"StoryChoice": [answer], "GrammarCheck": [CLEAN_GRAMMAR]}
     run(settings, conn, words, {"SimplifiedText": [EASY]}, lite, source="scp_jp")
 
-    assert db.get_article(conn, tagged).content_tags == ["graphic_self_harm", "sexual_content"]
-    left = db.sample_shortest_unused(
+    assert db_articles.get_article(conn, tagged).content_tags == [
+        "graphic_self_harm",
+        "sexual_content",
+    ]
+    left = db_articles.sample_shortest_unused(
         conn, "scp_jp", 8, seed="x", without_tags=["sexual_content"], pool=200
     )
     assert left == []

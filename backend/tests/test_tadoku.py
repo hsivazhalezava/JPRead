@@ -16,7 +16,7 @@ import pytest
 from langgraph.graph import START
 from typer.testing import CliRunner
 
-from digest import cli, db
+from digest import cli, db_articles, db_lessons
 from digest.config import Settings
 from digest.graph.build import build_graph
 from digest.models import Lesson, ListedBook
@@ -118,7 +118,7 @@ def choose(
         return None
     book, article = chosen
     if read:
-        db.finish_part(conn, article.id, parts_done=1, parts_total=1)
+        db_articles.finish_part(conn, article.id, parts_done=1, parts_total=1)
     return book.title
 
 
@@ -177,7 +177,7 @@ def status(conn: sqlite3.Connection, book: int) -> str | None:
     Returns:
         The status, or None if no lesson has got to it.
     """
-    item = db.get_catalog_item(conn, f"tadoku:{book}")
+    item = db_articles.get_catalog_item(conn, f"tadoku:{book}")
     return item.status if item else None
 
 
@@ -341,12 +341,12 @@ def test_a_book_is_saved_unmodified_and_no_model_or_voice_sees_it(
     run = run_book(settings, conn, cp)
 
     lesson = run.outcome.result
-    assert run.outcome.status == "ready" and lesson == db.get_lesson(conn, lesson.id)
+    assert run.outcome.status == "ready" and lesson == db_lessons.get_lesson(conn, lesson.id)
     assert (settings.data_dir / lesson.book.pdf_path).read_bytes() == PDF
     assert (settings.data_dir / lesson.book.audio_path).read_bytes() == MP3
     assert (lesson.title, lesson.book.level, lesson.target_level) == ("北海道", 2, None)
     assert "作：任" in lesson.attribution and "Shown unmodified" in lesson.attribution
-    licence = db.get_article(conn, "tadoku:21").licence
+    licence = db_articles.get_article(conn, "tadoku:21").licence
     assert not licence.allow_adapt and not licence.allow_share
 
     assert run.nodes == ["pick_book", "package"]
@@ -404,7 +404,7 @@ def test_a_failed_download_can_be_retried_and_keeps_the_book(
     site.down[".mp3"] = 503
     failed = run_book(settings, conn, cp).outcome
     assert (failed.status, failed.resumable) == ("failed", True) and "503" in failed.error
-    assert status(conn, 21) == "unused" and db.get_lesson(conn, failed.run_id) is None
+    assert status(conn, 21) == "unused" and db_lessons.get_lesson(conn, failed.run_id) is None
 
     site.down.clear()
     site.requested.clear()
@@ -509,6 +509,6 @@ def test_lessons_stored_before_books_still_load(conn: sqlite3.Connection) -> Non
         attribution="",
         generated_in_dev_mode=False,
     )
-    db.save_lesson(conn, old)
+    db_lessons.save_lesson(conn, old)
     conn.execute("UPDATE lessons SET data = json_remove(data, '$.book')")
-    assert db.get_lesson(conn, "old").book is None
+    assert db_lessons.get_lesson(conn, "old").book is None

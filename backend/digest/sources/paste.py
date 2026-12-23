@@ -7,7 +7,7 @@ import re
 import sqlite3
 import uuid
 
-from digest import db
+from digest import db_articles
 from digest.llm.guard import check_input
 from digest.models import Article, CatalogItem, Licence, Source
 
@@ -58,8 +58,8 @@ def add(conn: sqlite3.Connection, *, title: str, text: str) -> Article:
         text=text,
         licence=LICENCE,
     )
-    db.upsert_article(conn, article, raw_text=None, revision_id=None, revised_at=None)
-    db.ensure_catalog_item(
+    db_articles.upsert_article(conn, article, raw_text=None, revision_id=None, revised_at=None)
+    db_articles.ensure_catalog_item(
         conn,
         CatalogItem(
             id=article.id,

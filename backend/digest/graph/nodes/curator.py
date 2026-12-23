@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from digest import db
+from digest import db, db_articles
 from digest.graph.deps import Deps
 from digest.graph.state import CuratorChoice, LessonState, RejectReason, StoryChoice
 from digest.models import Article, CatalogItem, Exclusion, ItemStatus, Source
@@ -47,7 +47,7 @@ def curator(state: LessonState, deps: Deps) -> dict:
     """
     source = state["source"]
     if source == Source.PASTE:
-        pasted = db.next_pasted(deps.conn, without_tags=_exclude(deps))
+        pasted = db_articles.next_pasted(deps.conn, without_tags=_exclude(deps))
         if pasted is None:
             raise _no_candidates(source, deps)
     else:
@@ -61,9 +61,9 @@ def curator(state: LessonState, deps: Deps) -> dict:
             "curator_reason": "You pasted it.",
             "part_index": 0,
         }
-    in_progress = db.in_progress_item(deps.conn, source)
+    in_progress = db_articles.in_progress_item(deps.conn, source)
     if in_progress is not None:
-        article = db.get_article(deps.conn, in_progress.article_id)
+        article = db_articles.get_article(deps.conn, in_progress.article_id)
         if article is not None:
             deps.progress(
                 f'curator: continuing "{article.title}" part {in_progress.parts_done + 1} '
@@ -83,14 +83,14 @@ def _exclude(deps: Deps) -> list[Exclusion]:
 
 
 def _no_candidates(source: str, deps: Deps) -> NoCandidates:
-    unused = db.catalog_counts(deps.conn, source).get(ItemStatus.UNUSED, 0)
+    unused = db_articles.catalog_counts(deps.conn, source).get(ItemStatus.UNUSED, 0)
     if source == Source.PASTE:
         if unused:
             return NoCandidates(
                 "The pasted texts that are waiting have topics you leave out in Settings."
             )
         return NoCandidates("No pasted text is waiting. Paste one on the Library screen.")
-    if not db.catalog_counts(deps.conn, source):
+    if not db_articles.catalog_counts(deps.conn, source):
         command = "scp" if source == Source.SCP_JP else source
         return NoCandidates(f"No {source} items yet. Run `digest import {command}`.")
     if source == Source.SCP_JP:
@@ -103,7 +103,7 @@ def _no_candidates(source: str, deps: Deps) -> NoCandidates:
 
 
 def _article(deps: Deps, item: CatalogItem) -> Article:
-    article = db.get_article(deps.conn, item.article_id)
+    article = db_articles.get_article(deps.conn, item.article_id)
     if article is None:
         raise LookupError(f"Catalog item {item.id} has no article.")
     return article
@@ -114,7 +114,7 @@ def _chosen(
 ) -> dict:
     article = _article(deps, item)
     tags = [t.strip().lower() for t in choice.content_tags if t.strip()][:5]
-    db.set_content_tags(deps.conn, article.id, tags)
+    db_articles.set_content_tags(deps.conn, article.id, tags)
     article.content_tags = tags
     deps.progress(f'curator: chose "{article.title}" ({article.published_on}). {choice.reason}')
     return {
@@ -154,7 +154,7 @@ def _ask[C: (CuratorChoice, StoryChoice)](
 
 def _choose_news(state: LessonState, deps: Deps) -> dict:
     source = state["source"]
-    candidates = db.sample_unused(
+    candidates = db_articles.sample_unused(
         deps.conn,
         source,
         deps.settings.curator_candidates,
@@ -208,7 +208,7 @@ def _choose_story(state: LessonState, deps: Deps) -> dict:
     repairs_used = state.get("repairs_used", 0)
 
     for _ in range(MAX_ROUNDS):
-        candidates = db.sample_shortest_unused(
+        candidates = db_articles.sample_shortest_unused(
             deps.conn,
             source,
             deps.settings.curator_candidates,
@@ -243,7 +243,7 @@ def _choose_story(state: LessonState, deps: Deps) -> dict:
             if found:
                 # Added to the tags it has: an excluded kind that is allowed now may be one of them.
                 tags = sorted({*articles[c.id].content_tags, *found})
-                db.set_content_tags(deps.conn, c.article_id, tags)
+                db_articles.set_content_tags(deps.conn, c.article_id, tags)
                 deps.progress(f'curator: left out "{c.title}": {", ".join(found)}')
         if choice.candidate_id:
             item = next(c for c in candidates if c.id == choice.candidate_id)

@@ -22,7 +22,7 @@ from pathlib import Path
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from digest import db
+from digest import db_articles
 from digest.models import Article, CatalogItem, ItemStatus, Licence, ListedBook, Source
 
 SOURCE = Source.TADOKU
@@ -225,7 +225,7 @@ def _refresh_list(conn: sqlite3.Connection, user_agent: str, now: datetime) -> N
         raise SourceError(
             f"No books with narration found on {LIST_URL}. Its layout may have changed."
         )
-    db.replace_tadoku_books(conn, books, listed_at=now.isoformat())
+    db_articles.replace_tadoku_books(conn, books, listed_at=now.isoformat())
 
 
 def _store(conn: sqlite3.Connection, book: ListedBook | TadokuBook) -> Article:
@@ -242,8 +242,8 @@ def _store(conn: sqlite3.Connection, book: ListedBook | TadokuBook) -> Article:
         asset_urls={"pdf": book.pdf, "audio": book.audio} if found else {},
         licence=LICENCE,
     )
-    db.upsert_article(conn, article, raw_text=None, revision_id=None, revised_at=None)
-    db.ensure_catalog_item(
+    db_articles.upsert_article(conn, article, raw_text=None, revision_id=None, revised_at=None)
+    db_articles.ensure_catalog_item(
         conn,
         CatalogItem(
             id=article.id, source=SOURCE, article_id=article.id, title=article.title, opening=""
@@ -280,9 +280,11 @@ def choose(
         SourceError: If the site does not answer, or its pages cannot be understood.
     """
     now = now or datetime.now(UTC)
-    stored = db.tadoku_list_time(conn)
+    stored = db_articles.tadoku_list_time(conn)
     max_age = (
-        LIST_MAX_AGE if stored and db.unread_tadoku_books(conn, start_level) else USED_UP_MAX_AGE
+        LIST_MAX_AGE
+        if stored and db_articles.unread_tadoku_books(conn, start_level)
+        else USED_UP_MAX_AGE
     )
     if stored is None or now - datetime.fromisoformat(stored) > max_age:
         try:
@@ -294,7 +296,7 @@ def choose(
 
     skipped: list[ListedBook] = []
     chosen: tuple[TadokuBook, Article] | None = None
-    for listed in db.unread_tadoku_books(conn, start_level)[:MAX_PAGES]:
+    for listed in db_articles.unread_tadoku_books(conn, start_level)[:MAX_PAGES]:
         try:
             page = _page(BOOK_URL.format(id=listed.id), user_agent)
             book = parse_book(page, listed)
@@ -312,7 +314,7 @@ def choose(
             "The layout of tadoku.org may have changed."
         )
     for bad in skipped:
-        db.update_catalog_item(conn, _store(conn, bad).id, status=ItemStatus.FAILED)
+        db_articles.update_catalog_item(conn, _store(conn, bad).id, status=ItemStatus.FAILED)
     return chosen
 
 
