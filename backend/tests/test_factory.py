@@ -385,6 +385,16 @@ def test_compatible_error_codes(code: int, error: type[Exception]) -> None:
         ask_compatible(httpx.Response(code, text="why"))
 
 
+@pytest.mark.parametrize(
+    "body",
+    ["<html>Bad gateway</html>", "[]", "{}", '{"choices": []}', '{"error": {"message": "busy"}}'],
+)
+def test_compatible_200_without_a_completion_is_transient_and_may_be_billed(body: str) -> None:
+    with pytest.raises(Transient, match="without a completion") as e:
+        ask_compatible(httpx.Response(200, text=body))
+    assert not e.value.answered
+
+
 def test_compatible_timeout_may_still_be_billed() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("timed out")

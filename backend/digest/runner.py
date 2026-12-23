@@ -285,7 +285,10 @@ def run_lesson(
         graph = build_graph(deps, SqliteSaver(checkpoint_conn))
         if resume_run_id:
             _check_can_resume(conn, graph, run)
-            run = replace(run, has_checkpoint=graph.get_state(run.config).created_at is not None)
+            snapshot = graph.get_state(run.config)
+            run = replace(run, has_checkpoint=snapshot.created_at is not None)
+            saved = snapshot.values.get("repairs_used", 0)
+            deps.lost_repairs = max(0, db.count_repairs(conn, run.id) - saved)
             db.update_run(
                 conn,
                 run.id,

@@ -362,7 +362,7 @@ class CompatibleClient:
 
         Raises:
             RateLimited: On 429.
-            Transient: On 408, 5xx, timeouts and transport errors.
+            Transient: On 408, 5xx, timeouts, transport errors and a 200 without a completion.
             Fatal: On other API errors, also when the account has no credit left.
             InvalidOutput: If the response is empty or does not match the schema.
         """
@@ -402,11 +402,17 @@ class CompatibleClient:
         if code != 200:
             raise Fatal(f"LLM {code}: {response.text[:500]}")
 
-        answer = response.json()
-        usage = answer.get("usage") or {}
-        input_tokens, output_tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
-        choice = answer["choices"][0]
-        raw = _answer_text(choice["message"].get("content"))
+        try:
+            answer = response.json()
+            usage = answer.get("usage") or {}
+            input_tokens, output_tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+            choice = answer["choices"][0]
+            raw = _answer_text(choice["message"].get("content"))
+        except ValueError, LookupError, TypeError, AttributeError:
+            # A gateway can answer 200 with a web page, or with an error in the body. It does not
+            # say whether the request was billed.
+            message = f"LLM answered without a completion: {response.text[:500]}"
+            raise Transient(message, answered=False) from None
         if not raw:
             raise InvalidOutput(
                 f"Empty response from the LLM (finish reason {choice.get('finish_reason')})",

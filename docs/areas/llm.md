@@ -43,6 +43,7 @@ llm:
 - The API must support strict `json_schema` output. The thinking level is sent as `reasoning_effort`.
 - The schema is also added to the system prompt. The response format only constrains the output, and the field descriptions in the schema are instructions.
 - A 429 does not say in a standard way which limit was hit, so it is retried 3 times and then pauses the run. No credit left (402) fails the run.
+- A 200 without a completion, such as an HTML page or an error in the body, is retried like an outage. It counts as possibly billed.
 - Evaluations of a model that only the local file has are written to `data/evals/`, not to `evals/`.
 
 ## Daily request limits

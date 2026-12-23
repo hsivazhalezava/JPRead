@@ -191,9 +191,9 @@ def unsupported_numbers(draft: str, source: str, published_on: date | None) -> l
     it, and so are the month and year before it, for an event shortly before publication.
     The date of a word such as 昨年 or 昨日 is allowed too, but only as a year, month or day:
     昨日 allows 20日, not 20人.
-    So are Western years for era years and 15時 for 午後3時. Sudachi decides what is a
-    number in the draft, so kanji inside a word (一部, 三菱) are not checked. A proportion is
-    compared as a whole: 百分の一 matches 1%, 50% matches 半数, within PROPORTION_TOLERANCE.
+    So are Western years for era years, and 15時 and 午後3時 for each other. Sudachi decides
+    what is a number in the draft, so kanji inside a word (一部, 三菱) are not checked. A proportion
+    is compared as a whole: 百分の一 matches 1%, 50% matches 半数, within PROPORTION_TOLERANCE.
 
     Args:
         draft: Adapted text.
@@ -214,7 +214,10 @@ def unsupported_numbers(draft: str, source: str, published_on: date | None) -> l
         parse_number(n) for n in re.findall(rf"(?:午後|夜|夕方)(\d+|[{_KANJI}]+)時", source)
     } - {None}
     known |= {h + 12 for h in hours}
-    known |= {h - 12 for h in known if 12 < h < 24 and re.search(rf"{h}時", source)}
+    # Not 15時間, which is a length of time.
+    times = re.findall(rf"(\d+|[{_KANJI}]+)時(?!間)", source)
+    clock = {parse_number(n) for n in times} - {None}
+    known |= {h - 12 for h in clock if 12 < h < 24}
 
     known_dates = {
         (Decimal(n), unit)

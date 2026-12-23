@@ -340,6 +340,24 @@ def unfinished_runs(conn: sqlite3.Connection, *, failed_since: str) -> list[sqli
     ).fetchall()
 
 
+def count_repairs(conn: sqlite3.Connection, run_id: str) -> int:
+    """Repairs that a run got an answer to. Retries of one repair count once.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        The number of repairs.
+    """
+    (count,) = conn.execute(
+        "SELECT COUNT(*) FROM llm_calls WHERE run_id = ? AND purpose = 'repair' "
+        "AND outcome IN ('ok', 'invalid_output')",
+        (run_id,),
+    ).fetchone()
+    return count
+
+
 def llm_calls_for_run(conn: sqlite3.Connection, run_id: str) -> list[sqlite3.Row]:
     """Every LLM request a run made, in order.
 

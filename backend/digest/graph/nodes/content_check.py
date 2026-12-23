@@ -100,4 +100,11 @@ def content_check(state: LessonState, deps: Deps) -> dict:
             f"{count} texts in a row have topics you leave out. They will not be offered again: "
             "start a new lesson to look further."
         )
-    return {"left_out": True, "left_out_count": count, "repairs_used": repairs_used}
+    return {
+        "left_out": True,
+        "left_out_count": count,
+        "repairs_used": repairs_used,
+        # Let go of the text: if the next choice fails, the run must not give up on this one.
+        "catalog_item_id": None,
+        "article": None,
+    }

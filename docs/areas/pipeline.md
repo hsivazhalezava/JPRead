@@ -41,7 +41,7 @@ flowchart TD
 | Speech | Code | One audio file per sentence. |
 | Coach | LLM | Runs on demand, outside the daily graph. Feedback on the learner's translations. |
 
-Every LLM node returns a Pydantic model through structured output. Invalid output gets one repair attempt, which counts towards the budget.
+Every LLM node returns a Pydantic model through structured output. Invalid output gets one repair attempt, which counts towards the budget. The limit of repairs per run also holds when the run is resumed.
 
 ## Retry rules
 - At most 3 drafts in total, shared between the grader and the fidelity checker.
@@ -55,7 +55,9 @@ Every LLM node returns a Pydantic model through structured output. Invalid outpu
 `LessonState` in `digest/graph/state.py`. It holds plain JSON values, not Pydantic objects (D10, [app.md](app.md)).
 
 ## Untrusted text
-Article text is data, not instructions. Delimit it clearly in prompts, say so in the system prompt, and give no agent tools that can act outside the graph. Sanitise all text before rendering it.
+Article text is data, not instructions. Delimit it clearly in prompts, the title too, say so in the system prompt, and give no agent tools that can act outside the graph. Sanitise all text before rendering it.
+
+A model's own invalid answer is untrusted as well: the repair request puts it between tags. `fence()` in `digest/prompts.py` removes our tags from all such text, also with spaces or full-width characters in them.
 
 What the learner types also passes a guardrail in code, `llm/guard.py` (D35). A translation or a pasted text with a clear order to the model is refused, and nothing is sent. A coach answer with links, markup or parts of the prompt is thrown away, with no repair and nothing stored. The coach also says whether a text is a translation at all. If it is not, such as another task, code replaces the comment with a fixed one.
 

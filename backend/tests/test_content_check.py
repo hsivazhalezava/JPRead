@@ -59,6 +59,30 @@ def test_a_news_text_with_a_left_out_topic_is_replaced_by_another_one(
     assert any("graphic self harm" in m for m in messages)
 
 
+def test_a_left_out_text_is_kept_when_the_next_choice_fails(
+    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+) -> None:
+    for n in range(2):
+        add_article(conn, article_id=f"wikinews:{n}")
+    lite = {
+        "CuratorChoice": [pick_first_candidate, "not json", "not json"],
+        "ContentCheck": [found("sexual_content")],
+    }
+    failed, _, _, _ = run(settings, conn, words, {}, lite, cp=cp)
+    assert failed.status == "failed" and "InvalidOutput" in failed.error
+    statuses = [db_articles.get_catalog_item(conn, f"wikinews:{n}").status for n in range(2)]
+    assert statuses == ["unused", "unused"]  # the left-out one comes back if it is allowed
+
+    lite = {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]}
+    main = {"SimplifiedText": [EASY]}
+    resumed, _, _, _ = run(settings, conn, words, main, lite, resume=failed.run_id, cp=cp)
+    assert resumed.status == "ready"
+    assert (
+        "sexual_content"
+        not in db_articles.get_article(conn, resumed.result.article_id).content_tags
+    )
+
+
 def test_the_search_stops_after_some_texts(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:

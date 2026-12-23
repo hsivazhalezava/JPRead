@@ -30,6 +30,8 @@ class Deps:
     lesson_date: str  # ISO date. A resumed run moves to a new day, unlike its checkpoint
     scp_terms: dict[str, str] = field(default_factory=dict)  # English by Japanese term
     known_grammar: list[str] = field(default_factory=list)  # patterns. Evaluations leave it empty
+    # Repairs of steps that failed before a resume. The state does not have them.
+    lost_repairs: int = 0
     trace: TraceHandle | None = None
     progress: Callable[[str], None] = field(default=lambda msg: None)
     on_node: Callable[[str, NodeState], None] = field(default=lambda name, state: None)
@@ -54,4 +56,5 @@ class Deps:
         Returns:
             Remaining repairs, not below 0.
         """
-        return max(0, self.settings.max_repairs_per_run - state.get("repairs_used", 0))
+        used = self.lost_repairs + state.get("repairs_used", 0)
+        return max(0, self.settings.max_repairs_per_run - used)

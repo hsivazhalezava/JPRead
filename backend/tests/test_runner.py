@@ -247,6 +247,20 @@ def test_article_the_model_cannot_process_does_not_block_new_runs(
     assert db_articles.get_catalog_item(conn, bad_id).status == "used"
 
 
+def test_a_resumed_run_does_not_get_its_repairs_again(
+    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+) -> None:
+    add_article(conn)
+    run_id, requests = None, []
+    for _ in range(3):
+        lite_script = {"CuratorChoice": ["not json", "not json"]}
+        outcome, _, lite, _ = run(settings, conn, words, {}, lite_script, resume=run_id, cp=cp)
+        assert outcome.status == "failed"
+        run_id = outcome.run_id
+        requests.append(len(lite.calls))
+    assert requests == [2, 2, 1]  # two repairs in the whole run
+
+
 def test_outage_does_not_mark_the_article_failed(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:

@@ -33,7 +33,6 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 - `src/styles/` - `tokens.css` (every colour, font, size, spacing and radius, for both themes) and `base.css` (plain elements)
 - `src/hooks/` - shared custom hooks
 - `src/api/` - API client and typed request/response definitions
-- `src/types/` - shared TypeScript types and interfaces
 - `src/utils/` - pure utility functions
 
 ## UI requirements
@@ -103,7 +102,7 @@ export const Button = ({ label, onClick, variant = 'primary' }: ButtonProps) => 
 - Test behaviour, not implementation: query by role, text or test ID
 - Every component has at least a smoke test (renders without crashing)
 - Mock API calls with MSW, not `vi.mock` of the API client
-- Test utilities go in `src/test/helpers.ts`
+- Test utilities go in `src/test/helpers.tsx`
 - Unit tests make no real backend, LLM or website calls
 - Integration tests can make backend calls, but no real llm calls
 

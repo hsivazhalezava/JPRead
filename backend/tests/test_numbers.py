@@ -41,6 +41,21 @@ def test_numbers_written_another_way_are_supported() -> None:
     assert unsupported_numbers(draft, SOURCE, date(2011, 8, 2)) == []
 
 
+@pytest.mark.parametrize(
+    ("source", "draft", "unsupported"),
+    [
+        ("15時に始まる。", "午後3時に始まる。", []),
+        ("十五時に始まる。", "午後3時に始まる。", []),
+        ("十五時に始まる。", "午後四時に始まる。", ["四"]),
+        ("15時間かかる。", "3時間かかる。", ["3"]),  # a length of time
+    ],
+)
+def test_afternoon_hours_match_24_hour_times(
+    source: str, draft: str, unsupported: list[str]
+) -> None:
+    assert unsupported_numbers(draft, source, None) == unsupported
+
+
 def test_wrong_and_made_up_numbers_are_found() -> None:
     draft = "５月16日、患者は1万3000人になった。3人が入院した。"  # full-width 5 is fine
     assert unsupported_numbers(draft, SOURCE, None) == ["1万3000"]

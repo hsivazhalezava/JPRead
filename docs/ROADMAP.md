@@ -15,7 +15,7 @@ Not planned in detail yet:
 
 ## Improvements
 
-- **[Evaluation sets](features/evaluation-sets.md):** new sets, and current reports and baselines for all of them.
+- **[Evaluation sets](features/evaluation-sets.md):** separate articles for each set, harder cases, new sets, and current reports and baselines for all of them.
 - **Check the grammar of every lesson.** Grammar is checked only in drafts that pass the word check, so a lesson published as harder than requested can have none checked. Check the chosen draft once before the translation, only for the notes and "Why?", without sending it back.
 - **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. After grammar notes, and on hold until the owner's list is finished.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases.

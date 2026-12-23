@@ -25,8 +25,8 @@ class LessonState(TypedDict, total=False):
     source: str
     target_level: Literal["N5", "N4", "N3", "N2", "N1"]
     mode: str
-    catalog_item_id: str
-    article: dict  # digest.models.Article as JSON
+    catalog_item_id: str | None  # None after a text was left out, until the next choice
+    article: dict | None  # digest.models.Article as JSON. None like catalog_item_id
     book: dict  # digest.sources.tadoku.TadokuBook as JSON, only for Tadoku
     curator_reason: str
     left_out: bool  # the text has a topic the learner leaves out, so another one is picked

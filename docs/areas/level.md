@@ -6,7 +6,7 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 
 | Level | Target length | Adaptation |
 |---|---|---|
-| N4 | 50-60% | Short sentences, key points only |
+| N4 | 50-60% | Short, easy sentences; keep every main fact |
 | N3 (default) | 70-85% | Keep all main content; simplify grammar and rare words |
 | N2 | 90-100% | Replace only what is above N2 |
 | N1 | 100% | No adaptation; glossary and notes only |

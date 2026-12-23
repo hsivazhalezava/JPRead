@@ -36,8 +36,8 @@ class Transient(LLMError):
 
         Args:
             message: What happened.
-            answered: Whether the provider answered, with an error it does not bill. If not, as
-                after a timeout, the request may still cost money.
+            answered: Whether the provider answered with an error, which it does not bill. If not,
+                as after a timeout, the request may still cost money.
         """
         super().__init__(message)
         self.answered = answered
