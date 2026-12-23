@@ -11,8 +11,11 @@
 }
 
 .name {
+  justify-self: start; /* only the text is the link */
+  color: var(--text);
   font-size: var(--text-lg);
   font-weight: 700;
+  text-decoration: none;
 }
 
 .nav {

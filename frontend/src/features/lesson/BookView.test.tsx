@@ -61,6 +61,7 @@ const audio = () => instance(screen.getByTestId('audio'), HTMLAudioElement);
 
 it('plays the narration first, then shows the PDF as it is', async () => {
   show(makeBook());
+  expect(screen.getByRole('link', { name: 'Make another lesson' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Show lesson details' }));
   expect(screen.getByText(/Tadoku Level 3 \(about N3\)/)).toBeVisible();
   expect(screen.getByText(/CC BY-NC-ND 4.0. Shown unmodified/)).toBeVisible();

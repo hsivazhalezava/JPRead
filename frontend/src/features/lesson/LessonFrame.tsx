@@ -1,8 +1,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import type { LessonStep } from '../../api/types';
 import { Button } from '../../components/Button';
+import { ButtonLink } from '../../components/ButtonLink';
 import { classNames } from '../../utils/classNames';
 import { formatDate } from '../../utils/format';
+import { newLessonRoute } from '../../utils/routes';
 import { ProgressError } from './FinishLesson';
 import styles from './LessonFrame.module.css';
 import { ChevronIcon } from './PlayerIcons';
@@ -75,6 +77,9 @@ export const LessonFrame = ({
             {details ? 'Hide lesson details' : 'Show lesson details'}
             <ChevronIcon up={details} />
           </Button>
+          <ButtonLink small to={newLessonRoute} className={styles.another}>
+            Make another lesson
+          </ButtonLink>
         </div>
       </div>
       {progress.error && (

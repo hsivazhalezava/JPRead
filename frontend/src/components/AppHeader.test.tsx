@@ -16,6 +16,11 @@ it('marks the link of the open screen', () => {
   expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Words');
 });
 
+it('links the name of the app to Today', () => {
+  renderAt(<AppHeader />, '/words');
+  expect(screen.getByRole('link', { name: 'Japanese Daily Digest' })).toHaveAttribute('href', '/');
+});
+
 it('follows the system until the theme is switched', async () => {
   setSystemTheme('dark');
   const { unmount } = renderAt(<AppHeader />, '/');

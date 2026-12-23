@@ -54,7 +54,6 @@ it('makes the first lesson of the day and opens it', async () => {
   source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
   source.drop(FakeEventSource.CONNECTING);
   expect(await screen.findByRole('heading', { name: '新しい電車' })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Show lesson details' }));
   expect(screen.getByRole('link', { name: 'Make another lesson' })).toBeVisible();
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 });
@@ -65,8 +64,7 @@ it('shows the new lesson only, from its first step, when another one is made', a
   answer('/runs/run2', makeRun(RUNNING, { id: 'run2' }));
   show(() => today, makeStatus(), '/?step=translate');
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Show lesson details' }));
-  await userEvent.click(screen.getByRole('link', { name: 'Make another lesson' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Make another lesson' }));
   expect(screen.getByRole('link', { name: "Back to today's lesson" })).toHaveAttribute('href', '/');
   const button = screen.getByRole('button', { name: 'Make another lesson' });
   await expect.poll(() => button.hasAttribute('disabled')).toBe(false);

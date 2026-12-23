@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import { useTheme } from '../hooks/useTheme';
 import { AppRoute } from '../utils/routes';
 import { Button } from './Button';
@@ -8,7 +8,9 @@ export const AppHeader = () => {
   const { theme, toggle } = useTheme();
   return (
     <header className={styles.header}>
-      <span className={styles.name}>Japanese Daily Digest</span>
+      <Link to={AppRoute.TODAY} className={styles.name}>
+        Japanese Daily Digest
+      </Link>
       <nav className={styles.nav} aria-label="Main">
         <NavLink to={AppRoute.TODAY} end>
           Today

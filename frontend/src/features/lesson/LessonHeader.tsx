@@ -3,7 +3,7 @@ import type { BookLesson, Lesson, TextLesson } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { LessonLabels } from '../../components/LessonLabels';
 import { bookLevel, formatDate, sourceLabel, yearsBefore } from '../../utils/format';
-import { makingRoute, newLessonRoute } from '../../utils/routes';
+import { makingRoute } from '../../utils/routes';
 import styles from './LessonHeader.module.css';
 import { LevelInfo } from './LevelInfo';
 
@@ -69,12 +69,7 @@ const HeaderLayout = ({ lesson, links, children }: HeaderLayoutProps) => {
       </div>
       <div className={styles.facts}>
         {children}
-        <div className={styles.links}>
-          {links}
-          <ButtonLink small to={newLessonRoute}>
-            Make another lesson
-          </ButtonLink>
-        </div>
+        {links && <div className={styles.links}>{links}</div>}
       </div>
     </header>
   );
