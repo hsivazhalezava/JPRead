@@ -280,7 +280,7 @@ def build_client(settings: Settings, spec: ModelSpec) -> LLMClient:
     Raises:
         Fatal: If the provider is unknown.
     """
-    key = settings.api_keys.get(spec.provider, "")
+    key = settings.api_key(spec.provider) or ""
     if spec.provider == "gemini":
         return GeminiClient(spec.model, key)
     raise Fatal(f"Unknown provider {spec.provider!r}")

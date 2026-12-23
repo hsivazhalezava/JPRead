@@ -24,8 +24,8 @@ it('explains how to add the word list, and shows the download', () => {
 });
 
 it('says which key is missing', () => {
-  show({ llm_ready: false, llm_error: 'GEMINI_API_KEY is not set.' });
-  expect(screen.getByText(/GEMINI_API_KEY is not set/)).toBeVisible();
+  show({ llm_ready: false, llm_error: 'API_KEY_FREE is not set.' });
+  expect(screen.getByText(/API_KEY_FREE is not set/)).toBeVisible();
 });
 
 it('says which download failed, and why', () => {

@@ -48,7 +48,11 @@ STEPS = (*RUN_STEPS, "coach")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 PROVIDER_MODEL_PREFIX: dict[str, str] = {"gemini": "gemini-"}
-PROVIDER_KEY_ENV: dict[str, str] = {"gemini": "GEMINI_API_KEY"}
+# Billing is per Google project, so the free and the paid key are different ones (D41).
+PROVIDER_KEY_ENV: dict[Profile, dict[str, str]] = {
+    Profile.LITE: {"gemini": "API_KEY_FREE"},
+    Profile.MAIN: {"gemini": "API_KEY_PAID"},
+}
 
 
 class ConfigError(Exception):
@@ -129,7 +133,7 @@ class Settings:
     prompts_dir: Path
     evals_dir: Path  # evaluation cases, baselines and reports, in Git
     eval_prompts_dir: Path | None = None  # prompts for evaluations, if not prompts_dir
-    api_keys: dict[str, str] = field(default_factory=dict)
+    api_keys: dict[Profile, dict[str, str]] = field(default_factory=dict)  # by provider
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_base_url: str | None = None
@@ -230,6 +234,17 @@ class Settings:
         """
         return {name: self.step(name).spec.model for name in RUN_STEPS}
 
+    def api_key(self, provider: str) -> str | None:
+        """Key of a provider for the current profile.
+
+        Args:
+            provider: Provider name.
+
+        Returns:
+            The key, or None if it is not set. The key of the other profile is never used instead.
+        """
+        return self.api_keys.get(self.profile, {}).get(provider)
+
     def limit_for(self, model: str) -> ModelLimits:
         """Request limits configured for a model.
 
@@ -265,9 +280,10 @@ class Settings:
                 raise ConfigError(
                     f"Model {t.model!r} does not belong to provider {t.provider!r} (step {step})."
                 )
-            if not self.api_keys.get(t.provider):
+            if not self.api_key(t.provider):
                 raise ConfigError(
-                    f"Step {step} uses {t.provider}, but {PROVIDER_KEY_ENV[t.provider]} is not set."
+                    f"The {self.profile} profile uses {t.provider}, but "
+                    f"{PROVIDER_KEY_ENV[self.profile][t.provider]} is not set."
                 )
             self.limit_for(t.model)
 
@@ -461,7 +477,10 @@ def load_settings(
         prompts_dir=REPO_ROOT / "prompts",
         evals_dir=REPO_ROOT / "evals",
         eval_prompts_dir=Path(p) if (p := _env("DIGEST_EVAL_PROMPTS_DIR", env)) else None,
-        api_keys={p: v for p in PROVIDER_KEY_ENV if (v := _env(PROVIDER_KEY_ENV[p], env))},
+        api_keys={
+            profile: {p: v for p, name in names.items() if (v := _env(name, env))}
+            for profile, names in PROVIDER_KEY_ENV.items()
+        },
         langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY", env),
         langfuse_secret_key=_env("LANGFUSE_SECRET_KEY", env),
         langfuse_base_url=_env("LANGFUSE_BASE_URL", env) or _env("LANGFUSE_HOST", env),

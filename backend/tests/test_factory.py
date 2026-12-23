@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ import pytest
 from google.genai import errors as genai_errors
 from pydantic import BaseModel
 
-from digest.config import Settings, ThinkingLevel
+from digest.config import STEPS, Settings, ThinkingLevel
 from digest.llm.errors import Fatal, InvalidOutput, RateLimited, Transient
 from digest.llm.factory import (
     GeminiClient,
@@ -66,6 +67,16 @@ def test_gemini_clients_have_retries_off(settings: Settings) -> None:
             assert isinstance(client, GeminiClient)
             assert client.model == spec.model
             assert client._client._api_client._http_options.retry_options.attempts == 1
+
+
+@pytest.mark.parametrize(("profile", "key"), [("lite", "test-free"), ("main", "test-paid")])
+def test_clients_use_the_key_of_the_profile(
+    make_settings: Callable[..., Settings], profile: str, key: str
+) -> None:
+    settings = make_settings(LLM_PROFILE=profile)
+    for step in STEPS:
+        with closing(build_client(settings, settings.step(step).spec)) as client:
+            assert client._client._api_client.api_key == key
 
 
 def test_an_unknown_provider_is_refused(settings: Settings) -> None:

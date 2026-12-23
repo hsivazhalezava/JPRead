@@ -98,9 +98,9 @@ it('links to the earlier lesson when a later run failed', async () => {
 });
 
 it('does not start a lesson while something is missing', async () => {
-  const status = makeStatus({ llm_ready: false, llm_error: 'GEMINI_API_KEY is not set.' });
+  const status = makeStatus({ llm_ready: false, llm_error: 'API_KEY_FREE is not set.' });
   show(() => ({ date: DATE, lesson: null, run: null }), status);
-  expect(await screen.findByText(/GEMINI_API_KEY/)).toBeVisible();
+  expect(await screen.findByText(/API_KEY_FREE/)).toBeVisible();
   expect(screen.getByRole('button', { name: "Make today's lesson" })).toBeDisabled();
 });
 
@@ -132,7 +132,7 @@ it('keeps what is on screen when a reload fails, and offers to try again', async
 });
 
 it('opens a Tadoku book also when adapted lessons cannot be made yet', async () => {
-  const status = makeStatus({ llm_ready: false, llm_error: 'GEMINI_API_KEY is not set.' });
+  const status = makeStatus({ llm_ready: false, llm_error: 'API_KEY_FREE is not set.' });
   const started = accept('post', '/runs', { id: 'run1', resumed: false }, 202);
   answer('/runs/run1', makeRun(RUNNING, { source: 'tadoku' }));
   show(() => ({ date: DATE, lesson: null, run: null }), status);

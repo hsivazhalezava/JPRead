@@ -81,7 +81,11 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     config.write_text(CONFIG, encoding="utf-8")
 
     def make(**env: str) -> Settings:
-        base = {"GEMINI_API_KEY": "test-gemini", "DIGEST_DATA_DIR": str(tmp_path / "data")}
+        base = {
+            "API_KEY_FREE": "test-free",
+            "API_KEY_PAID": "test-paid",
+            "DIGEST_DATA_DIR": str(tmp_path / "data"),
+        }
         settings = load_settings(config, env={**base, **env}, load_env_file=False)
         # Tests use the real prompts from the repo.
         object.__setattr__(settings, "prompts_dir", REPO_ROOT / "prompts")

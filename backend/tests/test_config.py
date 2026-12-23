@@ -49,7 +49,8 @@ def test_lite_profile_uses_one_model(make_settings: Callable[..., Settings]) -> 
 
 
 def test_the_config_in_the_repo_is_valid() -> None:
-    s = load_settings(REPO_ROOT / "config.yaml", env={"GEMINI_API_KEY": "k"}, load_env_file=False)
+    env = {"API_KEY_FREE": "k", "API_KEY_PAID": "k"}
+    s = load_settings(REPO_ROOT / "config.yaml", env=env, load_env_file=False)
     for profile in s.profiles:
         replace(s, profile=profile).require_llm()
 
@@ -85,10 +86,19 @@ def test_model_must_belong_to_provider(
         make_settings().require_llm()
 
 
-def test_missing_key_is_reported(make_settings: Callable[..., Settings]) -> None:
-    s = make_settings(GEMINI_API_KEY="")
-    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
-        s.require_llm()
+@pytest.mark.parametrize(
+    ("profile", "key", "other"),
+    [
+        ("lite", "API_KEY_FREE", "API_KEY_PAID"),
+        ("main", "API_KEY_PAID", "API_KEY_FREE"),
+    ],
+)
+def test_each_profile_needs_its_own_key(
+    make_settings: Callable[..., Settings], profile: str, key: str, other: str
+) -> None:
+    with pytest.raises(ConfigError, match=f"{key} is not set"):
+        make_settings(LLM_PROFILE=profile, **{key: ""}).require_llm()
+    make_settings(LLM_PROFILE=profile, **{other: ""}).require_llm()
 
 
 def test_model_without_limit_is_refused(

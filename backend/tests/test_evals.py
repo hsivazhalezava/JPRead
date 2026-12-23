@@ -601,6 +601,18 @@ def test_the_lite_model_is_the_default(
     assert {changed.step(name).spec.model for name in STEPS} == {LITE}
 
 
+@pytest.mark.parametrize("profile", ["main", "lite"])
+@pytest.mark.parametrize(
+    ("model", "key", "costs"), [(LITE, "test-free", False), ("main", "test-paid", True)]
+)
+def test_the_model_decides_the_key_and_the_price(
+    make_settings: Callable[..., Settings], profile: str, model: str, key: str, costs: bool
+) -> None:
+    changed = eval_settings(make_settings(LLM_PROFILE=profile), model)
+    assert changed.api_key("gemini") == key
+    assert (changed.step("coach").spec.price.usd(1000, 1000) > 0) is costs
+
+
 @pytest.mark.parametrize(
     ("error", "code"), [(ConfigError("No daily limit"), 2), (Fatal("bad key"), 1)]
 )

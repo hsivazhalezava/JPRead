@@ -2,8 +2,8 @@
 
 llm:
   # Which of the profiles below lessons and the coach use: main | lite.
-  # main needs the key of a project with billing. lite is assumed to run on the free tier, so its
-  # requests add nothing to the month's spending.
+  # main uses API_KEY_PAID, of a project with billing. lite uses API_KEY_FREE, of a project without
+  # it, so its requests add nothing to the month's spending.
   profile: lite
   # Models by the short name used in the profiles. To move to a new version, change `model`, check
   # its price and limits, and run the evaluations (docs/areas/evaluation.md).
@@ -42,7 +42,7 @@ llm:
     main:
       default: {model: flash-lite}
       simplifier: {model: neon, thinking: medium}
-      translator: {model: neon, thinking: medium}
+      translator: {model: helium, thinking: medium}
       grammar_check: {model: helium, thinking: medium}
       fidelity_check: {model: helium, thinking: medium}
     lite:

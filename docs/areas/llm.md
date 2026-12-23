@@ -7,14 +7,14 @@ Everything is under `llm` in `config.yaml` (D41):
 - `models`: each model by a short name, with its provider, model id, price, output limit, accepted thinking levels and request limits.
 - `profiles`: which model each step uses, and optionally its thinking level. The steps are `curator`, `content_check`, `simplifier`, `grammar_check`, `fidelity_check`, `translator` and `coach`. A step that is not listed uses the profile's `default`.
 - `profile`: the profile in use. `LLM_PROFILE` in the environment overrides it.
-- `lite` is the configured default. `main` needs a key with billing.
+- `lite` is the configured default. `main` needs a key with billing. Each profile has its own key and never uses the other one (D41).
 - To move to a new model version, change `model` under `models`, check its price and limits, and run the evaluations ([evaluation.md](evaluation.md)).
-- `gemini` is the only provider built so far, and needs `GEMINI_API_KEY`. Others are allowed and are added in `llm/factory.py` (D31).
+- `gemini` is the only provider built so far, and needs `API_KEY_FREE` for `lite` and `API_KEY_PAID` for `main`. Others are allowed and are added in `llm/factory.py` (D31).
 - At startup the app rejects unknown steps, models and thinking levels, a model that does not belong to its provider, and a provider whose key is missing.
 - The graph, prompts, retry rules and limits are the same in both profiles.
 - A run stores the model of each step. It can be resumed only while the same models are configured, so that one lesson never mixes them.
 - Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
-- `digest eval` ignores the profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model.
+- `digest eval` ignores the configured profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model. A model of `lite` runs as `lite`, on the free key and not counted. Any other runs as `main`, on the paid key and counted.
 
 ## Daily request limits
 
@@ -68,14 +68,16 @@ Everything is under `llm` in `config.yaml` (D41):
 
 ### D41. Profiles and the spending limit
 
-- The owner chose the models of `main`: Neon rewrites and translates, Helium checks grammar and meaning, Flash-Lite does the rest. `lite` stays the default until billing is set up.
+- The owner chose the models of `main`: Neon rewrites, Helium translates and checks grammar and meaning, Flash-Lite does the rest. `lite` stays the default until billing is set up.
 - This replaced the main and lite roles, which tied the simplifier, translator and fidelity check to one model.
 - Thinking is `medium` for the four paid steps. This is not measured yet, and the translator and grammar check have no evaluation set. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
-- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. A `main` lesson is estimated at about 0.15 USD, not measured.
+- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. The cost of a `main` lesson is not measured.
 - `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, about 0.23 EUR for Neon, so the last part of a month's limit can stay unused.
 - The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
 - The count is meant to be too high rather than too low: no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
-- `lite` is assumed to be on the free tier, so a key with billing that runs `lite` spends money that is not counted. The owner accepted this instead of a setting.
+- The keys are separate so that development cannot spend money. They must come from two Google projects, and the free one must not be linked to a billing account. The app cannot check this: if it is linked, `lite` spends money that is not counted.
+- Google's billing, checked on 2026-12-23 on [its billing page](https://aistudio.google.com/docs/billing): new accounts get Prepay, where credits are bought in advance, usually at least 5 USD, and expire after 12 months. At a balance of 0, all keys of all projects on that billing account stop with a 402, which fails the run instead of pausing it.
+- Requests are counted per model, not per key, so Flash-Lite requests of `main` also use up the local daily limit of `lite`. This only errs on the strict side.
 - Neon and Helium have a high cap of our own, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters for them.
 - `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
 

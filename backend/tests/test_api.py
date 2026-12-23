@@ -511,9 +511,9 @@ def test_a_run_left_running_by_a_dead_process_is_interrupted_and_resumable(
 def test_starting_a_run_reports_what_is_missing(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
-    client = make_client(GEMINI_API_KEY="")
+    client = make_client(API_KEY_PAID="")
     r = client.post("/api/runs", json={})
-    assert r.status_code == 409 and "GEMINI_API_KEY" in r.json()["detail"]
+    assert r.status_code == 409 and "API_KEY_PAID" in r.json()["detail"]
     assert client.get("/api/status").json()["llm_ready"] is False
 
     client = make_client()
@@ -1210,7 +1210,7 @@ def test_a_stopped_book_run_resumes_without_word_data_and_with_another_profile(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection, book_files: dict[str, bytes]
 ) -> None:
     stored_run(conn, "left", source="tadoku")  # with the main profile
-    client = make_client(LLM_PROFILE="lite", GEMINI_API_KEY="")
+    client = make_client(LLM_PROFILE="lite", API_KEY_FREE="")
     assert client.get("/api/runs/left").json()["resumable"]
     assert start_and_wait(client, resume_run_id="left") == "left"
     assert client.get("/api/lessons/today").json()["lesson"]["source"] == "tadoku"
@@ -1406,8 +1406,8 @@ def test_the_coach_needs_a_key(
     make_client: Callable[..., ApiClient], client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     run_id = start_and_wait(client)
-    r = send_to_coach(make_client(GEMINI_API_KEY=""), run_id, s1="A train.")
-    assert r.status_code == 409 and "GEMINI_API_KEY" in r.json()["detail"]
+    r = send_to_coach(make_client(API_KEY_PAID=""), run_id, s1="A train.")
+    assert r.status_code == 409 and "API_KEY_PAID" in r.json()["detail"]
 
 
 def lesson_with_hard_word(client: ApiClient) -> str:

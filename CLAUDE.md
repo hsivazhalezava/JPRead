@@ -59,4 +59,4 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 
 ## LLM calls cost real quota
 
-`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (every step on Flash-Lite, 500 requests a day) until the owner turns billing on. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.
+`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (every step on Flash-Lite, 500 requests a day) until the owner turns billing on. `lite` uses `API_KEY_FREE` and `main` uses `API_KEY_PAID`, never the other one. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.

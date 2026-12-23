@@ -192,6 +192,9 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     """Settings for an evaluation: one model for every step, a lower daily limit, and the prompts
     being worked on. A step that has the model in the main profile keeps its thinking level.
 
+    The model decides the profile, and so the key and whether the requests are counted as spending:
+    lite if lite uses the model, else main.
+
     Args:
         settings: App settings.
         model: Model id or short name. Defaults to that of the lite profile, whichever is set.
@@ -207,8 +210,10 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     limits = settings.limit_for(spec.model)
     allowed = max(0, limits.rpd - KEEP_REQUESTS)
     steps = {name: main[name] if main[name].spec == spec else StepModel(spec) for name in STEPS}
+    free = spec in {step.spec for step in lite.values()}
     changed_settings = replace(
         settings,
+        profile=Profile.LITE if free else Profile.MAIN,
         profiles=dict.fromkeys(Profile, steps),
         limits={**settings.limits, spec.model: replace(limits, rpd=allowed)},
         prompts_dir=settings.eval_prompts_dir or settings.prompts_dir,

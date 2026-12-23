@@ -387,7 +387,7 @@ def test_a_book_needs_no_key_and_no_word_data(
     site: Site,
 ) -> None:
     outcome = run_lesson(
-        make_settings(GEMINI_API_KEY=""),
+        make_settings(API_KEY_PAID=""),
         conn,
         source="tadoku",
         lesson_date=date(2026, 12, 20),
@@ -455,7 +455,7 @@ def test_the_cli_makes_and_resumes_a_book_without_a_key(
     site: Site,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = make_settings(GEMINI_API_KEY="")
+    settings = make_settings(API_KEY_PAID="")
     monkeypatch.setattr(cli, "load_settings", lambda: settings)
     site.down[".mp3"] = 503
     failed = CliRunner().invoke(cli.app, ["run", "--source", "tadoku"])
