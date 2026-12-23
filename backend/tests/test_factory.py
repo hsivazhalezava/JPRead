@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
@@ -9,11 +10,12 @@ from typing import Any, get_args
 import httpx
 import pytest
 from google.genai import errors as genai_errors
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from digest.config import STEPS, Settings, ThinkingLevel
 from digest.llm.errors import Fatal, InvalidOutput, RateLimited, Transient
 from digest.llm.factory import (
+    CompatibleClient,
     GeminiClient,
     build_client,
     classify_gemini_429,
@@ -250,3 +252,143 @@ def test_gemini_invalid_json_is_invalid_output() -> None:
         client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
     assert e.value.raw == '{"wrong": 1}'
     assert (e.value.input_tokens, e.value.output_tokens) == (12, 3)
+
+
+# --- OpenAI-compatible --------------------------------------------------------------------------
+
+
+class Part(BaseModel):
+    default: str | None = Field(default=None, description="A field named like a keyword")
+
+
+class Nested(BaseModel):
+    parts: list[Part] = Field(default_factory=list)
+
+
+def answer_with(content: object, finish_reason: str = "stop") -> dict:
+    """Body of a successful chat completion.
+
+    Args:
+        content: Content of the message.
+        finish_reason: Why the model stopped.
+
+    Returns:
+        The body.
+    """
+    return {
+        "choices": [{"message": {"content": content}, "finish_reason": finish_reason}],
+        "usage": {"prompt_tokens": 12, "completion_tokens": 403},
+    }
+
+
+def compatible(handler: Callable[[httpx.Request], httpx.Response]) -> CompatibleClient:
+    """Client whose requests are answered by a function.
+
+    Args:
+        handler: Gives the response to a request.
+
+    Returns:
+        The client.
+    """
+    return CompatibleClient("m-1", "k", "https://llm.test/v1", httpx.MockTransport(handler))
+
+
+def ask_compatible(response: httpx.Response, schema: type[BaseModel] = Out) -> Any:
+    """Send one request that gets a fixed response.
+
+    Args:
+        response: The response.
+        schema: Output schema.
+
+    Returns:
+        The result.
+    """
+    with closing(compatible(lambda request: response)) as client:
+        return client.generate(system="s", user="u", schema=schema, max_output_tokens=10)
+
+
+@pytest.mark.parametrize("thinking", ["low", None])
+def test_compatible_request(thinking: ThinkingLevel | None) -> None:
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=answer_with('{"parts": []}'))
+
+    with closing(compatible(handler)) as client:
+        client.generate(
+            system="s", user="u", schema=Nested, max_output_tokens=10, thinking=thinking
+        )
+    (request,) = sent
+    body = json.loads(request.content)
+    assert str(request.url) == "https://llm.test/v1/chat/completions"
+    assert request.headers["authorization"] == "Bearer k"
+    assert (body["model"], body["max_tokens"]) == ("m-1", 10)
+    assert body.get("reasoning_effort") == thinking
+    assert not SAMPLING & set(body)
+    assert "A field named like a keyword" in body["messages"][0]["content"]
+    assert body["messages"][1] == {"role": "user", "content": "u"}
+
+    json_schema = body["response_format"]["json_schema"]
+    assert json_schema["strict"] is True
+    part = json_schema["schema"]["$defs"]["Part"]
+    for node, name in ((json_schema["schema"], "parts"), (part, "default")):
+        assert node["required"] == [name] == list(node["properties"])
+        assert node["additionalProperties"] is False
+        assert "default" not in node["properties"][name]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"text": "a"}',
+        [
+            {"type": "thinking", "thinking": [{"type": "text", "text": "Hm."}]},
+            {"type": "text", "text": '{"text": "a"}'},
+        ],
+    ],
+    ids=["text", "with thoughts"],
+)
+def test_compatible_answer(content: object) -> None:
+    result = ask_compatible(httpx.Response(200, json=answer_with(content)))
+    assert result.parsed == Out(text="a") and result.raw == '{"text": "a"}'
+    assert (result.input_tokens, result.output_tokens) == (12, 403)
+
+
+@pytest.mark.parametrize(
+    ("content", "message"), [(None, "finish reason length"), ('{"text"', "does not match Out")]
+)
+def test_compatible_answer_that_is_cut_off_is_invalid_output(
+    content: str | None, message: str
+) -> None:
+    with pytest.raises(InvalidOutput, match=message) as e:
+        ask_compatible(httpx.Response(200, json=answer_with(content, "length")))
+    assert e.value.output_tokens == 403  # billed all the same
+
+
+@pytest.mark.parametrize(
+    ("header", "wait"), [("17", 17.0), ("Wed, 23 Dec 2026", None), (None, None)]
+)
+def test_compatible_429_is_rate_limited(header: str | None, wait: float | None) -> None:
+    headers = {"retry-after": header} if header else {}
+    with pytest.raises(RateLimited) as e:
+        ask_compatible(httpx.Response(429, headers=headers, text="too many"))
+    assert (e.value.kind, e.value.retry_after, e.value.detail) == ("unknown", wait, "too many")
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [(503, Transient), (408, Transient), (400, Fatal), (401, Fatal), (402, Fatal)],
+)
+def test_compatible_error_codes(code: int, error: type[Exception]) -> None:
+    with pytest.raises(error, match=f"LLM {code}: why"):
+        ask_compatible(httpx.Response(code, text="why"))
+
+
+def test_compatible_timeout_may_still_be_billed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out")
+
+    with closing(compatible(handler)) as client, pytest.raises(Transient) as e:
+        client.generate(system="s", user="u", schema=Out, max_output_tokens=10)
+    assert not e.value.answered

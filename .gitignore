@@ -2,6 +2,7 @@
 .env
 
 # Local state: database, checkpoints, downloads, generated audio
+data/config.local.yaml
 data/*.sqlite
 data/*.sqlite-*
 data/run.lock

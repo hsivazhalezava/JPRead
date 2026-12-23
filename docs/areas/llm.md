@@ -7,20 +7,49 @@ Everything is under `llm` in `config.yaml` (D41):
 - `models`: each model by a short name, with its provider, model id, price, output limit, accepted thinking levels and request limits.
 - `profiles`: which model each step uses, and optionally its thinking level. The steps are `curator`, `content_check`, `simplifier`, `grammar_check`, `fidelity_check`, `translator` and `coach`. A step that is not listed uses the profile's `default`. The grammar check of `lite` also has a `fallback` (D41).
 - `profile`: the profile in use. `LLM_PROFILE` in the environment overrides it.
-- `lite` is the configured default. `main` needs a key with billing. Each profile has its own key and never uses the other one (D41).
+- `lite` is the configured default. `main` is for paid models and is not in `config.yaml`: it is set up in the local file (below), and choosing it before that is an error. Each profile has its own key and never uses the other one (D41).
 - To move to a new model version, change `model` under `models`, check its price and limits, and run the evaluations ([evaluation.md](evaluation.md)).
-- `gemini` is the only provider built so far, and needs `API_KEY_FREE` for `lite` and `API_KEY_PAID` for `main`. Others are allowed and are added in `llm/factory.py` (D31).
+- `gemini` needs `API_KEY_FREE` for `lite` and `API_KEY_PAID` for `main`. `openai_compatible` is for `main` only (below).
+- `data/config.local.yaml`, not in Git, is merged over `config.yaml`: mappings are merged, other values replaced. It is in `data/` because Docker mounts that directory.
 - At startup the app rejects unknown steps, models and thinking levels, a model that does not belong to its provider, and a provider whose key is missing.
 - The graph, prompts, retry rules and limits are the same in both profiles.
 - A run stores the model of each step. It can be resumed only while the same models are configured, or were its fallback, so that one lesson never mixes them.
 - Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
 - `digest eval` ignores the configured profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model. A model of `lite` runs as `lite`, on the free key and not counted. Any other runs as `main`, on the paid key and counted. That includes Helium: the few free requests that `lite` has for the grammar check are for lessons.
 
+### Setting up main
+
+Add the models and the profile to `data/config.local.yaml`. A model with `provider: openai_compatible` and a `base_url` is called through the chat completions API that many providers share:
+
+```yaml
+llm:
+  models:
+    other:
+      provider: openai_compatible
+      base_url: https://llm.example.com/v1
+      model: some-model
+      price: {input: 1.00, output: 2.00}
+      max_output_tokens: 16384
+      thinking: [low, medium, high]
+      rpd: 250
+      rpm: 60
+  profiles:
+    main:
+      default: {model: other, thinking: low}
+      translator: {model: other, thinking: medium}
+```
+
+- The key is `API_KEY_PAID_COMPATIBLE`, so all such models have to be from one provider. `lite` refuses them, because it counts every request as free.
+- The API must support strict `json_schema` output. The thinking level is sent as `reasoning_effort`.
+- The schema is also added to the system prompt. The response format only constrains the output, and the field descriptions in the schema are instructions.
+- A 429 does not say in a standard way which limit was hit, so it is retried 3 times and then pauses the run. No credit left (402) fails the run.
+- Evaluations of a model that only the local file has are written to `data/evals/`, not to `evals/`.
+
 ## Daily request limits
 
 `rpd` and `rpm` in `config.yaml` cap requests **per model**, not per step (D1). `free` under a model has the limits for `lite`, where they differ: Helium has 20 requests a day and 5 a minute there.
 
-- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits of both profiles as JSON, for example `{"gemini-4-neon": 20}`.
+- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits of both profiles as JSON, for example `{"gemini-helium": 20}`.
 - A model with no configured limit is refused, so a typo cannot remove the cap.
 - Each user should check their own project's limits in AI Studio and lower the values if needed.
 - The daily window resets at midnight Pacific time for every model, matching Google's reset.
@@ -57,7 +86,7 @@ Everything is under `llm` in `config.yaml` (D41):
 - Never switch provider or model automatically, except for the grammar check of `lite` (D41).
 - Provider differences stay in one module, `llm/factory.py`. Send no sampling parameters (`temperature`, `top_p`, `top_k`) (D7).
 
-**Privacy:** Google may use free-tier content to improve its products, but not content sent with billing. Check the same for any provider that is added. State this in the README and beside the translation and paste boxes.
+**Privacy:** Google may use free-tier content to improve its products, but not content sent with billing. Check the same for any other provider before using it. State this in the README and beside the translation and paste boxes.
 
 ## Decisions
 
@@ -68,24 +97,24 @@ Everything is under `llm` in `config.yaml` (D41):
 
 ### D41. Profiles and the spending limit
 
-- The owner chose the models of `main`: Neon rewrites, Helium translates and checks grammar and meaning, Flash-Lite does the rest. `lite` stays the default until billing is set up.
+- `main` has no models in Git: which paid ones to use depends on whose account pays. `lite` works as it is and stays the default.
 - This replaced the main and lite roles, which tied the simplifier, translator and fidelity check to one model.
 - `lite` checks grammar with Helium too, because Flash-Lite missed most patterns above the level: none above N3 in 34 stored drafts, although some had clear ones such as 〜に加え. The free key allows few Helium requests, so this step is the one exception to never switching models. A lesson that starts with fewer requests left than it can need (`max_drafts` + `max_repairs_per_run`, 5) uses the `fallback`, Flash-Lite. This is decided once, when the run is created, and stored with its models, so a resumed run keeps its model. If the requests run out during a lesson anyway, it pauses. Code refuses a `fallback` anywhere else.
 - The free limits of Helium are the owner's figures and are approximate. The free key does accept it: of 17 grammar checks on 2026-12-23, 12 were answered and 5 got a 503. Retries after a 503 count against the 20, and are not part of the 5 a lesson needs to start with.
-- Thinking is `medium` for the four paid steps. This is not measured yet, and the translator and grammar check have no evaluation set. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
-- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). Neon has no free tier. The cost of a `main` lesson is not measured.
-- `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, about 0.23 EUR for Neon, so the last part of a month's limit can stay unused.
+- Thinking levels are not measured yet, and the translator and grammar check have no evaluation set. In `main`, start with `medium` for the simplifier, translator and both checks. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
+- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). The cost of a `main` lesson is not measured.
+- `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, so the last part of a month's limit can stay unused.
 - The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
 - The count is meant to be too high rather than too low: no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
 - The keys are separate so that development cannot spend money. They must come from two Google projects, and the free one must not be linked to a billing account. The app cannot check this: if it is linked, `lite` spends money that is not counted.
 - Google's billing, checked on 2026-12-23 on [its billing page](https://aistudio.google.com/docs/billing): new accounts get Prepay, where credits are bought in advance, usually at least 5 USD, and expire after 12 months. At a balance of 0, all keys of all projects on that billing account stop with a 402, which fails the run instead of pausing it.
 - Requests are counted per model, not per key, so requests of `main` also use up the local daily limits of `lite`, for Flash-Lite and Helium. This only errs on the strict side.
-- Neon and Helium have a high cap of our own, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters for them.
+- Helium has a high cap of our own for paid use, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters.
 - `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
 
 ### D12, D31. Providers
 
-- Gemini is the only provider built. Others are allowed and go in `llm/factory.py`. Claude support was removed during development to keep to the free tier.
+- Gemini is the default. One client covers every OpenAI-compatible API, over `httpx` and without an SDK, so another provider needs only configuration. Anything else goes in `llm/factory.py`. Claude support was removed during development to keep to the free tier.
 - The app never switches model or provider by itself, with the one exception in D41.
 
 ### D6, D7. No hidden retries, no sampling parameters

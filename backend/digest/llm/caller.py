@@ -211,7 +211,8 @@ class LLMCaller:
                         thinking=step.thinking,
                     )
                     _check(result, validator)
-                # Google does not bill requests that it answers with an error (D41).
+                # Google does not bill requests that it answers with an error (D41). The same is
+                # assumed of other providers.
                 except RateLimited as e:
                     self._finish(call_id, started, f"rate_limited_{e.kind}", e.detail, usd=0.0)
                     gen.update(level="WARNING", status_message=str(e))

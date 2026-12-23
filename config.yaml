@@ -2,8 +2,9 @@
 
 llm:
   # Which of the profiles below lessons and the coach use: main | lite.
-  # main uses API_KEY_PAID, of a project with billing. lite uses API_KEY_FREE, of a project without
-  # it, so its requests add nothing to the month's spending.
+  # lite uses API_KEY_FREE, of a Google project without billing, so its requests add nothing to the
+  # month's spending. main is for paid models. It is not set up here: add it to
+  # data/config.local.yaml, which is merged over this file (docs/areas/llm.md).
   profile: lite
   # Models by the short name used in the profiles. To move to a new version, change `model`, check
   # its price and limits, and run the evaluations (docs/areas/evaluation.md).
@@ -21,14 +22,6 @@ llm:
       thinking: [minimal, low, medium, high]
       rpd: 500  # owner's AI Studio rate-limit page (D2, docs/areas/llm.md)
       rpm: 15
-    neon:
-      provider: gemini
-      model: gemini-4-neon
-      price: {input: 3.00, output: 15.00}
-      max_output_tokens: 16384
-      thinking: [low, medium, high, xhigh]
-      rpd: 250  # our own cap: with billing Google's limits are higher
-      rpm: 60
     helium:
       provider: gemini
       model: gemini-helium
@@ -41,12 +34,6 @@ llm:
   # Steps: curator, content_check, simplifier, grammar_check, fidelity_check, translator, coach.
   # A step that is not listed uses `default`. Without `thinking`, the model's own default applies.
   profiles:
-    main:
-      default: {model: flash-lite}
-      simplifier: {model: neon, thinking: medium}
-      translator: {model: helium, thinking: medium}
-      grammar_check: {model: helium, thinking: medium}
-      fidelity_check: {model: helium, thinking: medium}
     lite:
       default: {model: flash-lite}
       # A lesson that starts with too few Helium requests left uses the fallback throughout. Only

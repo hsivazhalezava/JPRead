@@ -48,8 +48,8 @@ def test_lite_profile_uses_one_model(make_settings: Callable[..., Settings]) -> 
     assert {s.step(name).spec.model for name in STEPS} == {"gemini-3.5-flash-lite"}
 
 
-def test_the_config_in_the_repo_is_valid() -> None:
-    env = {"API_KEY_FREE": "k", "API_KEY_PAID": "k"}
+def test_the_config_in_the_repo_is_valid(tmp_path: Path) -> None:
+    env = {"API_KEY_FREE": "k", "API_KEY_PAID": "k", "DIGEST_DATA_DIR": str(tmp_path)}
     s = load_settings(REPO_ROOT / "config.yaml", env=env, load_env_file=False)
     for profile in s.profiles:
         replace(s, profile=profile).require_llm()
@@ -184,7 +184,86 @@ def test_content_exclude_is_checked(settings: Settings, tmp_path: Path) -> None:
     text = config.read_text(encoding="utf-8")
     config.write_text(text + "content: {exclude: [horror]}\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="content.exclude"):
-        load_settings(config, env={}, load_env_file=False)
+        load_settings(config, env={"DIGEST_DATA_DIR": str(tmp_path)}, load_env_file=False)
+
+
+LOCAL_CONFIG = """
+llm:
+  models:
+    other:
+      provider: openai_compatible
+      base_url: https://llm.test/v1
+      model: other-1
+      price: {input: 1, output: 2}
+      thinking: [low]
+      rpd: 9
+  profiles:
+    main:
+      default: {model: other, thinking: low}
+      simplifier: {model: other, thinking: low}
+      fidelity_check: {model: other}
+      translator: {model: other}
+"""
+
+
+def write_local_config(tmp_path: Path, text: str = LOCAL_CONFIG) -> None:
+    """Add the config file that is not in Git, where make_settings looks for it.
+
+    Args:
+        tmp_path: Temporary directory of the test.
+        text: Its content.
+    """
+    (tmp_path / "data").mkdir(exist_ok=True)
+    (tmp_path / "data" / "config.local.yaml").write_text(text, encoding="utf-8")
+
+
+def test_local_config_is_merged_over_the_shared_one(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    write_local_config(tmp_path)
+    main = make_settings(API_KEY_PAID="", API_KEY_PAID_COMPATIBLE="k")
+    main.require_llm()
+    assert {main.step(name).spec.model for name in STEPS} == {"other-1"}
+    assert main.limit_for("other-1").rpd == 9
+    assert main.monthly_eur == 5  # from the shared file, like the models of lite
+    lite = make_settings(LLM_PROFILE="lite")
+    assert {lite.step(name).spec.model for name in STEPS} == {"gemini-3.5-flash-lite"}
+
+
+def test_main_has_to_be_set_up_before_it_is_used(tmp_path: Path) -> None:
+    env = {"DIGEST_DATA_DIR": str(tmp_path / "data")}
+    config = REPO_ROOT / "config.yaml"
+    with pytest.raises(ConfigError, match="main profile is not set up"):
+        load_settings(config, env={**env, "LLM_PROFILE": "main"}, load_env_file=False)
+    write_local_config(tmp_path)
+    s = load_settings(config, env={**env, "LLM_PROFILE": "main"}, load_env_file=False)
+    assert s.run_models()["translator"] == "other-1"
+
+
+def test_a_compatible_provider_needs_its_own_key(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    write_local_config(tmp_path)
+    with pytest.raises(ConfigError, match="API_KEY_PAID_COMPATIBLE is not set"):
+        make_settings().require_llm()
+
+
+def test_lite_cannot_use_a_provider_that_has_no_free_key(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    write_local_config(tmp_path, LOCAL_CONFIG.replace("    main:\n", "    lite:\n"))
+    settings = make_settings(LLM_PROFILE="lite", API_KEY_PAID_COMPATIBLE="k")
+    with pytest.raises(ConfigError, match="lite profile cannot use openai_compatible"):
+        settings.require_llm()
+
+
+@pytest.mark.parametrize("url", ["", "base_url: http://llm.test/v1"])
+def test_a_compatible_provider_needs_an_https_address(
+    make_settings: Callable[..., Settings], tmp_path: Path, url: str
+) -> None:
+    write_local_config(tmp_path, LOCAL_CONFIG.replace("base_url: https://llm.test/v1", url))
+    with pytest.raises(ConfigError, match="needs a base_url"):
+        make_settings()
 
 
 def test_only_main_costs_money(make_settings: Callable[..., Settings]) -> None:

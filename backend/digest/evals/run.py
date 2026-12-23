@@ -206,12 +206,13 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     Raises:
         ConfigError: If the model, its key or its limit is not configured.
     """
-    lite, main = settings.profiles[Profile.LITE], settings.profiles[Profile.MAIN]
+    lite, main = settings.profiles[Profile.LITE], settings.profiles.get(Profile.MAIN, {})
     spec = _find_model(settings, model) if model else lite["coach"].spec
     profile = Profile.LITE if spec == lite["coach"].spec else Profile.MAIN
     limits = replace(settings, profile=profile).limit_for(spec.model)
     allowed = max(0, limits.rpd - KEEP_REQUESTS)
-    steps = {name: main[name] if main[name].spec == spec else StepModel(spec) for name in STEPS}
+    own = {name: step for name, step in main.items() if step.spec == spec}
+    steps = {name: own.get(name, StepModel(spec)) for name in STEPS}
     changed_settings = replace(
         settings,
         profile=profile,
@@ -348,10 +349,11 @@ def run_set(
     """
     eval_set = SETS[name]
     target = settings.step("coach").spec  # the same for every step
+    reports_dir = settings.eval_reports_dir(target.model)
     cases = eval_set.load(settings.evals_dir / "cases" / f"{name}.yaml")
     prompts = Prompts(settings.prompts_dir)
     prompt: Prompt = getattr(prompts, eval_set.prompt)
-    baseline = load_baseline(settings.evals_dir, name, target.model)
+    baseline = load_baseline(reports_dir, name, target.model)
     tracer = tracer or build_tracer(settings)
     if words is None:
         words = WordList.load(settings) if eval_set.needs_words else WordList.from_entries([])
@@ -409,12 +411,12 @@ def run_set(
     report.not_compared = not_compared(report, baseline)
     report.saved_as_baseline = save_baseline and report.unfinished is None
     if report.saved_as_baseline:
-        path = baseline_path(settings.evals_dir, name, target.model)
+        path = baseline_path(reports_dir, name, target.model)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(Baseline.of(report).model_dump_json(indent=2) + "\n", encoding="utf-8")
         progress(f"Baseline saved: {path}")
     if report.unfinished is None:
         prompt_text = prompt.system + prompt.user.template
-        add_to_history(settings.evals_dir, HistoryRow.of(report, prompt_text, repeats))
-    write_report(settings.evals_dir, report, baseline, CONFIRM_ATTEMPTS)
+        add_to_history(reports_dir, HistoryRow.of(report, prompt_text, repeats))
+    write_report(reports_dir, report, baseline, CONFIRM_ATTEMPTS)
     return report

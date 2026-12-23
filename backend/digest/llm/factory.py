@@ -3,9 +3,11 @@
 - Hidden SDK retries are off; every retry goes through `digest.llm.caller` and is counted
   (docs/areas/llm.md D6).
 - No sampling parameters are sent (D7).
-- Structured output: Gemini `response_schema`. The raw text is validated by our own Pydantic
-  call, so invalid output surfaces as `InvalidOutput` with the raw text for one repair attempt.
-- Gemini is the only provider (D12). New providers are added here.
+- Structured output: Gemini `response_schema`, or a strict `json_schema` response format. The raw
+  text is validated by our own Pydantic call, so invalid output surfaces as `InvalidOutput` with
+  the raw text for one repair attempt.
+- Providers are Gemini and any API compatible with OpenAI's chat completions (D12). New ones are
+  added here.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+import httpx
 import pydantic
 
 from digest.config import ModelSpec, Settings, ThinkingLevel
@@ -264,6 +267,142 @@ class GeminiClient:
         return _validate(schema, raw, input_tokens, output_tokens)
 
 
+# --- OpenAI-compatible --------------------------------------------------------------------------
+
+
+def _strict_schema(node: Any) -> Any:
+    """A JSON schema as strict mode wants it: every property required, no others, no defaults."""
+    if isinstance(node, list):
+        return [_strict_schema(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    out = {}
+    for key, value in node.items():
+        if key in ("properties", "$defs"):  # their keys are names, not keywords
+            out[key] = {name: _strict_schema(v) for name, v in value.items()}
+        elif key != "default":
+            out[key] = _strict_schema(value)
+    if "properties" in out:
+        out |= {"required": list(out["properties"]), "additionalProperties": False}
+    return out
+
+
+def _answer_text(content: Any) -> str:
+    """The answer in a message. With thinking on, it can be a list that has the thoughts too."""
+    if isinstance(content, list):
+        return "".join(p.get("text") or "" for p in content if p.get("type") == "text")
+    return content or ""
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    try:
+        return float(response.headers["retry-after"])
+    except KeyError, ValueError:  # it can also be a date
+        return None
+
+
+class CompatibleClient:
+    """An API with OpenAI's chat completions, called without an SDK."""
+
+    provider = "openai_compatible"
+
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        base_url: str,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.model = model
+        self._client = httpx.Client(
+            base_url=base_url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=REQUEST_TIMEOUT_SECONDS,
+            transport=transport,  # the default one does not retry (D6)
+        )
+
+    def close(self) -> None:
+        """Close the HTTP connections."""
+        self._client.close()
+
+    def generate[M: pydantic.BaseModel](
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[M],
+        max_output_tokens: int,
+        thinking: ThinkingLevel | None = None,
+    ) -> LLMResult[M]:
+        """Send one request and map its errors.
+
+        Args:
+            system: System prompt.
+            user: User prompt.
+            schema: Model the output must match.
+            max_output_tokens: Output limit, with the thinking tokens.
+            thinking: Thinking level. None for the model's own default.
+
+        Returns:
+            The raw and parsed response with token counts.
+
+        Raises:
+            RateLimited: On 429.
+            Transient: On 408, 5xx, timeouts and transport errors.
+            Fatal: On other API errors, also when the account has no credit left.
+            InvalidOutput: If the response is empty or does not match the schema.
+        """
+        json_schema = _strict_schema(schema.model_json_schema())
+        # The response format only constrains the output. The descriptions of the fields are
+        # instructions, so the model has to read the schema too.
+        described = (
+            f"{system}\n\nAnswer with a JSON object that follows this schema:\n"
+            f"{json.dumps(json_schema, ensure_ascii=False)}"
+        )
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": described},
+                {"role": "user", "content": user},
+            ],
+            "max_tokens": max_output_tokens,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "strict": True, "schema": json_schema},
+            },
+        }
+        if thinking:
+            body["reasoning_effort"] = thinking
+        try:
+            response = self._client.post("chat/completions", json=body)
+        except httpx.RequestError as e:
+            raise Transient(f"LLM transport error: {e}", answered=False) from None
+
+        code = response.status_code
+        if code == 429:
+            log.warning(f"LLM 429 body: {response.text}")
+            # Which limit it was is not standardised, so the caller retries and then pauses (D8).
+            raise RateLimited("unknown", _retry_after(response), response.text)
+        if code >= 500 or code == 408:
+            raise Transient(f"LLM {code}: {response.text[:500]}")
+        if code != 200:
+            raise Fatal(f"LLM {code}: {response.text[:500]}")
+
+        answer = response.json()
+        usage = answer.get("usage") or {}
+        input_tokens, output_tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        choice = answer["choices"][0]
+        raw = _answer_text(choice["message"].get("content"))
+        if not raw:
+            raise InvalidOutput(
+                f"Empty response from the LLM (finish reason {choice.get('finish_reason')})",
+                raw,
+                input_tokens,
+                output_tokens,
+            )
+        return _validate(schema, raw, input_tokens, output_tokens)
+
+
 # --- factory ------------------------------------------------------------------------------------
 
 
@@ -283,4 +422,6 @@ def build_client(settings: Settings, spec: ModelSpec) -> LLMClient:
     key = settings.api_key(spec.provider) or ""
     if spec.provider == "gemini":
         return GeminiClient(spec.model, key)
+    if spec.provider == "openai_compatible":
+        return CompatibleClient(spec.model, key, spec.base_url or "")
     raise Fatal(f"Unknown provider {spec.provider!r}")

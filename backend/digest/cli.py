@@ -517,7 +517,9 @@ def evaluate(
         typer.secho(f"Worse than {which}: {', '.join(report.worse)}", fg="red")
     if report.not_compared:
         typer.secho(report.not_compared, fg="yellow")
-    typer.echo(f"Report: {report_path(settings.evals_dir, name, report.model)}")
+    typer.echo(
+        f"Report: {report_path(settings.eval_reports_dir(report.model), name, report.model)}"
+    )
     if report.unfinished:
         typer.secho(
             f"Not finished: {report.unfinished}\nRun the same command again to continue. "

@@ -603,6 +603,13 @@ def test_lite_checking_grammar_with_a_model_does_not_make_its_evaluations_free(
     assert changed.limit_for(main.model).rpd == settings.limits[main.model].rpd - KEEP_REQUESTS
 
 
+def test_a_paid_model_can_be_measured_without_a_main_profile(settings: Settings) -> None:
+    lite_only = replace(settings, profiles={Profile.LITE: settings.profiles[Profile.LITE]})
+    changed = eval_settings(lite_only, "main")
+    assert changed.profile is Profile.MAIN
+    assert {changed.step(name).spec.name for name in STEPS} == {"main"}
+
+
 def test_a_model_that_is_not_configured_is_refused(settings: Settings) -> None:
     with pytest.raises(ConfigError, match="No model 'gemini-9'"):
         eval_settings(settings, "gemini-9")
@@ -652,6 +659,17 @@ def test_command_reports_expected_errors(
     monkeypatch.setattr(cli, "run_set", fail)
     result = CliRunner().invoke(cli.app, ["eval", "--set", "fidelity", "--model", LITE])
     assert result.exit_code == code and str(error) in result.stderr
+
+
+def test_results_on_a_local_model_stay_out_of_git(eval_dir: Settings, evaluate: Evaluate) -> None:
+    before = sorted(eval_dir.evals_dir.rglob("*"))
+    settings = replace(eval_dir, local_models=frozenset({LITE}))
+    evaluate("fidelity", [{"issues": []}] * 10, settings=settings, save_baseline=True)
+    assert sorted(eval_dir.evals_dir.rglob("*")) == before
+    local = settings.eval_results_dir
+    assert report_path(local, "fidelity", LITE).exists()
+    assert baseline_path(local, "fidelity", LITE).exists()
+    assert (local / "history.csv").exists()
 
 
 # --- coach set ----------------------------------------------------------------------------------

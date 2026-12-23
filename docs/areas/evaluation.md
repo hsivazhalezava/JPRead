@@ -11,7 +11,7 @@ The cases are in `evals/`, in Git. Files are the source of truth. Sets that are 
 
 - Do not copy official JLPT questions into the repo.
 - Every case made from an article states its source, author, URL, licence and changes, like a sample lesson ([app.md](app.md)).
-- `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`.
+- `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`, or to `data/evals/reports/` for a model that only `data/config.local.yaml` has.
 - Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.
 - Evaluation is run by hand, by the owner or at the owner's request. It is never scheduled, and not part of pytest, which makes no real LLM calls.
 - All sets are scored by code, with no LLM as a judge (D32).

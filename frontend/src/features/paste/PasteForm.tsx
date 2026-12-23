@@ -88,9 +88,9 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
           <strong role="status">{describeText(text)}</strong>
           <br />
           For your own study only: the app never exports this text. To make the lesson, it is sent
-          to Google Gemini, and to Langfuse if you use that. On Gemini&apos;s free tier Google may
-          use it to improve its products. Do not paste anything confidential. A long text becomes
-          several lessons.
+          to the AI provider in your configuration, by default Google Gemini, and to Langfuse if you
+          use that. On Gemini&apos;s free tier Google may use it to improve its products. Do not
+          paste anything confidential. A long text becomes several lessons.
         </div>
         {onCancel && (
           <Button variant="link" onClick={onCancel}>

@@ -91,7 +91,9 @@ Common problems:
 - **"Today" is the wrong day in Docker.** Set `TZ` in `.env`.
 - **Database errors after an update.** There are no migrations. Deleting `data/digest.sqlite` fixes it, but also deletes your lessons and today's request count.
 
-[config.yaml](config.yaml) has two profiles that say which model each step uses. `lite`, the default, uses Gemini 3.5 Flash-Lite, and Gemini Helium to check grammar while enough of its free requests are left. `main` uses Gemini 4 Neon to rewrite, and Gemini Helium to translate and check. It needs `API_KEY_PAID`, a key from a second Google project that has billing. `lite` never uses that key. Change `profile` there, or set `LLM_PROFILE=main`. Model versions and thinking levels are in the same file.
+[config.yaml](config.yaml) says which model each step uses. The default profile, `lite`, uses Gemini 3.5 Flash-Lite, and Gemini Helium to check grammar while enough of its free requests are left.
+
+A second profile, `main`, is for paid models. It is not set up: choose its models in `data/config.local.yaml`, set their key in `.env`, and set `LLM_PROFILE=main`. It can use any API that is compatible with OpenAI's chat completions, and [the LLM docs](docs/areas/llm.md#setting-up-main) have an example. `lite` never uses a paid key. The same file can change any other setting: it has the structure of `config.yaml` and is merged over it.
 
 The app stops before it spends more than 5 EUR a month. Change the limit in Settings. It counts `main` at list prices. `lite` is not counted, so keep the project of `API_KEY_FREE` unlinked from any billing account: otherwise its requests cost money that the app does not see. For a second limit on Google's side, set a spend cap in AI Studio.
 

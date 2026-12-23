@@ -44,8 +44,8 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 ## Overall Conventions
 - Use common characters for our english strings, do not use obscure or japanese ones unless needed
 - Every LLM request goes through `llm/caller.py`, which reserves budget and records it in `llm_calls`. SDK retries stay off.
-- Provider code lives only in `llm/factory.py`. Gemini is the default and the only one built so far; others are allowed (D31). No `temperature`, `top_p` or `top_k`.
-- Never switch model or provider automatically. The one exception is the grammar check of `lite`, which uses its `fallback` for a whole lesson if too few Helium requests are left when the lesson starts (D41). Models, prices and the model of each step are in `config.yaml` under `llm` (D41).
+- Provider code lives only in `llm/factory.py`. Gemini is the default, and `main` can use an OpenAI-compatible API (D31). No `temperature`, `top_p` or `top_k`.
+- Never switch model or provider automatically. The one exception is the grammar check of `lite`, which uses its `fallback` for a whole lesson if too few Helium requests are left when the lesson starts (D41). Models, prices and the model of each step are in `config.yaml` under `llm` (D41). `data/config.local.yaml`, not in Git, is merged over it.
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
@@ -59,4 +59,4 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 
 ## LLM calls cost real quota
 
-`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (Flash-Lite, 500 requests a day, and Helium for the grammar check, 20 a day) until the owner turns billing on. `lite` uses `API_KEY_FREE` and `main` uses `API_KEY_PAID`, never the other one. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.
+`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (Flash-Lite, 500 requests a day, and Helium for the grammar check, 20 a day) until the owner turns billing on. `lite` uses `API_KEY_FREE` and `main` uses `API_KEY_PAID` or `API_KEY_PAID_COMPATIBLE`, never the other one. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.

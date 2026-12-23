@@ -1,4 +1,4 @@
-"""Settings from config.yaml, overridden by environment variables.
+"""Settings from config.yaml, overridden by data/config.local.yaml and environment variables.
 
 LLM keys are checked only when an LLM is about to be used (`Settings.require_llm`), so
 commands such as `digest import` work without any keys.
@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from digest.grading.levels import LENGTH_BANDS
 from digest.models import Exclusion
 
-Provider = Literal["gemini"]
+Provider = Literal["gemini", "openai_compatible"]
 Level = Literal["N4", "N3", "N2", "N1"]  # levels a lesson can have
 
 
@@ -49,11 +49,12 @@ FALLBACK_STEP = (Profile.LITE, "grammar_check")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-PROVIDER_MODEL_PREFIX: dict[str, str] = {"gemini": "gemini-"}
-# Billing is per Google project, so the free and the paid key are different ones (D41).
+PROVIDER_MODEL_PREFIX: dict[str, str] = {"gemini": "gemini-", "openai_compatible": ""}
+# Billing is per Google project, so the free and the paid key are different ones (D41). A provider
+# missing from a profile cannot be used there: lite counts its requests as free.
 PROVIDER_KEY_ENV: dict[Profile, dict[str, str]] = {
     Profile.LITE: {"gemini": "API_KEY_FREE"},
-    Profile.MAIN: {"gemini": "API_KEY_PAID"},
+    Profile.MAIN: {"gemini": "API_KEY_PAID", "openai_compatible": "API_KEY_PAID_COMPATIBLE"},
 }
 
 
@@ -89,6 +90,7 @@ class ModelSpec:
     price: Price
     max_output_tokens: int
     thinking_levels: tuple[ThinkingLevel, ...] = ()
+    base_url: str | None = None  # only for openai_compatible
 
 
 @dataclass(frozen=True)
@@ -108,7 +110,8 @@ class ModelLimits:
 class Settings:
     profile: Profile
     models: dict[str, ModelSpec]  # by short name
-    profiles: dict[Profile, dict[str, StepModel]]  # each has a model for all of STEPS
+    # Each has a model for all of STEPS. main is missing if no config file sets it up.
+    profiles: dict[Profile, dict[str, StepModel]]
     limits: dict[str, ModelLimits]  # by model id
     free_limits: dict[str, ModelLimits]  # used instead in lite, for the models listed here
     monthly_eur: float  # spending limit, unless changed in the app
@@ -138,6 +141,7 @@ class Settings:
     prompts_dir: Path
     evals_dir: Path  # evaluation cases, baselines and reports, in Git
     eval_prompts_dir: Path | None = None  # prompts for evaluations, if not prompts_dir
+    local_models: frozenset[str] = frozenset()  # model ids that only config.local.yaml has
     api_keys: dict[Profile, dict[str, str]] = field(default_factory=dict)  # by provider
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
@@ -206,6 +210,17 @@ class Settings:
             The path under data_dir.
         """
         return self.data_dir / "evals"
+
+    def eval_reports_dir(self, model: str) -> Path:
+        """Directory for the reports, baselines and history of evaluations on a model.
+
+        Args:
+            model: Model id.
+
+        Returns:
+            evals_dir, which is in Git, or eval_results_dir for a model of config.local.yaml.
+        """
+        return self.eval_results_dir if model in self.local_models else self.evals_dir
 
     @property
     def langfuse_enabled(self) -> bool:
@@ -299,10 +314,12 @@ class Settings:
                 raise ConfigError(
                     f"Model {t.model!r} does not belong to provider {t.provider!r} (step {step})."
                 )
+            key_env = PROVIDER_KEY_ENV[self.profile].get(t.provider)
+            if key_env is None:
+                raise ConfigError(f"The {self.profile} profile cannot use {t.provider} ({step}).")
             if not self.api_key(t.provider):
                 raise ConfigError(
-                    f"The {self.profile} profile uses {t.provider}, but "
-                    f"{PROVIDER_KEY_ENV[self.profile][t.provider]} is not set."
+                    f"The {self.profile} profile uses {t.provider}, but {key_env} is not set."
                 )
             self.limit_for(t.model)
 
@@ -330,6 +347,7 @@ def _model(name: str, cfg: dict) -> ModelSpec:
             price=Price(input=float(cfg["price"]["input"]), output=float(cfg["price"]["output"])),
             max_output_tokens=int(cfg.get("max_output_tokens", 8192)),
             thinking_levels=tuple(cfg.get("thinking", ())),
+            base_url=cfg.get("base_url"),
         )
     except KeyError as e:
         raise ConfigError(f"{where} has no {e.args[0]}.") from None
@@ -339,6 +357,8 @@ def _model(name: str, cfg: dict) -> ModelSpec:
         raise ConfigError(f"{where}: a price cannot be negative.")
     if unknown := set(spec.thinking_levels) - set(get_args(ThinkingLevel)):
         raise ConfigError(f"{where}: unknown thinking level {', '.join(sorted(unknown))}.")
+    if spec.provider == "openai_compatible" and not str(spec.base_url).startswith("https://"):
+        raise ConfigError(f"{where}: {spec.provider} needs a base_url that starts with https://.")
     return spec
 
 
@@ -424,12 +444,34 @@ def _daily_overrides(env: dict[str, str]) -> dict:
     return parsed
 
 
+def _read_yaml(path: Path) -> dict:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path.name} must be a mapping.")
+    return raw
+
+
+def _merged(base: dict, local: dict) -> dict:
+    """base with the values of local. Mappings are merged, anything else is replaced."""
+    out = dict(base)
+    for key, value in local.items():
+        old = out.get(key)
+        both = isinstance(old, dict) and isinstance(value, dict)
+        out[key] = _merged(old, value) if both else value
+    return out
+
+
+def _model_ids(raw: dict) -> set[str]:
+    models = (raw.get("llm") or {}).get("models") or {}
+    return {m["model"] for m in models.values() if "model" in m}
+
+
 def load_settings(
     config_path: Path | None = None,
     env: dict[str, str] | None = None,
     load_env_file: bool = True,
 ) -> Settings:
-    """Read config.yaml and apply environment overrides.
+    """Read config.yaml, then apply config.local.yaml of the data directory and the environment.
 
     Args:
         config_path: Config file. Defaults to DIGEST_CONFIG, then the repo's config.yaml.
@@ -449,9 +491,16 @@ def load_settings(
     env = dict(os.environ) if env is None else env
 
     path = config_path or Path(_env("DIGEST_CONFIG", env) or REPO_ROOT / "config.yaml")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
+    shared = _read_yaml(path)
+    local_path = data_dir / "config.local.yaml"
+    raw = _merged(shared, _read_yaml(local_path)) if local_path.exists() else shared
     llm = raw.get("llm", {})
     models = {name: _model(name, cfg) for name, cfg in (llm.get("models") or {}).items()}
+    profile = _profile(llm, env)
+    profiles = {p: _steps(p, llm, models) for p in Profile if p in (llm.get("profiles") or {})}
+    if profile not in profiles:
+        raise ConfigError(f"The {profile} profile is not set up. Add it to {local_path}.")
     monthly_eur, usd_per_eur = _budget(llm)
     limits, free_limits = _limits(llm, env)
     lesson = raw.get("lesson", {})
@@ -475,16 +524,14 @@ def load_settings(
             f"content.exclude must be a list of {', '.join(get_args(Exclusion))}, not {exclude!r}."
         )
 
-    data_dir = Path(_env("DIGEST_DATA_DIR", env) or REPO_ROOT / "data")
-
     schedule_minutes = int(server.get("schedule_minutes", 60))
     if schedule_minutes < 1:
         raise ConfigError(f"app.schedule_minutes must be at least 1, not {schedule_minutes}.")
 
     return Settings(
-        profile=_profile(llm, env),
+        profile=profile,
         models=models,
-        profiles={p: _steps(p, llm, models) for p in Profile},
+        profiles=profiles,
         limits=limits,
         free_limits=free_limits,
         monthly_eur=monthly_eur,
@@ -514,6 +561,7 @@ def load_settings(
         prompts_dir=REPO_ROOT / "prompts",
         evals_dir=REPO_ROOT / "evals",
         eval_prompts_dir=Path(p) if (p := _env("DIGEST_EVAL_PROMPTS_DIR", env)) else None,
+        local_models=frozenset(_model_ids(raw) - _model_ids(shared)),
         api_keys={
             profile: {p: v for p, name in names.items() if (v := _env(name, env))}
             for profile, names in PROVIDER_KEY_ENV.items()
