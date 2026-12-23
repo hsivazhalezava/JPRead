@@ -157,6 +157,14 @@ class SavedWord(BaseModel):
     saved_at: str  # UTC ISO timestamp
 
 
+class KnownGrammar(BaseModel):
+    id: int
+    pattern: str  # as the note has it
+    lesson_id: str  # the lesson of the note
+    lesson_title: str
+    known_at: str  # UTC ISO timestamp
+
+
 class Progress(BaseModel):
     """How far the learner got in a lesson."""
 

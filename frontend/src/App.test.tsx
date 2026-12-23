@@ -10,7 +10,7 @@ it('has links to the screens and a page for wrong addresses', () => {
     'Japanese Daily Digest',
     'Today',
     'Library',
-    'Words',
+    'Words & Grammar',
     'Settings',
   ]);
 });

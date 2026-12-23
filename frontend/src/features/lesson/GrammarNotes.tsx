@@ -1,20 +1,31 @@
 import { useEffect, useRef } from 'react';
 import type { GrammarNote, Sentence } from '../../api/types';
+import { Chip } from '../../components/Chip';
 import { Disclosure } from '../../components/Disclosure';
+import { ErrorText } from '../../components/ErrorText';
 import { clauseOf } from './grammarMarks';
+import { KnownGrammarButton } from './KnownGrammarButton';
 import styles from './LessonNotes.module.css';
 import { MarkedPhrase } from './MarkedPhrase';
+import type { KnownNotes } from './useKnownGrammar';
 
 interface GrammarNotesProps {
   notes: GrammarNote[];
   /** Of the lesson, for the clause of each note. */
   sentences: Sentence[];
   furigana: boolean;
+  knownNotes: KnownNotes;
   /** The note to open and move to. */
   request: { note: GrammarNote } | null;
 }
 
-export const GrammarNotes = ({ notes, sentences, furigana, request }: GrammarNotesProps) => {
+export const GrammarNotes = ({
+  notes,
+  sentences,
+  furigana,
+  knownNotes,
+  request,
+}: GrammarNotesProps) => {
   const requested = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -33,6 +44,7 @@ export const GrammarNotes = ({ notes, sentences, furigana, request }: GrammarNot
   const list = notes.map((note) => ({ note, context: clause(note) }));
   return (
     <>
+      <ErrorText error={knownNotes.error} />
       {notes.some(({ examples }) => examples.length > 0) && (
         <p className={styles.muted}>The examples are written by a model.</p>
       )}
@@ -43,14 +55,17 @@ export const GrammarNotes = ({ notes, sentences, furigana, request }: GrammarNot
               ref={note === request?.note ? requested : undefined}
               className={styles.note}
               summary={
-                <span className={styles.summary}>
-                  <span lang="ja" className={styles.ja}>
-                    {note.pattern}
+                <>
+                  <span className={styles.summary}>
+                    <span lang="ja" className={styles.ja}>
+                      {note.pattern}
+                    </span>
+                    <span lang="ja" className={styles.muted}>
+                      {note.phrase}
+                    </span>
                   </span>
-                  <span lang="ja" className={styles.muted}>
-                    {note.phrase}
-                  </span>
-                </span>
+                  {knownNotes.isKnown(note.pattern) && <Chip tone="ok">Known</Chip>}
+                </>
               }
             >
               {context && <MarkedPhrase text={context} phrase={note.phrase} furigana={furigana} />}
@@ -68,6 +83,7 @@ export const GrammarNotes = ({ notes, sentences, furigana, request }: GrammarNot
                   ))}
                 </ul>
               )}
+              <KnownGrammarButton pattern={note.pattern} knownNotes={knownNotes} />
             </Disclosure>
           </li>
         ))}

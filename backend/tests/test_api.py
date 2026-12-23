@@ -1482,6 +1482,9 @@ def test_nothing_of_a_tadoku_lesson_is_exported_or_sent_to_a_model(
     word = {"lesson_id": run_id, "word": title, "reading": "ほん"}
     assert client.post("/api/words", json=word).status_code == 409
     assert send_to_coach(client, run_id, s1="A book.").status_code == 409
+    known = {"lesson_id": run_id, "pattern": "〜ため"}
+    assert client.post("/api/known_grammar", json=known).status_code == 409
+    assert client.get(f"/api/lessons/{run_id}/known_grammar").status_code == 409
     rated = client.post(f"/api/lessons/{run_id}/rating", json={"rating": "right"})
     assert rated.status_code == 409
     assert title not in client.get("/api/words/export.csv").text
@@ -1616,3 +1619,66 @@ def test_the_next_pasted_text_is_known_before_a_run(client: ApiClient) -> None:
         lesson = client.get(f"/api/lessons/{start_and_wait(client, source='paste', new_run=True)}")
         assert (lesson.json()["title"], lesson.json()["part"]) == (text["title"], text["part"])
     assert waiting() is None
+
+
+def test_known_grammar_is_added_once_and_can_be_removed(client: ApiClient) -> None:
+    run_id = start_and_wait(client)
+
+    def know(pattern: str, lesson_id: str = run_id) -> httpx.Response:
+        body = {"lesson_id": lesson_id, "pattern": pattern}
+        return client.post("/api/known_grammar", json=body)
+
+    assert know("〜ため").status_code == 422  # not a note of the lesson
+    assert know("が", "unknown").status_code == 404
+    assert client.get("/api/known_grammar").json() == []
+    added = know("が")
+    assert added.status_code == 201
+    known = added.json()
+    assert (known["pattern"], known["lesson_id"]) == ("が", run_id)
+    assert known["lesson_title"] == "新型電車を公開"
+    assert know("が").json() == known
+    assert client.get("/api/known_grammar").json() == [known]
+    assert client.delete(f"/api/known_grammar/{known['id']}").status_code == 204
+    assert client.delete(f"/api/known_grammar/{known['id']}").status_code == 404
+    assert client.get("/api/known_grammar").json() == []
+
+
+def test_another_spelling_of_known_grammar_adds_nothing(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    run_id = start_and_wait(client)
+    known = db.add_known_grammar(conn, "〜が / 〜は", run_id)
+    r = client.post("/api/known_grammar", json={"lesson_id": run_id, "pattern": "が"})
+    assert r.json() == known.model_dump()
+    notes = client.get(f"/api/lessons/{run_id}/known_grammar").json()
+    assert notes == [{"pattern": "が", "known_ids": [known.id]}]
+    db.delete_known_grammar(conn, known.id)
+    assert client.get(f"/api/lessons/{run_id}/known_grammar").json() == []
+    db.add_known_grammar(conn, "〜が / 〜は", run_id)
+    assert [k["pattern"] for k in client.get("/api/known_grammar").json()] == ["〜が / 〜は"]
+
+
+def test_how_it_was_made_names_the_known_grammar_of_a_draft(
+    client: ApiClient, conn: sqlite3.Connection
+) -> None:
+    db.add_known_grammar(conn, "〜ざるを得ない", start_and_wait(client))
+    issue = {
+        "phrase": EASY_SENTENCE[:6],
+        "pattern": "〜ざるを得ない",
+        "level": "N1",
+        "suggestion": "〜しかない",
+    }
+    options = client.fakes.run_options
+
+    def with_known_grammar() -> dict[str, Any]:
+        made = options()
+        check = {**CLEAN_GRAMMAR, "offending_grammar": [issue]}
+        made["clients"]["lite"].script["GrammarCheck"] = [check]
+        return made
+
+    client.fakes.run_options = with_known_grammar
+    add_article(conn, article_id="2")
+    run_id = start_and_wait(client)
+    (draft,) = client.get(f"/api/runs/{run_id}/making").json()["drafts"]
+    assert draft["grade"]["passed"] and draft["grade"]["known_grammar"] == [issue]
+    assert draft["grade"]["offending_grammar"] == []

@@ -5,6 +5,7 @@ import { LessonNotes, type NotesTab } from './LessonNotes';
 import styles from './ReadStep.module.css';
 import { ReadText } from './ReadText';
 import { StepPanel, type StepPanelFrame } from './StepPanel';
+import { useKnownGrammar } from './useKnownGrammar';
 import { useSavedWords } from './useSavedWords';
 
 /** Null if there is an original text to compare with. */
@@ -45,6 +46,7 @@ export const ReadStep = ({
   // Asked for in a word card. A new object each time, so that the same note can be opened again.
   const [noteRequest, setNoteRequest] = useState<{ note: GrammarNote } | null>(null);
   const savedWords = useSavedWords(lesson.id);
+  const knownNotes = useKnownGrammar(lesson.id);
   const notesSwitch = useRef<HTMLButtonElement>(null);
   const whyId = useId();
   const why = whyNoOriginal(lesson);
@@ -98,6 +100,7 @@ export const ReadStep = ({
           <LessonNotes
             lesson={lesson}
             savedWords={savedWords}
+            knownNotes={knownNotes}
             furigana={furigana}
             tab={tab}
             onTabChange={(next) => {

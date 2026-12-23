@@ -4,7 +4,7 @@ Code: `digest/api/` and `digest/db.py`. The models are in `digest/models.py`, an
 
 ## Stored data
 
-Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
+Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
 
 A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
@@ -34,6 +34,9 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | GET, POST | `/api/words` | List and add saved words |
 | DELETE | `/api/words/{id}` | Remove a saved word |
 | GET | `/api/words/export.csv` | Download the word list as CSV |
+| GET, POST | `/api/known_grammar` | List and add known grammar patterns. Only patterns of a lesson's notes |
+| GET | `/api/lessons/{id}/known_grammar` | The notes of a lesson that are known, also in another spelling |
+| DELETE | `/api/known_grammar/{id}` | Remove a known pattern |
 | GET | `/api/paste` | The pasted text the next lesson would use, if one is waiting or has parts left |
 | POST | `/api/paste` | Store a private article. A run with the source `paste` makes its lesson |
 | GET, PUT | `/api/settings` | Level, voice, exclusions, monthly spending limit |

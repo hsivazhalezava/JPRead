@@ -1098,3 +1098,80 @@ def test_lesson_saved_without_examples_opens(
     conn.execute("UPDATE lessons SET data = ?", (json.dumps(data),))
     (note,) = db.get_lesson(conn, outcome.run_id).grammar_notes
     assert note.pattern == "が" and note.examples == []
+
+
+def know(conn: sqlite3.Connection, *patterns: str) -> None:
+    """Mark patterns as known, from a lesson that is stored for it.
+
+    Args:
+        conn: Database connection.
+        *patterns: The patterns.
+    """
+    conn.execute(
+        "INSERT INTO lessons (id, lesson_date, source, article_id, part, target_level, data, "
+        "created_at) SELECT 'old', '2026-12-01', source, id, 1, 'N3', '{\"title\": \"Old\"}', '' "
+        "FROM articles LIMIT 1"
+    )
+    for pattern in patterns:
+        db.add_known_grammar(conn, pattern, "old")
+
+
+def test_known_grammar_gets_no_note(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    know(conn, "〜によると", "〜のに", "〜上で (when doing)")
+    dropped = [
+        "〜によると / 〜によれば",
+        "によると",
+        "～ によると",
+        "〜のに",
+        "〜上で (when doing)",
+    ]
+    kept = ["〜に", "〜上で (after)", "〜ため"]
+    notes = [grammar_note(p, []) for p in dropped + kept]
+    outcome, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "Translation": [translate_with_notes(notes)]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    # Dropped before the cut to 6 notes, so all three others are there.
+    assert [n.pattern for n in outcome.result.grammar_notes] == kept
+    (user,) = [user for schema, _, user in main.calls if schema == "Translation"]
+    assert "<known_grammar>\n〜上で (when doing)\n〜のに\n〜によると\n</known_grammar>" in user
+
+
+def test_without_known_grammar_the_translator_prompt_has_no_line_about_it(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    _, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    ((system, user),) = [(s, u) for schema, s, u in main.calls if schema == "Translation"]
+    assert "already knows" not in system + user and "known_" not in system + user
+    assert user.endswith("</words>\n")
+
+
+def test_known_grammar_above_the_target_does_not_fail_a_draft(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    know(conn, "〜ざるを得ない")
+    check = {**grammar_issue("N1"), "estimated_level": "N2"}
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [check]},
+    )
+    assert outcome.result.drafts_used == 1
+    assert outcome.result.harder_than_requested is False
+    assert outcome.result.estimated_level == "N2"  # the list does not change the estimate

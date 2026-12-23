@@ -16,7 +16,7 @@ export const AppHeader = () => {
           Today
         </NavLink>
         <NavLink to={AppRoute.LIBRARY}>Library</NavLink>
-        <NavLink to={AppRoute.WORDS}>Words</NavLink>
+        <NavLink to={AppRoute.WORDS}>Words & Grammar</NavLink>
         <NavLink to={AppRoute.SETTINGS}>Settings</NavLink>
       </nav>
       <Button className={styles.theme} onClick={toggle}>

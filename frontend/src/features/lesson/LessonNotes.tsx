@@ -6,6 +6,7 @@ import { Glossary } from './Glossary';
 import { GrammarNotes } from './GrammarNotes';
 import styles from './LessonNotes.module.css';
 import { CloseIcon } from './PlayerIcons';
+import type { KnownNotes } from './useKnownGrammar';
 import type { SavedWords } from './useSavedWords';
 
 export type NotesTab = 'glossary' | 'grammar';
@@ -13,6 +14,7 @@ export type NotesTab = 'glossary' | 'grammar';
 interface LessonNotesProps {
   lesson: TextLesson;
   savedWords: SavedWords;
+  knownNotes: KnownNotes;
   furigana: boolean;
   tab: NotesTab;
   onTabChange: (tab: NotesTab) => void;
@@ -25,6 +27,7 @@ interface LessonNotesProps {
 export const LessonNotes = ({
   lesson,
   savedWords,
+  knownNotes,
   furigana,
   tab: open,
   onTabChange,
@@ -74,6 +77,7 @@ export const LessonNotes = ({
             notes={lesson.grammar_notes}
             sentences={lesson.sentences}
             furigana={furigana}
+            knownNotes={knownNotes}
             request={noteRequest}
           />
         )}

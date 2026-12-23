@@ -79,6 +79,20 @@ class WordIn(BaseModel):
     reading: str
 
 
+class KnownGrammarIn(BaseModel):
+    """The pattern of a note of a lesson."""
+
+    lesson_id: str
+    pattern: str
+
+
+class KnownNote(BaseModel):
+    """A grammar note of a lesson that the learner knows, also in another spelling."""
+
+    pattern: str  # as the note has it
+    known_ids: list[int]  # the known patterns that match it
+
+
 class PasteIn(BaseModel):
     title: str = Field(min_length=1, max_length=200, pattern=r"\S")
     text: str = Field(min_length=1, max_length=MAX_CHARS, pattern=r"\S")

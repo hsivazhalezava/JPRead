@@ -14,6 +14,7 @@ from digest.models import (
     CatalogItem,
     Exclusion,
     ItemStatus,
+    KnownGrammar,
     Lesson,
     LessonStep,
     Licence,
@@ -174,6 +175,14 @@ CREATE TABLE IF NOT EXISTS saved_words (
     lesson_id       TEXT NOT NULL REFERENCES lessons(id),
     saved_at        TEXT NOT NULL,
     UNIQUE (word, reading)
+);
+
+-- Grammar patterns the learner knows, as a note wrote them.
+CREATE TABLE IF NOT EXISTS known_grammar (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    pattern    TEXT NOT NULL UNIQUE,
+    lesson_id  TEXT NOT NULL REFERENCES lessons(id),
+    known_at   TEXT NOT NULL
 );
 
 -- Learner settings changed in the app, such as the level. Values are JSON.
@@ -1103,6 +1112,62 @@ def delete_word(conn: sqlite3.Connection, word_id: int) -> bool:
         False if there is no such word.
     """
     return conn.execute("DELETE FROM saved_words WHERE id = ?", (word_id,)).rowcount > 0
+
+
+# --- known grammar -----------------------------------------------------------------------------
+
+_KNOWN_GRAMMAR = """
+    SELECT g.*, json_extract(l.data, '$.title') AS lesson_title
+    FROM known_grammar g JOIN lessons l ON l.id = g.lesson_id
+"""
+
+
+def add_known_grammar(conn: sqlite3.Connection, pattern: str, lesson_id: str) -> KnownGrammar:
+    """Add a pattern the learner knows. One that is in the list already is left as it is.
+
+    Args:
+        conn: Database connection.
+        pattern: Grammar pattern, as the note has it.
+        lesson_id: The lesson of the note.
+
+    Returns:
+        The stored pattern.
+    """
+    conn.execute(
+        """
+        INSERT INTO known_grammar (pattern, lesson_id, known_at)
+        VALUES (?, ?, ?) ON CONFLICT (pattern) DO NOTHING
+        """,
+        (pattern, lesson_id, utcnow()),
+    )
+    row = conn.execute(f"{_KNOWN_GRAMMAR} WHERE g.pattern = ?", (pattern,)).fetchone()
+    return KnownGrammar.model_validate(dict(row))
+
+
+def known_grammar(conn: sqlite3.Connection) -> list[KnownGrammar]:
+    """The patterns the learner knows, the newest first.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The patterns.
+    """
+    rows = conn.execute(f"{_KNOWN_GRAMMAR} ORDER BY g.id DESC").fetchall()
+    return [KnownGrammar.model_validate(dict(r)) for r in rows]
+
+
+def delete_known_grammar(conn: sqlite3.Connection, grammar_id: int) -> bool:
+    """Remove a pattern from the ones the learner knows.
+
+    Args:
+        conn: Database connection.
+        grammar_id: Id of the pattern.
+
+    Returns:
+        False if there is no such pattern.
+    """
+    return conn.execute("DELETE FROM known_grammar WHERE id = ?", (grammar_id,)).rowcount > 0
 
 
 # --- settings ----------------------------------------------------------------------------------

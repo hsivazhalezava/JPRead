@@ -70,6 +70,12 @@ const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
           Grammar of about {issue.level}: <span lang="ja">{issue.pattern}</span>
         </li>
       ))}
+      {grade.known_grammar.length > 0 && (
+        <li>
+          Grammar you know, not counted:{' '}
+          <span lang="ja">{joinWords(grade.known_grammar.map((issue) => issue.pattern))}</span>
+        </li>
+      )}
     </ul>
   );
 };

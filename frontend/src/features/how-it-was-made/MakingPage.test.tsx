@@ -104,6 +104,15 @@ it('says why a draft that is too hard was used', async () => {
   expect(screen.getByText(/^Used for the lesson. No draft passed every check/)).toBeVisible();
 });
 
+it('names the known grammar that was not counted', async () => {
+  const issue = { phrase: '行かざるを得ない', level: 'N1', suggestion: '行くしかない' };
+  const grade = makeGrade({ known_grammar: [{ ...issue, pattern: '〜ざるを得ない' }] });
+  await show({ drafts: [makeDraft({ grade })] });
+  expect(screen.getByRole('region', { name: 'Level' })).toHaveTextContent(
+    'Note: Grammar you know, not counted: 〜ざるを得ない',
+  );
+});
+
 it('works for a run without a lesson, and links to its trace', async () => {
   const run = makeRun(stopped('failed'), { error: 'Gemini 503', trace_url: 'http://trace.test/1' });
   await show({

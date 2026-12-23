@@ -20,10 +20,14 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 - Lessons that exist already get no examples.
 
 **Known grammar**
-- "I know this" on a note adds its pattern to a list, with undo. The list is on the Words page, where patterns can be removed.
+- "I know this" on an open note adds its pattern to a list. The button then says "Known", and pressing it again undoes it. A known note says "Known" on its closed row too. It stays in the lesson and marked in the text, because only later lessons change.
+- A note in another spelling of a known pattern is known too. Undoing it there removes the stored pattern.
+- The Words & Grammar page has the tabs "Saved words" and "Known grammar". Patterns can be removed there, with undo.
 - Later lessons do not explain these patterns. The prompt names them, and code drops a note that still has one.
 - A known pattern passes the level check, whatever its level. "Why?" and "How it was made" name the known patterns that were not counted, and the estimated level does not use the list.
-- The model writes the same pattern in several ways, such as 〜の疑いがある and 〜疑いがある, or 〜によると and 〜によると / 〜によれば. Compare them without 〜, spaces and a leading の, and compare each part around a slash.
+- The model writes the same pattern in several ways, such as 〜によると and 〜によると / 〜によれば. Compare them without 〜 and spaces, and compare each part around a slash. One equal part is enough.
+- Everything else counts, because a wrong match hides new grammar, and a missed one only shows a note again. So 〜のに and 〜に are different, and so are 〜の疑いがある and 〜疑いがある. A comment in brackets counts too: 〜上で (when doing) is not 〜上で (after).
+- Only patterns of a lesson's notes can be added, and none from Tadoku books. Another spelling of a known pattern adds nothing.
 - When the list is empty, the prompt has no line about it.
 
 **Some grammar above the level**
@@ -37,8 +41,8 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 - [x] 1. Highlight and switch in Read, and the line in the word card. Frontend only
 - [x] 2. More notes, and examples: prompt, schema, checks, furigana
 - [x] 3. Clause of the text and examples in the Grammar tab
-- [ ] 4. Table `known_grammar`, its endpoints, and the filter in the translator and the level check
-- [ ] 5. "I know this" on a note, and the list on the Words page
+- [x] 4. Table `known_grammar`, its endpoints, the filter in the translator and the level check, and the lines in "Why?" and "How it was made"
+- [x] 5. "I know this" on a note, and the list on the Words page
 - [ ] 6. Grammar check set ([evaluation sets](evaluation-sets.md)), run by the owner. If the check misses grammar above the level, fix its prompt first
 - [ ] 7. The allowance: level check, the three simplifier prompts, and the patterns that need a note sent to the translator
 
@@ -46,8 +50,11 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 
 - [x] The highlight works on a lesson made before this feature, by keyboard and in both themes, with text contrast of WCAG AA
 - [x] A test: an example with a word above the target level is dropped, and the note stays
-- [ ] A test: a known pattern is dropped in each of the spellings above
-- [ ] A test: a draft whose only problem is a known pattern above the target passes. Evaluations do not read the list
+- [x] A test: a known pattern is dropped in each of the spellings above, and the pairs that are different stay
+- [x] A test: a draft whose only problem is a known pattern above the target passes. Evaluations do not read the list
+- [x] Tests: marking a note and undoing it works by keyboard, a failed request shows its error, and a note in another spelling of a known pattern shows as known
+- [x] A test: a pattern can be removed on the Words page, and undo brings it back
+- [x] The owner has looked at both screens in both themes, and a new lesson has no note on a known pattern
 - [ ] A test: 2 patterns from the next level pass, a third one fails, and so does one that is two levels up
 - [ ] The owner has compared `simplifier` and `simplifier_scp` with their baselines. They do not measure grammar, only that nothing else got worse. The prompt for pasted texts has no set (D36)
 - [x] Old lessons and unfinished runs without examples still open and resume

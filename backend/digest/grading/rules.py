@@ -76,6 +76,8 @@ class GradeReport(BaseModel):
     words_above: list[HardWord] | None = None
     offending_words: list[OffendingWord] = Field(default_factory=list)
     offending_grammar: list[GrammarIssue] = Field(default_factory=list)
+    # Above the target but known to the learner, so not a problem.
+    known_grammar: list[GrammarIssue] = Field(default_factory=list)
     unlisted_words: list[str] = Field(default_factory=list)
     hard_unlisted_words: list[str] = Field(default_factory=list)  # the LLM's opinion
     topic_words_used: list[str] = Field(default_factory=list)

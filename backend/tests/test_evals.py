@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -33,6 +34,7 @@ from digest.evals.run import (
 from digest.evals.sets import SETS, SetName, points_at
 from digest.grading.facts import check_facts
 from digest.grading.wordlist import WordList
+from digest.graph.deps import Deps
 from digest.graph.state import FidelityIssue
 from digest.llm.errors import Fatal, Transient
 from digest.llm.guard import check_input
@@ -729,3 +731,21 @@ def test_coach_cases_in_git_take_turns_and_end_with_other_tasks() -> None:
 def test_the_guardrail_lets_every_coach_case_through() -> None:
     for case in load_coach_cases(REPO_ROOT / "evals" / "cases" / "coach.yaml"):
         check_input(case.translation, case.id, meaning=case.reference)
+
+
+def test_evaluations_do_not_read_the_known_grammar(
+    evaluate: Evaluate, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conn.execute("PRAGMA foreign_keys=OFF")
+    conn.execute(
+        "INSERT INTO known_grammar (pattern, lesson_id, known_at) VALUES ('〜ため', 'old', '')"
+    )
+    built = []
+
+    def record(**kwargs: Any) -> Deps:
+        built.append(Deps(**kwargs))
+        return built[-1]
+
+    monkeypatch.setattr("digest.evals.run.Deps", record)
+    evaluate("simplifier", [EASY, EASY])
+    assert [d.known_grammar for d in built] == [[]]

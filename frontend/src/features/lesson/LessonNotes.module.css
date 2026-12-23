@@ -99,6 +99,10 @@
   margin: 0 0 var(--space-4);
 }
 
+.know {
+  margin-bottom: var(--space-4);
+}
+
 .marked {
   margin: 0;
   font-size: var(--text-ja-md);

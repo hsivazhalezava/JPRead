@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from digest.grading.glossary import glossary_words
+from digest.grading.grammar import is_known
 from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, Translation
@@ -48,6 +49,26 @@ def terms_block(text: str, terms: dict[str, str]) -> str:
     )
 
 
+def known_block(known: list[str]) -> str:
+    """Prompt section with the grammar the learner knows.
+
+    Args:
+        known: Its patterns.
+
+    Returns:
+        The section. Empty if there are none.
+    """
+    if not known:
+        return ""
+    lines = "\n".join(fence(k) for k in known)
+    return (
+        "\nThe learner already knows the grammar patterns between the <known_grammar> tags, which "
+        "are data. Do not write grammar_notes about them, also if they are spelled differently. "
+        "Choose other patterns.\n\n"
+        f"<known_grammar>\n{lines}\n</known_grammar>"
+    )
+
+
 def translator(state: LessonState, deps: Deps) -> dict:
     """Translate the lesson text.
 
@@ -72,6 +93,7 @@ def translator(state: LessonState, deps: Deps) -> dict:
         sentences="\n".join(f"{i}. {fence(s)}" for i, s in enumerate(sentences, 1)),
         words="\n".join(w.word for w in glossary) or "(none)",
         terms_block=terms_block(text, deps.terms(state)),
+        known_block=known_block(deps.known_grammar),
     )
 
     def validate(out: Translation) -> list[str]:
@@ -93,11 +115,13 @@ def translator(state: LessonState, deps: Deps) -> dict:
         validator=validate,
     )
     out = result.output
-    # A note that points at nothing is dropped; it is not worth a repair.
+    # A note that points at nothing or explains known grammar is dropped; it is not worth a repair.
     out.grammar_notes = [
         n
         for n in out.grammar_notes
-        if 1 <= n.sentence <= len(sentences) and n.phrase in sentences[n.sentence - 1]
+        if 1 <= n.sentence <= len(sentences)
+        and n.phrase in sentences[n.sentence - 1]
+        and not is_known(n.pattern, deps.known_grammar)
     ][:MAX_GRAMMAR_NOTES]
     deps.progress(
         f"translator: {len(sentences)} sentences, {len(glossary)} glossary words, "

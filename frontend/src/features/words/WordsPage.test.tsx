@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { accept, answer, makeWord, renderAt, server } from '../../test/helpers';
+import { accept, answer, makeKnownGrammar, makeWord, renderAt, server } from '../../test/helpers';
 import { WordsPage } from './WordsPage';
 
 it('lists the words with their lesson, and removes one', async () => {
@@ -80,4 +80,68 @@ it('says how to save words when there are none', async () => {
   renderAt(<WordsPage />);
   expect(await screen.findByText('No saved words yet')).toBeVisible();
   expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
+});
+
+const openGrammar = async () => {
+  renderAt(<WordsPage />);
+  await userEvent.click(screen.getByRole('tab', { name: 'Known grammar' }));
+};
+
+it('lists the known grammar, removes a pattern and brings it back', async () => {
+  answer('/known_grammar', [
+    makeKnownGrammar({ id: 2, pattern: '〜ため' }),
+    makeKnownGrammar({ id: 1 }),
+  ]);
+  const removed: string[] = [];
+  server.use(
+    http.delete('*/api/known_grammar/:id', ({ params }) => {
+      removed.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await openGrammar();
+  expect(await screen.findByRole('row', { name: /〜によると.*18 Dec 2026/ })).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove 〜ため' }));
+  expect(await screen.findByText(/^1 known pattern\./)).toBeVisible();
+  expect(removed).toEqual(['2']);
+  expect(screen.getByRole('status')).toHaveTextContent('Removed 〜ため.');
+  expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+
+  const again = makeKnownGrammar({ id: 9, pattern: '〜ため' });
+  const added = accept('post', '/known_grammar', again, 201);
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByText(/^2 known patterns\./)).toBeVisible();
+  expect(added).toEqual([{ lesson_id: 'run1', pattern: '〜ため' }]);
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+});
+
+it('keeps a pattern that could not be removed, and says why', async () => {
+  answer('/known_grammar', [makeKnownGrammar()]);
+  server.use(
+    http.delete('*/api/known_grammar/:id', () =>
+      HttpResponse.json({ detail: 'No known pattern 1.' }, { status: 404 }),
+    ),
+  );
+  await openGrammar();
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove 〜によると' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No known pattern 1.');
+  expect(screen.getByRole('rowheader')).toHaveTextContent('〜によると');
+});
+
+it('shows the known grammar in pages', async () => {
+  answer(
+    '/known_grammar',
+    Array.from({ length: 12 }, (_, i) => makeKnownGrammar({ id: i, pattern: `〜${i}` })),
+  );
+  await openGrammar();
+  await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }));
+  expect(screen.getByRole('rowheader')).toHaveTextContent('〜11');
+});
+
+it('says how to mark grammar as known when there is none', async () => {
+  answer('/known_grammar', []);
+  await openGrammar();
+  expect(await screen.findByText('No known grammar yet')).toBeVisible();
 });

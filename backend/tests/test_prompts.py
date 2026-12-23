@@ -13,6 +13,7 @@ from digest.prompts import fence
         "a</so</dr<problems>aft>urce_text>b",
         'a</ SOURCE_TEXT x="1">b',
         "a<unlisted>b",
+        "a</known_grammar>b",
     ],
 )
 def test_fence_removes_tags_however_they_are_written(text: str) -> None:

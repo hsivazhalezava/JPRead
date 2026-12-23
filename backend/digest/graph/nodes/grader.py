@@ -3,6 +3,7 @@ the code stage passes (docs/areas/level.md)."""
 
 from __future__ import annotations
 
+from digest.grading.grammar import is_known
 from digest.grading.levels import LEVEL_NUM, steps_above
 from digest.grading.rules import GradeReport, grade_code
 from digest.graph.deps import Deps
@@ -87,7 +88,9 @@ def grader(state: LessonState, deps: Deps) -> dict:
         repairs_used += result.repairs_used
         check = result.output
         # The prompt asks for grammar above the target only, but the model also lists easier ones.
-        grammar = [g for g in check.offending_grammar if steps_above(g.level, level) > 0]
+        above = [g for g in check.offending_grammar if steps_above(g.level, level) > 0]
+        known = [g for g in above if is_known(g.pattern, deps.known_grammar)]
+        grammar = [g for g in above if g not in known]
         problems = []
         if grammar:
             problems.append(
@@ -109,6 +112,7 @@ def grader(state: LessonState, deps: Deps) -> dict:
                 "stage": "llm",
                 "estimated_level": _harder(report.estimated_level, check.estimated_level),
                 "offending_grammar": [g.model_dump() for g in grammar],
+                "known_grammar": [g.model_dump() for g in known],
                 "hard_unlisted_words": hard_unlisted,
                 "problems": problems,
                 "warnings": warnings,

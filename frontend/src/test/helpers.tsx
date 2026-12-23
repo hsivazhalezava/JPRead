@@ -16,6 +16,7 @@ import type {
   RunEvent,
   RunState,
   SavedWord,
+  KnownGrammar,
   Sentence,
   Settings,
   TextLesson,
@@ -23,9 +24,10 @@ import type {
 } from '../api/types';
 import type { Theme } from '../hooks/useTheme';
 
-/** What most tests do not look at: saved words, stored progress, settings, and a run's drafts. */
+/** What most tests do not look at: saved words, known grammar, stored progress, settings, and a run's drafts. */
 export const server = setupServer(
   http.get('*/api/words', () => HttpResponse.json([])),
+  http.get('*/api/lessons/:id/known_grammar', () => HttpResponse.json([])),
   http.put('*/api/lessons/:id/progress', () =>
     HttpResponse.json({ status: 'started', last_step: null }),
   ),
@@ -264,6 +266,17 @@ export const makeWord = (changes: Partial<SavedWord> = {}): SavedWord => {
   };
 };
 
+export const makeKnownGrammar = (changes: Partial<KnownGrammar> = {}): KnownGrammar => {
+  return {
+    id: 1,
+    pattern: '〜によると',
+    lesson_id: 'run1',
+    lesson_title: '新しい電車',
+    known_at: '2026-12-18T09:00:00+00:00',
+    ...changes,
+  };
+};
+
 // The states of makeRun.
 export const READY = {
   status: 'ready',
@@ -366,6 +379,7 @@ export const makeGrade = (changes: Partial<GradeReport> = {}): GradeReport => {
     words_above: [],
     offending_words: [],
     offending_grammar: [],
+    known_grammar: [],
     unlisted_words: [],
     hard_unlisted_words: [],
     topic_words_used: [],

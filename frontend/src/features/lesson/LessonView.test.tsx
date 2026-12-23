@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import type { Lesson, ProgressChange, CoachVerdict, SentenceFeedback } from '../../api/types';
-import { accept, makeLesson, makeSentences, renderAt, server } from '../../test/helpers';
+import {
+  accept,
+  makeKnownGrammar,
+  makeLesson,
+  makeSentences,
+  renderAt,
+  server,
+} from '../../test/helpers';
 import { LessonView } from './LessonView';
 import readStyles from './ReadStep.module.css';
 
@@ -425,4 +432,70 @@ it('has no grammar line in the card of another word', async () => {
   await userEvent.click(screen.getByRole('button', { name: /^発表/ }));
   expect(screen.getByRole('status')).toHaveTextContent('announcement');
   expect(screen.queryByRole('button', { name: /Grammar:/ })).not.toBeInTheDocument();
+});
+
+/** The API of the known grammar, for the one note 〜が. */
+const knownGrammarApi = (ids: number[]) => {
+  const added: unknown[] = [];
+  server.use(
+    http.get('*/api/lessons/:id/known_grammar', () =>
+      HttpResponse.json(ids.length > 0 ? [{ pattern: '〜が', known_ids: ids }] : []),
+    ),
+    http.post('*/api/known_grammar', async ({ request }) => {
+      added.push(await request.json());
+      ids.push(7);
+      return HttpResponse.json(makeKnownGrammar({ id: 7, pattern: '〜が' }), { status: 201 });
+    }),
+    http.delete('*/api/known_grammar/:id', ({ params }) => {
+      ids.splice(ids.indexOf(Number(params.id)), 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return added;
+};
+
+it('marks a grammar note as known and undoes it, by keyboard', async () => {
+  const added = knownGrammarApi([]);
+  const { container } = show(makeLesson(), '/?step=read');
+  await openNoteFromCard();
+  const before = marked(container);
+  const know = screen.getByRole('button', { name: 'I know this: 〜が' });
+  await waitFor(() => expect(know).toBeEnabled());
+  while (document.activeElement !== know) await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+
+  await waitFor(() => expect(know).toHaveAccessibleName('Known: 〜が'));
+  expect(know).toHaveFocus();
+  expect(added).toEqual([{ lesson_id: 'run1', pattern: '〜が' }]);
+  expect(summary()).toHaveTextContent('Known');
+  expect(marked(container)).toEqual(before); // still marked in the text
+
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(know).toHaveAccessibleName('I know this: 〜が'));
+  expect(summary()).not.toHaveTextContent('Known');
+});
+
+it('undoes every known pattern that matches the note', async () => {
+  const ids = [3, 4];
+  knownGrammarApi(ids);
+  show(makeLesson(), '/?step=read');
+  await openNoteFromCard();
+  await userEvent.click(await screen.findByRole('button', { name: 'Known: 〜が' }));
+  expect(await screen.findByRole('button', { name: 'I know this: 〜が' })).toBeVisible();
+  expect(ids).toEqual([]);
+});
+
+it('says why a grammar note could not be marked as known', async () => {
+  server.use(
+    http.post('*/api/known_grammar', () =>
+      HttpResponse.json({ detail: 'The database is locked.' }, { status: 500 }),
+    ),
+  );
+  show(makeLesson(), '/?step=read');
+  await openNoteFromCard();
+  const know = screen.getByRole('button', { name: 'I know this: 〜が' });
+  await waitFor(() => expect(know).toBeEnabled());
+  await userEvent.click(know);
+  expect(await screen.findByRole('alert')).toHaveTextContent('The database is locked.');
+  expect(know).toHaveAccessibleName('I know this: 〜が');
 });

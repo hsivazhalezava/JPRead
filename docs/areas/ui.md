@@ -20,7 +20,7 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 
 - **Today:** lesson with Listen, Read and Translate steps
 - **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
-- **Words:** all saved words, remove a word, export CSV
+- **Words & Grammar:** two tabs. Saved words: remove a word, export CSV. Known grammar: remove a pattern
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen.
 
@@ -58,7 +58,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 ### D40. Second version of the design
 
 - The owner reviewed a new version of the design on 2026-12-20. It decides how the UI looks and behaves, also where it differs from these docs. The app still wins on facts, licences and data it does not have: see Corrections in [design/HANDOFF.md](../design/HANDOFF.md).
-- The target is a 1920 x 1080 desktop window. Library, Words and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
+- The target is a 1920 x 1080 desktop window. Library, Words & Grammar and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
 - The original text is offered at every level, not only from N3 up.
 - The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
 

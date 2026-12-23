@@ -1,3 +1,17 @@
+.panel {
+  padding-top: var(--space-4);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  min-height: var(--control-height);
+  color: var(--muted);
+}
+
 .search {
   max-width: 32rem;
 }
@@ -60,6 +74,10 @@
 /* Of the table. The lesson takes the rest. */
 .wordColumn {
   width: 13%;
+}
+
+.patternColumn {
+  width: 35%;
 }
 
 .readingColumn {

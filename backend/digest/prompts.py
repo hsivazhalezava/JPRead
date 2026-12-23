@@ -23,7 +23,7 @@ from digest.models import Source
 
 _DELIMITER_TAGS = re.compile(
     r"</?\s*(source_text|draft|candidates|previous_draft|problems|unlisted|sentences|words"
-    r"|translations)\b[^<>]*>",
+    r"|translations|known_grammar)\b[^<>]*>",
     re.IGNORECASE,
 )
 

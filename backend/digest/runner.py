@@ -253,6 +253,7 @@ def run_lesson(
             speech=speech,
             lesson_date=run.lesson_date,
             scp_terms=load_terms(settings.scp_terms_path),
+            known_grammar=[k.pattern for k in db.known_grammar(conn)],
             progress=progress,
             on_node=on_node,
         )

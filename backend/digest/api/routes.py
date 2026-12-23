@@ -28,6 +28,8 @@ from digest.api.schemas import (
     BookOut,
     BudgetOut,
     CoachRequest,
+    KnownGrammarIn,
+    KnownNote,
     LessonOut,
     LessonSummary,
     LLMCallOut,
@@ -56,6 +58,7 @@ from digest.coach import coach_lesson
 from digest.config import STEPS, ConfigError, Level
 from digest.export import words_csv
 from digest.grading.glossary import dictionary_meaning
+from digest.grading.grammar import same_pattern
 from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
 from digest.graph.history import draft_records, next_node, validated
@@ -67,6 +70,7 @@ from digest.models import (
     Article,
     Book,
     Exclusion,
+    KnownGrammar,
     Lesson,
     Progress,
     Rating,
@@ -682,6 +686,87 @@ def remove_word(word_id: int, conn: Conn) -> None:
     """
     if not db.delete_word(conn, word_id):
         raise HTTPException(404, f"No saved word {word_id}.")
+
+
+# --- known grammar -------------------------------------------------------------------------
+
+
+@router.get("/known_grammar")
+def known_grammar(conn: Conn) -> list[KnownGrammar]:
+    """The grammar patterns the learner knows, the newest first.
+    \f
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The patterns.
+    """
+    return db.known_grammar(conn)
+
+
+@router.post("/known_grammar", status_code=201)
+def add_known_grammar(body: KnownGrammarIn, conn: Conn) -> KnownGrammar:
+    """Mark the pattern of a grammar note as known. Later lessons do not explain it. If it is
+    known already, also in another spelling, the stored one is returned.
+    \f
+
+    Args:
+        body: The pattern and its lesson.
+        conn: Database connection.
+
+    Returns:
+        The known pattern.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
+            has no note with the pattern.
+    """
+    found = _text_lesson(conn, body.lesson_id, "A Tadoku book has no grammar notes.")
+    if body.pattern not in {n.pattern for n in found.grammar_notes}:
+        raise HTTPException(422, f"The lesson has no grammar note on {body.pattern}.")
+    known = (k for k in db.known_grammar(conn) if same_pattern(k.pattern, body.pattern))
+    return next(known, None) or db.add_known_grammar(conn, body.pattern, found.id)
+
+
+@router.get("/lessons/{lesson_id}/known_grammar")
+def known_notes(lesson_id: str, conn: Conn) -> list[KnownNote]:
+    """The grammar notes of a lesson that the learner knows, with the known patterns that match.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        conn: Database connection.
+
+    Returns:
+        The known notes only.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 for a Tadoku book.
+    """
+    found = _text_lesson(conn, lesson_id, "A Tadoku book has no grammar notes.")
+    known = db.known_grammar(conn)
+    matches = {
+        n.pattern: [k.id for k in known if same_pattern(k.pattern, n.pattern)]
+        for n in found.grammar_notes
+    }
+    return [KnownNote(pattern=pattern, known_ids=ids) for pattern, ids in matches.items() if ids]
+
+
+@router.delete("/known_grammar/{grammar_id}", status_code=204)
+def remove_known_grammar(grammar_id: int, conn: Conn) -> None:
+    """Remove a pattern from the known ones.
+    \f
+
+    Args:
+        grammar_id: Id of the known pattern.
+        conn: Database connection.
+
+    Raises:
+        HTTPException: 404 if there is no such pattern.
+    """
+    if not db.delete_known_grammar(conn, grammar_id):
+        raise HTTPException(404, f"No known pattern {grammar_id}.")
 
 
 # --- pasted text ---------------------------------------------------------------------------

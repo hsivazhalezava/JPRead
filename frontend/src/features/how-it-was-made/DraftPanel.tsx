@@ -79,7 +79,12 @@ const levelDetail = (grade: GradeReport, level: string): string => {
 };
 
 const levelNotes = (grade: GradeReport): string[] => {
-  return grade.length_note ? [grade.length_note, ...grade.warnings] : grade.warnings;
+  const known = joinWords(grade.known_grammar.map((issue) => issue.pattern));
+  return [
+    ...(grade.length_note ? [grade.length_note] : []),
+    ...(known ? [`Grammar you know, not counted: ${known}`] : []),
+    ...grade.warnings,
+  ];
 };
 
 interface CheckProps {

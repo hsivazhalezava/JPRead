@@ -53,3 +53,14 @@ it('still lists the words of a lesson made before every word was recorded', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
   expect(await screen.findByText('引き上げ、抗議')).toBeVisible();
 });
+
+it('names the known grammar that was not counted', async () => {
+  const issue = { phrase: '行かざるを得ない', level: 'N1', suggestion: '行くしかない' };
+  const grade = makeGrade({ known_grammar: [{ ...issue, pattern: '〜ざるを得ない' }] });
+  answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade })] }));
+  render(<LevelInfo lesson={makeLesson()} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
+  expect(await screen.findByText(/Grammar you know, not counted/)).toHaveTextContent(
+    'Grammar you know, not counted: 〜ざるを得ない',
+  );
+});

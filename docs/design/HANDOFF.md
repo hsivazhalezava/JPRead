@@ -19,6 +19,7 @@ Facts and data:
 - "Check reading" is missing here. A sentence whose audio may differ from the furigana has a small "!" after it, with the explanation in a card on hover, focus or click.
 - A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.
 - Grammar notes have the phrase, its clause in the lesson, an explanation and up to two examples, but no short gloss. The tab says that the examples are written by a model.
+- An open grammar note has "I know this". The Words page is called "Words & Grammar" and has a second tab, "Known grammar", with the same table and undo as the words.
 - The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
 - The steps of a run are those in `runSteps.ts`, which has more than the six here.
 - Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv`, and there is no link, because the list is not published.

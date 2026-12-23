@@ -13,7 +13,7 @@ afterEach(forgetPage);
 
 it('marks the link of the open screen', () => {
   renderAt(<AppHeader />, '/words');
-  expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Words');
+  expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Words & Grammar');
 });
 
 it('links the name of the app to Today', () => {

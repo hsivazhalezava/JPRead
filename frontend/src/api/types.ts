@@ -110,6 +110,21 @@ export interface SavedWord {
   saved_at: string;
 }
 
+/** A grammar pattern the learner knows. */
+export interface KnownGrammar {
+  id: number;
+  pattern: string;
+  lesson_id: string;
+  lesson_title: string;
+  known_at: string;
+}
+
+/** A note of a lesson that the learner knows, also in another spelling. */
+export interface KnownNote {
+  pattern: string;
+  known_ids: number[]; // the known patterns that match it
+}
+
 export interface LessonSummary {
   id: string;
   lesson_date: string;
@@ -292,6 +307,7 @@ export interface GradeReport {
   words_above: HardWord[] | null; // null for lessons made before it was recorded
   offending_words: OffendingWord[];
   offending_grammar: GrammarIssue[];
+  known_grammar: GrammarIssue[]; // above the target, but not counted
   unlisted_words: string[];
   hard_unlisted_words: string[];
   topic_words_used: string[];

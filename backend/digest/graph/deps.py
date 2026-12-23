@@ -29,6 +29,7 @@ class Deps:
     speech: SpeechEngine
     lesson_date: str  # ISO date. A resumed run moves to a new day, unlike its checkpoint
     scp_terms: dict[str, str] = field(default_factory=dict)  # English by Japanese term
+    known_grammar: list[str] = field(default_factory=list)  # patterns. Evaluations leave it empty
     trace: TraceHandle | None = None
     progress: Callable[[str], None] = field(default=lambda msg: None)
     on_node: Callable[[str, NodeState], None] = field(default=lambda name, state: None)
