@@ -65,7 +65,7 @@ const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
           <span lang="ja">{joinWords(grade.unlisted_words)}</span>
         </li>
       )}
-      {grade.offending_grammar.map((issue) => (
+      {[...grade.offending_grammar, ...grade.next_level_grammar].map((issue) => (
         <li key={issue.phrase}>
           Grammar of about {issue.level}: <span lang="ja">{issue.pattern}</span>
         </li>

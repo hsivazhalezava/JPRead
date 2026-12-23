@@ -1682,3 +1682,28 @@ def test_how_it_was_made_names_the_known_grammar_of_a_draft(
     (draft,) = client.get(f"/api/runs/{run_id}/making").json()["drafts"]
     assert draft["grade"]["passed"] and draft["grade"]["known_grammar"] == [issue]
     assert draft["grade"]["offending_grammar"] == []
+
+
+@pytest.mark.parametrize(
+    ("requests", "model"), [(5, "gemini-4-hydrogen"), (4, "gemini-3.5-flash-lite")]
+)
+def test_a_run_stores_the_model_that_checks_its_grammar(
+    make_client: Callable[..., ApiClient],
+    conn: sqlite3.Connection,
+    tmp_path: Path,
+    requests: int,
+    model: str,
+) -> None:
+    config = tmp_path / "config.yaml"
+    text = config.read_text(encoding="utf-8")
+    fallback = "{model: main, fallback: lite}"
+    config.write_text(
+        text.replace(
+            "    lite:\n      default: {model: lite}\n",
+            f"    lite:\n      default: {{model: lite}}\n      grammar_check: {fallback}\n",
+        ).replace("    rpd: 20\n", f"    rpd: 20\n      free: {{rpd: {requests}}}\n"),
+        encoding="utf-8",
+    )
+    client = make_client(LLM_PROFILE="lite")
+    run_id = start_and_wait(client)  # there is no article, so it ends at once
+    assert db.run_models(conn, run_id)["grammar_check"] == model

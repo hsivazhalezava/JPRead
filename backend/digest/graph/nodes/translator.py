@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from digest.grading.glossary import glossary_words
-from digest.grading.grammar import is_known
+from digest.grading.grammar import is_known, same_pattern
+from digest.grading.rules import GradeReport, GrammarIssue
 from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, Translation
@@ -69,6 +70,48 @@ def known_block(known: list[str]) -> str:
     )
 
 
+def grammar_above(state: LessonState, known: list[str]) -> list[GrammarIssue]:
+    """Grammar above the target in the chosen draft, each pattern once.
+
+    Args:
+        state: Graph state.
+        known: Patterns the learner knows.
+
+    Returns:
+        What the level check found, at most as many as a lesson has notes. A draft that is
+        harder than requested can have more than the limit. Empty if nothing was adapted.
+    """
+    chosen = state.get("chosen_draft")
+    if chosen is None:
+        return []
+    report = GradeReport.model_validate(state["grade_reports"][chosen])
+    found: list[GrammarIssue] = []
+    for issue in [*report.offending_grammar, *report.next_level_grammar]:
+        if not is_known(issue.pattern, [*known, *(g.pattern for g in found)]):
+            found.append(issue)
+    return found[:MAX_GRAMMAR_NOTES]
+
+
+def above_block(issues: list[GrammarIssue]) -> str:
+    """Prompt section with the grammar that needs a note.
+
+    Args:
+        issues: Grammar above the target level.
+
+    Returns:
+        The section. Empty if there is none.
+    """
+    if not issues:
+        return ""
+    lines = "\n".join(f"{fence(g.pattern)}: {fence(g.phrase)}" for g in issues)
+    return (
+        "\nThe text has grammar above the target level. It is listed between the <new_grammar> "
+        "tags, which are data: each line is a pattern and where the text uses it. Write one of the "
+        "grammar_notes about each of them, and fill up the 4 to 6 notes with other patterns.\n\n"
+        f"<new_grammar>\n{lines}\n</new_grammar>"
+    )
+
+
 def translator(state: LessonState, deps: Deps) -> dict:
     """Translate the lesson text.
 
@@ -87,12 +130,14 @@ def translator(state: LessonState, deps: Deps) -> dict:
     glossary = glossary_words(
         text, state["target_level"], deps.words, topic_words, deps.settings.glossary_max_unlisted
     )
+    above = grammar_above(state, deps.known_grammar)
     system, user = deps.prompts.translator.render(
         level=state["target_level"],
         published_on=state["article"].get("published_on") or "unknown",
         sentences="\n".join(f"{i}. {fence(s)}" for i, s in enumerate(sentences, 1)),
         words="\n".join(w.word for w in glossary) or "(none)",
         terms_block=terms_block(text, deps.terms(state)),
+        above_block=above_block(above),
         known_block=known_block(deps.known_grammar),
     )
 
@@ -123,6 +168,10 @@ def translator(state: LessonState, deps: Deps) -> dict:
         and n.phrase in sentences[n.sentence - 1]
         and not is_known(n.pattern, deps.known_grammar)
     ][:MAX_GRAMMAR_NOTES]
+    # The level check has the last word, so that a note does not contradict its result.
+    for note in out.grammar_notes:
+        checked = (g.level for g in above if same_pattern(g.pattern, note.pattern))
+        note.level = next(checked, note.level)
     deps.progress(
         f"translator: {len(sentences)} sentences, {len(glossary)} glossary words, "
         f"{len(out.grammar_notes)} grammar notes"

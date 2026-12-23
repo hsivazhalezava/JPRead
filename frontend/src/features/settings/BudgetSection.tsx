@@ -17,7 +17,8 @@ export const BudgetSection = ({ settings }: BudgetSectionProps) => {
       <h2>AI requests today</h2>
       <p className={styles.hint}>
         The daily limits reset at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
-        {profile === 'lite' && ' Lite profile: every step uses the cheaper model.'}
+        {profile === 'lite' &&
+          ' Lite profile: every step uses the cheaper model, except the grammar check while its model has enough requests left.'}
       </p>
       <ul className={styles.budget}>
         {budget.map((b) => (

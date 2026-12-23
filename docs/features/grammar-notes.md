@@ -31,10 +31,7 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 - When the list is empty, the prompt has no line about it.
 
 **Some grammar above the level**
-- Now one pattern above the target sends a draft back, and the simplifier is told to use none. In the 17 lessons of 2026-12-22 the check found none in any of the 18 drafts it read, so either the lessons have no new grammar or the check misses it.
-- Up to 2 different patterns per lesson may come from the next level up (`stretch_grammar` in `config.yaml`), and none from two or more levels up. Known grammar does not count.
-- The simplifier prompts say that up to 2 such patterns may stay where the source uses them. Changing only the check would do nothing.
-- Each of these patterns always gets a note.
+Built. The rules are in [level](../areas/level.md) (`stretch_grammar`) and [llm](../areas/llm.md) (D41).
 
 ## Steps
 
@@ -43,8 +40,8 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 - [x] 3. Clause of the text and examples in the Grammar tab
 - [x] 4. Table `known_grammar`, its endpoints, the filter in the translator and the level check, and the lines in "Why?" and "How it was made"
 - [x] 5. "I know this" on a note, and the list on the Words page
-- [ ] 6. Grammar check set ([evaluation sets](evaluation-sets.md)), run by the owner. If the check misses grammar above the level, fix its prompt first
-- [ ] 7. The allowance: level check, the three simplifier prompts, and the patterns that need a note sent to the translator
+- [x] 6. The allowance (`stretch_grammar`) in the level check, with the model's findings, and the patterns that need a note sent to the translator. Before step 7, because Helium finds more and would send more drafts back
+- [x] 7. Helium for the grammar check of `lite`, with Flash-Lite when too few of its requests are left
 
 ## Acceptance criteria
 
@@ -55,8 +52,9 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 - [x] Tests: marking a note and undoing it works by keyboard, a failed request shows its error, and a note in another spelling of a known pattern shows as known
 - [x] A test: a pattern can be removed on the Words page, and undo brings it back
 - [x] The owner has looked at both screens in both themes, and a new lesson has no note on a known pattern
-- [ ] A test: 2 patterns from the next level pass, a third one fails, and so does one that is two levels up
-- [ ] The owner has compared `simplifier` and `simplifier_scp` with their baselines. They do not measure grammar, only that nothing else got worse. The prompt for pasted texts has no set (D36)
+- [x] A test: 2 patterns from the next level pass, a third one fails, and so does one that is two levels up
+- [x] Tests: a `lite` lesson checks grammar with Helium, one that starts with too few Helium requests left uses Flash-Lite throughout, also after a resume, and `main` never switches
+- [ ] The owner has read a new lesson, and its patterns above the level have notes. The translator prompt has no evaluation set (D41)
 - [x] Old lessons and unfinished runs without examples still open and resume
 - [x] The longest lesson part stays under the output limit of Flash-Lite with the longer answer
 - [x] The owner has read the notes and examples of 3 new lessons and accepts them. The translator prompt has no evaluation set (D41)

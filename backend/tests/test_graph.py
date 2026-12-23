@@ -429,7 +429,7 @@ def test_draft_with_unchecked_grammar_does_not_beat_a_checked_one(
         conn,
         words,
         {"SimplifiedText": [EASY, hard, dict(hard)]},
-        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [grammar_issue("N2")]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [grammar_issue("N1")]},
     )
     r = outcome.result
     assert r.chosen_draft == 1
@@ -1156,6 +1156,7 @@ def test_without_known_grammar_the_translator_prompt_has_no_line_about_it(
     )
     ((system, user),) = [(s, u) for schema, s, u in main.calls if schema == "Translation"]
     assert "already knows" not in system + user and "known_" not in system + user
+    assert "new_grammar" not in user
     assert user.endswith("</words>\n")
 
 
@@ -1175,3 +1176,115 @@ def test_known_grammar_above_the_target_does_not_fail_a_draft(
     assert outcome.result.drafts_used == 1
     assert outcome.result.harder_than_requested is False
     assert outcome.result.estimated_level == "N2"  # the list does not change the estimate
+
+
+def grammar_issues(*issues: tuple[str, str]) -> dict:
+    """GrammarCheck answer with several patterns.
+
+    Args:
+        *issues: Pattern and level of each.
+
+    Returns:
+        The answer as a dict.
+    """
+    found = [
+        {"phrase": EASY_SENTENCE[:6], "pattern": p, "level": level, "suggestion": "〜"}
+        for p, level in issues
+    ]
+    return {**CLEAN_GRAMMAR, "offending_grammar": found}
+
+
+TWO_PATTERNS = [("〜に加え", "N2"), ("〜に加え / 〜に加えて", "N2"), ("〜ものの", "N2")]
+
+
+@pytest.mark.parametrize(
+    ("issues", "problem"),
+    [
+        (TWO_PATTERNS, None),
+        ([*TWO_PATTERNS, ("〜によると", "N2")], None),  # known
+        ([*TWO_PATTERNS, ("〜つつ", "N2")], "3 different, at most 2 allowed"),
+        ([*TWO_PATTERNS, ("〜んがため", "N1")], "Grammar above N3"),
+        ([("〜んがため", "N1")], "Grammar above N3"),
+    ],
+)
+def test_two_patterns_from_the_next_level_are_allowed(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    words: WordList,
+    issues: list[tuple[str, str]],
+    problem: str | None,
+) -> None:
+    add_article(conn)
+    know(conn, "〜によると")
+    outcome, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY, EASY]},
+        {
+            "CuratorChoice": [pick_first_candidate],
+            "GrammarCheck": [grammar_issues(*issues), CLEAN_GRAMMAR],
+        },
+    )
+    assert outcome.result.drafts_used == (2 if problem else 1)
+    assert outcome.result.harder_than_requested is False
+    if problem:
+        retry = main.calls[1][2]
+        assert problem in retry
+        # Patterns within the limit are not sent back with the others.
+        assert ("〜に加え" in retry) is ("Too many" in retry)
+
+
+def test_the_translator_is_told_which_grammar_needs_a_note(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    know(conn, "〜ものの")
+    check = grammar_issues(*TWO_PATTERNS, ("〜ため", "N3"))
+    _, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [check]},
+    )
+    (user,) = [user for schema, _, user in main.calls if schema == "Translation"]
+    assert f"<new_grammar>\n〜に加え: {EASY_SENTENCE[:6]}\n</new_grammar>" in user
+
+
+def test_grammar_over_the_limit_needs_a_note_too(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    outcome, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY] * 3},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [grammar_issue("N1")] * 3},
+    )
+    assert outcome.result.harder_than_requested is True
+    (user,) = [user for schema, _, user in main.calls if schema == "Translation"]
+    assert "<new_grammar>\n〜ざるを得ない: " in user
+
+
+def test_a_note_has_the_level_of_the_grammar_check_if_there_is_one(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    notes = [
+        grammar_note("〜に加えて / 〜に加え", []) | {"level": "N3"},
+        grammar_note("〜ため", []) | {"level": "N4"},
+        grammar_note("〜が", []),
+    ]
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "Translation": [translate_with_notes(notes)]},
+        {
+            "CuratorChoice": [pick_first_candidate],
+            "GrammarCheck": [grammar_issues(("〜に加え", "N2"))],
+        },
+    )
+    assert [n.level for n in outcome.result.grammar_notes] == ["N2", "N4", None]

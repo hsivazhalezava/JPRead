@@ -31,7 +31,9 @@ const tooManyUnlisted = (grade: GradeReport): boolean => {
 
 const removedGrammar = (grade: GradeReport, next: GradeReport): string[] => {
   if (next.stage !== 'llm') return []; // the grammar was not checked
-  const patterns = next.offending_grammar.map((g) => g.pattern);
+  // Within the limit now, but still in the text.
+  const left = [...next.offending_grammar, ...next.next_level_grammar];
+  const patterns = left.map((g) => g.pattern);
   return grade.offending_grammar
     .filter((g) => !patterns.includes(g.pattern))
     .map((g) => `Grammar ${g.pattern} (${g.level})`);

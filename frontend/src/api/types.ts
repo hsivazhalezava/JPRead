@@ -63,6 +63,7 @@ export interface GrammarNote {
   phrase: string;
   pattern: string;
   explanation: string;
+  level: string | null; // an estimate. null for lessons made before notes had one
   examples: GrammarExample[];
 }
 
@@ -307,6 +308,7 @@ export interface GradeReport {
   words_above: HardWord[] | null; // null for lessons made before it was recorded
   offending_words: OffendingWord[];
   offending_grammar: GrammarIssue[];
+  next_level_grammar: GrammarIssue[]; // one level above the target, within the limit
   known_grammar: GrammarIssue[]; // above the target, but not counted
   unlisted_words: string[];
   hard_unlisted_words: string[];

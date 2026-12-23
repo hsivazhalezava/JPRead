@@ -39,7 +39,7 @@ export const MakingHeader = ({ making }: MakingHeaderProps) => {
         </div>
         <div className={styles.stats}>
           {run.mode === 'lite' && !isBook && (
-            <Chip tone="dashed">lite: every model step uses the cheaper model</Chip>
+            <Chip tone="dashed">lite: uses the cheaper model</Chip>
           )}
           {!isBook && (
             <>

@@ -74,6 +74,13 @@ it('claims nothing about a check the next draft did not get', () => {
   ]);
 });
 
+it('does not call grammar fixed that is within the limit now', () => {
+  const grammar = { phrase: 'x', pattern: '〜に加え', level: 'N2' as const, suggestion: '' };
+  const first = makeDraft({ grade: makeGrade({ offending_grammar: [grammar] }) });
+  const next = makeDraft({ index: 2, grade: makeGrade({ next_level_grammar: [grammar] }) });
+  expect(fixedInNext(first, next)).toEqual([]);
+});
+
 it('says the result of a draft in words', () => {
   const failed = { draft: 1, passed: false, numbers: [], names: [], problems: [] };
   const grade = makeGrade({ passed: false });

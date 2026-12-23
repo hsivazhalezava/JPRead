@@ -22,6 +22,7 @@ const note = (phrase: string, sentence = 3): GrammarNote => ({
   phrase,
   pattern: `〜${phrase}`,
   explanation: '',
+  level: null,
   examples: [],
 });
 

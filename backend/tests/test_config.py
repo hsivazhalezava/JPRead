@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from digest.config import STEPS, ConfigError, Settings, load_settings
+from digest.config import STEPS, ConfigError, ModelLimits, Settings, load_settings
 from tests.conftest import REPO_ROOT
 
 
@@ -193,3 +193,29 @@ def test_only_main_costs_money(make_settings: Callable[..., Settings]) -> None:
         return spec.price.usd(1_000_000, 1_000_000)
 
     assert price("lite") == 0 < price("main")
+
+
+def test_lite_can_have_its_own_limits(
+    make_settings: Callable[..., Settings], tmp_path: Path
+) -> None:
+    edit_config(tmp_path, "rpd: 20\n", "rpd: 20\n      free: {rpd: 7, rpm: 2}\n")
+    model = "gemini-4-hydrogen"
+    assert make_settings(LLM_PROFILE="main").limit_for(model) == ModelLimits(20, 5)
+    assert make_settings(LLM_PROFILE="lite").limit_for(model) == ModelLimits(7, 2)
+    changed = make_settings(LLM_PROFILE="lite", MAX_DAILY_REQUESTS=f'{{"{model}": 3}}')
+    assert changed.limit_for(model) == ModelLimits(3, 2)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("simplifier: {model: main,", "simplifier: {model: main, fallback: lite,", "simplifier"),
+        ("translator: {model: main}", "grammar_check: {model: main, fallback: lite}", "grammar"),
+    ],
+)
+def test_only_the_grammar_check_of_lite_can_have_a_fallback(
+    make_settings: Callable[..., Settings], tmp_path: Path, old: str, new: str, message: str
+) -> None:
+    edit_config(tmp_path, old, new)
+    with pytest.raises(ConfigError, match=f"{message}.* cannot have a fallback"):
+        make_settings()

@@ -5,18 +5,19 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 ## Next
 
 1. **[Known words](features/known-words.md):** words the learner knows do not count as hard. After the new word list is committed.
-2. **[Grammar notes](features/grammar-notes.md), from step 6:** up to 2 patterns from the next level. Includes the grammar check evaluation set.
+2. **[Grammar notes](features/grammar-notes.md):** built. The owner still has to read a new lesson.
 
 Not planned in detail yet:
 
 - **Rework "How it was made".** The page works, but the owner wants it changed. The details are still to be given.
+- **[Scheduler](features/scheduler.md):** what is missing before it can be turned on.
+- **Weekly rotation of sources.** A source for each day of the week. Needs the scheduler. Settings has a placeholder for it (`PlannedSettings.tsx`).
 
 ## Improvements
 
 - **[Evaluation sets](features/evaluation-sets.md):** new sets, and current reports and baselines for all of them.
+- **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. After grammar notes, and on hold until the owner's list is finished.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases.
-- **[Scheduler](features/scheduler.md):** what is missing before it can be turned on.
-- **Weekly rotation of sources.** A source for each day of the week. Needs the scheduler. Settings has a placeholder for it (`PlannedSettings.tsx`).
 - **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
 - **Correct wrong furigana.** By hand, for names and what the item above misses. `data/readings.yaml` corrects the audio only (D22).
 - **Measure the `main` profile.** Quality, cost and thinking levels are not measured (D41). Needs billing.

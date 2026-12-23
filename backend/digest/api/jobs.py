@@ -40,6 +40,7 @@ from digest.runner import (
     part_finished,
     run_lesson,
     run_lock,
+    settings_for_new_run,
 )
 
 log = logging.getLogger(__name__)
@@ -202,7 +203,7 @@ class RunManager:
                         lesson_date=lesson_date.isoformat(),
                         target_level=level,
                         mode=self.settings.profile,
-                        models=self.settings.run_models(),
+                        models=settings_for_new_run(self.settings, conn).run_models(),
                     )
                 else:
                     run_id = resume_run_id

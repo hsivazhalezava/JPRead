@@ -79,9 +79,11 @@ const levelDetail = (grade: GradeReport, level: string): string => {
 };
 
 const levelNotes = (grade: GradeReport): string[] => {
+  const allowed = joinWords(grade.next_level_grammar.map((issue) => issue.pattern));
   const known = joinWords(grade.known_grammar.map((issue) => issue.pattern));
   return [
     ...(grade.length_note ? [grade.length_note] : []),
+    ...(allowed ? [`Grammar one level above, within the limit: ${allowed}`] : []),
     ...(known ? [`Grammar you know, not counted: ${known}`] : []),
     ...grade.warnings,
   ];

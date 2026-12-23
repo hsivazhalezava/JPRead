@@ -11,6 +11,7 @@ llm:
   #   max_output_tokens: with thinking tokens. A request reserves the price of all of them
   #   thinking: levels the model accepts
   #   rpd, rpm: requests per day (Pacific day) and per minute
+  #   free: rpd and rpm for lite, if they are different on the free key
   models:
     flash-lite:
       provider: gemini
@@ -36,6 +37,7 @@ llm:
       thinking: [minimal, low, medium, high, xhigh]
       rpd: 250  # our own cap: with billing Google's limits are higher
       rpm: 60
+      free: {rpd: 20, rpm: 5}
   # Steps: curator, content_check, simplifier, grammar_check, fidelity_check, translator, coach.
   # A step that is not listed uses `default`. Without `thinking`, the model's own default applies.
   profiles:
@@ -47,6 +49,9 @@ llm:
       fidelity_check: {model: helium, thinking: medium}
     lite:
       default: {model: flash-lite}
+      # A lesson that starts with too few Helium requests left uses the fallback throughout. Only
+      # this step can have one (D41).
+      grammar_check: {model: helium, thinking: medium, fallback: flash-lite}
   budget:
     monthly_eur: 5  # until changed in Settings. Counts main's requests at the prices above
     usd_per_eur: 1.069  # ECB, 2026-12-22. Fixed, so update it now and then
@@ -56,6 +61,7 @@ llm:
 lesson:
   default_level: N3
   stretch_words: 12     # distinct words one level above the target
+  stretch_grammar: 2   # different grammar patterns one level above the target. None from higher levels
   hard_words: 4        # distinct words two or more levels above, besides topic words
   max_unlisted_share: 0.12  # share of distinct words without a JLPT level, besides topic words
   full_length_chars: 600  # originals up to this length are simplified but not shortened

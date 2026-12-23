@@ -300,7 +300,7 @@ def _print_notes(lesson: Lesson) -> None:
     if lesson.grammar_notes:
         typer.secho("\nGrammar", bold=True)
         for n in lesson.grammar_notes:
-            typer.echo(f"  {n.pattern} (sentence {n.sentence}): {n.explanation}")
+            typer.echo(f"  {n.pattern} {n.level or '-'} (sentence {n.sentence}): {n.explanation}")
             for e in n.examples:
                 typer.echo(f"    {''.join(_plain_ruby(r) for t in e.tokens for r in t.ruby)}")
                 typer.echo(f"    {e.en}")
@@ -391,13 +391,15 @@ def budget() -> None:
         for name in STEPS:
             step = settings.step(name)
             thinking = f", thinking {step.thinking}" if step.thinking else ""
-            typer.echo(f"  {name:14} {step.spec.provider}/{step.spec.model}{thinking}")
+            fallback = f", else {step.fallback.model}" if step.fallback else ""
+            typer.echo(f"  {name:14} {step.spec.provider}/{step.spec.model}{thinking}{fallback}")
         month = b.spending()
         typer.echo(
             f"{month.spent:.2f} of {month.limit:.2f} EUR this month, "
             f"until {month.resets_at.astimezone():%Y-%m-%d %H:%M %Z}"
         )
-        for model, limits in settings.limits.items():
+        for model in settings.limits:
+            limits = settings.limit_for(model)
             u = b.usage(model)
             rpm = f", {limits.rpm}/min" if limits.rpm else ""
             typer.echo(f"{model:24} {u.used:4}/{u.limit} today{rpm}, {u.remaining} left")

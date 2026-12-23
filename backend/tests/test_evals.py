@@ -14,7 +14,15 @@ import yaml
 from typer.testing import CliRunner
 
 from digest import cli
-from digest.config import REPO_ROOT, STEPS, ConfigError, Settings
+from digest.config import (
+    REPO_ROOT,
+    STEPS,
+    ConfigError,
+    ModelLimits,
+    Profile,
+    Settings,
+    StepModel,
+)
 from digest.evals.cases import load_coach_cases, load_fidelity_cases, load_simplifier_cases
 from digest.evals.report import (
     Report,
@@ -577,6 +585,22 @@ def test_a_step_is_measured_with_the_thinking_level_it_has_in_lessons(
     assert {changed.step(name).spec.name for name in STEPS} == {"main"}
     assert changed.step("simplifier").thinking == "medium"
     assert changed.step("coach").thinking is None  # has another model in lessons
+
+
+def test_lite_checking_grammar_with_a_model_does_not_make_its_evaluations_free(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings(LLM_PROFILE="lite")
+    main = settings.models["main"]
+    steps = settings.profiles[Profile.LITE] | {"grammar_check": StepModel(main)}
+    settings = replace(
+        settings,
+        profiles={**settings.profiles, Profile.LITE: steps},
+        free_limits={main.model: ModelLimits(rpd=1)},
+    )
+    changed = eval_settings(settings, "main")
+    assert changed.profile is Profile.MAIN
+    assert changed.limit_for(main.model).rpd == settings.limits[main.model].rpd - KEEP_REQUESTS
 
 
 def test_a_model_that_is_not_configured_is_refused(settings: Settings) -> None:

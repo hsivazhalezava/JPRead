@@ -31,7 +31,7 @@ class Profile(StrEnum):
     """Which model does which step. Stored as the mode of runs and LLM calls."""
 
     MAIN = "main"
-    LITE = "lite"  # the cheap model for every step
+    LITE = "lite"  # the free key, and mostly the cheap model
 
 
 # Steps that call a model, by their node name in llm_calls. The coach is not part of a run.
@@ -44,6 +44,8 @@ RUN_STEPS = (
     "translator",
 )
 STEPS = (*RUN_STEPS, "coach")
+# The only step whose model may change by itself, at the start of a run (D41).
+FALLBACK_STEP = (Profile.LITE, "grammar_check")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -93,6 +95,7 @@ class ModelSpec:
 class StepModel:
     spec: ModelSpec
     thinking: ThinkingLevel | None = None  # None: the model's own default
+    fallback: ModelSpec | None = None  # for runs that start with too few requests left
 
 
 @dataclass(frozen=True)
@@ -107,11 +110,13 @@ class Settings:
     models: dict[str, ModelSpec]  # by short name
     profiles: dict[Profile, dict[str, StepModel]]  # each has a model for all of STEPS
     limits: dict[str, ModelLimits]  # by model id
+    free_limits: dict[str, ModelLimits]  # used instead in lite, for the models listed here
     monthly_eur: float  # spending limit, unless changed in the app
     usd_per_eur: float
     max_repairs_per_run: int
     default_level: Level
     stretch_words: int
+    stretch_grammar: int  # different patterns one level above the target
     hard_words: int
     max_unlisted_share: float
     full_length_chars: int
@@ -234,6 +239,18 @@ class Settings:
         """
         return {name: self.step(name).spec.model for name in RUN_STEPS}
 
+    def with_fallback(self) -> Settings:
+        """These settings with the fallback in place of the model it is for.
+
+        Returns:
+            The changed settings. Equal to these if no step of the profile has a fallback.
+        """
+        steps = {
+            name: StepModel(s.fallback) if s.fallback else s
+            for name, s in self.profiles[self.profile].items()
+        }
+        return replace(self, profiles={**self.profiles, self.profile: steps})
+
     def api_key(self, provider: str) -> str | None:
         """Key of a provider for the current profile.
 
@@ -252,11 +269,13 @@ class Settings:
             model: Model id.
 
         Returns:
-            The daily and per-minute limits.
+            The daily and per-minute limits in the current profile.
 
         Raises:
             ConfigError: If the model has no configured limit.
         """
+        if self.profile is Profile.LITE and model in self.free_limits:
+            return self.free_limits[model]
         try:
             return self.limits[model]
         except KeyError:
@@ -271,8 +290,8 @@ class Settings:
         Raises:
             ConfigError: On the first problem found.
         """
-        for step in STEPS:
-            t = self.step(step).spec
+        options = (self, self.with_fallback())
+        for step, t in ((name, s.step(name).spec) for s in options for name in STEPS):
             prefix = PROVIDER_MODEL_PREFIX.get(t.provider)
             if prefix is None:
                 raise ConfigError(f"Unknown provider {t.provider!r} for step {step}.")
@@ -343,7 +362,12 @@ def _steps(profile: Profile, llm: dict, models: dict[str, ModelSpec]) -> dict[st
                 f"{where}: {step} has thinking {thinking!r}, but {name} accepts "
                 f"{', '.join(levels) or 'none'}."
             )
-        steps[step] = StepModel(models[name], thinking)
+        fallback = chosen.get("fallback")
+        if fallback is not None and (profile, step) != FALLBACK_STEP:
+            raise ConfigError(f"{where}: {step} cannot have a fallback.")
+        if fallback is not None and fallback not in models:
+            raise ConfigError(f"{where}: {step} uses {fallback!r}, which is not in llm.models.")
+        steps[step] = StepModel(models[name], thinking, models[fallback] if fallback else None)
     return steps
 
 
@@ -359,13 +383,21 @@ def _budget(llm: dict) -> tuple[float, float]:
     return limit, rate
 
 
-def _limits(llm: dict, env: dict[str, str]) -> dict[str, ModelLimits]:
-    """Limits from llm.models, with the daily ones replaced by those in MAX_DAILY_REQUESTS."""
-    limits = {
-        v["model"]: ModelLimits(rpd=int(v["rpd"]), rpm=int(v["rpm"]) if v.get("rpm") else None)
-        for v in (llm.get("models") or {}).values()
-        if "rpd" in v
-    }
+def _model_limits(cfg: dict) -> ModelLimits:
+    return ModelLimits(rpd=int(cfg["rpd"]), rpm=int(cfg["rpm"]) if cfg.get("rpm") else None)
+
+
+def _limits(
+    llm: dict, env: dict[str, str]
+) -> tuple[dict[str, ModelLimits], dict[str, ModelLimits]]:
+    """Limits from llm.models, and those of lite where they differ. MAX_DAILY_REQUESTS replaces
+    the daily ones in both."""
+    models = (llm.get("models") or {}).values()
+    limits = {v["model"]: _model_limits(v) for v in models if "rpd" in v}
+    try:
+        free = {v["model"]: _model_limits(v["free"]) for v in models if "free" in v}
+    except KeyError, TypeError, ValueError:
+        raise ConfigError("llm.models: free needs the number rpd, and can have rpm.") from None
     for model, rpd in _daily_overrides(env).items():
         rpm = limits[model].rpm if model in limits else None
         try:
@@ -374,7 +406,9 @@ def _limits(llm: dict, env: dict[str, str]) -> dict[str, ModelLimits]:
             raise ConfigError(
                 f"MAX_DAILY_REQUESTS for {model} must be a number, not {rpd!r}."
             ) from None
-    return limits
+        if model in free:
+            free[model] = replace(free[model], rpd=int(rpd))
+    return limits, free
 
 
 def _daily_overrides(env: dict[str, str]) -> dict:
@@ -419,6 +453,7 @@ def load_settings(
     llm = raw.get("llm", {})
     models = {name: _model(name, cfg) for name, cfg in (llm.get("models") or {}).items()}
     monthly_eur, usd_per_eur = _budget(llm)
+    limits, free_limits = _limits(llm, env)
     lesson = raw.get("lesson", {})
     speech = raw.get("speech", {})
     server = raw.get("app", {})
@@ -450,12 +485,14 @@ def load_settings(
         profile=_profile(llm, env),
         models=models,
         profiles={p: _steps(p, llm, models) for p in Profile},
-        limits=_limits(llm, env),
+        limits=limits,
+        free_limits=free_limits,
         monthly_eur=monthly_eur,
         usd_per_eur=usd_per_eur,
         max_repairs_per_run=int(llm.get("max_repairs_per_run", 2)),
         default_level=default_level,
         stretch_words=int(lesson.get("stretch_words", 12)),
+        stretch_grammar=int(lesson.get("stretch_grammar", 2)),
         hard_words=int(lesson.get("hard_words", 4)),
         max_unlisted_share=float(lesson.get("max_unlisted_share", 0.12)),
         full_length_chars=int(lesson.get("full_length_chars", 600)),

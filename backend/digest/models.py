@@ -131,6 +131,10 @@ class GrammarNote(BaseModel):
     )
     pattern: str = Field(description="Grammar pattern, e.g. 〜によると")
     explanation: str = Field(description="1-2 English sentences: meaning and use here")
+    # None in lessons made before notes had a level.
+    level: Literal["N5", "N4", "N3", "N2", "N1"] | None = Field(
+        default=None, description="Approximate JLPT level of the pattern"
+    )
     examples: list[GrammarExample] = Field(
         default_factory=list, description="2 short example sentences"
     )

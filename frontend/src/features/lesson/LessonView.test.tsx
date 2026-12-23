@@ -382,6 +382,16 @@ it('opens the grammar note from the card of a marked word', async () => {
   expect(screen.queryByRole('button', { name: 'Grammar: 〜が' })).not.toBeInTheDocument();
 });
 
+it('shows the level of a grammar note, if it has one', async () => {
+  const notes = makeLesson().grammar_notes;
+  const old = notes.map((note) => ({ ...note, pattern: '〜を', level: null }));
+  show(makeLesson({ grammar_notes: [...notes, ...old] }), '/?step=read');
+  await openColumn('Glossary and grammar');
+  await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
+  expect(screen.getAllByText(/^about N/).map((chip) => chip.textContent)).toContain('about N5');
+  expect(screen.getByText('〜を').closest('summary')).not.toHaveTextContent('about');
+});
+
 it('opens the grammar note by keyboard, also with the marks off', async () => {
   show(makeLesson(), '/?step=read');
   await userEvent.click(screen.getByRole('switch', { name: 'Grammar' }));

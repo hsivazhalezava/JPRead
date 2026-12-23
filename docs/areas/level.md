@@ -15,6 +15,7 @@ Length is measured in Japanese characters, excluding whitespace, relative to the
 - Split long texts at paragraph boundaries into parts of about 1,200 source characters. A paragraph that would fill more than one part is cut at line breaks or between sentences. Never compress to avoid a split.
 - `stretch_words` (default 12) is how many distinct words per lesson may come from the next level up. They are always in the glossary.
 - `hard_words` (default 4) is how many distinct words may be two or more levels up, besides the topic words. They are always in the glossary too.
+- `stretch_grammar` (default 2) is how many different grammar patterns per lesson may come from the next level up. None may come from higher levels.
 - `max_unlisted_share` (default 12%) is how many of the distinct content words may have no JLPT level, besides the topic words (D17).
 - The UI can show the source text beside the adapted text, at every level (D40).
 - JLPT publishes no official vocabulary list. Show levels as "about N3", with the reasons, never as a certified level.
@@ -33,9 +34,9 @@ Code stage:
    - length is not a pass condition (D23). A length outside the range above, with 5 points of tolerance, is reported and labelled `length_off_target`.
 5. Report unlisted words separately and pass them to the LLM stage.
 
-LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Hard unlisted words are warnings and do not fail a draft (D17).
+LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Up to `stretch_grammar` different patterns from the next level pass. If there are more, all of them are sent back, with how many to rewrite. Any pattern from two or more levels up fails the draft. Known grammar does not count, and spellings of one pattern count once. The simplifier is still asked for no grammar above the target: the allowance only decides what the check lets through. The translator is told which patterns above the target the chosen draft has, so that they get a note. Hard unlisted words are warnings and do not fail a draft (D17).
 
-`GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar and length ratio. The thresholds are in `config.yaml` under `lesson` and in `digest/grading/rules.py`.
+`GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar, the grammar within the limit and length ratio. The thresholds are in `config.yaml` under `lesson` and in `digest/grading/rules.py`.
 
 Word levels: the JLPT word list, supplied by the learner and not committed (D5). `data/jlpt/README.md` says where to save it and in which format. Without it the app starts and names the missing file, but cannot generate lessons. No level is changed by code.
 

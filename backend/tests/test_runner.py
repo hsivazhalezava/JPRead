@@ -6,28 +6,31 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from digest import db
-from digest.config import Settings
+from digest.config import ModelLimits, Profile, Settings, StepModel
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.graph.nodes.annotate import annotate
 from digest.graph.state import LessonState
 from digest.llm.errors import RateLimited, Transient
-from digest.runner import ResumeError, RunLocked, lock_held, run_lock
+from digest.runner import ResumeError, RunLocked, lock_held, run_lock, settings_for_new_run
 from digest.tracing import Tracer
 from tests.conftest import (
     CLEAN_GRAMMAR,
     EASY_SENTENCE,
+    FAITHFUL,
     SOURCE_TEXT,
     FakeSpeech,
     add_article,
     pick_first_candidate,
     text_of_ratio,
+    translate_all,
 )
 from tests.graph_helpers import EASY, run
 
@@ -423,3 +426,77 @@ def test_run_annotated_before_there_were_examples_resumes(
     resumed, _, _, _ = run(settings, conn, words, {}, {}, resume=run_id, cp=cp)
     (note,) = resumed.result.grammar_notes
     assert note.pattern == "が" and note.examples == []
+
+
+# --- fallback -----------------------------------------------------------------------------------
+
+
+def with_grammar_fallback(settings: Settings, requests: int) -> Settings:
+    """Settings of lite, where the main model checks the grammar and lite is its fallback.
+
+    Args:
+        settings: Settings of the lite profile.
+        requests: Daily limit of the main model on the free key.
+
+    Returns:
+        The changed settings.
+    """
+    main, lite = settings.models["main"], settings.models["lite"]
+    steps = settings.profiles[Profile.LITE] | {"grammar_check": StepModel(main, None, lite)}
+    return replace(
+        settings,
+        profiles={**settings.profiles, Profile.LITE: steps},
+        free_limits={main.model: ModelLimits(rpd=requests)},
+    )
+
+
+@pytest.mark.parametrize(
+    ("at_start", "at_resume", "used"),
+    # A lesson can need 5 requests: 3 drafts and 2 repairs.
+    [(5, 4, "main"), (4, 20, "lite")],
+)
+def test_the_grammar_check_keeps_the_model_chosen_at_the_start(
+    make_settings: Callable[..., Settings],
+    conn: sqlite3.Connection,
+    words: WordList,
+    cp: sqlite3.Connection,
+    at_start: int,
+    at_resume: int,
+    used: str,
+) -> None:
+    add_article(conn)
+    settings = make_settings(LLM_PROFILE="lite")
+    pause = {
+        "CuratorChoice": [pick_first_candidate],
+        "SimplifiedText": [RateLimited("day", None, "429")],
+    }
+    paused, _, _, _ = run(with_grammar_fallback(settings, at_start), conn, words, {}, pause, cp=cp)
+    assert paused.status == "paused_quota"
+    assert db.run_models(conn, paused.run_id)["grammar_check"] == settings.models[used].model
+
+    check = {"GrammarCheck": [CLEAN_GRAMMAR]}
+    others = {
+        "SimplifiedText": [EASY],
+        "FidelityCheck": [FAITHFUL],
+        "Translation": [translate_all],
+    }
+    resumed, main, lite, _ = run(
+        with_grammar_fallback(settings, at_resume),
+        conn,
+        words,
+        check if used == "main" else {},
+        others if used == "main" else others | check,
+        resume=paused.run_id,
+        cp=cp,
+    )
+    assert resumed.status == "ready"
+    assert ("GrammarCheck" in [c[0] for c in main.calls]) is (used == "main")
+    assert ("GrammarCheck" in [c[0] for c in lite.calls]) is (used == "lite")
+
+
+def test_main_never_uses_a_fallback(
+    make_settings: Callable[..., Settings], conn: sqlite3.Connection
+) -> None:
+    lite = with_grammar_fallback(make_settings(MAX_DAILY_REQUESTS='{"gemini-4-hydrogen": 1}'), 1)
+    main = replace(lite, profile=Profile.MAIN)
+    assert settings_for_new_run(main, conn).run_models() == main.run_models()

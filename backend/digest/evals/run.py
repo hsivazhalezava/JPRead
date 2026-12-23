@@ -193,7 +193,8 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     being worked on. A step that has the model in the main profile keeps its thinking level.
 
     The model decides the profile, and so the key and whether the requests are counted as spending:
-    lite if lite uses the model, else main.
+    lite if it is the default model here, else main. So Helium runs as main, although lite checks
+    grammar with it: its few free requests are for lessons.
 
     Args:
         settings: App settings.
@@ -207,15 +208,16 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     """
     lite, main = settings.profiles[Profile.LITE], settings.profiles[Profile.MAIN]
     spec = _find_model(settings, model) if model else lite["coach"].spec
-    limits = settings.limit_for(spec.model)
+    profile = Profile.LITE if spec == lite["coach"].spec else Profile.MAIN
+    limits = replace(settings, profile=profile).limit_for(spec.model)
     allowed = max(0, limits.rpd - KEEP_REQUESTS)
     steps = {name: main[name] if main[name].spec == spec else StepModel(spec) for name in STEPS}
-    free = spec in {step.spec for step in lite.values()}
     changed_settings = replace(
         settings,
-        profile=Profile.LITE if free else Profile.MAIN,
+        profile=profile,
         profiles=dict.fromkeys(Profile, steps),
         limits={**settings.limits, spec.model: replace(limits, rpd=allowed)},
+        free_limits={},  # the line above has the right one
         prompts_dir=settings.eval_prompts_dir or settings.prompts_dir,
     )
     changed_settings.require_llm()

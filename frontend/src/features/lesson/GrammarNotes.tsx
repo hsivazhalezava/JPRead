@@ -64,6 +64,7 @@ export const GrammarNotes = ({
                       {note.phrase}
                     </span>
                   </span>
+                  {note.level && <Chip>about {note.level}</Chip>}
                   {knownNotes.isKnown(note.pattern) && <Chip tone="ok">Known</Chip>}
                 </>
               }

@@ -3,9 +3,9 @@ the code stage passes (docs/areas/level.md)."""
 
 from __future__ import annotations
 
-from digest.grading.grammar import is_known
+from digest.grading.grammar import distinct_patterns, is_known
 from digest.grading.levels import LEVEL_NUM, steps_above
-from digest.grading.rules import GradeReport, grade_code
+from digest.grading.rules import GradeReport, GrammarIssue, grade_code
 from digest.graph.deps import Deps
 from digest.graph.state import GrammarCheck, LessonState
 from digest.prompts import fence
@@ -15,6 +15,30 @@ def _harder(a: str | None, b: str | None) -> str | None:
     if a is None or b is None:
         return a or b
     return a if LEVEL_NUM[a] < LEVEL_NUM[b] else b
+
+
+def _rewrites(issues: list[GrammarIssue]) -> str:
+    return "; ".join(f'"{g.phrase}" ({g.pattern}, {g.level}) -> {g.suggestion}' for g in issues)
+
+
+def _over_grammar_limit(
+    above: list[GrammarIssue], target: str, limit: int
+) -> tuple[list[GrammarIssue], list[str]]:
+    """Grammar that fails a draft, and the problems to send back. Up to limit different patterns
+    may be one level above the target, and none higher."""
+    next_level = [g for g in above if steps_above(g.level, target) == 1]
+    offending = [g for g in above if g not in next_level]
+    problems = []
+    if offending:
+        problems.append(f"Grammar above {target}; rewrite these phrases: {_rewrites(offending)}")
+    count = len(distinct_patterns(g.pattern for g in next_level))
+    if count > limit:
+        problems.append(
+            f"Too many grammar patterns one level above {target}: {count} different, at most "
+            f"{limit} allowed. Rewrite at least {count - limit} of: {_rewrites(next_level)}"
+        )
+        offending += next_level
+    return offending, problems
 
 
 def grade_latest(state: LessonState, deps: Deps) -> GradeReport:
@@ -90,15 +114,8 @@ def grader(state: LessonState, deps: Deps) -> dict:
         # The prompt asks for grammar above the target only, but the model also lists easier ones.
         above = [g for g in check.offending_grammar if steps_above(g.level, level) > 0]
         known = [g for g in above if is_known(g.pattern, deps.known_grammar)]
-        grammar = [g for g in above if g not in known]
-        problems = []
-        if grammar:
-            problems.append(
-                f"Grammar above {level}; rewrite these phrases: "
-                + "; ".join(
-                    f'"{g.phrase}" ({g.pattern}, {g.level}) -> {g.suggestion}' for g in grammar
-                )
-            )
+        new = [g for g in above if g not in known]
+        grammar, problems = _over_grammar_limit(new, level, deps.settings.stretch_grammar)
         # Only a warning: how many unlisted words a draft may have is decided by the code stage.
         # The model sometimes adds words we did not ask about, mostly names.
         hard_unlisted = [w for w in check.hard_unlisted_words if w in report.unlisted_words]
@@ -112,6 +129,7 @@ def grader(state: LessonState, deps: Deps) -> dict:
                 "stage": "llm",
                 "estimated_level": _harder(report.estimated_level, check.estimated_level),
                 "offending_grammar": [g.model_dump() for g in grammar],
+                "next_level_grammar": [g.model_dump() for g in new if g not in grammar],
                 "known_grammar": [g.model_dump() for g in known],
                 "hard_unlisted_words": hard_unlisted,
                 "problems": problems,

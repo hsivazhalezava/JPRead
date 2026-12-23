@@ -14,7 +14,7 @@ Evaluations use real quota. The owner runs them.
 | Pasted texts | To be decided | `simplifier_paste.md` (D36) |
 | Content check | To be decided | `content_check.md`: topics found, false alarms (D38) |
 | Translator | To be decided | `translator.md` (D41) |
-| Grammar check | To be decided | `grammar_check.md` (D41): patterns above the target found, false alarms, and the level it gives them. Needed first, for [grammar notes](grammar-notes.md) |
+| Grammar check | To be decided | `grammar_check.md` (D41): patterns above the target found, false alarms, and the level it gives them. For [grammar notes](grammar-notes.md) |
 
 ## Baselines and reports
 
@@ -28,4 +28,4 @@ Evaluations use real quota. The owner runs them.
 ## Open questions
 
 - How to score a translation in code. There is no LLM judge (D32).
-- Which sets to build after the grammar check.
+- Which sets to build first.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from digest.grading.grammar import is_known, same_pattern
+from digest.grading.grammar import distinct_patterns, is_known, same_pattern
 
 
 @pytest.mark.parametrize(
@@ -39,3 +39,8 @@ def test_different_patterns_do_not_match(a: str, b: str) -> None:
 def test_a_pattern_is_known_if_any_in_the_list_is_the_same() -> None:
     assert is_known("〜によれば", ["〜ため", "〜によると / 〜によれば"])
     assert not is_known("〜によれば", [])
+
+
+def test_other_spellings_of_a_pattern_are_counted_once() -> None:
+    patterns = ["〜に加え", "〜ものの", "〜に加え / 〜に加えて"]
+    assert distinct_patterns(patterns) == ["〜に加え", "〜ものの"]

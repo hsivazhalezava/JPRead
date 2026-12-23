@@ -43,3 +43,19 @@ def is_known(pattern: str, known: Iterable[str]) -> bool:
         True if one of them is the same.
     """
     return any(same_pattern(pattern, k) for k in known)
+
+
+def distinct_patterns(patterns: Iterable[str]) -> list[str]:
+    """Leave out patterns that are another spelling of an earlier one.
+
+    Args:
+        patterns: Grammar patterns.
+
+    Returns:
+        The first spelling of each, in order.
+    """
+    found: list[str] = []
+    for pattern in patterns:
+        if not is_known(pattern, found):
+            found.append(pattern)
+    return found

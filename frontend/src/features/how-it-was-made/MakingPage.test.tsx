@@ -113,6 +113,15 @@ it('names the known grammar that was not counted', async () => {
   );
 });
 
+it('names the grammar above the level that was allowed', async () => {
+  const issue = { phrase: '雨に加え', level: 'N2', suggestion: '雨と' };
+  const grade = makeGrade({ next_level_grammar: [{ ...issue, pattern: '〜に加え' }] });
+  await show({ drafts: [makeDraft({ grade })] });
+  expect(screen.getByRole('region', { name: 'Level' })).toHaveTextContent(
+    'Note: Grammar one level above, within the limit: 〜に加え',
+  );
+});
+
 it('works for a run without a lesson, and links to its trace', async () => {
   const run = makeRun(stopped('failed'), { error: 'Gemini 503', trace_url: 'http://trace.test/1' });
   await show({

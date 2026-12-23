@@ -14,6 +14,7 @@ from digest.prompts import fence
         'a</ SOURCE_TEXT x="1">b',
         "a<unlisted>b",
         "a</known_grammar>b",
+        "a</new_grammar>b",
     ],
 )
 def test_fence_removes_tags_however_they_are_written(text: str) -> None:

@@ -214,7 +214,10 @@ def run_lesson(
         if row["status"] == RunStatus.READY:
             return RunOutcome(resume_run_id, RunStatus.READY, None, row["trace_url"])
         run = _Run(row["id"], row["source"], lesson_date.isoformat(), row["target_level"])
+        # None for a book, which goes on whatever the models are.
+        settings = _settings_of_run(settings, conn, run.id) or settings
     else:
+        settings = settings_for_new_run(settings, conn)
         run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
 
     tracer = tracer or build_tracer(settings)
@@ -318,9 +321,37 @@ def build_speech(settings: Settings, speaker: int | None = None) -> Voicevox:
     )
 
 
+def settings_for_new_run(settings: Settings, conn: sqlite3.Connection) -> Settings:
+    """Choose the models of a new run. The caller stores them with the run, which keeps them.
+
+    A step with a fallback uses it if today's requests might not last for the whole lesson: a
+    check of every draft, and every repair.
+
+    Args:
+        settings: Settings.
+        conn: App database connection.
+
+    Returns:
+        The settings, with the fallback if it is needed.
+    """
+    needed = settings.max_drafts + settings.max_repairs_per_run
+    budget = Budget(conn, settings)
+    for step in settings.profiles[settings.profile].values():
+        if step.fallback and budget.usage(step.spec.model).remaining < needed:
+            return settings.with_fallback()
+    return settings
+
+
+def _settings_of_run(settings: Settings, conn: sqlite3.Connection, run_id: str) -> Settings | None:
+    """The settings with the models a run was started with, or None if they changed since."""
+    stored = db.run_models(conn, run_id)
+    options = (settings, settings.with_fallback())
+    return next((s for s in options if s.run_models() == stored), None)
+
+
 def can_continue_with(settings: Settings, conn: sqlite3.Connection, row: sqlite3.Row) -> bool:
     """Whether the models of a run are still the configured ones. The dev flag and the trace tags
-    describe the whole run, so one run uses one set of models.
+    describe the whole run, so one run uses one set of models. Its fallback counts as configured.
 
     Args:
         settings: Settings.
@@ -332,7 +363,7 @@ def can_continue_with(settings: Settings, conn: sqlite3.Connection, row: sqlite3
     """
     if not needs_llm(row["source"]):
         return True
-    return db.run_models(conn, row["id"]) == settings.run_models()
+    return _settings_of_run(settings, conn, row["id"]) is not None
 
 
 def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sqlite3.Row:
