@@ -60,10 +60,21 @@ All dependencies have wheels for 3.15 on macOS arm64 and on Linux amd64 and arm6
 
 ### D11, D28. Docker, Langfuse and frontend tools
 
-- While the stack is up, use the CLI only inside the container. The file lock does not hold between a container and the host (checked on Docker Desktop for Mac), and SQLite's WAL mode needs every process on the same machine.
+- While the stack is up, use the CLI only inside the container. The file lock does not hold between a container and the host (checked on Docker Desktop for Mac), and SQLite's own locks are file locks too.
 - Langfuse is optional and not in Compose: self-hosting it takes six services. The app takes the address and keys of any server. In the container `localhost` is not the host, so traces go to `LANGFUSE_DOCKER_URL`, while links in the browser keep `LANGFUSE_BASE_URL`.
 - TypeScript 6, not 7, until `typescript-eslint` supports 7.
 - pnpm, not npm: it blocks undeclared imports and install scripts, and rejects versions published less than 24 hours ago. The last one can fail an install right after a release.
+
+### D42. SQLite without WAL
+
+Both databases use `journal_mode=DELETE`. In WAL mode, processes in the container lost rows of each other.
+
+- On a Docker Desktop for Mac bind mount, file locks fail on a file that several processes create at the same moment: two of six got the same exclusive lock, in 200 of 200 tries. Files that already exist are fine, and so is the container's own file system (checked 2026-12-23).
+- WAL keeps its write lock in the `-shm` file. SQLite deletes it with the last connection and creates it again with the next, so processes that start together could both write. With 6 processes, the reservations of [llm.md](llm.md) lost rows in 25 of 25 rounds, and some processes crashed. `DELETE` locks the database file itself, which exists already: no row was lost, also with writers killed halfway.
+- LangGraph's `SqliteSaver` turns WAL on and has no option for it. `connect_checkpoints` makes SQLite ignore that pragma, so open `checkpoints.sqlite` only through it.
+- Without WAL, a transaction larger than the page cache locks out readers until it ends. Imports therefore keep their changes in memory until the commit (`cache_spill=OFF`), about 200 MB in a test with 150 MB of text.
+- Not chosen: a Docker volume, because the data would leave `./data`, and the SQLite 3.46.1 of the image has a rare WAL bug (fixed in 3.51.3). A file lock around reservations does not help: opening the database and all other writes stay unprotected.
+- An older database is converted when it is opened. That needs it to be open nowhere else, or it fails with "database is locked".
 
 ### D15. Code licence
 

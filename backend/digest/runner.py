@@ -118,6 +118,28 @@ def new_run_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+def connect_checkpoints(path: Path) -> sqlite3.Connection:
+    """Open the checkpoint database without WAL (D42).
+
+    SqliteSaver switches every database to WAL and has no option for it, so its pragma is ignored.
+
+    Args:
+        path: Database file.
+
+    Returns:
+        A connection for SqliteSaver.
+    """
+
+    def ignore_journal_mode(action: int, name: str | None, *_: str | None) -> int:
+        ignored = action == sqlite3.SQLITE_PRAGMA and name == "journal_mode"
+        return sqlite3.SQLITE_IGNORE if ignored else sqlite3.SQLITE_OK
+
+    conn = sqlite3.connect(path, timeout=30, check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=DELETE")
+    conn.set_authorizer(ignore_journal_mode)
+    return conn
+
+
 def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
     """Graph state at a run's last checkpoint.
 
@@ -130,7 +152,7 @@ def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
     """
     if not settings.checkpoint_path.exists():
         return None
-    with closing(sqlite3.connect(settings.checkpoint_path)) as cconn:
+    with closing(connect_checkpoints(settings.checkpoint_path)) as cconn:
         checkpoint = SqliteSaver(cconn).get({"configurable": {"thread_id": run_id}})
     return checkpoint["channel_values"] if checkpoint else None
 
@@ -241,7 +263,7 @@ def run_lesson(
         if checkpoint_conn is None:
             settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
             checkpoint_conn = stack.enter_context(
-                closing(sqlite3.connect(settings.checkpoint_path, check_same_thread=False))
+                closing(connect_checkpoints(settings.checkpoint_path))
             )
         caller_kwargs = {"sleep": sleep} if sleep else {}
         deps = Deps(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -15,6 +16,14 @@ from tests.conftest import (
     pick_first_candidate,
 )
 from tests.graph_helpers import EASY, run
+
+
+def test_database_does_not_use_wal(settings: Settings) -> None:
+    with closing(db.connect(settings.db_path)) as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
+
+    with closing(db.connect(settings.db_path)) as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
 
 
 def test_lesson_of_an_unknown_article_is_not_saved(

@@ -93,6 +93,8 @@ def import_pages[P](
         Counts of imported, updated, unchanged and skipped pages.
     """
     report = ImportReport()
+    # Writing pages out before the commit would lock out every reader until the end (D42).
+    conn.execute("PRAGMA cache_spill=OFF")
     conn.execute("BEGIN")
     try:
         for page in pages:
@@ -132,4 +134,6 @@ def import_pages[P](
     except BaseException:
         conn.execute("ROLLBACK")
         raise
+    finally:
+        conn.execute("PRAGMA cache_spill=ON")
     return report

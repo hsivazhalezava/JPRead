@@ -76,7 +76,7 @@ llm:
 
 - Record every attempted request in an `llm_calls` table, including failed ones and retries: time, model, provider, the model's short name (column `role`), profile (column `mode`), node, run id, outcome, token counts. The cost is in `llm_costs`.
 - Before each call, count today's rows for that model and add up the month's costs. If a limit is reached, do not send the request: pause the run (below).
-- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request or the last of the money.
+- Count before sending, inside one SQLite transaction, so two processes cannot both take the last request or the last of the money. This depends on the journal mode (D42, [app.md](app.md)).
 - Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
 - On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
 - Log the raw body of every 429 until its format is confirmed (D8).

@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,7 +20,14 @@ from digest.graph.deps import Deps
 from digest.graph.nodes.annotate import annotate
 from digest.graph.state import LessonState
 from digest.llm.errors import RateLimited, Transient
-from digest.runner import ResumeError, RunLocked, lock_held, run_lock, settings_for_new_run
+from digest.runner import (
+    ResumeError,
+    RunLocked,
+    connect_checkpoints,
+    lock_held,
+    run_lock,
+    settings_for_new_run,
+)
 from digest.tracing import Tracer
 from tests.conftest import (
     CLEAN_GRAMMAR,
@@ -149,6 +157,19 @@ def types_in(value: object) -> set[type]:
     if type(value) is list:
         return {list}.union(*map(types_in, value))
     return {type(value)}
+
+
+def test_checkpointer_does_not_turn_on_wal(tmp_path: Path) -> None:
+    path = tmp_path / "checkpoints.sqlite"
+    with closing(sqlite3.connect(path)) as old:
+        SqliteSaver(old).setup()
+        assert old.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+
+    with closing(connect_checkpoints(path)) as conn:
+        SqliteSaver(conn).setup()
+
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone() == ("delete",)
 
 
 def test_checkpoints_hold_plain_json(

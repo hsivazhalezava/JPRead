@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import multiprocessing
 import sqlite3
 import threading
 from collections.abc import Callable
+from contextlib import closing
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from digest import db
-from digest.config import Settings
+from digest.config import ModelLimits, Settings
 from digest.llm.budget import Budget, Reservation, budget_day, next_month, next_reset
 from digest.llm.errors import DailyLimitReached, SpendingLimitReached
 
@@ -237,3 +240,30 @@ def test_a_free_request_goes_through_over_the_limit(
     reserve(budget, max_usd=5.0)
     db.set_setting(conn, "monthly_eur", 0)
     assert reserve(budget, max_usd=0.0).call_id is not None
+
+
+def reserve_many(settings: Settings, count: int) -> list[int | None]:
+    """Reserve requests over a connection of its own, as another process of the app does.
+
+    Args:
+        settings: Settings.
+        count: Number of requests.
+
+    Returns:
+        The call ids.
+    """
+    with closing(db.connect(settings.db_path)) as conn:
+        budget = Budget(conn, settings)
+        return [reserve(budget, "no-minute-limit").call_id for _ in range(count)]
+
+
+def test_parallel_processes_get_their_own_rows(settings: Settings) -> None:
+    settings = replace(settings, limits={"no-minute-limit": ModelLimits(rpd=1000)})
+    db.connect(settings.db_path).close()
+
+    with multiprocessing.Pool(6) as pool:
+        ids = sum(pool.starmap(reserve_many, [(settings, 20)] * 6, chunksize=1), [])
+
+    with closing(db.connect(settings.db_path)) as conn:
+        rows = [row["id"] for row in conn.execute("SELECT id FROM llm_calls ORDER BY id")]
+    assert sorted(ids) == rows == list(range(1, 121))

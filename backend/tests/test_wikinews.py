@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import bz2
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -9,6 +11,7 @@ from typing import Any
 import pytest
 
 from digest import db
+from digest.config import Settings
 from digest.sources import wikinews as w
 
 BODY = (
@@ -142,6 +145,24 @@ def test_import_dump_and_reimport_is_unchanged(tmp_path: Path, conn: sqlite3.Con
 
     again = w.import_dump(conn, dump)
     assert again.imported == 0 and again.unchanged == 1
+
+
+def test_database_can_be_read_during_a_large_import(
+    settings: Settings, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counts: list[int] = []
+
+    def pages() -> Iterator[w.RawPage]:
+        for i in range(400):  # over 4 MB, more than SQLite's page cache of 2 MB
+            yield page(WIKITEXT + "あ" * 4000, page_id=str(i), title=f"t{i}")
+        with closing(sqlite3.connect(settings.db_path, timeout=0)) as reader:
+            counts.append(reader.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
+
+    monkeypatch.setattr(w, "iter_pages", lambda path: pages())
+    report = w.import_dump(conn, Path("unused"))
+
+    assert report.imported == 400
+    assert counts == [0]
 
 
 def test_reimport_keeps_catalog_status(tmp_path: Path, conn: sqlite3.Connection) -> None:

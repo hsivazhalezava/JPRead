@@ -216,7 +216,7 @@ def connect(path: Path) -> sqlite3.Connection:
     # isolation_level=None: we manage transactions explicitly (BEGIN IMMEDIATE in the budget).
     conn = sqlite3.connect(path, isolation_level=None, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA journal_mode=DELETE")  # WAL loses rows on a Docker Desktop mount (D42)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
     return conn
