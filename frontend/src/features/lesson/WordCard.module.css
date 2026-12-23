@@ -43,6 +43,11 @@
   font-size: var(--text-sm);
 }
 
+.grammar {
+  align-self: flex-start;
+  text-align: left;
+}
+
 .save {
   margin-top: var(--space-2);
 }

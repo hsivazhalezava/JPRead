@@ -44,6 +44,7 @@ class LessonState(TypedDict, total=False):
     glossary_words: list[dict]  # digest.grading.glossary.GlossaryWord, sent to the translator
     sentences: list[dict]  # digest.models.Sentence as JSON
     glossary: list[dict]  # digest.models.GlossaryItem as JSON
+    grammar_notes: list[dict]  # digest.models.LessonGrammarNote as JSON
     voice_credit: str | None
     repairs_used: int
     result: dict | None  # digest.models.Lesson as JSON
@@ -162,7 +163,7 @@ class WordMeaning(BaseModel):
 class Translation(BaseModel):
     sentences: list[SentenceTranslation]
     glossary: list[WordMeaning] = Field(default_factory=list)
-    grammar_notes: list[GrammarNote] = Field(default_factory=list, description="2 to 4 notes")
+    grammar_notes: list[GrammarNote] = Field(default_factory=list, description="4 to 6 notes")
 
 
 # --- node reports -------------------------------------------------------------------------------

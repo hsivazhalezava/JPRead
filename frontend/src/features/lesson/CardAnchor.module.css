@@ -19,6 +19,12 @@
   white-space: normal;
 }
 
+/* The card and its children read these. */
+.place:has([data-large-card]) {
+  --card-width: var(--card-width-large);
+  --card-max-height: var(--card-max-height-large);
+}
+
 /* More room than below, for the furigana of the word. */
 .above {
   top: auto;

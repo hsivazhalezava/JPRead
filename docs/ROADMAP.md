@@ -4,9 +4,8 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 
 ## Next
 
-1. **[Grammar notes](features/grammar-notes.md), step 1:** highlight in the text.
-2. **[Known words](features/known-words.md):** words the learner knows do not count as hard. After the new word list is committed.
-3. **[Grammar notes](features/grammar-notes.md), the rest:** more notes, examples, known grammar, and up to 2 patterns from the next level. Includes the grammar check evaluation set.
+1. **[Known words](features/known-words.md):** words the learner knows do not count as hard. After the new word list is committed.
+2. **[Grammar notes](features/grammar-notes.md), from step 4:** known grammar, and up to 2 patterns from the next level. Includes the grammar check evaluation set.
 
 Not planned in detail yet:
 

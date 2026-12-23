@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
-import type { TextLesson } from '../../api/types';
+import type { GrammarNote, TextLesson } from '../../api/types';
 import { Switch } from '../../components/Switch';
-import { LessonNotes } from './LessonNotes';
+import { LessonNotes, type NotesTab } from './LessonNotes';
 import styles from './ReadStep.module.css';
 import { ReadText } from './ReadText';
 import { StepPanel, type StepPanelFrame } from './StepPanel';
@@ -21,6 +21,9 @@ interface ReadStepProps {
   current: number | null;
   furigana: boolean;
   onFuriganaChange: (on: boolean) => void;
+  /** Mark the phrases of the grammar notes. */
+  showGrammar: boolean;
+  onShowGrammarChange: (on: boolean) => void;
   /** The side column with the glossary and the grammar. */
   notes: boolean;
   onNotesChange: (on: boolean) => void;
@@ -32,14 +35,28 @@ export const ReadStep = ({
   current,
   furigana,
   onFuriganaChange,
+  showGrammar,
+  onShowGrammarChange,
   notes,
   onNotesChange,
 }: ReadStepProps) => {
   const [original, setOriginal] = useState(false);
+  const [tab, setTab] = useState<NotesTab>('glossary');
+  // Asked for in a word card. A new object each time, so that the same note can be opened again.
+  const [noteRequest, setNoteRequest] = useState<{ note: GrammarNote } | null>(null);
   const savedWords = useSavedWords(lesson.id);
   const notesSwitch = useRef<HTMLButtonElement>(null);
   const whyId = useId();
   const why = whyNoOriginal(lesson);
+  const changeNotes = (on: boolean) => {
+    setNoteRequest(null);
+    onNotesChange(on);
+  };
+  const openNote = (note: GrammarNote) => {
+    setNoteRequest({ note });
+    setTab('grammar');
+    onNotesChange(true);
+  };
 
   return (
     <StepPanel
@@ -62,7 +79,12 @@ export const ReadStep = ({
               {why}
             </span>
           )}
-          <Switch ref={notesSwitch} checked={notes} onChange={onNotesChange}>
+          {lesson.grammar_notes.length > 0 && (
+            <Switch checked={showGrammar} onChange={onShowGrammarChange}>
+              Grammar
+            </Switch>
+          )}
+          <Switch ref={notesSwitch} checked={notes} onChange={changeNotes}>
             Glossary and grammar
           </Switch>
           <span className={styles.hint}>
@@ -76,8 +98,15 @@ export const ReadStep = ({
           <LessonNotes
             lesson={lesson}
             savedWords={savedWords}
+            furigana={furigana}
+            tab={tab}
+            onTabChange={(next) => {
+              setNoteRequest(null);
+              setTab(next);
+            }}
+            noteRequest={noteRequest}
             onClose={() => {
-              onNotesChange(false);
+              changeNotes(false);
               notesSwitch.current?.focus(); // the pressed button is gone
             }}
           />
@@ -90,6 +119,8 @@ export const ReadStep = ({
         current={current}
         furigana={furigana}
         original={original}
+        showGrammar={showGrammar}
+        onOpenNote={openNote}
         savedWords={savedWords}
       />
     </StepPanel>

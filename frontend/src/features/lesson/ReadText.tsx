@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { TextLesson } from '../../api/types';
+import type { GrammarNote, TextLesson } from '../../api/types';
 import { FuriganaText } from '../../components/FuriganaText';
 import { classNames } from '../../utils/classNames';
 import { sourceLabel } from '../../utils/format';
@@ -16,6 +16,9 @@ interface ReadTextProps {
   furigana: boolean;
   /** Show the original text beside the adapted one. */
   original: boolean;
+  /** Mark the phrases of the grammar notes. */
+  showGrammar: boolean;
+  onOpenNote: (note: GrammarNote) => void;
   savedWords: SavedWords;
 }
 
@@ -23,7 +26,15 @@ const toRows = ({ text, sentences, source_text }: TextLesson) => {
   return paragraphRows(sentenceParagraphs(text, sentences), textParagraphs(source_text));
 };
 
-export const ReadText = ({ lesson, current, furigana, original, savedWords }: ReadTextProps) => {
+export const ReadText = ({
+  lesson,
+  current,
+  furigana,
+  original,
+  showGrammar,
+  onOpenNote,
+  savedWords,
+}: ReadTextProps) => {
   const card = useOpenCard();
   const currentSentence = useRef<HTMLSpanElement>(null);
   const glossary = new Map(lesson.glossary.map((item) => [item.word, item]));
@@ -54,6 +65,9 @@ export const ReadText = ({ lesson, current, furigana, original, savedWords }: Re
                       sentence={sentence}
                       isCurrent={position === current}
                       glossary={glossary}
+                      grammarNotes={lesson.grammar_notes}
+                      showGrammar={showGrammar}
+                      onOpenNote={onOpenNote}
                       card={card}
                       savedWords={savedWords}
                     />

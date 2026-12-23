@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import type { Lesson, ProgressChange, CoachVerdict, SentenceFeedback } from '../../api/types';
 import { accept, makeLesson, makeSentences, renderAt, server } from '../../test/helpers';
 import { LessonView } from './LessonView';
+import readStyles from './ReadStep.module.css';
 
 const show = (lesson: Lesson, url = '/') =>
   renderAt(<LessonView lesson={lesson} onLessonChange={vi.fn()} />, url);
@@ -338,4 +339,90 @@ it('shows the lesson details on request, keeping the steps and the audio', async
   expect(screen.getByTestId('audio')).toBe(audio);
   await userEvent.click(screen.getByRole('button', { name: 'Hide lesson details' }));
   expect(screen.queryByText(/Originally published/)).not.toBeInTheDocument();
+});
+
+const grammarSwitch = () => screen.queryByRole('switch', { name: 'Grammar' });
+const marked = (container: HTMLElement) => {
+  return [...container.querySelectorAll(`.${readStyles.grammar}`)].map((mark) => mark.textContent);
+};
+
+it('marks the grammar in Read at first, until it is switched off', async () => {
+  const { container } = show(makeLesson(), '/?step=read');
+  expect(grammarSwitch()).toBeChecked();
+  expect(marked(container)).toEqual([expect.stringMatching(/^会社.*が$/)]);
+
+  await userEvent.click(screen.getByRole('switch', { name: 'Grammar' }));
+  expect(marked(container)).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
+  await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
+  expect(grammarSwitch()).not.toBeChecked();
+});
+
+it('has no grammar switch without notes', () => {
+  show(makeLesson({ grammar_notes: [] }), '/?step=read');
+  expect(grammarSwitch()).not.toBeInTheDocument();
+});
+
+const summary = () => screen.getByText('〜が', { selector: 'summary *' }).closest('summary');
+
+it('opens the grammar note from the card of a marked word', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('button', { name: /^会社/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Grammar: 〜が' }));
+  expect(screen.getByRole('tab', { name: /Grammar/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByText(/Marks the subject/)).toBeVisible();
+  expect(summary()).toHaveFocus();
+  expect(screen.queryByRole('button', { name: 'Grammar: 〜が' })).not.toBeInTheDocument();
+});
+
+it('opens the grammar note by keyboard, also with the marks off', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('switch', { name: 'Grammar' }));
+  screen.getByRole('button', { name: /^会社/ }).focus();
+  await userEvent.keyboard('{Enter}');
+  while (document.activeElement?.textContent !== 'Grammar: 〜が') await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByText(/Marks the subject/)).toBeVisible();
+  expect(summary()).toHaveFocus();
+});
+
+const openNoteFromCard = async () => {
+  await userEvent.click(screen.getByRole('button', { name: /^会社/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Grammar: 〜が' }));
+};
+
+it('opens the same grammar note again', async () => {
+  show(makeLesson(), '/?step=read');
+  await openNoteFromCard();
+  await userEvent.click(screen.getByText('〜が', { selector: 'summary *' }));
+  expect(summary()?.parentElement).not.toHaveAttribute('open');
+
+  await openNoteFromCard();
+  expect(summary()?.parentElement).toHaveAttribute('open');
+  expect(summary()).toHaveFocus();
+});
+
+it.each([
+  ['the column is closed', ['Hide glossary and grammar', 'Glossary and grammar']],
+  ['the tab is changed', [/^Glossary \d/, /^Grammar \d/]],
+])('forgets the asked note when %s', async (_, names) => {
+  show(makeLesson(), '/?step=read');
+  await openNoteFromCard();
+  for (const name of names) {
+    const role = screen.queryByRole('tab', { name })
+      ? 'tab'
+      : screen.queryByRole('switch', { name })
+        ? 'switch'
+        : 'button';
+    await userEvent.click(screen.getByRole(role, { name }));
+  }
+  expect(summary()?.parentElement).not.toHaveAttribute('open');
+  expect(summary()).not.toHaveFocus();
+});
+
+it('has no grammar line in the card of another word', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('button', { name: /^発表/ }));
+  expect(screen.getByRole('status')).toHaveTextContent('announcement');
+  expect(screen.queryByRole('button', { name: /Grammar:/ })).not.toBeInTheDocument();
 });

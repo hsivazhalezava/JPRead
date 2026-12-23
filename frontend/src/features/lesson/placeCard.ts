@@ -18,11 +18,14 @@ const remToken = (name: string): number => {
   return parseFloat(root.getPropertyValue(name)) * parseFloat(root.fontSize);
 };
 
-/** The largest a card gets, with the gap to its word. Known before there is a card. */
+/**
+ * The largest a card gets, with the gap to its word. Known before there is a card, and a card can
+ * still grow to it when its meaning has loaded.
+ */
 export const cardSize = (): CardSize => {
   return {
-    width: remToken('--card-width'),
-    height: remToken('--card-max-height') + remToken('--space-4'),
+    width: remToken('--card-width-large'),
+    height: remToken('--card-max-height-large') + remToken('--space-4'),
   };
 };
 

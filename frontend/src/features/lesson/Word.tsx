@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { GlossaryItem, Token } from '../../api/types';
+import type { GlossaryItem, GrammarNote, Token } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
 import { classNames } from '../../utils/classNames';
 import { CardAnchor } from './CardAnchor';
@@ -14,12 +14,24 @@ interface WordProps {
   card: OpenCardState;
   token: Token;
   glossaryItem: GlossaryItem | undefined;
+  /** The notes whose phrase has this word. */
+  grammarNotes: GrammarNote[];
+  onOpenNote: (note: GrammarNote) => void;
   savedWords: SavedWords;
   breakAfter: boolean;
 }
 
 /** A word in the text, with its card. */
-export const Word = ({ cardKey, card, token, glossaryItem, savedWords, breakAfter }: WordProps) => {
+export const Word = ({
+  cardKey,
+  card,
+  token,
+  glossaryItem,
+  grammarNotes,
+  onOpenNote,
+  savedWords,
+  breakAfter,
+}: WordProps) => {
   const button = useRef<HTMLSpanElement>(null);
   const close = () => {
     button.current?.focus(); // the close button is gone
@@ -37,6 +49,11 @@ export const Word = ({ cardKey, card, token, glossaryItem, savedWords, breakAfte
       <WordCard
         token={token}
         glossaryItem={glossaryItem}
+        grammarNotes={grammarNotes}
+        onOpenNote={(note) => {
+          card.close();
+          onOpenNote(note);
+        }}
         savedWords={savedWords}
         onClose={card.pinned ? close : undefined}
       />

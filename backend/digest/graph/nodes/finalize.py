@@ -37,6 +37,14 @@ def _attribution(article: Article, adapted: bool) -> str:
     return f"{article.title}, {article.author}, {article.url}, {article.licence.code}.{note}"
 
 
+def _grammar_notes(state: LessonState) -> list[dict]:
+    """The notes from annotate. Runs that passed it before it handled notes have only those of
+    the translator, without examples."""
+    if "grammar_notes" in state:
+        return state["grammar_notes"]
+    return state.get("translation", {}).get("grammar_notes", [])
+
+
 def finalize(state: LessonState, deps: Deps) -> dict:
     """Save the lesson, update the catalog and record scores.
 
@@ -81,7 +89,7 @@ def finalize(state: LessonState, deps: Deps) -> dict:
         sentences=[Sentence.model_validate(s) for s in state.get("sentences", [])]
         or [Sentence(index=i, ja=ja) for i, ja in enumerate(split_sentences(text), 1)],
         glossary=glossary,
-        grammar_notes=state.get("translation", {}).get("grammar_notes", []),
+        grammar_notes=_grammar_notes(state),
         length_ratio=round(length_ratio(text, source_text), 4),
         # A translation is an adaptation too.
         attribution=_attribution(article, adapted="translation" in state),

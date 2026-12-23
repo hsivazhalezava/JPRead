@@ -14,6 +14,8 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from digest import db
 from digest.config import Settings
 from digest.grading.wordlist import WordList
+from digest.graph.deps import Deps
+from digest.graph.nodes.annotate import annotate
 from digest.graph.state import LessonState
 from digest.llm.errors import RateLimited, Transient
 from digest.runner import ResumeError, RunLocked, lock_held, run_lock
@@ -397,3 +399,27 @@ def test_stopped_run_resumes_without_repeating_llm_calls(
     assert new_calls == (["translator"] if stop_in == "Translation" else [])
     assert lite.calls == []
     assert all(s.audio_path for s in resumed.result.sentences)
+
+
+def test_run_annotated_before_there_were_examples_resumes(
+    settings: Settings, conn: sqlite3.Connection, words: WordList, cp: sqlite3.Connection
+) -> None:
+    def old_annotate(state: LessonState, deps: Deps) -> dict:
+        update = annotate(state, deps)
+        del update["grammar_notes"]
+        return update
+
+    def interrupt(*args: object) -> None:
+        raise KeyboardInterrupt
+
+    add_article(conn)
+    speech = FakeSpeech(settings.audio_dir)
+    speech.speak = interrupt
+    lite = {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]}
+    with pytest.MonkeyPatch.context() as mp, pytest.raises(KeyboardInterrupt):
+        mp.setattr("digest.graph.build.annotate", old_annotate)
+        run(settings, conn, words, {"SimplifiedText": [EASY]}, lite, cp=cp, speech=speech)
+    (run_id,) = conn.execute("SELECT id FROM runs").fetchone()
+    resumed, _, _, _ = run(settings, conn, words, {}, {}, resume=run_id, cp=cp)
+    (note,) = resumed.result.grammar_notes
+    assert note.pattern == "が" and note.examples == []

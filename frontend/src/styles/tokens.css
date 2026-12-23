@@ -12,6 +12,7 @@
   --on-accent: light-dark(#ffffff, #26231f);
   --highlight: light-dark(#f0e4c3, #4c412b);
   --selected: light-dark(#dce4f2, #3a4765);
+  --grammar: light-dark(#e4d5f0, #553f66); /* phrase of a grammar note */
   --warn: light-dark(#8a4b00, #f0bd80);
   --warn-bg: light-dark(#f6e7cf, #4d3d28);
   --ok: light-dark(#2e6b3a, #9cd3a8);
@@ -55,8 +56,10 @@
 
   --width-page: 70rem;
   --width-page-wide: 105rem;
-  --card-width: 18.75rem; /* a word card, also read by placeCard.ts */
+  --card-width: 18.75rem; /* a word card */
   --card-max-height: 17rem;
+  --card-width-large: 24rem; /* with a lot in it. Also read by placeCard.ts */
+  --card-max-height-large: 24rem;
   --control-height: 2.75rem;
   --header-height: 4.75rem; /* a screen that fills the window takes the rest */
 }

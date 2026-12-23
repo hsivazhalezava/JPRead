@@ -185,7 +185,13 @@ export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
       },
     ],
     grammar_notes: [
-      { sentence: 1, phrase: '会社が', pattern: '〜が', explanation: 'Marks the subject.' },
+      {
+        sentence: 1,
+        phrase: '会社が',
+        pattern: '〜が',
+        explanation: 'Marks the subject.',
+        examples: [],
+      },
     ],
     attribution: 'Wikinews, CC BY 4.0. Adapted for language learners.',
     dictionary_credit: null,

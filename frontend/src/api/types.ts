@@ -50,11 +50,20 @@ export interface Meaning {
   meaning_source: 'jmdict' | 'jmdict_parts' | null;
 }
 
+/** Written by a model, not from the text. */
+export interface GrammarExample {
+  ja: string;
+  phrase: string;
+  en: string;
+  tokens: Token[];
+}
+
 export interface GrammarNote {
   sentence: number;
   phrase: string;
   pattern: string;
   explanation: string;
+  examples: GrammarExample[];
 }
 
 /** The files of a Tadoku lesson, shown as they are. */

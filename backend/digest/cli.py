@@ -301,6 +301,9 @@ def _print_notes(lesson: Lesson) -> None:
         typer.secho("\nGrammar", bold=True)
         for n in lesson.grammar_notes:
             typer.echo(f"  {n.pattern} (sentence {n.sentence}): {n.explanation}")
+            for e in n.examples:
+                typer.echo(f"    {''.join(_plain_ruby(r) for t in e.tokens for r in t.ruby)}")
+                typer.echo(f"    {e.en}")
 
 
 def _print_audio(lesson: Lesson) -> None:

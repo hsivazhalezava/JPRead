@@ -35,6 +35,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
+  const [showGrammar, setShowGrammar] = useState(true);
   // Off in Translate: reading the kanji is part of the exercise there.
   const [translateFurigana, setTranslateFurigana] = useState(false);
   // The side columns are hidden at first, to save space.
@@ -80,6 +81,8 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             current={hasAudio ? current : null}
             furigana={furigana}
             onFuriganaChange={setFurigana}
+            showGrammar={showGrammar}
+            onShowGrammarChange={setShowGrammar}
             notes={notes}
             onNotesChange={setNotes}
           />

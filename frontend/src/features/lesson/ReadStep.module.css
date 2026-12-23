@@ -52,6 +52,12 @@
   color: var(--muted);
 }
 
+.grammar {
+  border-radius: var(--radius-sm);
+  background: var(--grammar);
+  box-decoration-break: clone;
+}
+
 .current {
   border-radius: var(--radius-sm);
   background: var(--highlight);

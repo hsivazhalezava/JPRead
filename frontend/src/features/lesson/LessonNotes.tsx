@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { TextLesson } from '../../api/types';
+import { useId } from 'react';
+import type { GrammarNote, TextLesson } from '../../api/types';
 import { IconButton } from '../../components/IconButton';
 import { Tab, TabBar } from '../../components/Tabs';
 import { Glossary } from './Glossary';
@@ -8,15 +8,29 @@ import styles from './LessonNotes.module.css';
 import { CloseIcon } from './PlayerIcons';
 import type { SavedWords } from './useSavedWords';
 
+export type NotesTab = 'glossary' | 'grammar';
+
 interface LessonNotesProps {
   lesson: TextLesson;
   savedWords: SavedWords;
+  furigana: boolean;
+  tab: NotesTab;
+  onTabChange: (tab: NotesTab) => void;
+  /** The grammar note to open and move to. */
+  noteRequest: { note: GrammarNote } | null;
   onClose: () => void;
 }
 
 /** The side column of Read. */
-export const LessonNotes = ({ lesson, savedWords, onClose }: LessonNotesProps) => {
-  const [open, setOpen] = useState<'glossary' | 'grammar'>('glossary');
+export const LessonNotes = ({
+  lesson,
+  savedWords,
+  furigana,
+  tab: open,
+  onTabChange,
+  noteRequest,
+  onClose,
+}: LessonNotesProps) => {
   const id = useId();
   const tabs = [
     { value: 'glossary', label: 'Glossary', size: lesson.glossary.length },
@@ -35,7 +49,7 @@ export const LessonNotes = ({ lesson, savedWords, onClose }: LessonNotesProps) =
               id={`${id}-${value}`}
               aria-selected={value === open}
               aria-controls={`${id}-panel`}
-              onClick={() => setOpen(value)}
+              onClick={() => onTabChange(value)}
             >
               {label} <span className={styles.size}>{size}</span>
             </Tab>
@@ -56,7 +70,12 @@ export const LessonNotes = ({ lesson, savedWords, onClose }: LessonNotesProps) =
         {open === 'glossary' ? (
           <Glossary items={lesson.glossary} savedWords={savedWords} />
         ) : (
-          <GrammarNotes notes={lesson.grammar_notes} />
+          <GrammarNotes
+            notes={lesson.grammar_notes}
+            sentences={lesson.sentences}
+            furigana={furigana}
+            request={noteRequest}
+          />
         )}
       </div>
     </>

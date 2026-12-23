@@ -11,7 +11,7 @@ from digest.graph.state import LessonState, Translation
 from digest.prompts import fence
 from digest.text import split_sentences
 
-MAX_GRAMMAR_NOTES = 4
+MAX_GRAMMAR_NOTES = 6
 
 
 def lesson_text(state: LessonState) -> tuple[str, list[str]]:

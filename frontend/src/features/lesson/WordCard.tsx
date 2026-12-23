@@ -1,5 +1,6 @@
 import { apiPaths } from '../../api/paths';
-import type { GlossaryItem, Meaning, MeaningSource, Token } from '../../api/types';
+import type { GlossaryItem, GrammarNote, Meaning, MeaningSource, Token } from '../../api/types';
+import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { useGet } from '../../hooks/useGet';
 import { CloseIcon } from './PlayerIcons';
@@ -7,17 +8,30 @@ import { SaveWordButton } from './SaveWordButton';
 import type { SavedWords } from './useSavedWords';
 import styles from './WordCard.module.css';
 
+/** In characters. A longer meaning does not fit in the regular card. */
+const LONG_MEANING = 100;
+
 interface WordCardProps {
   token: Token;
   glossaryItem: GlossaryItem | undefined;
+  /** The notes whose phrase has this word. */
+  grammarNotes: GrammarNote[];
+  onOpenNote: (note: GrammarNote) => void;
   savedWords: SavedWords;
   /** Only for a card that stays open. */
   onClose: (() => void) | undefined;
 }
 
-export const WordCard = ({ token, glossaryItem, savedWords, onClose }: WordCardProps) => {
+export const WordCard = ({
+  token,
+  glossaryItem,
+  grammarNotes,
+  onOpenNote,
+  savedWords,
+  onClose,
+}: WordCardProps) => {
   return (
-    <span className={styles.card}>
+    <span className={styles.card} data-large-card={grammarNotes.length > 0 || undefined}>
       <span className={styles.head}>
         <strong lang="ja" className={styles.word}>
           {token.dictionary_form}
@@ -41,6 +55,16 @@ export const WordCard = ({ token, glossaryItem, savedWords, onClose }: WordCardP
       <span className={styles.level}>
         {token.level ? `JLPT: about ${token.level}` : 'Not in the JLPT word list'}
       </span>
+      {grammarNotes.map((note) => (
+        <Button
+          key={note.pattern}
+          variant="link"
+          className={styles.grammar}
+          onClick={() => onOpenNote(note)}
+        >
+          Grammar: <span lang="ja">{note.pattern}</span>
+        </Button>
+      ))}
       <SaveWordButton
         className={styles.save}
         word={token.dictionary_form}
@@ -77,7 +101,7 @@ interface MeaningTextProps {
 const MeaningText = ({ meaning, source }: MeaningTextProps) => {
   if (meaning === null) return <span>No meaning found</span>;
   return (
-    <span>
+    <span data-large-card={meaning.length > LONG_MEANING || undefined}>
       {meaning}
       {source !== 'llm' && <small> (JMdict)</small>}
     </span>

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import gzip
+import json
 import math
 import sqlite3
 from collections.abc import Callable, Iterator
@@ -15,6 +16,7 @@ from typing import Any
 import pytest
 
 from digest import db
+from digest.cli import _print_notes
 from digest.config import Settings
 from digest.grading.jmdict import jmdict_path
 from digest.grading.wordlist import WordList
@@ -1001,3 +1003,98 @@ def test_glossary_word_without_a_meaning_is_kept_and_compounds_use_their_parts(
     }
     assert outcome.result.dictionary_credit is not None
     assert "annotate: no meaning found for 住民, kept with its reading only" in messages
+
+
+def translate_with_notes(notes: list[dict]) -> Callable[..., dict]:
+    """Scripted translator answer with these grammar notes.
+
+    Args:
+        notes: The notes.
+
+    Returns:
+        The script entry.
+    """
+    return lambda *args: translate_all(*args) | {"grammar_notes": notes}
+
+
+def grammar_note(pattern: str, examples: list[tuple[str, str]]) -> dict:
+    """A note on the first sentence of the easy draft.
+
+    Args:
+        pattern: Its pattern.
+        examples: Sentence and phrase of each example.
+
+    Returns:
+        The note as the model gives it.
+    """
+    return {
+        "sentence": 1,
+        "phrase": "が",
+        "pattern": pattern,
+        "explanation": "Subject marker.",
+        "examples": [{"ja": ja, "phrase": phrase, "en": "English."} for ja, phrase in examples],
+    }
+
+
+def test_hard_example_is_dropped_and_the_note_stays(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    words: WordList,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    add_article(conn)
+    notes = [
+        grammar_note("〜が", [("住民が話す。", "住民が"), ("人が話す。", "人が")]),
+        grammar_note("〜は", [("住民は話す。", "住民は")]),
+    ]
+    outcome, _, _, messages = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "Translation": [translate_with_notes(notes)]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    first, second = outcome.result.grammar_notes
+    (example,) = first.examples
+    assert example.ja == "人が話す。" and second.examples == []
+    ruby = [(r.text, r.reading) for t in example.tokens for r in t.ruby]
+    assert ("人", "ひと") in ruby and "".join(text for text, _ in ruby) == example.ja
+    assert any("dropped an example of 〜は" in m and "住民 (N2)" in m for m in messages)
+    assert db.get_lesson(conn, outcome.run_id).grammar_notes == outcome.result.grammar_notes
+    _print_notes(outcome.result)
+    assert "人(ひと)が話(はな)す。" in capsys.readouterr().out
+
+
+def test_at_most_six_notes_with_two_examples(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    examples = [("人が話す。", "人が"), ("駅がある。", "駅が"), ("町がある。", "町が")]
+    notes = [grammar_note(f"〜が{i}", examples) for i in range(7)]
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "Translation": [translate_with_notes(notes)]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    assert [len(n.examples) for n in outcome.result.grammar_notes] == [2] * 6
+
+
+def test_lesson_saved_without_examples_opens(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    data = outcome.result.model_dump(mode="json")
+    for note in data["grammar_notes"]:
+        del note["examples"]
+    conn.execute("UPDATE lessons SET data = ?", (json.dumps(data),))
+    (note,) = db.get_lesson(conn, outcome.run_id).grammar_notes
+    assert note.pattern == "が" and note.examples == []

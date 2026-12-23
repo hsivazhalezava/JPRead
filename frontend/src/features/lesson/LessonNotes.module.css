@@ -98,3 +98,23 @@
 .explanation {
   margin: 0 0 var(--space-4);
 }
+
+.marked {
+  margin: 0;
+  font-size: var(--text-ja-md);
+}
+
+.examples {
+  margin: 0 0 var(--space-4);
+  border-left: 2px solid var(--rule);
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+}
+
+.examples li + li {
+  margin-top: var(--space-2);
+}
+
+.examples p {
+  margin: 0;
+}

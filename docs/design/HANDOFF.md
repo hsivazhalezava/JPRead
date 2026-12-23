@@ -18,18 +18,19 @@ Facts and data:
 - "No audio" and "Audio incomplete" are labels in the Library too.
 - "Check reading" is missing here. A sentence whose audio may differ from the furigana has a small "!" after it, with the explanation in a card on hover, focus or click.
 - A paste is "about N sentences": the app splits the text itself. The API gives a waiting text's title and part only, not its length, first lines or date.
-- Grammar notes have an explanation and the phrase in the lesson, but no short gloss and no other example.
+- Grammar notes have the phrase, its clause in the lesson, an explanation and up to two examples, but no short gloss. The tab says that the examples are written by a model.
 - The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
 - The steps of a run are those in `runSteps.ts`, which has more than the six here.
 - Setup also needs the Wikinews archive and the SCP stories. The word list never downloads by itself: its path is `data/jlpt/jlpt_vocab.csv`, and there is no link, because the list is not published.
 - A rating cannot be cleared: the API only stores one.
-- "Hide lesson details" beside the steps leaves only the title and the steps. Each lesson starts with its details hidden (owner, 2026-12-20). The publication date stays beside the title, so that its age is seen.
+- "Hide lesson details" beside the steps leaves only the title, the steps and "Make another lesson", which is there in every step and not among the details (owner, 2026-12-23). Each lesson starts with its details hidden (owner, 2026-12-20). The publication date stays beside the title, so that its age is seen.
 - Furigana in Translate has its own switch, off at first. The side columns of Read and Translate are hidden at first, and a switch shows them.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
 - The "AI models" card is not part of the app.
 - How it was made: Simplify and its three checks are separate steps, as on Today, and each draft has three verdicts (facts, level, fidelity). The changed parts are not highlighted in "Original and final". The main model's daily limit is not shown, because it is not stored with a run.
 
 Behaviour:
+- "Japanese Daily Digest" in the header is a link to Today.
 - The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`).
 - Level and rating are real radio inputs that look like buttons, not `aria-pressed`.
 - The dotted underline is `text-decoration` with an offset. A border sits nearer the next line's furigana.
@@ -37,7 +38,7 @@ Behaviour:
 
 Answers to the open questions at the end:
 1. Only the word that was pointed at is highlighted.
-2. No, see grammar notes above.
+2. Lessons made since 2026-12-23 do, see grammar notes above.
 3. In part: the events and `GET /api/runs/{id}/making` show the last step and the drafts.
 4. It knows which sentences have no audio. There is no progress while audio is made.
 5. One request for all sentences that are sent.

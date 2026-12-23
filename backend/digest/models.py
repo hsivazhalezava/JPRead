@@ -118,11 +118,32 @@ class GlossaryItem(BaseModel):
     meaning_source: MeaningSource | None
 
 
+class GrammarExample(BaseModel):
+    ja: str = Field(description="New Japanese sentence that uses the pattern")
+    phrase: str = Field(description="Exact phrase from ja that shows the pattern")
+    en: str = Field(description="English translation of ja")
+
+
 class GrammarNote(BaseModel):
     sentence: int = Field(description="Number of the sentence it appears in")
-    phrase: str = Field(description="Exact phrase from that sentence")
+    phrase: str = Field(
+        description="Exact phrase from that sentence: the pattern and the 1-3 words it needs"
+    )
     pattern: str = Field(description="Grammar pattern, e.g. 〜によると")
     explanation: str = Field(description="1-2 English sentences: meaning and use here")
+    examples: list[GrammarExample] = Field(
+        default_factory=list, description="2 short example sentences"
+    )
+
+
+class LessonExample(GrammarExample):
+    tokens: list[LessonToken]
+
+
+class LessonGrammarNote(GrammarNote):
+    """A grammar note as saved: its examples passed the checks and have furigana."""
+
+    examples: list[LessonExample] = Field(default_factory=list)
 
 
 class SavedWord(BaseModel):
@@ -188,7 +209,7 @@ class Lesson(BaseModel):
     source_text: str
     sentences: list[Sentence]
     glossary: list[GlossaryItem] = Field(default_factory=list)
-    grammar_notes: list[GrammarNote] = Field(default_factory=list)
+    grammar_notes: list[LessonGrammarNote] = Field(default_factory=list)
     length_ratio: float
     attribution: str
     dictionary_credit: str | None = None  # set if a meaning comes from JMdict (CC BY-SA)

@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
-import type { GlossaryItem, Sentence } from '../../api/types';
+import type { GlossaryItem, GrammarNote, Sentence } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
+import { grammarRuns, type MarkedToken } from './grammarMarks';
 import { ReadingFlag } from './ReadingFlag';
 import styles from './ReadStep.module.css';
 import type { OpenCardState } from './useOpenCard';
@@ -17,6 +18,10 @@ interface ReadSentenceProps {
   sentence: Sentence;
   isCurrent: boolean;
   glossary: Map<string, GlossaryItem>;
+  grammarNotes: GrammarNote[];
+  /** Mark the phrases of the grammar notes. */
+  showGrammar: boolean;
+  onOpenNote: (note: GrammarNote) => void;
   card: OpenCardState;
   savedWords: SavedWords;
 }
@@ -26,9 +31,28 @@ export const ReadSentence = ({
   sentence,
   isCurrent,
   glossary,
+  grammarNotes,
+  showGrammar,
+  onOpenNote,
   card,
   savedWords,
 }: ReadSentenceProps) => {
+  const showToken = ({ token, position }: MarkedToken, notes: GrammarNote[]) =>
+    HAS_LETTERS.test(token.surface) ? (
+      <Word
+        key={position}
+        cardKey={`${sentence.index}-${position}`}
+        card={card}
+        token={token}
+        glossaryItem={glossary.get(token.dictionary_form)}
+        grammarNotes={notes}
+        onOpenNote={onOpenNote}
+        savedWords={savedWords}
+        breakAfter={CAN_START_LINE.test(sentence.tokens[position + 1]?.surface ?? '')}
+      />
+    ) : (
+      <RubyText key={position} spans={token.ruby} />
+    );
   return (
     <>
       <span
@@ -37,21 +61,15 @@ export const ReadSentence = ({
         aria-current={isCurrent || undefined}
       >
         {sentence.tokens.length === 0 && sentence.ja}
-        {sentence.tokens.map((token, i) =>
-          HAS_LETTERS.test(token.surface) ? (
-            <Word
-              key={i}
-              cardKey={`${sentence.index}-${i}`}
-              card={card}
-              token={token}
-              glossaryItem={glossary.get(token.dictionary_form)}
-              savedWords={savedWords}
-              breakAfter={CAN_START_LINE.test(sentence.tokens[i + 1]?.surface ?? '')}
-            />
-          ) : (
-            <RubyText key={i} spans={token.ruby} />
-          ),
-        )}
+        {grammarRuns(sentence, grammarNotes).map(({ notes, tokens }) => (
+          // The same element with the switch off, so that an open card stays.
+          <span
+            key={tokens[0]?.position}
+            className={showGrammar && notes.length > 0 ? styles.grammar : undefined}
+          >
+            {tokens.map((token) => showToken(token, notes))}
+          </span>
+        ))}
       </span>
       {/* Outside the highlight: the two colours are close. */}
       {sentence.check_reading && <ReadingFlag cardKey={`${sentence.index}-flag`} card={card} />}

@@ -3,17 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import type { TextLesson } from '../../api/types';
-import { accept, answer, makeLesson, makeWord, server } from '../../test/helpers';
+import { accept, answer, makeLesson, makeSentences, makeWord, server } from '../../test/helpers';
 import { ReadStep } from './ReadStep';
+import styles from './ReadStep.module.css';
 
-const show = (changes: Partial<TextLesson> = {}, current: number | null = 0) => {
+const show = (changes: Partial<TextLesson> = {}, current: number | null = 0, furigana = true) => {
   return render(
     <ReadStep
       frame={{ end: null, focusOnOpen: false, openStep: vi.fn() }}
       lesson={makeLesson(changes)}
       current={current}
-      furigana
+      furigana={furigana}
       onFuriganaChange={vi.fn()}
+      showGrammar
+      onShowGrammarChange={vi.fn()}
       notes
       onNotesChange={vi.fn()}
     />,
@@ -66,6 +69,7 @@ it('shows the card while the focus is on the word or in the card', async () => {
   show();
   await userEvent.tab(); // Furigana
   await userEvent.tab(); // Original text
+  await userEvent.tab(); // Grammar
   await userEvent.tab(); // Glossary and grammar
   await userEvent.tab();
   expect(word('会社')).toHaveFocus();
@@ -199,4 +203,75 @@ it('flags a doubtful reading after the sentence, and explains it on hover or cli
   expect(screen.getByRole('status')).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+const isLarge = () => screen.getByRole('status').querySelector('[data-large-card]') !== null;
+
+it('has a larger card for a word with a grammar note or a long meaning', async () => {
+  const glossary = makeLesson().glossary.map((item) => ({
+    ...item,
+    meaning: 'a long meaning, '.repeat(8),
+  }));
+  const { unmount } = show();
+  await userEvent.hover(word('発表'));
+  expect(isLarge()).toBe(false);
+  await userEvent.unhover(word('発表'));
+  await userEvent.hover(word('会社'));
+  expect(isLarge()).toBe(true);
+  unmount();
+
+  show({ glossary });
+  await userEvent.hover(word('発表'));
+  expect(isLarge()).toBe(true);
+});
+
+const openGrammar = async () => {
+  await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
+  const [details] = screen.getByRole('tabpanel').getElementsByTagName('details');
+  await userEvent.click(screen.getByText('〜が'));
+  return details;
+};
+const marks = (element?: HTMLElement) => {
+  return [...(element?.querySelectorAll(`.${String(styles.grammar)}`) ?? [])].map((mark) =>
+    // Without the furigana.
+    [...mark.querySelectorAll('rt')].reduce(
+      (text, rt) => text.replace(rt.textContent, ''),
+      mark.textContent,
+    ),
+  );
+};
+
+it('shows the clause of a note and its examples, with the pattern marked', async () => {
+  const [note] = makeLesson().grammar_notes;
+  const [sentence] = makeSentences();
+  const example = {
+    ja: '電車が。',
+    phrase: '電車が',
+    en: 'The train.',
+    tokens: [
+      ...(makeSentences()[1]?.tokens.slice(0, 1) ?? []),
+      ...(sentence?.tokens.slice(1, 2) ?? []),
+    ],
+  };
+  show({ grammar_notes: note ? [{ ...note, examples: [example] }] : [] });
+  const details = await openGrammar();
+  expect(marks(details)).toEqual(['会社が', '電車が']);
+  const examples = within(screen.getByRole('list', { name: 'Examples' }));
+  expect(examples.getByText('The train.')).toBeVisible();
+  expect(examples.getByText('でんしゃ')).toBeVisible();
+  expect(screen.getByText('The examples are written by a model.')).toBeVisible();
+});
+
+it('says nothing about examples in a lesson without any', async () => {
+  show();
+  const details = await openGrammar();
+  expect(marks(details)).toEqual(['会社が']);
+  expect(screen.queryByText(/written by a model/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: 'Examples' })).not.toBeInTheDocument();
+});
+
+it('hides the furigana of the notes with that of the text', async () => {
+  show({}, 0, false);
+  const details = await openGrammar();
+  expect(details?.querySelector('rt')).not.toBeVisible();
 });

@@ -53,5 +53,6 @@ The 16 lessons saved by 2026-12-22 have about 10 such words each, counting repea
 
 ## Open questions
 
+- Words in kana that are several words with the same reading. すすめる in 外で行うことがすすめられます is 勧める (to recommend), but the word card showed the JMdict meaning of 進める (to advance), in lesson 7aa116cdc231 of 2026-12-23. The rule under "Finding the words" misses them, because the readings do not differ. The translator could pick the entry in the same way as a reading. The level of such a word is a guess too (D5).
 - Does kana in place of kanji give the voice a worse accent or wrong word borders? Check by ear in step 6. If so, leave the audio as it is and rely on the "check reading" marker.
 - Does the longer request make the translations worse? No set measures the translator, so compare a few lessons by hand in step 3.

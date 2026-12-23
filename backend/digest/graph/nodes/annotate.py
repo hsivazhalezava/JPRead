@@ -1,14 +1,17 @@
-"""Annotate: tokens, furigana and the merged glossary (code only)."""
+"""Annotate: tokens, furigana, the merged glossary and the grammar examples (code only)."""
 
 from __future__ import annotations
 
 from digest.grading import furigana, jmdict
+from digest.grading.examples import example_problem
 from digest.grading.glossary import GlossaryWord, glossary_words, pick_meaning, word_parts
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState, Translation
-from digest.models import GlossaryItem, Sentence
+from digest.models import GlossaryItem, GrammarNote, LessonExample, LessonGrammarNote, Sentence
 from digest.text import show_readings, split_sentences, spoken_readings
+
+MAX_EXAMPLES = 2  # per grammar note
 
 
 def _spoken(state: LessonState) -> dict[str, str]:
@@ -19,15 +22,34 @@ def _spoken(state: LessonState) -> dict[str, str]:
     return {show_readings(s): spoken_readings(s) for s in marked if spoken_readings(s) != s}
 
 
+def _with_examples(
+    note: GrammarNote, sentences: list[str], state: LessonState, deps: Deps
+) -> LessonGrammarNote:
+    """The note with the first examples that pass the checks, and their furigana."""
+    kept: list[LessonExample] = []
+    for example in note.examples:
+        if len(kept) == MAX_EXAMPLES:
+            break
+        problem = example_problem(
+            example, note.pattern, state["target_level"], deps.words, sentences
+        )
+        if problem:
+            deps.progress(f"annotate: dropped an example of {note.pattern}, {problem}")
+            continue
+        tokens = furigana.annotate(example.ja, deps.words)
+        kept.append(LessonExample(**example.model_dump(), tokens=tokens))
+    return LessonGrammarNote(**note.model_dump(exclude={"examples"}), examples=kept)
+
+
 def annotate(state: LessonState, deps: Deps) -> dict:
-    """Build the sentences and the glossary.
+    """Build the sentences, the glossary and the examples of the grammar notes.
 
     Args:
         state: Graph state.
         deps: Node dependencies.
 
     Returns:
-        State update with the sentences and glossary.
+        State update with the sentences, glossary and grammar notes.
     """
     text, topic_words = lesson_text(state)
     translation = Translation.model_validate(state["translation"])
@@ -74,8 +96,14 @@ def annotate(state: LessonState, deps: Deps) -> dict:
                 meaning_source=source,
             )
         )
-    deps.progress(f"annotate: {len(sentences)} sentences, {len(glossary)} glossary entries")
+    ja = [s.ja for s in sentences]
+    notes = [_with_examples(n, ja, state, deps) for n in translation.grammar_notes]
+    deps.progress(
+        f"annotate: {len(sentences)} sentences, {len(glossary)} glossary entries, "
+        f"{sum(len(n.examples) for n in notes)} grammar examples"
+    )
     return {
         "sentences": [s.model_dump(mode="json") for s in sentences],
         "glossary": [g.model_dump(mode="json") for g in glossary],
+        "grammar_notes": [n.model_dump(mode="json") for n in notes],
     }

@@ -6,15 +6,16 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 ## Behaviour
 
 **Highlight in Read**
-- A "Grammar" switch in the toolbar, off at first. It marks the phrase of each note with a soft background.
+- A "Grammar" switch in the toolbar, on at first. It marks the phrase of each note with a soft background. The phrase is the pattern and the one to three words needed to see how it works, not the whole clause. A lesson without notes has no switch.
 - The mark looks different from the current sentence and from the line under words, in both themes.
-- A click on a word still opens its card. If the word is in a marked phrase, the card has a line with the pattern, which opens the note in the side column. This also works by keyboard.
+- A click on a word still opens its card. If the word is in a marked phrase, the card has a line with the pattern, which opens the note in the side column. The line is there with the switch off too. This also works by keyboard.
 - Lessons that exist already have it too, because every note stores its exact phrase. If a phrase is in the sentence twice, the first one is marked.
 
 **More notes and examples**
-- 4 to 6 notes per lesson, now 2 to 4. A short text can have fewer.
+- An open note shows the clause of the text that its phrase is in, from comma to comma, with the phrase marked. Code finds it, so lessons that exist already have it too.
+- 4 to 6 notes per lesson. A short text can have fewer.
 - Each note has two short example sentences with English, written in the same request as the translation. They have furigana, and the pattern is highlighted in them.
-- Code drops an example with a word above the target level, or without the phrase it is meant to show. Known words are allowed. A note may end up with one example or none.
+- Code drops an example with a word above the target level, without the phrase it is meant to show, without English, or that is a sentence of the lesson. Words of the pattern itself may be above the level, such as 疑い in 〜疑いがある: 5 of 50 stored patterns have such a word. Words without a JLPT level are allowed, as in the lesson (D17). A note may end up with one example or none.
 - The app says that the examples are written by a model.
 - Lessons that exist already get no examples.
 
@@ -33,9 +34,9 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 
 ## Steps
 
-- [ ] 1. Highlight and switch in Read, and the line in the word card. Frontend only
-- [ ] 2. More notes, and examples: prompt, schema, checks, furigana
-- [ ] 3. Examples in the Grammar tab
+- [x] 1. Highlight and switch in Read, and the line in the word card. Frontend only
+- [x] 2. More notes, and examples: prompt, schema, checks, furigana
+- [x] 3. Clause of the text and examples in the Grammar tab
 - [ ] 4. Table `known_grammar`, its endpoints, and the filter in the translator and the level check
 - [ ] 5. "I know this" on a note, and the list on the Words page
 - [ ] 6. Grammar check set ([evaluation sets](evaluation-sets.md)), run by the owner. If the check misses grammar above the level, fix its prompt first
@@ -43,12 +44,12 @@ Areas: [pipeline](../areas/pipeline.md), [level](../areas/level.md), [api-data](
 
 ## Acceptance criteria
 
-- [ ] The highlight works on a lesson made before this feature, by keyboard and in both themes, with text contrast of WCAG AA
-- [ ] A test: an example with a word above the target level is dropped, and the note stays
+- [x] The highlight works on a lesson made before this feature, by keyboard and in both themes, with text contrast of WCAG AA
+- [x] A test: an example with a word above the target level is dropped, and the note stays
 - [ ] A test: a known pattern is dropped in each of the spellings above
 - [ ] A test: a draft whose only problem is a known pattern above the target passes. Evaluations do not read the list
 - [ ] A test: 2 patterns from the next level pass, a third one fails, and so does one that is two levels up
 - [ ] The owner has compared `simplifier` and `simplifier_scp` with their baselines. They do not measure grammar, only that nothing else got worse. The prompt for pasted texts has no set (D36)
-- [ ] Old lessons and unfinished runs without examples still open and resume
-- [ ] The longest lesson part stays under the output limit of Flash-Lite with the longer answer
-- [ ] The owner has read the notes and examples of 3 new lessons and accepts them. The translator prompt has no evaluation set (D41)
+- [x] Old lessons and unfinished runs without examples still open and resume
+- [x] The longest lesson part stays under the output limit of Flash-Lite with the longer answer
+- [x] The owner has read the notes and examples of 3 new lessons and accepts them. The translator prompt has no evaluation set (D41)

@@ -36,8 +36,8 @@ flowchart TD
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
 | Level grader | Code, then LLM | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
 | Fidelity checker | LLM | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem, and mark it major or minor. Only a major one fails the draft (D34). |
-| Translator | LLM | One call for the whole lesson: English per sentence, glossary meanings in context, and 2-4 grammar notes. |
-| Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary. |
+| Translator | LLM | One call for the whole lesson: English per sentence, glossary meanings in context, and 4-6 grammar notes with two example sentences each. |
+| Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary, check the examples of the grammar notes. |
 | Speech | Code | One audio file per sentence. |
 | Coach | LLM | Runs on demand, outside the daily graph. Feedback on the learner's translations. |
 
