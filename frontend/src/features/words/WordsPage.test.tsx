@@ -140,6 +140,14 @@ it('shows the known grammar in pages', async () => {
   expect(screen.getByRole('rowheader')).toHaveTextContent('〜11');
 });
 
+it('moves between the lists with the arrow keys', async () => {
+  answer('/known_grammar', []);
+  await openGrammar();
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(screen.getByRole('tab', { name: 'Saved words' })).toHaveFocus();
+  expect(await screen.findByText('No saved words yet')).toBeVisible();
+});
+
 it('says how to mark grammar as known when there is none', async () => {
   answer('/known_grammar', []);
   await openGrammar();

@@ -48,9 +48,6 @@ it('lists the hard words that are gone, not those the next draft keeps within th
   const kept = ['妥結', '捜索', '斡旋'].map((word) => hard(word));
   const next = makeDraft({ index: 2, grade: makeGrade({ words_above: kept }) });
   expect(fixedInNext(first, next)).toEqual(['Word 偽造 (N1)', 'Word 失脚 (N1)']);
-
-  const old = makeDraft({ index: 2, grade: makeGrade({ words_above: null }) });
-  expect(fixedInNext(first, old)).toEqual([]);
 });
 
 it('claims nothing about a check the next draft did not get', () => {

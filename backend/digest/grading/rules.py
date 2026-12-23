@@ -71,9 +71,8 @@ class GradeReport(BaseModel):
     unlisted_share: float = 0.0
     max_unlisted_share: float = 1.0
     next_level_words: list[str] = Field(default_factory=list)
-    # Every listed word above the target, also those within the limits. None in reports stored
-    # before this field existed.
-    words_above: list[HardWord] | None = None
+    # Every listed word above the target, also those within the limits.
+    words_above: list[HardWord] = Field(default_factory=list)
     offending_words: list[OffendingWord] = Field(default_factory=list)
     offending_grammar: list[GrammarIssue] = Field(default_factory=list)
     # One level above the target and within stretch_grammar, so not a problem.

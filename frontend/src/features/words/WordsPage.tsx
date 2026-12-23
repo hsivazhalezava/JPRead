@@ -1,42 +1,33 @@
 import { useId, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
-import { Tab, TabBar } from '../../components/Tabs';
+import { TabList } from '../../components/TabList';
 import { KnownGrammarList } from './KnownGrammarList';
 import { SavedWordList } from './SavedWordList';
 import styles from './WordsPage.module.css';
 
 const TABS = [
-  { value: 'words', label: 'Saved words', List: SavedWordList },
-  { value: 'grammar', label: 'Known grammar', List: KnownGrammarList },
+  { value: 'words', label: 'Saved words' },
+  { value: 'grammar', label: 'Known grammar' },
 ] as const;
+type Tab = (typeof TABS)[number]['value'];
+
+const LISTS = { words: SavedWordList, grammar: KnownGrammarList };
 
 export const WordsPage = () => {
-  const [open, setOpen] = useState<(typeof TABS)[number]>(TABS[0]);
+  const [open, setOpen] = useState<Tab>('words');
   const id = useId();
+  const List = LISTS[open];
   return (
     <>
       <PageHeader title="Words & Grammar" />
-      <TabBar role="tablist" aria-label="Lists">
-        {TABS.map((tab) => (
-          <Tab
-            key={tab.value}
-            role="tab"
-            id={`${id}-${tab.value}`}
-            aria-selected={tab === open}
-            aria-controls={`${id}-panel`}
-            onClick={() => setOpen(tab)}
-          >
-            {tab.label}
-          </Tab>
-        ))}
-      </TabBar>
+      <TabList id={id} label="Lists" tabs={TABS} open={open} onOpen={setOpen} />
       <div
         role="tabpanel"
         id={`${id}-panel`}
-        aria-labelledby={`${id}-${open.value}`}
+        aria-labelledby={`${id}-${open}`}
         className={styles.panel}
       >
-        <open.List />
+        <List />
       </div>
     </>
   );

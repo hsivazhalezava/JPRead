@@ -72,12 +72,26 @@ class LLMClient(Protocol):
         ...
 
 
-def _validate[M: pydantic.BaseModel](
+def parse_output[M: pydantic.BaseModel](
     schema: type[M],
     raw: str,
     input_tokens: int | None,
     output_tokens: int | None,
 ) -> LLMResult[M]:
+    """Read a model's answer as the schema.
+
+    Args:
+        schema: Model the output must match.
+        raw: The answer.
+        input_tokens: Input tokens, if the provider counted them.
+        output_tokens: Output tokens, if the provider counted them.
+
+    Returns:
+        The raw and parsed answer with token counts.
+
+    Raises:
+        InvalidOutput: If the answer does not match the schema.
+    """
     try:
         parsed = schema.model_validate_json(raw)
     except pydantic.ValidationError as e:
@@ -264,7 +278,7 @@ class GeminiClient:
                 input_tokens,
                 output_tokens,
             )
-        return _validate(schema, raw, input_tokens, output_tokens)
+        return parse_output(schema, raw, input_tokens, output_tokens)
 
 
 # --- OpenAI-compatible --------------------------------------------------------------------------
@@ -400,7 +414,7 @@ class CompatibleClient:
                 input_tokens,
                 output_tokens,
             )
-        return _validate(schema, raw, input_tokens, output_tokens)
+        return parse_output(schema, raw, input_tokens, output_tokens)
 
 
 # --- factory ------------------------------------------------------------------------------------

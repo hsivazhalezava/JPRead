@@ -44,11 +44,7 @@ interface GradeReasonsProps {
 }
 
 const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
-  // Lessons made before words_above was recorded miss the harder words within the limits.
-  const above = grade.words_above?.map((w) => `${w.surface} (${w.level})`) ?? [
-    ...grade.next_level_words,
-    ...grade.offending_words.filter((w) => w.reason === 'two_or_more_above').map((w) => w.surface),
-  ];
+  const above = grade.words_above.map((w) => `${w.surface} (${w.level})`);
   return (
     <ul>
       <li>

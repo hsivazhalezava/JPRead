@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from digest.grading import furigana, jmdict
 from digest.grading.examples import example_problem
-from digest.grading.glossary import GlossaryWord, glossary_words, pick_meaning, word_parts
+from digest.grading.glossary import GlossaryWord, pick_meaning, word_parts
 from digest.graph.deps import Deps
 from digest.graph.nodes.translator import lesson_text
 from digest.graph.state import LessonState, Translation
@@ -51,7 +51,7 @@ def annotate(state: LessonState, deps: Deps) -> dict:
     Returns:
         State update with the sentences, glossary and grammar notes.
     """
-    text, topic_words = lesson_text(state)
+    text, _ = lesson_text(state)
     translation = Translation.model_validate(state["translation"])
     english = {s.index: s.en.strip() for s in translation.sentences}
     spoken = _spoken(state)
@@ -66,11 +66,7 @@ def annotate(state: LessonState, deps: Deps) -> dict:
         for i, ja in enumerate(split_sentences(text), 1)
     ]
 
-    if "glossary_words" in state:
-        wanted = [GlossaryWord(**w) for w in state["glossary_words"]]
-    else:  # checkpointed before the translator stored them
-        level, limit = state["target_level"], deps.settings.glossary_max_unlisted
-        wanted = glossary_words(text, level, deps.words, topic_words, limit)
+    wanted = [GlossaryWord(**w) for w in state["glossary_words"]]
     in_context = {g.word: g.meaning.strip() for g in translation.glossary if g.meaning.strip()}
     missing = [w for w in wanted if w.word not in in_context]
     parts = {w.word: word_parts(w.word) for w in missing}

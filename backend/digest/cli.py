@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -439,8 +438,6 @@ def show(run_id: str, drafts: bool = typer.Option(False, help="Show every draft"
             _show_drafts(settings, run_id)
         elif lesson := db.get_lesson(conn, run_id):
             _print_lesson(lesson)
-        elif row["result"]:  # runs from before lessons had their own table
-            typer.echo(json.dumps(json.loads(row["result"]), ensure_ascii=False, indent=2))
 
 
 def _show_drafts(settings: Settings, run_id: str) -> None:

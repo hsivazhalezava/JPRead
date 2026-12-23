@@ -19,7 +19,7 @@ from digest import db
 from digest.config import Settings, load_settings
 from digest.grading.wordlist import WordList
 from digest.llm.errors import LLMError
-from digest.llm.factory import LLMResult
+from digest.llm.factory import LLMResult, parse_output
 from digest.models import Article, CatalogItem, Licence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -86,10 +86,7 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
             "API_KEY_PAID": "test-paid",
             "DIGEST_DATA_DIR": str(tmp_path / "data"),
         }
-        settings = load_settings(config, env={**base, **env}, load_env_file=False)
-        # Tests use the real prompts from the repo.
-        object.__setattr__(settings, "prompts_dir", REPO_ROOT / "prompts")
-        return settings
+        return load_settings(config, env={**base, **env}, load_env_file=False)
 
     return make
 
@@ -280,9 +277,7 @@ class FakeClient:
         if isinstance(response, LLMError):
             raise response
         raw = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False)
-        from digest.llm.factory import _validate
-
-        return _validate(schema, raw, 100, 50)
+        return parse_output(schema, raw, 100, 50)
 
     def close(self) -> None:
         """Nothing to release."""

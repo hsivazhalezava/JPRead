@@ -140,9 +140,9 @@ class FidelityIssue(BaseModel):
     source_quote: str = Field(description="Exact phrase from the source, empty for added")
     draft_quote: str = Field(description="Exact phrase from the draft, empty for omission")
     explanation: str = Field(description="One English sentence saying what to correct")
-    # Reports stored before this field existed failed on every issue.
     severity: Literal["major", "minor"] = Field(
-        default="major", description="major if the draft must not be published like this"
+        default="major",  # if the model leaves it out
+        description="major if the draft must not be published like this",
     )
 
 

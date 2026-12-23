@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Making } from '../../api/types';
-import { Tab, TabBar } from '../../components/Tabs';
+import { TabList } from '../../components/TabList';
 import { Comparison } from './Comparison';
 import { DraftPanel } from './DraftPanel';
 import { draftResult, type DraftResult } from './drafts';
@@ -56,64 +56,24 @@ const tabsOf = (making: Making, sourceText: string): TextTab[] => {
   ];
 };
 
-/** Where a key of a tab list leads. Undefined for any other key. */
-const keyTarget = (key: string, position: number, size: number): number | undefined => {
-  switch (key) {
-    case 'ArrowLeft':
-      return (position - 1 + size) % size;
-    case 'ArrowRight':
-      return (position + 1) % size;
-    case 'Home':
-      return 0;
-    case 'End':
-      return size - 1;
-    default:
-      return undefined;
-  }
-};
-
 /** The drafts, and the original beside the final text, one per tab. */
 export const MakingTexts = ({ making, sourceText }: MakingTextsProps) => {
-  const [position, setPosition] = useState(0);
-  const bar = useRef<HTMLDivElement>(null);
+  const [wanted, setWanted] = useState<string | null>(null);
   const id = useId();
   const tabs = tabsOf(making, sourceText);
-  const open = tabs[position];
+  const open = tabs.find((tab) => tab.id === wanted) ?? tabs[0];
   if (!open) return null;
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    const target = keyTarget(event.key, position, tabs.length);
-    if (target === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-    event.preventDefault();
-    setPosition(target);
-    const tab = bar.current?.querySelectorAll('[role="tab"]')[target];
-    if (tab instanceof HTMLElement) tab.focus();
-  };
 
   return (
     <>
       <div className={styles.tabs}>
-        <TabBar ref={bar} role="tablist" aria-label="Texts" onKeyDown={onKeyDown}>
-          {tabs.map((tab, i) => (
-            <Tab
-              key={tab.id}
-              role="tab"
-              id={`${id}-${tab.id}`}
-              aria-selected={i === position}
-              aria-controls={`${id}-panel`}
-              tabIndex={i === position ? 0 : -1}
-              onClick={() => setPosition(i)}
-            >
-              {tab.label}
-              {tab.result && (
-                <>
-                  {' '}
-                  <span className={styles[tab.result.tone]}>{tab.result.text}</span>
-                </>
-              )}
-            </Tab>
-          ))}
-        </TabBar>
+        <TabList
+          id={id}
+          label="Texts"
+          tabs={tabs.map((tab) => ({ value: tab.id, label: <TabLabel tab={tab} /> }))}
+          open={open.id}
+          onOpen={setWanted}
+        />
       </div>
       {/* The key starts each text at its top. With tabIndex, the keyboard can scroll it. */}
       <div
@@ -126,6 +86,24 @@ export const MakingTexts = ({ making, sourceText }: MakingTextsProps) => {
       >
         {open.content}
       </div>
+    </>
+  );
+};
+
+interface TabLabelProps {
+  tab: TextTab;
+}
+
+const TabLabel = ({ tab: { label, result } }: TabLabelProps) => {
+  return (
+    <>
+      {label}
+      {result && (
+        <>
+          {' '}
+          <span className={styles[result.tone]}>{result.text}</span>
+        </>
+      )}
     </>
   );
 };

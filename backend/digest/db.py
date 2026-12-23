@@ -105,7 +105,6 @@ CREATE TABLE IF NOT EXISTS runs (
     status        TEXT NOT NULL,
     article_id    TEXT,
     part_index    INTEGER,
-    result        TEXT,
     trace_id      TEXT,
     trace_url     TEXT,
     error         TEXT,
@@ -714,7 +713,7 @@ def run_models(conn: sqlite3.Connection, run_id: str) -> dict[str, str] | None:
 
 
 def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
-    """Update fields of a run. result is stored as JSON.
+    """Update fields of a run.
 
     Args:
         conn: Database connection.
@@ -729,7 +728,6 @@ def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
         "lesson_date",
         "article_id",
         "part_index",
-        "result",
         "trace_id",
         "trace_url",
         "error",
@@ -739,11 +737,10 @@ def update_run(conn: sqlite3.Connection, run_id: str, **fields: object) -> None:
         raise ValueError(f"Unknown run fields: {unknown}")
     if not fields:
         return
-    values = [json.dumps(v, ensure_ascii=False) if k == "result" else v for k, v in fields.items()]
     assignments = ", ".join(f"{k} = ?" for k in fields)
     conn.execute(
         f"UPDATE runs SET {assignments}, updated_at = ? WHERE id = ?",
-        (*values, utcnow(), run_id),
+        (*fields.values(), utcnow(), run_id),
     )
 
 

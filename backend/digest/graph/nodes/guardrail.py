@@ -15,13 +15,9 @@ def facts_passed(state: LessonState, index: int) -> bool:
         index: Position of the draft in drafts.
 
     Returns:
-        False if its report failed. True if it passed, or if it has no report because the run
-        was checkpointed before the guardrail existed.
+        True if its report passed.
     """
-    for r in state.get("fact_reports", []):
-        if r["draft"] == index + 1:
-            return r["passed"]
-    return True
+    return any(r["draft"] == index + 1 and r["passed"] for r in state["fact_reports"])
 
 
 def guardrail(state: LessonState, deps: Deps) -> dict:

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import contextlib
 import gzip
-import json
 import math
 import sqlite3
 from collections.abc import Callable, Iterator
@@ -1079,25 +1078,6 @@ def test_at_most_six_notes_with_two_examples(
         {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
     )
     assert [len(n.examples) for n in outcome.result.grammar_notes] == [2] * 6
-
-
-def test_lesson_saved_without_examples_opens(
-    settings: Settings, conn: sqlite3.Connection, words: WordList
-) -> None:
-    add_article(conn)
-    outcome, _, _, _ = run(
-        settings,
-        conn,
-        words,
-        {"SimplifiedText": [EASY]},
-        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
-    )
-    data = outcome.result.model_dump(mode="json")
-    for note in data["grammar_notes"]:
-        del note["examples"]
-    conn.execute("UPDATE lessons SET data = ?", (json.dumps(data),))
-    (note,) = db.get_lesson(conn, outcome.run_id).grammar_notes
-    assert note.pattern == "が" and note.examples == []
 
 
 def know(conn: sqlite3.Connection, *patterns: str) -> None:

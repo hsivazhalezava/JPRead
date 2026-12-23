@@ -11,10 +11,8 @@ export interface DraftResult {
   tone: 'ok' | 'bad' | 'neutral';
 }
 
-/** Words that counted against a limit the draft was over, and are not in the next draft's text.
- *  Reports stored before `words_above` existed cannot tell, so nothing is claimed for them. */
+/** Words that counted against a limit the draft was over, and are not in the next draft's text. */
 const removedWords = (grade: GradeReport, next: GradeReport): string[] => {
-  if (!grade.words_above || !next.words_above) return [];
   const reasons = new Set(grade.offending_words.map((w) => w.reason));
   const kept = new Set(next.words_above.map((w) => w.word));
   const reasonFor = (steps: number) =>

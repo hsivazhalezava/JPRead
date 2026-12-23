@@ -63,7 +63,7 @@ export interface GrammarNote {
   phrase: string;
   pattern: string;
   explanation: string;
-  level: string | null; // an estimate. null for lessons made before notes had one
+  level: string | null; // an estimate. null if the model gave none
   examples: GrammarExample[];
 }
 
@@ -89,10 +89,10 @@ export interface ProgressChange {
 
 export type Rating = 'too_easy' | 'right' | 'too_hard';
 
-/** The coach's answer to a translation, with the translation it is about. */
 /** The coach on a translation: loose passes with a warning, too_far and wrong fail. */
 export type CoachVerdict = 'right' | 'loose' | 'too_far' | 'wrong';
 
+/** The coach's answer to a translation, with the translation it is about. */
 export interface SentenceFeedback {
   sentence: number; // its index
   translation: string;
@@ -305,7 +305,7 @@ export interface GradeReport {
   unlisted_share: number;
   max_unlisted_share: number;
   next_level_words: string[];
-  words_above: HardWord[] | null; // null for lessons made before it was recorded
+  words_above: HardWord[]; // also those within the limits
   offending_words: OffendingWord[];
   offending_grammar: GrammarIssue[];
   next_level_grammar: GrammarIssue[]; // one level above the target, within the limit

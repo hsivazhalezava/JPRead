@@ -143,7 +143,9 @@ def _fidelity_state(case: FidelityCase) -> LessonState:
         "article": _article(case.source),
         "source_text": case.source.text,
         "drafts": [{"index": 1, "text": case.draft}],
-        "grade_reports": [{"passed": True}],  # sends this draft straight to the check
+        # Passed, so this draft goes straight to the check.
+        "fact_reports": [{"draft": 1, "passed": True}],
+        "grade_reports": [{"passed": True}],
     }
 
 

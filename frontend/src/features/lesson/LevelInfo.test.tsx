@@ -33,27 +33,6 @@ it('gives the reasons for the level of the draft that was used', async () => {
   expect(screen.getByText(/not an official JLPT level/)).toBeVisible();
 });
 
-it('still lists the words of a lesson made before every word was recorded', async () => {
-  const grade = makeGrade({
-    words_above: null,
-    next_level_words: ['引き上げ'],
-    offending_words: [
-      { word: '抗議', surface: '抗議', level: 'N1', count: 1, reason: 'two_or_more_above' },
-      {
-        word: '引き上げる',
-        surface: '引き上げ',
-        level: 'N2',
-        count: 1,
-        reason: 'next_level_over_limit',
-      },
-    ],
-  });
-  answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade })] }));
-  render(<LevelInfo lesson={makeLesson()} />);
-  await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
-  expect(await screen.findByText('引き上げ、抗議')).toBeVisible();
-});
-
 it('lists the grammar above the level that was allowed', async () => {
   const issue = { phrase: '雨に加え', level: 'N2', suggestion: '雨と' };
   const grade = makeGrade({ next_level_grammar: [{ ...issue, pattern: '〜に加え' }] });
