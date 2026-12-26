@@ -128,7 +128,12 @@ def translator(state: LessonState, deps: Deps) -> dict:
     text, topic_words = lesson_text(state)
     sentences = split_sentences(text)
     glossary = glossary_words(
-        text, state["target_level"], deps.words, topic_words, deps.settings.glossary_max_unlisted
+        text,
+        state["target_level"],
+        deps.words,
+        topic_words,
+        deps.settings.glossary_max_unlisted,
+        deps.known_words,
     )
     above = grammar_above(state, deps.known_grammar)
     system, user = deps.prompts.translator.render(

@@ -34,6 +34,8 @@ Code stage:
    - length is not a pass condition (D23). A length outside the range above, with 5 points of tolerance, is reported and labelled `length_off_target`.
 5. Report unlisted words separately and pass them to the LLM stage.
 
+Words the learner knows count as easy in all of this, also unlisted ones, and their kanji give no warning. They are not in the glossary, and the examples of grammar notes may use them. The estimated level ignores the list, and evaluations never use it. The report names the known words that would have counted. Which words of a text a known word covers is in `digest/grading/known.py`.
+
 LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Up to `stretch_grammar` different patterns from the next level pass. If there are more, all of them are sent back, with how many to rewrite. Any pattern from two or more levels up fails the draft. Known grammar does not count, and spellings of one pattern count once. The simplifier is still asked for no grammar above the target: the allowance only decides what the check lets through. The translator is told which patterns above the target the chosen draft has, so that they get a note. Hard unlisted words are warnings and do not fail a draft (D17).
 
 `GradeReport` contains pass/fail, estimated level, coverage, offending words, offending grammar, the grammar within the limit and length ratio. The thresholds are in `config.yaml` under `lesson` and in `digest/grading/rules.py`.

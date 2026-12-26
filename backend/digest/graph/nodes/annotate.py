@@ -31,7 +31,12 @@ def _with_examples(
         if len(kept) == MAX_EXAMPLES:
             break
         problem = example_problem(
-            example, note.pattern, state["target_level"], deps.words, sentences
+            example,
+            note.pattern,
+            state["target_level"],
+            deps.words,
+            sentences,
+            deps.known_words,
         )
         if problem:
             deps.progress(f"annotate: dropped an example of {note.pattern}, {problem}")

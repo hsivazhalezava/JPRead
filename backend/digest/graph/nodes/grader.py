@@ -63,6 +63,7 @@ def grade_latest(state: LessonState, deps: Deps) -> GradeReport:
         full_length_chars=deps.settings.full_length_chars,
         topic_words=draft.get("topic_words", []),
         terms=deps.terms(state),
+        known=deps.known_words,
     )
 
 

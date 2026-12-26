@@ -16,7 +16,8 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 - Known words are matched by dictionary form and reading together. Katakana and hiragana readings are the same.
 - A known word also covers another spelling with the same reading and the same normalized form in Sudachi, if that spelling has no kanji that the known one does not have. 子供 covers 子ども, but 子ども does not cover 子供. 測る does not cover 計る, although Sudachi normalizes both to 測る.
 - The reading is the one Sudachi gives, and it can be wrong: 種 in 種をまく is read しゅ. That is left to [word readings](word-readings.md).
-- A compound is still judged by its parts, and a known part counts as easy.
+- A form with a reading of its own is another word: 使う does not cover 使える.
+- A compound is known only if it was marked itself. Knowing its parts is not enough, because the meaning can be another one: 手 and 紙 do not give 手紙.
 - Level check: a known word counts as easy, also if it has no JLPT level, and its kanji give no warning. It does not use up a place for topic words.
 - Rewriting: the prompt names the known words that are in the source part and says to keep them. Without this the model replaces them before the check sees them.
 - The glossary leaves them out.
@@ -29,18 +30,19 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 ## Steps
 
 - [x] 1. Table `known_words` and its endpoints: list, add, remove. One form of the reading for saved and known words
-- [ ] 2. Level check, glossary and the examples of grammar notes. The grade report stores the known words it did not count
+- [x] 2. Level check, glossary and the examples of grammar notes. The grade report stores the known words it did not count
 - [ ] 3. Known words in the three simplifier prompts
 - [ ] 4. Word card, glossary and the known words on the Words page. The card sends the reading of the word in the text, not the one of a glossary entry with the same spelling
 - [ ] 5. "Why?" and "How it was made"
 
 ## Acceptance criteria
 
-- [ ] A test: a draft that fails because of its hard words passes when they are known, and its estimated level stays the same
-- [ ] A test: 種 read しゅ is not known because 種 read たね is
-- [ ] A test: 子供 covers 子ども but not the other way round, and 測る does not cover 計る
+- [x] A test: a draft that fails because of its hard words passes when they are known, and its estimated level stays the same
+- [x] A test: 種 read しゅ is not known because 種 read たね is
+- [x] A test: 子供 covers 子ども but not the other way round, and 測る does not cover 計る
 - [ ] A test: without known words, the rendered prompts are the same as before
-- [ ] A test: evaluations do not read the list
+- [x] A test: evaluations do not read the list
+- [x] Tests: known words are not in the glossary, and an example of a grammar note may have one
 - [x] Tests: marking or removing a known word does not change the saved words or the CSV, and removing a saved word does not change the known ones
 - [x] Tests: 種 read しゅ and 種 read たね are stored as two words, and a katakana word is one word, whichever kana its reading has
 - [ ] Tests: a word can be marked and unmarked by keyboard on the card and in the glossary, and removed on the Words page with undo

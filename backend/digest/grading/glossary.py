@@ -7,8 +7,14 @@ from pathlib import Path
 from typing import Literal
 
 from digest.grading.jmdict import lookup_meanings
+from digest.grading.known import NONE_KNOWN, KnownWords
 from digest.grading.levels import UNADAPTED_LEVEL, steps_above
-from digest.grading.rules import MAX_TOPIC_WORDS, token_levels, topic_forms
+from digest.grading.rules import (
+    MAX_TOPIC_WORDS,
+    token_levels,
+    topic_forms,
+    unknown_topic_words,
+)
 from digest.grading.tokeniser import shown_reading, tokenize
 from digest.grading.wordlist import WordList
 
@@ -23,7 +29,12 @@ class GlossaryWord:
 
 
 def glossary_words(
-    text: str, target: str, words: WordList, topic_words: list[str], max_unlisted: int
+    text: str,
+    target: str,
+    words: WordList,
+    topic_words: list[str],
+    max_unlisted: int,
+    known: KnownWords = NONE_KNOWN,
 ) -> list[GlossaryWord]:
     """Topic words and words above the target level, then words without a level.
 
@@ -35,17 +46,18 @@ def glossary_words(
         words: Word list.
         topic_words: Words the simplifier kept on purpose.
         max_unlisted: How many words without a level to include at most.
+        known: Words the learner knows, which are left out.
 
     Returns:
         Words in the order they appear, each once.
     """
-    topic = topic_forms(text, topic_words[:MAX_TOPIC_WORDS])
+    topic = topic_forms(text, unknown_topic_words(topic_words, known)[:MAX_TOPIC_WORDS])
     lowest_step = 0 if target == UNADAPTED_LEVEL else 1
     found: dict[str, GlossaryWord] = {}
     unlisted = 0
     for token, level in token_levels(tokenize(text), words):
         lemma = token.dictionary_form
-        if lemma in found:
+        if lemma in found or known.covers(token):
             continue
         if level is None and lemma not in topic and token.surface not in topic:
             unlisted += 1

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from digest.grading.dates import date_notes
 from digest.grading.levels import length_band, length_range
-from digest.grading.rules import MAX_TOPIC_WORDS
+from digest.grading.rules import MAX_TOPIC_WORDS, unknown_topic_words
 from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, SimplifiedText, is_story, published_on
@@ -99,7 +99,7 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         errors = []
         if char_count(out.text) < 20:
             errors.append("text is empty or far too short")
-        if len(out.topic_words) > MAX_TOPIC_WORDS:
+        if len(unknown_topic_words(out.topic_words, deps.known_words)) > MAX_TOPIC_WORDS:
             errors.append(f"at most {MAX_TOPIC_WORDS} topic_words are allowed")
         return errors
 

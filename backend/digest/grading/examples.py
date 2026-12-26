@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from digest.grading.known import NONE_KNOWN, KnownWords
 from digest.grading.levels import steps_above
 from digest.grading.rules import token_levels
 from digest.grading.tokeniser import Token, tokenize
@@ -20,7 +21,12 @@ def _bare(sentence: str) -> str:
 
 
 def example_problem(
-    example: GrammarExample, pattern: str, target: str, words: WordList, sentences: Sequence[str]
+    example: GrammarExample,
+    pattern: str,
+    target: str,
+    words: WordList,
+    sentences: Sequence[str],
+    known: KnownWords = NONE_KNOWN,
 ) -> str | None:
     """Why an example cannot be shown.
 
@@ -33,6 +39,7 @@ def example_problem(
         target: Target level.
         words: Word list.
         sentences: Sentences of the lesson.
+        known: Words the learner knows, which are allowed.
 
     Returns:
         The reason, or None if the example is fine.
@@ -47,6 +54,9 @@ def example_problem(
     hard = [
         f"{token.surface} ({level})"
         for token, level in token_levels(tokenize(example.ja), words)
-        if level and steps_above(level, target) > 0 and not _forms(token) & in_pattern
+        if level
+        and steps_above(level, target) > 0
+        and not _forms(token) & in_pattern
+        and not known.covers(token)
     ]
     return f"too hard: {', '.join(hard)}" if hard else None

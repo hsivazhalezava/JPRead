@@ -505,6 +505,29 @@ def test_known_grammar_above_the_target_does_not_fail_a_draft(
     assert outcome.result.estimated_level == "N2"  # the list does not change the estimate
 
 
+def test_known_hard_words_do_not_fail_a_draft_and_are_not_in_the_glossary(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    known = (("報道", "ほうどう"), ("抗議", "こうぎ"), ("達成", "たっせい"))
+    know(conn, words=known)
+    # Four topic words, but only 住民 needs a place, so there is no repair.
+    draft = {**HARD, "topic_words": ["報道", "抗議", "達成", "住民"]}
+    outcome, main, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [draft]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    assert outcome.result.drafts_used == 1 and not outcome.result.harder_than_requested
+    assert "<words>\nよる\n住民\n目標\n</words>" in main.calls[-1][2]
+    assert [g.word for g in outcome.result.glossary] == ["よる", "住民", "目標"]
+    # The text still shows the levels of the words.
+    levels = {t.dictionary_form: t.level for s in outcome.result.sentences for t in s.tokens}
+    assert levels["報道"] == "N1"
+
+
 @pytest.mark.parametrize(
     ("issues", "problem"),
     [

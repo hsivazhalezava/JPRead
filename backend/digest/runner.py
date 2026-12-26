@@ -17,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from digest import db, db_articles, db_lessons
 from digest.config import RUN_STEPS, Settings
+from digest.grading.known import KnownWords
 from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
 from digest.graph.build import build_graph
@@ -279,6 +280,7 @@ def run_lesson(
             lesson_date=run.lesson_date,
             scp_terms=load_terms(settings.scp_terms_path),
             known_grammar=[k.pattern for k in db_lessons.known_grammar(conn)],
+            known_words=KnownWords((w.word, w.reading) for w in db_lessons.known_words(conn)),
             progress=progress,
             on_node=on_node,
         )

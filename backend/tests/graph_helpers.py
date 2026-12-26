@@ -136,12 +136,13 @@ def unfaithful(n: int) -> list[dict]:
     return [{"issues": [issue]} for _ in range(n)]
 
 
-def know(conn: sqlite3.Connection, *patterns: str) -> None:
-    """Mark patterns as known, from a lesson that is stored for it.
+def know(conn: sqlite3.Connection, *patterns: str, words: tuple[tuple[str, str], ...] = ()) -> None:
+    """Mark patterns and words as known, from a lesson that is stored for it.
 
     Args:
         conn: Database connection.
         *patterns: The patterns.
+        words: Spelling and reading of each word.
     """
     conn.execute(
         "INSERT INTO lessons (id, lesson_date, source, article_id, part, target_level, data, "
@@ -150,6 +151,10 @@ def know(conn: sqlite3.Connection, *patterns: str) -> None:
     )
     for pattern in patterns:
         db_lessons.add_known_grammar(conn, pattern, "old")
+    for word, reading in words:
+        db_lessons.add_known_word(
+            conn, word=word, reading=reading, meaning=None, meaning_source=None, lesson_id="old"
+        )
 
 
 def grammar_issues(*issues: tuple[str, str]) -> dict:

@@ -195,6 +195,23 @@ def test_hard_example_is_dropped_and_the_note_stays(
     assert "人(ひと)が話(はな)す。" in capsys.readouterr().out
 
 
+def test_an_example_may_have_a_known_hard_word(
+    settings: Settings, conn: sqlite3.Connection, words: WordList
+) -> None:
+    add_article(conn)
+    know(conn, words=(("住民", "じゅうみん"),))
+    notes = [grammar_note("〜が", [("住民が話す。", "住民が"), ("報道が続く。", "報道が")])]
+    outcome, _, _, _ = run(
+        settings,
+        conn,
+        words,
+        {"SimplifiedText": [EASY], "Translation": [translate_with_notes(notes)]},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR]},
+    )
+    [note] = outcome.result.grammar_notes
+    assert [e.ja for e in note.examples] == ["住民が話す。"]
+
+
 def test_at_most_six_notes_with_two_examples(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:

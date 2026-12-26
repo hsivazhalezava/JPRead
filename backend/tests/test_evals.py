@@ -41,6 +41,7 @@ from digest.evals.run import (
 )
 from digest.evals.sets import SETS, SetName, points_at
 from digest.grading.facts import check_facts
+from digest.grading.known import NONE_KNOWN
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.graph.state import FidelityIssue
@@ -775,12 +776,16 @@ def test_the_guardrail_lets_every_coach_case_through() -> None:
         check_input(case.translation, case.id, meaning=case.reference)
 
 
-def test_evaluations_do_not_read_the_known_grammar(
+def test_evaluations_do_not_read_what_the_learner_knows(
     evaluate: Evaluate, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     conn.execute("PRAGMA foreign_keys=OFF")
     conn.execute(
         "INSERT INTO known_grammar (pattern, lesson_id, known_at) VALUES ('〜ため', 'old', '')"
+    )
+    conn.execute(
+        "INSERT INTO known_words (word, reading, lesson_id, known_at) "
+        "VALUES ('報道', 'ほうどう', 'old', '')"
     )
     built = []
 
@@ -790,4 +795,4 @@ def test_evaluations_do_not_read_the_known_grammar(
 
     monkeypatch.setattr("digest.evals.run.Deps", record)
     evaluate("simplifier", [EASY, EASY])
-    assert [d.known_grammar for d in built] == [[]]
+    assert [(d.known_grammar, d.known_words) for d in built] == [([], NONE_KNOWN)]

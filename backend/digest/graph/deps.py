@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from digest.config import Settings
+from digest.grading.known import NONE_KNOWN, KnownWords
 from digest.grading.wordlist import WordList
 from digest.graph.state import LessonState, is_story
 from digest.llm.caller import LLMCaller
@@ -30,6 +31,7 @@ class Deps:
     lesson_date: str  # ISO date. A resumed run moves to a new day, unlike its checkpoint
     scp_terms: dict[str, str] = field(default_factory=dict)  # English by Japanese term
     known_grammar: list[str] = field(default_factory=list)  # patterns. Evaluations leave it empty
+    known_words: KnownWords = NONE_KNOWN  # evaluations leave it empty too
     # Repairs of steps that failed before a resume. The state does not have them.
     lost_repairs: int = 0
     trace: TraceHandle | None = None

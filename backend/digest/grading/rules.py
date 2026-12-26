@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from digest.grading.known import NONE_KNOWN, KnownWords
 from digest.grading.levels import (
     LENGTH_TOLERANCE,
     LEVEL_NUM,
@@ -48,6 +49,12 @@ class HardWord(BaseModel):
     topic: bool  # kept on purpose, so it does not count against the limits
 
 
+class KnownHardWord(BaseModel):
+    word: str  # dictionary form
+    surface: str
+    level: str | None  # None if it is not in the JLPT list
+
+
 class GrammarIssue(BaseModel):
     phrase: str = Field(description="Exact phrase copied from the draft")
     pattern: str = Field(description="Grammar pattern, e.g. 〜にもかかわらず")
@@ -73,6 +80,8 @@ class GradeReport(BaseModel):
     next_level_words: list[str] = Field(default_factory=list)
     # Every listed word above the target, also those within the limits.
     words_above: list[HardWord] = Field(default_factory=list)
+    # Above the target or unlisted, but known to the learner, so not a problem.
+    known_words: list[KnownHardWord] = Field(default_factory=list)
     offending_words: list[OffendingWord] = Field(default_factory=list)
     offending_grammar: list[GrammarIssue] = Field(default_factory=list)
     # One level above the target and within stretch_grammar, so not a problem.
@@ -143,12 +152,15 @@ class GradeReport(BaseModel):
 
 @dataclass
 class WordStats:
-    level_counts: Counter[str] = field(default_factory=Counter)
+    level_counts: Counter[str] = field(default_factory=Counter)  # known words count as easiest
+    own_level_counts: Counter[str] = field(default_factory=Counter)  # known words as listed
     words_by_level: dict[str, dict[str, str]] = field(
         default_factory=dict
     )  # level -> {lemma: surface}
     word_counts: Counter[str] = field(default_factory=Counter)
     unlisted: dict[str, str] = field(default_factory=dict)  # lemma -> surface
+    # Known words with their own level: (lemma, reading) -> (surface, level)
+    known: dict[tuple[str, str], tuple[str, str | None]] = field(default_factory=dict)
 
 
 def token_levels(tokens: Sequence[Token], words: WordList) -> Iterator[tuple[Token, str | None]]:
@@ -203,13 +215,16 @@ def graded_tokens(text: str, terms: Iterable[str] = ()) -> list[Token]:
     return out
 
 
-def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordStats:
+def word_stats(
+    text: str, words: WordList, terms: Iterable[str] = (), known: KnownWords = NONE_KNOWN
+) -> WordStats:
     """Look up the level of every content word.
 
     Args:
         text: Japanese text.
         words: Word list.
         terms: Terms that are not graded.
+        known: Words the learner knows, which count as easy.
 
     Returns:
         Counts per level and the unlisted words.
@@ -217,6 +232,11 @@ def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordSta
     stats = WordStats()
     for token, level in token_levels(graded_tokens(text, terms), words):
         lemma = token.dictionary_form
+        if level is not None:
+            stats.own_level_counts[level] += 1
+        if known.covers(token):
+            stats.known.setdefault((lemma, token.reading), (token.surface, level))
+            level = LEVELS[0]
         if level is None:
             stats.unlisted.setdefault(lemma, token.surface)
             continue
@@ -224,6 +244,19 @@ def word_stats(text: str, words: WordList, terms: Iterable[str] = ()) -> WordSta
         stats.word_counts[lemma] += 1
         stats.words_by_level.setdefault(level, {}).setdefault(lemma, token.surface)
     return stats
+
+
+def unknown_topic_words(topic_words: Iterable[str], known: KnownWords) -> list[str]:
+    """The topic words that need a place among the MAX_TOPIC_WORDS. Known ones are easy anyway.
+
+    Args:
+        topic_words: Words the simplifier kept on purpose.
+        known: Words the learner knows.
+
+    Returns:
+        The topic words without the known ones.
+    """
+    return [w for w in topic_words if not known.covers_text(w)]
 
 
 def topic_forms(text: str, topic_words: list[str]) -> set[str]:
@@ -264,7 +297,8 @@ def topic_forms(text: str, topic_words: list[str]) -> set[str]:
 
 
 def estimate_level(stats: WordStats) -> str | None:
-    """Easiest level at which listed content words reach the coverage threshold.
+    """Easiest level at which listed content words reach the coverage threshold. Known
+    words count with their own level.
 
     Args:
         stats: Word statistics of the text.
@@ -272,12 +306,12 @@ def estimate_level(stats: WordStats) -> str | None:
     Returns:
         The level, or None if no word is listed.
     """
-    total = sum(stats.level_counts.values())
+    total = sum(stats.own_level_counts.values())
     if not total:
         return None
     for level in LEVELS:
         covered = sum(
-            n for lvl, n in stats.level_counts.items() if LEVEL_NUM[lvl] >= LEVEL_NUM[level]
+            n for lvl, n in stats.own_level_counts.items() if LEVEL_NUM[lvl] >= LEVEL_NUM[level]
         )
         if _percent(covered / total) >= _percent(MIN_COVERAGE):
             return level
@@ -306,7 +340,12 @@ def sentence_warnings(text: str, target: str) -> list[str]:
 
 
 def kanji_warnings(
-    text: str, target: str, words: WordList, exempt: set[str], terms: Iterable[str] = ()
+    text: str,
+    target: str,
+    words: WordList,
+    exempt: set[str],
+    terms: Iterable[str] = (),
+    known: KnownWords = NONE_KNOWN,
 ) -> list[str]:
     """Warn about kanji two or more levels above the target.
 
@@ -316,6 +355,7 @@ def kanji_warnings(
         words: Word list.
         exempt: Words whose kanji are not reported.
         terms: Terms that are not graded.
+        known: Words the learner knows, whose kanji are not reported.
 
     Returns:
         A list with one warning, or empty.
@@ -323,6 +363,8 @@ def kanji_warnings(
     hard: dict[str, str] = {}  # kanji -> level
     for token in graded_tokens(text, terms):
         if not token.is_content_word or {token.surface, token.dictionary_form} & exempt:
+            continue
+        if known.covers(token):
             continue
         for k in sorted(set(kanji_in(token.surface))):
             level = words.kanji_level(k)
@@ -376,6 +418,15 @@ def _words_above(stats: WordStats, target: str, topic: list[str]) -> list[HardWo
         for lvl in reversed(LEVELS)  # hardest first
         if steps_above(lvl, target) > 0
         for lemma, surface in sorted(stats.words_by_level.get(lvl, {}).items())
+    ]
+
+
+def _known_hard_words(stats: WordStats, target: str) -> list[KnownHardWord]:
+    """Known words that would otherwise count as above the target or unlisted."""
+    return [
+        KnownHardWord(word=lemma, surface=surface, level=level)
+        for (lemma, _), (surface, level) in stats.known.items()
+        if level is None or steps_above(level, target) > 0
     ]
 
 
@@ -485,6 +536,7 @@ def grade_code(
     full_length_chars: int = 0,
     topic_words: list[str] | None = None,
     terms: Iterable[str] = (),
+    known: KnownWords = NONE_KNOWN,
 ) -> GradeReport:
     """Grade a draft without an LLM.
 
@@ -501,6 +553,7 @@ def grade_code(
             made of. Only the first MAX_TOPIC_WORDS count, and only those the source uses: one
             the simplifier brought in is graded like any other word, with a warning.
         terms: Recurring terms of the source (data/scp_terms.yaml), which are not graded.
+        known: Words the learner knows, which count as easy. The estimated level ignores them.
 
     Returns:
         The report. passed is True when there are no problems.
@@ -508,13 +561,13 @@ def grade_code(
     Raises:
         KeyError: If the target level has no length band.
     """
-    stats = word_stats(draft, words, terms)
+    stats = word_stats(draft, words, terms, known)
     total = sum(stats.level_counts.values())
     at_or_below = sum(n for lvl, n in stats.level_counts.items() if steps_above(lvl, target) <= 0)
     coverage = at_or_below / total if total else 1.0
 
     next_level, too_hard = _words_by_distance(stats, target)
-    declared = (topic_words or [])[:MAX_TOPIC_WORDS]
+    declared = unknown_topic_words(topic_words or [], known)[:MAX_TOPIC_WORDS]
     original = unicodedata.normalize("NFKC", source)
     not_in_source = [w for w in declared if unicodedata.normalize("NFKC", w) not in original]
     topic = topic_forms(draft, [w for w in declared if w not in not_in_source])
@@ -544,11 +597,12 @@ def grade_code(
         max_unlisted_share=max_unlisted_share,
         next_level_words=sorted(next_level.values()),
         words_above=_words_above(stats, target, topic_used),
+        known_words=_known_hard_words(stats, target),
         offending_words=hard + stretch,
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,
         warnings=sentence_warnings(draft, target)
-        + kanji_warnings(draft, target, words, topic, terms)
+        + kanji_warnings(draft, target, words, topic, terms, known)
         + topic_warnings(not_in_source),
     )
     report.problems = [
