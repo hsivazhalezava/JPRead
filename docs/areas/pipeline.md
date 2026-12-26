@@ -32,7 +32,7 @@ flowchart TD
 | Package | Code | Tadoku only: download the PDF and narration, and save the lesson unmodified. |
 | Curator | LLM | Choose one of up to 8 unused candidates, using title and opening text. Returns id, reason and content tags. For SCP, it reads 8 of the shortest works in full and may reject some, in at most 3 requests. Skipped when a multi-part text is in progress, and for pasted texts. |
 | Content check | LLM | Read the whole text and look for the topics the learner leaves out. If it has one, the curator picks another text, at most 3 in a run. A pasted text stops the run instead, and is kept. Skipped for SCP, for the later parts of a text, and when nothing is left out. |
-| Simplifier | LLM | Adapt the part to the level and length. On a retry it receives the previous draft plus exact problems. |
+| Simplifier | LLM | Adapt the part to the level and length. It is told which hard words of the source the learner knows, to keep them. On a retry it receives the previous draft plus exact problems. |
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
 | Level grader | Code, then LLM | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
 | Fidelity checker | LLM | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem, and mark it major or minor. Only a major one fails the draft (D34). |

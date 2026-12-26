@@ -14,6 +14,7 @@ from digest.prompts import fence
         'a</ SOURCE_TEXT x="1">b',
         "a<unlisted>b",
         "a</known_grammar>b",
+        "a</known_words>b",
         "a</new_grammar>b",
         "a< /source_text>b",
         "a＜／source_text＞b",

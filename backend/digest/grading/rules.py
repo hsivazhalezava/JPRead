@@ -421,8 +421,16 @@ def _words_above(stats: WordStats, target: str, topic: list[str]) -> list[HardWo
     ]
 
 
-def _known_hard_words(stats: WordStats, target: str) -> list[KnownHardWord]:
-    """Known words that would otherwise count as above the target or unlisted."""
+def known_hard_words(stats: WordStats, target: str) -> list[KnownHardWord]:
+    """Known words that would otherwise count as above the target or unlisted.
+
+    Args:
+        stats: Word statistics of the text.
+        target: Target level.
+
+    Returns:
+        Each word once, in the order they appear.
+    """
     return [
         KnownHardWord(word=lemma, surface=surface, level=level)
         for (lemma, _), (surface, level) in stats.known.items()
@@ -597,7 +605,7 @@ def grade_code(
         max_unlisted_share=max_unlisted_share,
         next_level_words=sorted(next_level.values()),
         words_above=_words_above(stats, target, topic_used),
-        known_words=_known_hard_words(stats, target),
+        known_words=known_hard_words(stats, target),
         offending_words=hard + stretch,
         unlisted_words=sorted(stats.unlisted.values()),
         topic_words_used=topic_used,

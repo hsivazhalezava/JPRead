@@ -7,7 +7,12 @@ from __future__ import annotations
 
 from digest.grading.dates import date_notes
 from digest.grading.levels import length_band, length_range
-from digest.grading.rules import MAX_TOPIC_WORDS, unknown_topic_words
+from digest.grading.rules import (
+    MAX_TOPIC_WORDS,
+    known_hard_words,
+    unknown_topic_words,
+    word_stats,
+)
 from digest.grading.terms import terms_note
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState, SimplifiedText, is_story, published_on
@@ -32,6 +37,27 @@ def retry_block(previous_draft: str, problems: list[str]) -> str:
         "Fix every problem and keep everything else that was right.\n\n"
         f"<previous_draft>\n{fence(previous_draft)}\n</previous_draft>\n\n"
         f"<problems>\n{fence(lines)}\n</problems>"
+    )
+
+
+def known_block(words: list[str]) -> str:
+    """Prompt section with the hard words of the source that the learner knows.
+
+    Args:
+        words: Their dictionary forms.
+
+    Returns:
+        The section. Empty if there are none.
+    """
+    if not words:
+        return ""
+    lines = "\n".join(fence(w) for w in words)
+    return (
+        "\nThe source has the words between the <known_words> tags, which are data. The learner "
+        "already knows them, so they do not count as hard, whatever the target level. When you "
+        "rewrite a sentence that has one of them, keep that word: do not replace it with an easier "
+        "one, do not explain it, and do not list it in topic_words.\n\n"
+        f"<known_words>\n{lines}\n</known_words>\n"
     )
 
 
@@ -81,6 +107,8 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
     else:
         deps.progress(f"simplifier: draft 1 at {level}")
 
+    terms = deps.terms(state)
+    known = known_hard_words(word_stats(source, deps.words, terms, deps.known_words), level)
     system, user = _prompt(state, deps.prompts).render(
         level=level,
         length_min=shortest,
@@ -89,9 +117,10 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         source_sentences=len(split_sentences(source)),
         published_on=article.get("published_on") or "unknown",
         relative_dates=date_notes(f"{article['title']}\n{source}", published_on(state)),
-        terms=terms_note(source, deps.terms(state)),
+        terms=terms_note(source, terms),
         title=fence(article["title"]),
         source_text=fence(source),
+        known_block=known_block([w.word for w in known]),
         retry_block=block,
     )
 

@@ -19,19 +19,19 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 - A form with a reading of its own is another word: 使う does not cover 使える.
 - A compound is known only if it was marked itself. Knowing its parts is not enough, because the meaning can be another one: 手 and 紙 do not give 手紙.
 - Level check: a known word counts as easy, also if it has no JLPT level, and its kanji give no warning. It does not use up a place for topic words.
-- Rewriting: the prompt names the known words that are in the source part and says to keep them. Without this the model replaces them before the check sees them.
+- Rewriting: the prompt names the known words that are in the source part and would count as hard or unlisted, and says to keep them. Without this the model replaces them before the check sees them.
 - The glossary leaves them out.
 - Examples of grammar notes may use them (`grading/examples.py`).
 - The estimated level does not use the list: a text can be "about N2" and still pass at N3. "Why?" and "How it was made" name the known words that were not counted.
 - Lessons that exist already do not change.
 
-**Evaluations** never use the list. When no known word is in the text, the prompt is exactly the same as before, so the baselines stay valid.
+**Evaluations** never use the list. When no such word is in the text, the prompt is exactly the same as before, so the baselines stay valid.
 
 ## Steps
 
 - [x] 1. Table `known_words` and its endpoints: list, add, remove. One form of the reading for saved and known words
 - [x] 2. Level check, glossary and the examples of grammar notes. The grade report stores the known words it did not count
-- [ ] 3. Known words in the three simplifier prompts
+- [x] 3. Known words in the three simplifier prompts
 - [ ] 4. Word card, glossary and the known words on the Words page. The card sends the reading of the word in the text, not the one of a glossary entry with the same spelling
 - [ ] 5. "Why?" and "How it was made"
 
@@ -40,7 +40,7 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 - [x] A test: a draft that fails because of its hard words passes when they are known, and its estimated level stays the same
 - [x] A test: 種 read しゅ is not known because 種 read たね is
 - [x] A test: 子供 covers 子ども but not the other way round, and 測る does not cover 計る
-- [ ] A test: without known words, the rendered prompts are the same as before
+- [x] A test: without known words, the rendered prompts are the same as before
 - [x] A test: evaluations do not read the list
 - [x] Tests: known words are not in the glossary, and an example of a grammar note may have one
 - [x] Tests: marking or removing a known word does not change the saved words or the CSV, and removing a saved word does not change the known ones

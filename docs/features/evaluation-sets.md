@@ -20,8 +20,8 @@ Evaluations use real quota. The owner runs them.
 ## Baselines and reports
 
 - [ ] Fidelity: the baseline is for prompt version 3, the prompt is at version 7. Version 6 had a full score, from one attempt per case.
-- [ ] Simplifier: the baseline is for prompt version 8 with older grading rules, the prompt is at version 9
-- [ ] Simplifier, SCP: the baseline is for prompt version 1, the prompt is at version 4. Version 3 was accepted by the owner (D30).
+- [ ] Simplifier: the baseline is for prompt version 8 with older grading rules, the prompt is at version 10. Versions 9 and 10 are the same for an evaluation: 10 only adds a section on known words, which evaluations never have.
+- [ ] Simplifier, SCP: the baseline is for prompt version 1, the prompt is at version 5, which is the same as 4 for an evaluation. Version 3 was accepted by the owner (D30).
 
 ## Better cases
 
