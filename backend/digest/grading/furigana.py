@@ -8,7 +8,7 @@ from itertools import groupby
 
 from digest.grading.numbers import parse_number
 from digest.grading.rules import token_levels
-from digest.grading.tokeniser import Token, katakana_to_hiragana, tokenize
+from digest.grading.tokeniser import Token, katakana_to_hiragana, shown_reading, tokenize
 from digest.grading.wordlist import WordList
 from digest.models import LessonToken, RubySpan
 
@@ -165,7 +165,7 @@ def annotate(sentence: str, words: WordList) -> list[LessonToken]:
         LessonToken(
             surface=t.surface,
             dictionary_form=t.dictionary_form,
-            reading=t.reading,
+            reading=shown_reading(t.dictionary_form, t.reading),
             level=levels.get(id(t)),
             ruby=[RubySpan(text=t.surface, reading=fixed.get(i))]
             # Sudachi reads digits one by one: 28億 would get にはちおく.

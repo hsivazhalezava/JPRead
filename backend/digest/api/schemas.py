@@ -72,7 +72,8 @@ class CoachRequest(BaseModel):
 
 
 class WordIn(BaseModel):
-    """A word of a lesson. Its meaning is looked up, not sent."""
+    """Request to save a word of a lesson or mark it as known. The client does not send the meaning:
+    the server takes it from the lesson or JMdict."""
 
     lesson_id: str
     word: str  # dictionary form

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from digest.grading.tokeniser import tokenize
+from digest.grading.tokeniser import shown_reading, tokenize
 
 
 def test_threads_can_tokenize_at_the_same_time() -> None:
@@ -32,3 +32,19 @@ def test_threads_can_tokenize_at_the_same_time() -> None:
 def test_jiru_verbs_are_not_taken_for_old_zuru_verbs(text: str, form: str, reading: str) -> None:
     verb = tokenize(text)[2]
     assert (verb.dictionary_form, verb.reading) == (form, reading)
+
+
+@pytest.mark.parametrize(
+    ("word", "reading", "shown"),
+    [
+        ("ヘリコプター", "へりこぷたー", "ヘリコプター"),
+        ("消しゴム", "けしごむ", "けしごむ"),
+        ("サボる", "サボる", "さぼる"),
+        ("ねこ", "ねこ", "ねこ"),
+        ("種", "シュ", "しゅ"),
+    ],
+)
+def test_only_a_word_in_katakana_has_a_katakana_reading(
+    word: str, reading: str, shown: str
+) -> None:
+    assert shown_reading(word, reading) == shown

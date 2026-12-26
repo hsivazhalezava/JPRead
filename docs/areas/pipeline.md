@@ -88,6 +88,19 @@ Known limits:
 - A draft may state a news report directly, without the newspaper it comes from: the lesson names its source anyway. Real doubt in the source (a guess, a possibility, a condition) must stay, and the claim of somebody in the story stated as fact is a minor problem.
 - The quotes the model gives as evidence are not checked against the texts.
 
+### D43. Grammar notes
+
+A lesson should have some new grammar, explained once and not again when it is known. How many patterns may be above the level is in [level.md](level.md).
+
+- The phrase of a note is the pattern and the one to three words needed to see how it works, not the whole clause.
+- The examples are written in the same request as the translation. Code drops one with a word above the target level, without its phrase, without English, or that is a sentence of the lesson. A note may end up with one example or none.
+- Words of the pattern itself may be above the level, such as 疑い in 〜疑いがある: 5 of 50 stored patterns have such a word. Words without a JLPT level are allowed, as in the lesson (D17).
+- Known patterns are named in the translator prompt, and code drops a note that still has one. With an empty list the prompt has no line about it.
+- A known pattern passes the level check, whatever its level. "Why?" and "How it was made" name the ones that were not counted. The estimated level and the evaluations do not use the list.
+- The model writes one pattern in several ways, such as 〜によると and 〜によると / 〜によれば. They are compared without 〜 and spaces, part by part around a slash, and one equal part is enough.
+- Everything else counts, because a wrong match hides new grammar, and a missed one only shows a note again. 〜のに and 〜に are different, and so are 〜の疑いがある and 〜疑いがある, and 〜上で (when doing) and 〜上で (after).
+- The owner has read the notes of new lessons, also with patterns above the level, and accepts them. The translator prompt has no evaluation set (D41).
+
 ### D35. Coach
 
 - On Flash-Lite (2026-12-23, prompt version 3, three attempts each) it accepted 5 of 5 close translations, marked 3 of 3 loose ones, flagged 5 of 5 errors and refused both other tasks. One loose case was called close once. The rules of the prompt were written with the loose cases in view, so this is likely better than it would do on new ones.

@@ -1,4 +1,4 @@
-"""Progress, rating, coach, saved words and known grammar in the API."""
+"""Progress, rating, coach, saved words, known words and known grammar in the API."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from digest import coach, db, db_lessons
 from digest.coach import NOT_A_TRANSLATION, verdict_for
 from digest.grading.jmdict import jmdict_path
 from digest.llm.errors import LLMError, RateLimited, Transient
+from digest.models import GlossaryItem, LessonToken
 from tests.api_helpers import JMDICT, ApiClient, comments, send_to_coach, start_and_wait
 from tests.conftest import EASY_SENTENCE, SOURCE_TEXT, text_of_ratio
 
@@ -210,12 +211,124 @@ def test_words_are_saved_once_with_their_meaning_and_can_be_removed(client: ApiC
     assert [w["word"] for w in client.get("/api/words").json()] == ["住民"]
 
 
-def test_only_words_of_the_lesson_can_be_saved(client: ApiClient) -> None:
+@pytest.mark.parametrize("path", ["/api/words", "/api/known_words"])
+def test_only_words_of_the_lesson_are_accepted(client: ApiClient, path: str) -> None:
     run_id = start_and_wait(client)
     for word in (EASY_SENTENCE, "容疑者", ""):
         body = {"lesson_id": run_id, "word": word, "reading": "x"}
-        assert client.post("/api/words", json=body).status_code == 422
-    assert client.get("/api/words").json() == []
+        assert client.post(path, json=body).status_code == 422
+    body = {"lesson_id": "unknown", "word": "会社", "reading": "かいしゃ"}
+    assert client.post(path, json=body).status_code == 404
+    assert client.get(path).json() == []
+
+
+def test_known_words_are_added_once_and_can_be_removed(client: ApiClient) -> None:
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    run_id = lesson_with_hard_word(client)
+
+    def know(word: str, reading: str) -> httpx.Response:
+        body = {"lesson_id": run_id, "word": word, "reading": reading}
+        return client.post("/api/known_words", json=body)
+
+    added = know("住民", "じゅうみん")  # in the glossary
+    assert added.status_code == 201
+    residents = added.json()
+    assert know("住民", "じゅうみん").json() == residents
+    know("会社", "かいしゃ")  # only in the text
+    known = client.get("/api/known_words").json()
+    assert [(w["word"], w["reading"], w["meaning"], w["meaning_source"]) for w in known] == [
+        ("会社", "かいしゃ", "company", "jmdict"),
+        ("住民", "じゅうみん", "meaning of 住民", "llm"),
+    ]
+    assert known[0]["lesson_id"] == run_id and known[0]["lesson_title"] == "新型電車を公開"
+
+    assert client.delete(f"/api/known_words/{residents['id']}").status_code == 204
+    assert client.delete(f"/api/known_words/{residents['id']}").status_code == 404
+    assert [w["word"] for w in client.get("/api/known_words").json()] == ["会社"]
+
+
+def test_saved_and_known_words_do_not_affect_each_other(client: ApiClient) -> None:
+    run_id = lesson_with_hard_word(client)
+    word = {"lesson_id": run_id, "word": "住民", "reading": "じゅうみん"}
+
+    def words_in(path: str) -> list[str]:
+        return [w["word"] for w in client.get(path).json()]
+
+    client.post("/api/words", json=word)
+    csv = client.get("/api/words/export.csv").text
+    known = client.post("/api/known_words", json=word).json()
+    assert words_in("/api/words") == words_in("/api/known_words") == ["住民"]
+    assert client.get("/api/words/export.csv").text == csv and "住民" in csv
+
+    client.delete(f"/api/known_words/{known['id']}")
+    assert (words_in("/api/words"), words_in("/api/known_words")) == (["住民"], [])
+    assert client.get("/api/words/export.csv").text == csv
+
+    client.post("/api/known_words", json=word)
+    [saved] = client.get("/api/words").json()
+    client.delete(f"/api/words/{saved['id']}")
+    assert (words_in("/api/words"), words_in("/api/known_words")) == ([], ["住民"])
+    assert "住民" not in client.get("/api/words/export.csv").text
+
+
+def lesson_with_words(
+    client: ApiClient,
+    conn: sqlite3.Connection,
+    tokens: list[tuple[str, str]],
+    glossary: list[tuple[str, str]],
+) -> str:
+    """Make a lesson and replace its words.
+
+    Args:
+        client: Test client.
+        conn: Database connection.
+        tokens: Word and reading of each word in the text.
+        glossary: Word and reading of each glossary entry.
+
+    Returns:
+        The lesson id.
+    """
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    lesson = db_lessons.get_lesson(conn, start_and_wait(client))
+    lesson.sentences[0].tokens = [
+        LessonToken(surface=word, dictionary_form=word, reading=reading, level=None, ruby=[])
+        for word, reading in tokens
+    ]
+    lesson.glossary = [
+        GlossaryItem(word=word, reading=reading, level=None, meaning="seed", meaning_source="llm")
+        for word, reading in glossary
+    ]
+    db_lessons.save_lesson(conn, lesson)
+    return lesson.id
+
+
+@pytest.mark.parametrize("path", ["/api/words", "/api/known_words"])
+def test_two_readings_of_a_spelling_are_two_words(
+    client: ApiClient, conn: sqlite3.Connection, path: str
+) -> None:
+    run_id = lesson_with_words(client, conn, [("種", "たね"), ("種", "しゅ")], [("種", "たね")])
+    for reading in ("しゅ", "たね"):
+        client.post(path, json={"lesson_id": run_id, "word": "種", "reading": reading})
+    # The glossary explains たね only.
+    words = [(w["reading"], w["meaning"]) for w in client.get(path).json()]
+    assert words == [("たね", "seed"), ("しゅ", None)]
+
+
+@pytest.mark.parametrize("path", ["/api/words", "/api/known_words"])
+def test_katakana_and_hiragana_readings_are_the_same(
+    client: ApiClient, conn: sqlite3.Connection, path: str
+) -> None:
+    run_id = lesson_with_words(
+        client, conn, [("ユーロ", "ゆーろ"), ("メダル", "メダル")], [("ユーロ", "ユーロ")]
+    )
+    pairs = [("ユーロ", "ゆーろ"), ("ユーロ", "ユーロ"), ("メダル", "めだる")]
+    for word, reading in pairs:
+        body = {"lesson_id": run_id, "word": word, "reading": reading}
+        assert client.post(path, json=body).status_code == 201
+    assert [(w["word"], w["reading"]) for w in client.get(path).json()] == [
+        ("メダル", "メダル"),
+        ("ユーロ", "ユーロ"),
+    ]
 
 
 def test_a_translation_with_orders_to_the_model_is_not_sent(client: ApiClient) -> None:

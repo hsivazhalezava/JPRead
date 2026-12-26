@@ -3,18 +3,20 @@
 Goal: a word the learner already knows does not count as hard, whatever its JLPT level.
 Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](../areas/api-data.md), [ui](../areas/ui.md).
 
-Start after the new JLPT word list is committed: both change `digest/grading/`.
-
 ## Behaviour
 
 **Marking a word**
-- "I know this" is on the word card and in the glossary, for words above the lesson's target level and words without a level. At N1 it is on every glossary word.
-- A known word leaves the saved words, so that the Anki export has only words to learn. Undo brings it back.
-- The Words page has a second list, "Known", where words can be found and removed.
+- "I know this" is on the word card and in the glossary, for words above the lesson's target level and graded words without a level. At N1 it is on every glossary word.
+- Particles, names and other words that are not graded have no level either, and get no button. New lessons mark which words are graded. In lessons that exist already, a word without a level has the button only if it is in the glossary.
+- Known and saved words are independent lists, and a word can be in both, for example to refresh it. Marking or removing a word in one does not change the other. The known words are a filter for the app, not a list to study, so they have no CSV export.
+- The Words page gets a third tab, "Known words", with the same search, table and undo as the saved words.
 - As with saved words, only words of a lesson are accepted, and none from Tadoku books.
 
 **Later lessons**
-- Known words are matched by dictionary form and reading together. A compound is still judged by its parts, and a known part counts as easy.
+- Known words are matched by dictionary form and reading together. Katakana and hiragana readings are the same.
+- A known word also covers another spelling with the same reading and the same normalized form in Sudachi, if that spelling has no kanji that the known one does not have. 子供 covers 子ども, but 子ども does not cover 子供. 測る does not cover 計る, although Sudachi normalizes both to 測る.
+- The reading is the one Sudachi gives, and it can be wrong: 種 in 種をまく is read しゅ. That is left to [word readings](word-readings.md).
+- A compound is still judged by its parts, and a known part counts as easy.
 - Level check: a known word counts as easy, also if it has no JLPT level, and its kanji give no warning. It does not use up a place for topic words.
 - Rewriting: the prompt names the known words that are in the source part and says to keep them. Without this the model replaces them before the check sees them.
 - The glossary leaves them out.
@@ -26,17 +28,20 @@ Start after the new JLPT word list is committed: both change `digest/grading/`.
 
 ## Steps
 
-- [ ] 1. Table `known_words` and its endpoints: list, add (which removes the saved word), remove
+- [x] 1. Table `known_words` and its endpoints: list, add, remove. One form of the reading for saved and known words
 - [ ] 2. Level check, glossary and the examples of grammar notes. The grade report stores the known words it did not count
 - [ ] 3. Known words in the three simplifier prompts
-- [ ] 4. Word card, glossary and the Known list on the Words page
+- [ ] 4. Word card, glossary and the known words on the Words page. The card sends the reading of the word in the text, not the one of a glossary entry with the same spelling
 - [ ] 5. "Why?" and "How it was made"
 
 ## Acceptance criteria
 
 - [ ] A test: a draft that fails because of its hard words passes when they are known, and its estimated level stays the same
 - [ ] A test: 種 read しゅ is not known because 種 read たね is
+- [ ] A test: 子供 covers 子ども but not the other way round, and 測る does not cover 計る
 - [ ] A test: without known words, the rendered prompts are the same as before
 - [ ] A test: evaluations do not read the list
-- [ ] Marking a saved word as known removes it from the CSV, and undo brings it back
+- [x] Tests: marking or removing a known word does not change the saved words or the CSV, and removing a saved word does not change the known ones
+- [x] Tests: 種 read しゅ and 種 read たね are stored as two words, and a katakana word is one word, whichever kana its reading has
+- [ ] Tests: a word can be marked and unmarked by keyboard on the card and in the glossary, and removed on the Words page with undo
 - [ ] In a real lesson, made by the owner, a known hard word from the source is still in the text

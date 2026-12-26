@@ -9,8 +9,8 @@ from typing import Literal
 from digest.grading.jmdict import lookup_meanings
 from digest.grading.levels import UNADAPTED_LEVEL, steps_above
 from digest.grading.rules import MAX_TOPIC_WORDS, token_levels, topic_forms
-from digest.grading.tokeniser import tokenize
-from digest.grading.wordlist import WordList, kanji_in
+from digest.grading.tokeniser import shown_reading, tokenize
+from digest.grading.wordlist import WordList
 
 DictionarySource = Literal["jmdict", "jmdict_parts"]
 
@@ -53,9 +53,7 @@ def glossary_words(
                 continue
         elif level is not None and steps_above(level, target) < lowest_step:
             continue
-        # A reading of a word without kanji only repeats it.
-        reading = token.reading if kanji_in(lemma) else lemma
-        found[lemma] = GlossaryWord(lemma, reading, level)
+        found[lemma] = GlossaryWord(lemma, shown_reading(lemma, token.reading), level)
     return list(found.values())
 
 

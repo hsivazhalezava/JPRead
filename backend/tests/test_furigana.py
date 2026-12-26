@@ -88,3 +88,12 @@ def test_tokens_join_up_to_the_sentence() -> None:
 )
 def test_number_reading(n: int, reading: str | None) -> None:
     assert number_reading(n) == reading
+
+
+def test_the_reading_of_a_word_in_katakana_stays_in_katakana() -> None:
+    tokens = annotate("ユーロを使った。", WordList.from_entries([]))
+    assert [(t.dictionary_form, t.reading) for t in tokens[:3]] == [
+        ("ユーロ", "ユーロ"),
+        ("を", "を"),
+        ("使う", "つかう"),
+    ]

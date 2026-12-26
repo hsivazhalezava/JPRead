@@ -26,6 +26,11 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
 
+**Grammar in Read.** A "Grammar" switch in the toolbar, on at first, marks the phrase of each note in the text. The mark looks different from the current sentence and from the line under words. A lesson without notes has no switch. The card of a word in a marked phrase has a line that opens the note, also with the switch off.
+
+- An open note shows its clause of the text, from comma to comma. Code finds it. If the phrase is in the sentence twice, the first one is marked.
+- "I know this" on a note adds its pattern to the known ones, and pressing it again undoes it. The note stays in the lesson and marked in the text, because only later lessons change (D43).
+
 ## Rules from the design work
 
 - Colours, fonts, font sizes, spacing and radii come from `frontend/src/styles/tokens.css`. `pnpm lint` fails otherwise.

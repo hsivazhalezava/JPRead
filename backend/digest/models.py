@@ -161,6 +161,17 @@ class SavedWord(BaseModel):
     saved_at: str  # UTC ISO timestamp
 
 
+class KnownWord(BaseModel):
+    id: int
+    word: str  # dictionary form
+    reading: str
+    meaning: str | None
+    meaning_source: MeaningSource | None
+    lesson_id: str  # where it was marked first
+    lesson_title: str
+    known_at: str  # UTC ISO timestamp
+
+
 class KnownGrammar(BaseModel):
     id: int
     pattern: str  # as the note has it

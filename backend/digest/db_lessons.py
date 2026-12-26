@@ -1,4 +1,5 @@
-"""Lessons with their progress, rating and feedback, saved words and known grammar."""
+"""Lessons with their progress, rating and feedback, saved words, known words and known
+grammar."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import sqlite3
 from digest.db import utcnow
 from digest.models import (
     KnownGrammar,
+    KnownWord,
     Lesson,
     LessonStep,
     Progress,
@@ -315,6 +317,75 @@ def delete_word(conn: sqlite3.Connection, word_id: int) -> bool:
         False if there is no such word.
     """
     return conn.execute("DELETE FROM saved_words WHERE id = ?", (word_id,)).rowcount > 0
+
+
+# --- known words -------------------------------------------------------------------------------
+
+_KNOWN_WORDS = """
+    SELECT w.*, json_extract(l.data, '$.title') AS lesson_title
+    FROM known_words w JOIN lessons l ON l.id = w.lesson_id
+"""
+
+
+def add_known_word(
+    conn: sqlite3.Connection,
+    *,
+    word: str,
+    reading: str,
+    meaning: str | None,
+    meaning_source: str | None,
+    lesson_id: str,
+) -> KnownWord:
+    """Add a word the learner knows. One that is in the list already is left as it is.
+
+    Args:
+        conn: Database connection.
+        word: Dictionary form.
+        reading: Its reading.
+        meaning: English meaning.
+        meaning_source: Where the meaning came from.
+        lesson_id: The lesson it is marked in.
+
+    Returns:
+        The stored word.
+    """
+    conn.execute(
+        """
+        INSERT INTO known_words (word, reading, meaning, meaning_source, lesson_id, known_at)
+        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (word, reading) DO NOTHING
+        """,
+        (word, reading, meaning, meaning_source, lesson_id, utcnow()),
+    )
+    row = conn.execute(
+        f"{_KNOWN_WORDS} WHERE w.word = ? AND w.reading = ?", (word, reading)
+    ).fetchone()
+    return KnownWord.model_validate(dict(row))
+
+
+def known_words(conn: sqlite3.Connection) -> list[KnownWord]:
+    """The words the learner knows, the newest first.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The words.
+    """
+    rows = conn.execute(f"{_KNOWN_WORDS} ORDER BY w.id DESC").fetchall()
+    return [KnownWord.model_validate(dict(r)) for r in rows]
+
+
+def delete_known_word(conn: sqlite3.Connection, word_id: int) -> bool:
+    """Remove a word from the ones the learner knows.
+
+    Args:
+        conn: Database connection.
+        word_id: Id of the known word.
+
+    Returns:
+        False if there is no such word.
+    """
+    return conn.execute("DELETE FROM known_words WHERE id = ?", (word_id,)).rowcount > 0
 
 
 # --- known grammar -----------------------------------------------------------------------------

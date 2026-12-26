@@ -161,6 +161,18 @@ CREATE TABLE IF NOT EXISTS saved_words (
     UNIQUE (word, reading)
 );
 
+-- Words the learner knows. Independent of saved_words: a word can be in both.
+CREATE TABLE IF NOT EXISTS known_words (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    word            TEXT NOT NULL,      -- dictionary form
+    reading         TEXT NOT NULL,
+    meaning         TEXT,
+    meaning_source  TEXT,
+    lesson_id       TEXT NOT NULL REFERENCES lessons(id),
+    known_at        TEXT NOT NULL,
+    UNIQUE (word, reading)
+);
+
 -- Grammar patterns the learner knows, as a note wrote them.
 CREATE TABLE IF NOT EXISTS known_grammar (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

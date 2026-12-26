@@ -257,6 +257,7 @@ def test_nothing_of_a_tadoku_lesson_is_exported_or_sent_to_a_model(
     title = client.get(f"/api/lessons/{run_id}").json()["title"]
     word = {"lesson_id": run_id, "word": title, "reading": "ほん"}
     assert client.post("/api/words", json=word).status_code == 409
+    assert client.post("/api/known_words", json=word).status_code == 409
     assert send_to_coach(client, run_id, s1="A book.").status_code == 409
     known = {"lesson_id": run_id, "pattern": "〜ため"}
     assert client.post("/api/known_grammar", json=known).status_code == 409

@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import type { TextLesson } from '../../api/types';
-import { accept, answer, makeLesson, makeSentences, makeWord, server } from '../../test/helpers';
+import {
+  accept,
+  answer,
+  makeLesson,
+  makeSentences,
+  makeWord,
+  server,
+  token,
+} from '../../test/helpers';
 import { ReadStep } from './ReadStep';
 import styles from './ReadStep.module.css';
 
@@ -173,6 +181,17 @@ it('saves a word from its card and removes it from the glossary', async () => {
   await userEvent.click(inGlossary.getByRole('button', { name: 'Saved: 発表' }));
   expect(await inGlossary.findByRole('button', { name: 'Save word: 発表' })).toBeVisible();
   expect(removed).toEqual(['7']);
+});
+
+it('shows a katakana word as saved when the text has its reading in hiragana', async () => {
+  answer('/words', [makeWord({ word: 'ユーロ', reading: 'ユーロ' })]);
+  const euro = { ...token('ユーロ', null, null), reading: 'ゆーろ' };
+  show({
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens: [euro] } : s)),
+    glossary: [],
+  });
+  await userEvent.click(word('ユーロ'));
+  expect(await screen.findByRole('button', { name: 'Saved: ユーロ' })).toBeVisible();
 });
 
 it('says why a word could not be saved', async () => {

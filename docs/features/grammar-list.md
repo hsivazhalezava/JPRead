@@ -3,7 +3,7 @@
 Goal: the learner can supply a list of grammar patterns with levels, which code uses in place of the model's grammar check. The result is the same every time, and each draft needs one request less.
 Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [llm](../areas/llm.md).
 
-Optional: without a list the app works as before. On hold until the owner has a finished list, and after [grammar notes](grammar-notes.md), which brings the allowance of 2 patterns.
+Optional: without a list the app works as before. On hold until the owner has a finished list.
 
 ## Behaviour
 

@@ -20,10 +20,14 @@ from digest.api.schemas import (
     LessonOut,
     RunOut,
     SentenceOut,
+    WordIn,
 )
+from digest.grading.glossary import dictionary_meaning
+from digest.grading.tokeniser import katakana_to_hiragana, shown_reading
 from digest.models import (
     Book,
     Lesson,
+    MeaningSource,
     Progress,
 )
 from digest.sources import tadoku
@@ -132,6 +136,52 @@ def text_lesson(conn: sqlite3.Connection, lesson_id: str, for_books: str) -> Les
     if found.book is not None:
         raise HTTPException(409, for_books)
     return found
+
+
+@dataclass(frozen=True)
+class LessonWord:
+    """A word of a lesson as the word lists store it."""
+
+    word: str  # dictionary form
+    reading: str
+    meaning: str | None
+    meaning_source: MeaningSource | None
+    lesson_id: str
+
+
+def lesson_word(ctx: AppContext, conn: sqlite3.Connection, body: WordIn) -> LessonWord:
+    """A word of a lesson, with its meaning from the lesson's glossary or from JMdict.
+
+    Spelling and reading must both match, because 種 read しゅ is not 種 read たね. Katakana and
+    hiragana readings are the same.
+
+    Args:
+        ctx: App context.
+        conn: Database connection.
+        body: The word and its lesson.
+
+    Returns:
+        The word.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
+            does not have the word.
+    """
+    found = text_lesson(conn, body.lesson_id, "A Tadoku book has no word list.")
+    wanted = (body.word, katakana_to_hiragana(body.reading))
+    item = next(
+        (g for g in found.glossary if (g.word, katakana_to_hiragana(g.reading)) == wanted), None
+    )
+    if item is not None:
+        meaning, source = item.meaning, item.meaning_source
+    else:
+        tokens = (t for s in found.sentences for t in s.tokens)
+        if wanted not in {(t.dictionary_form, katakana_to_hiragana(t.reading)) for t in tokens}:
+            raise HTTPException(
+                422, f"The lesson does not have the word {body.word} ({body.reading})."
+            )
+        meaning, source = dictionary_meaning(ctx.settings.downloads_dir, *wanted)
+    return LessonWord(body.word, shown_reading(*wanted), meaning, source, found.id)
 
 
 def run_row(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row:

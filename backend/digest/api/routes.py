@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, get_args
 
@@ -29,6 +30,7 @@ from digest.api.route_helpers import (
     current_speaker,
     event_stream,
     lesson_out,
+    lesson_word,
     run_row,
     stored_lesson,
     text_lesson,
@@ -78,6 +80,7 @@ from digest.models import (
     Article,
     Exclusion,
     KnownGrammar,
+    KnownWord,
     Progress,
     Rating,
     RunStatus,
@@ -536,24 +539,7 @@ def add_word(body: WordIn, ctx: Ctx, conn: Conn) -> SavedWord:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
             does not have the word.
     """
-    found = text_lesson(conn, body.lesson_id, "Words of a Tadoku book cannot be saved.")
-    item = next((g for g in found.glossary if g.word == body.word), None)
-    if item is not None:
-        reading, meaning, source = item.reading, item.meaning, item.meaning_source
-    else:
-        tokens = {(t.dictionary_form, t.reading) for s in found.sentences for t in s.tokens}
-        if (body.word, body.reading) not in tokens:
-            raise HTTPException(422, f"The lesson does not have the word {body.word}.")
-        reading = body.reading
-        meaning, source = dictionary_meaning(ctx.settings.downloads_dir, body.word, reading)
-    return db_lessons.save_word(
-        conn,
-        word=body.word,
-        reading=reading,
-        meaning=meaning,
-        meaning_source=source,
-        lesson_id=found.id,
-    )
+    return db_lessons.save_word(conn, **asdict(lesson_word(ctx, conn, body)))
 
 
 @router.get("/words/export.csv")
@@ -588,6 +574,60 @@ def remove_word(word_id: int, conn: Conn) -> None:
     """
     if not db_lessons.delete_word(conn, word_id):
         raise HTTPException(404, f"No saved word {word_id}.")
+
+
+# --- known words ---------------------------------------------------------------------------
+
+
+@router.get("/known_words")
+def known_words(conn: Conn) -> list[KnownWord]:
+    """The words the learner knows, the newest first.
+    \f
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The words.
+    """
+    return db_lessons.known_words(conn)
+
+
+@router.post("/known_words", status_code=201)
+def add_known_word(body: WordIn, ctx: Ctx, conn: Conn) -> KnownWord:
+    """Mark a word of a lesson as known. One that is known already stays as it is. The saved words
+    do not change.
+    \f
+
+    Args:
+        body: The word.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The known word.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
+            does not have the word.
+    """
+    return db_lessons.add_known_word(conn, **asdict(lesson_word(ctx, conn, body)))
+
+
+@router.delete("/known_words/{word_id}", status_code=204)
+def remove_known_word(word_id: int, conn: Conn) -> None:
+    """Remove a word from the known ones. The saved words do not change.
+    \f
+
+    Args:
+        word_id: Id of the known word.
+        conn: Database connection.
+
+    Raises:
+        HTTPException: 404 if there is no such word.
+    """
+    if not db_lessons.delete_known_word(conn, word_id):
+        raise HTTPException(404, f"No known word {word_id}.")
 
 
 # --- known grammar -------------------------------------------------------------------------

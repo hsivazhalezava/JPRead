@@ -3,6 +3,7 @@ import { apiPaths } from '../../api/paths';
 import type { SavedWord } from '../../api/types';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
+import { sameReading } from '../../utils/kana';
 
 export interface SavedWords {
   isSaved: (word: string, reading: string) => boolean;
@@ -19,7 +20,7 @@ export const useSavedWords = (lessonId: string): SavedWords => {
   const { busy, error: saveError, run } = useAction();
   const words = data ?? [];
   const find = (word: string, reading: string) =>
-    words.find((w) => w.word === word && w.reading === reading);
+    words.find((w) => w.word === word && sameReading(w.reading, reading));
 
   return {
     isSaved: (word, reading) => find(word, reading) !== undefined,

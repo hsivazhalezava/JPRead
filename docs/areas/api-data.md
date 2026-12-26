@@ -4,11 +4,15 @@ Code: `digest/api/`, and `db.py`, `db_articles.py` and `db_lessons.py` in `diges
 
 ## Stored data
 
-Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
+Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_words` (words the learner knows), `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
 
 A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
-Only words of the lesson can be saved: the server takes the reading and meaning from the lesson or JMdict, not from the request.
+A known word keeps the same fields. The two lists are independent, and a word can be in both.
+
+Only words of the lesson can be saved or marked as known. The spelling and reading must both match a word of the lesson, and the meaning comes from the lesson or JMdict, not from the request.
+
+A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる. Older lessons have some of these in the other kana, so readings are compared without the difference.
 
 The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in Anki's `#` header lines, because Anki would import a normal header row as a card. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
 
@@ -34,6 +38,8 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | GET, POST | `/api/words` | List and add saved words |
 | DELETE | `/api/words/{id}` | Remove a saved word |
 | GET | `/api/words/export.csv` | Download the word list as CSV |
+| GET, POST | `/api/known_words` | List and add known words |
+| DELETE | `/api/known_words/{id}` | Remove a known word |
 | GET, POST | `/api/known_grammar` | List and add known grammar patterns. Only patterns of a lesson's notes |
 | GET | `/api/lessons/{id}/known_grammar` | The notes of a lesson that are known, also in another spelling |
 | DELETE | `/api/known_grammar/{id}` | Remove a known pattern |

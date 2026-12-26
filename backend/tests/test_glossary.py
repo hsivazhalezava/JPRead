@@ -27,7 +27,7 @@ def test_words_above_the_target_and_unlisted_ones_up_to_a_limit() -> None:
         ("報道", "N1"),
         ("サッカー", None),
     ]
-    assert found[2].reading == "サッカー"  # no reading shown for a word without kanji
+    assert [w.reading for w in found] == ["じゅうみん", "ほうどう", "サッカー"]
 
 
 def test_n1_lesson_lists_n1_words() -> None:

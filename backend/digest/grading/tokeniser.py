@@ -70,6 +70,20 @@ def katakana_to_hiragana(text: str) -> str:
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
 
 
+def shown_reading(word: str, reading: str) -> str:
+    """The reading as lessons and word lists have it: a word in katakana keeps its katakana, any
+    other gets hiragana.
+
+    Args:
+        word: Dictionary form.
+        reading: Its reading, in either kana.
+
+    Returns:
+        The word itself if it is all katakana, else the reading in hiragana.
+    """
+    return word if _KATAKANA.match(word) else katakana_to_hiragana(reading)
+
+
 @lru_cache(maxsize=1)
 def _dictionary() -> Dictionary:
     return Dictionary(dict="core")

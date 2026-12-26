@@ -4,8 +4,7 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 
 ## Next
 
-1. **[Known words](features/known-words.md):** words the learner knows do not count as hard. After the new word list is committed.
-2. **[Grammar notes](features/grammar-notes.md):** built. The owner still has to read a new lesson in which the model found a pattern above the level.
+1. **[Known words](features/known-words.md):** words the learner knows do not count as hard.
 
 Not planned in detail yet:
 
@@ -17,7 +16,7 @@ Not planned in detail yet:
 
 - **[Evaluation sets](features/evaluation-sets.md):** separate articles for each set, harder cases, new sets, and current reports and baselines for all of them.
 - **Check the grammar of every lesson.** Grammar is checked only in drafts that pass the word check, so a lesson published as harder than requested can have none checked. Check the chosen draft once before the translation, only for the notes and "Why?", without sending it back.
-- **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. After grammar notes, and on hold until the owner's list is finished.
+- **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. On hold until the owner's list is finished.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases.
 - **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
 - **Correct wrong furigana.** By hand, for names and what the item above misses. `data/readings.yaml` corrects the audio only (D22).
