@@ -38,7 +38,7 @@ def make_caller(
     Args:
         settings: Test settings.
         conn: Database connection.
-        script: Scripted responses per schema name, shared by both roles.
+        script: Scripted responses per schema name, shared by both models.
 
     Returns:
         The caller, the main client and the list of sleeps.
@@ -59,7 +59,7 @@ def make_caller(
 def call(
     caller: LLMCaller, repairs_left: int = 1, validator: Validator | None = None
 ) -> CallResult[Out]:
-    """Make a main-role call with fixed test values.
+    """Make a simplifier call with fixed test values.
 
     Args:
         caller: Caller.

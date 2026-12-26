@@ -55,7 +55,7 @@ def test_the_spending_limit_is_set_in_the_settings(client: ApiClient) -> None:
     assert client.get("/api/settings").json()["spending"]["spent"] > 0
 
 
-def test_settings_store_what_is_left_out_of_stories(client: ApiClient) -> None:
+def test_settings_store_the_topics_that_are_left_out(client: ApiClient) -> None:
     both = ["sexual_content", "graphic_self_harm"]
     s = client.get("/api/settings").json()
     assert s["exclude"] == both and s["exclude_options"] == both

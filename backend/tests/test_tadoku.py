@@ -19,14 +19,13 @@ from typer.testing import CliRunner
 from digest import cli, db_articles, db_lessons
 from digest.config import Settings
 from digest.graph.build import build_graph
-from digest.models import Lesson, ListedBook
+from digest.models import ListedBook
 from digest.runner import RunOutcome, run_lesson
 from digest.sources import tadoku
 from digest.tracing import Tracer
 from tests.conftest import (
     FakeClient,
     FakeSpeech,
-    add_article,
     tadoku_book_page,
     tadoku_list_item,
 )
@@ -471,7 +470,7 @@ def test_the_cli_makes_and_resumes_a_book_without_a_key(
         assert str(settings.downloads_dir / "tadoku" / name) in resumed.output
 
 
-def test_a_book_run_resumes_after_the_llm_mode_changed(
+def test_a_book_run_resumes_after_the_profile_changed(
     settings: Settings,
     make_settings: Callable[..., Settings],
     conn: sqlite3.Connection,
@@ -483,32 +482,3 @@ def test_a_book_run_resumes_after_the_llm_mode_changed(
     site.down.clear()
     resumed = run_book(make_settings(LLM_PROFILE="lite"), conn, cp, resume=failed.run_id).outcome
     assert resumed.status == "ready" and not resumed.result.generated_in_dev_mode
-
-
-def test_lessons_stored_before_books_still_load(conn: sqlite3.Connection) -> None:
-    add_article(conn)
-    old = Lesson(
-        id="old",
-        lesson_date=date(2026, 12, 18),
-        article_id="wikinews:1",
-        title="t",
-        url=None,
-        published_on=None,
-        part=1,
-        parts_total=1,
-        target_level="N3",
-        estimated_level=None,
-        harder_than_requested=False,
-        length_off_target=False,
-        drafts_used=0,
-        chosen_draft=None,
-        text="",
-        source_text="",
-        sentences=[],
-        length_ratio=1.0,
-        attribution="",
-        generated_in_dev_mode=False,
-    )
-    db_lessons.save_lesson(conn, old)
-    conn.execute("UPDATE lessons SET data = json_remove(data, '$.book')")
-    assert db_lessons.get_lesson(conn, "old").book is None

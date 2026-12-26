@@ -122,9 +122,9 @@ it('turns two pages at a time, with buttons, keys and the page list', async () =
 it('keeps the page while listening, and closes the PDF', async () => {
   show(makeBook(), '/?step=read');
   await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  await userEvent.click(screen.getByRole('button', { name: /Listen/ }));
+  await userEvent.click(screen.getByRole('button', { name: '1. Listen' }));
   expect(close).toHaveBeenCalled();
-  await userEvent.click(screen.getByRole('button', { name: /^2.*Read|^Read/ }));
+  await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
   await shown('Pages 2-3 of 4');
 });
 

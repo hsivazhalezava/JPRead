@@ -215,11 +215,11 @@ def test_hard_unlisted_words_warn_but_do_not_fail(
     assert "  ? Hard words without a JLPT level: 野球" in messages
 
 
-def test_passed_draft_at_the_rounding_boundary_gets_no_label(
+def test_a_length_that_rounds_to_the_limit_gets_no_label(
     settings: Settings, conn: sqlite3.Connection, words: WordList
 ) -> None:
-    # Coverage 84.8% and length 90.4%: both pass the grader as whole percentages.
-    draft = "町。" * 78 + "住民。" * 14
+    # 90.4% is compared as 90%, the longest that N3 allows with the tolerance.
+    draft = "町。" * 99
     add_article(conn, text=draft + "あ" * 21)
     outcome, _, _, _ = run(
         settings,

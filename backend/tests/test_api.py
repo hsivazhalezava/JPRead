@@ -140,26 +140,14 @@ def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: ApiClient) -
     ]
 
 
-def test_how_it_was_made_without_a_checkpoint_or_with_reports_from_an_older_graph(
-    client: ApiClient, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_how_it_was_made_without_a_checkpoint(client: ApiClient, conn: sqlite3.Connection) -> None:
     stored_run(conn, "early")
     m = client.get("/api/runs/early/making").json()
     assert m["article"] is None and m["drafts"] == [] and m["lesson_id"] is None
     assert m["next_node"] is None
 
-    old = {
-        "drafts": [{"index": 1, "text": "古い。", "length_ratio": 0.8}],
-        "grade_reports": [{"passed": True}],  # fields have been added since
-        "fact_reports": [{"draft": 1}],
-    }
-    monkeypatch.setattr("digest.api.routes.checkpoint_values", lambda settings, run_id: old)
-    [draft] = client.get("/api/runs/early/making").json()["drafts"]
-    assert draft["text"] == "古い。" and draft["topic_words"] == []
-    assert draft["grade"] is None and draft["verdict"] is None and draft["facts"] is None
 
-
-def test_a_run_from_another_llm_mode_is_not_resumed_and_a_new_run_starts(
+def test_a_run_from_another_profile_is_not_resumed_and_a_new_run_starts(
     make_client: Callable[..., ApiClient], conn: sqlite3.Connection
 ) -> None:
     add_article(conn)

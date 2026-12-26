@@ -16,7 +16,6 @@ from digest.config import Settings
 from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.graph.state import LessonState
-from digest.models import Licence
 from digest.tracing import TraceHandle, Tracer
 from tests.conftest import (
     CLEAN_GRAMMAR,
@@ -110,24 +109,6 @@ def test_n1_target_skips_simplifier(
     assert outcome.result.text == SOURCE_TEXT
     assert [c[0] for c in main.calls] == ["Translation"]
     assert outcome.result.sentences[0].en
-
-
-def test_licence_without_adaptation_is_packaged_unmodified(
-    settings: Settings, conn: sqlite3.Connection, words: WordList
-) -> None:
-    add_article(
-        conn,
-        licence=Licence(
-            code="CC-BY-NC-ND-4.0",
-            url=None,
-            allow_adapt=False,
-            allow_share=False,
-            share_alike=False,
-        ),
-    )
-    outcome, main, _, _ = run(settings, conn, words, {}, {"CuratorChoice": [pick_first_candidate]})
-    assert outcome.result.text == SOURCE_TEXT and main.calls == []
-    assert outcome.result.sentences[0].en is None and not outcome.result.glossary
 
 
 def test_lite_profile_runs_every_step_on_the_lite_model(

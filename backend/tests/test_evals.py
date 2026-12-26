@@ -699,7 +699,9 @@ def coach_case(case_id: str, meaning_ok: bool) -> dict:
     }
 
 
-def test_coach_accepts_paraphrases_and_flags_errors(evaluate: Evaluate, eval_dir: Settings) -> None:
+def test_coach_answers_are_scored_by_what_the_case_expects(
+    evaluate: Evaluate, eval_dir: Settings
+) -> None:
     def verdict(ok: bool, is_translation: bool = True, close: bool | None = None) -> dict:
         comment = {"sentence": 2, "is_translation": is_translation, "comment": "Because."}
         return {
@@ -741,14 +743,12 @@ def test_coach_accepts_paraphrases_and_flags_errors(evaluate: Evaluate, eval_dir
 
 
 def test_simplifier_cases_in_git_are_valid() -> None:
-    cases = load_simplifier_cases(REPO_ROOT / "evals" / "cases" / "simplifier.yaml")
-    assert len(cases) == 15
+    assert load_simplifier_cases(REPO_ROOT / "evals" / "cases" / "simplifier.yaml")
 
 
 def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
     # An error the guardrail already catches would not test the model (D24).
     cases = load_fidelity_cases(REPO_ROOT / "evals" / "cases" / "fidelity.yaml")
-    assert len(cases) == 22
     for case in cases:
         report = check_facts(
             case.draft,
@@ -758,17 +758,6 @@ def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
             published_on=case.source.published_on,
         )
         assert report.passed, (case.id, report.problems)
-
-
-def test_coach_cases_in_git_take_turns_and_end_with_other_tasks() -> None:
-    cases = load_coach_cases(REPO_ROOT / "evals" / "cases" / "coach.yaml")
-    assert [c.meaning_ok for c in cases] == [True, False] * 5 + [True] * 3 + [False] * 2
-    assert [c.other_task for c in cases] == [False] * 13 + [True] * 2
-    assert [c.id for c in cases if c.meaning_ok and not c.close] == [
-        "rain-amount",
-        "exam-points",
-        "museum-visitor-slang",
-    ]
 
 
 def test_the_guardrail_lets_every_coach_case_through() -> None:

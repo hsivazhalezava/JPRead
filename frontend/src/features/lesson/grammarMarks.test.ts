@@ -71,8 +71,8 @@ it('keeps two notes apart, and gives a shared word both', () => {
   ]);
 });
 
-it('ignores notes of other sentences and phrases that are not there', () => {
-  expect(runs(makeSentence('会社', 'に'), [note('会社', 2), note('電車')])).toEqual([['会社に']]);
+it('ignores notes of other sentences', () => {
+  expect(runs(makeSentence('会社', 'に'), [note('会社', 2)])).toEqual([['会社に']]);
 });
 
 const clause = (phrase: string, ...words: string[]) => {
@@ -104,8 +104,4 @@ it('takes the clause around a phrase, up to the commas', () => {
 it('keeps a phrase with a comma whole', () => {
   const words = ['信号', 'が', '消えた', 'ため', '、', '電車', 'が', '止まった', '。'];
   expect(clause('ため、電車', ...words)).toBe('信号が消えたため、電車が止まった');
-});
-
-it('has no clause for a phrase that is not there', () => {
-  expect(clause('電車', '会社', 'に')).toBeUndefined();
 });

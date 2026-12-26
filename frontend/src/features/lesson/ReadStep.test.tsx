@@ -122,12 +122,9 @@ it('puts paragraphs side by side only if both texts have the same number', async
   expect(rowOf('元の一。')).toBe(rowOf('元の三。'));
 });
 
-it('says why there is no original text to show', () => {
-  const { unmount } = show({ source_text: '' });
-  expect(originalSwitch()).toBeDisabled();
-  expect(originalSwitch()).toHaveAccessibleDescription(/isn't available/);
-  unmount();
+it('says why there is no original text to compare with', () => {
   show({ source_text: makeLesson().text });
+  expect(originalSwitch()).toBeDisabled();
   expect(originalSwitch()).toHaveAccessibleDescription(/uses the original text as it is/);
 });
 

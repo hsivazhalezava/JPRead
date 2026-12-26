@@ -384,8 +384,8 @@ it('opens the grammar note from the card of a marked word', async () => {
 
 it('shows the level of a grammar note, if it has one', async () => {
   const notes = makeLesson().grammar_notes;
-  const old = notes.map((note) => ({ ...note, pattern: '〜を', level: null }));
-  show(makeLesson({ grammar_notes: [...notes, ...old] }), '/?step=read');
+  const withoutLevel = notes.map((note) => ({ ...note, pattern: '〜を', level: null }));
+  show(makeLesson({ grammar_notes: [...notes, ...withoutLevel] }), '/?step=read');
   await openColumn('Glossary and grammar');
   await userEvent.click(screen.getByRole('tab', { name: /Grammar/ }));
   expect(screen.getAllByText(/^about N/).map((chip) => chip.textContent)).toContain('about N5');

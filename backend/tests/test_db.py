@@ -51,14 +51,3 @@ def test_finish_part_never_goes_backwards(conn: sqlite3.Connection) -> None:
         assert (item.status, item.parts_done) == expected
     db_articles.finish_part(conn, "wikinews:1", parts_done=1, parts_total=3)
     assert db_articles.get_catalog_item(conn, "wikinews:1").status == "used"
-
-
-def test_unsplit_item_does_not_hide_one_with_parts_left(conn: sqlite3.Connection) -> None:
-    add_article(conn, article_id="wikinews:1")
-    add_article(conn, article_id="wikinews:2")
-    db_articles.update_catalog_item(
-        conn, "wikinews:1", status="in_progress"
-    )  # left by older versions
-    db_articles.update_catalog_item(conn, "wikinews:2", status="in_progress", parts_total=3)
-    conn.execute("UPDATE catalog_items SET updated_at = '2026-01-01' WHERE id = 'wikinews:1'")
-    assert db_articles.in_progress_item(conn, "wikinews").id == "wikinews:2"

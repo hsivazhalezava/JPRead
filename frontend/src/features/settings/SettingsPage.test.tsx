@@ -74,7 +74,7 @@ it('takes the saved message away after 4 seconds', async () => {
   expect(screen.queryByText(/^Saved\./)).not.toBeInTheDocument();
 });
 
-it('changes what is left out of stories', async () => {
+it('changes the topics that are left out', async () => {
   answer('/settings', makeSettings());
   const changed = makeSettings({ exclude: ['sexual_content'] });
   const saved = accept('put', '/settings', changed);

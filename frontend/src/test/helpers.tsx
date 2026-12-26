@@ -37,7 +37,6 @@ export const server = setupServer(
   ),
 );
 
-/** Answer GET requests to an API path, such as /lessons/today. */
 type Body = object | (() => object | null);
 
 const isFactory = (body: Body): body is () => object | null => typeof body === 'function';
@@ -48,6 +47,7 @@ export const instance = <T,>(value: unknown, type: new () => T): T => {
   throw new Error(`Expected ${type.name}`);
 };
 
+/** Answer GET requests to an API path, such as /lessons/today. */
 export const answer = (path: string, body: Body): void => {
   server.use(http.get(`*/api${path}`, () => HttpResponse.json(isFactory(body) ? body() : body)));
 };
