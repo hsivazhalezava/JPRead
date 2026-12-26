@@ -420,3 +420,68 @@ def test_another_spelling_of_known_grammar_adds_nothing(
     assert client.get(f"/api/lessons/{run_id}/known_grammar").json() == []
     db_lessons.add_known_grammar(conn, "〜が / 〜は", run_id)
     assert [k["pattern"] for k in client.get("/api/known_grammar").json()] == ["〜が / 〜は"]
+
+
+LISTS = ["/api/words", "/api/known_words", "/api/known_grammar"]
+
+
+def fill_lists(client: ApiClient) -> str:
+    """Make a lesson, and add two of its words and a pattern to every list that takes them.
+
+    Args:
+        client: Test client.
+
+    Returns:
+        The lesson id.
+    """
+    jmdict_path(client.settings.downloads_dir).write_bytes(gzip.compress(JMDICT))
+    run_id = lesson_with_hard_word(client)
+    for path in ("/api/words", "/api/known_words"):
+        for word, reading in (("住民", "じゅうみん"), ("会社", "かいしゃ")):
+            body = {"lesson_id": run_id, "word": word, "reading": reading}
+            assert client.post(path, json=body).status_code == 201
+    body = {"lesson_id": run_id, "pattern": "が"}
+    assert client.post("/api/known_grammar", json=body).status_code == 201
+    return run_id
+
+
+@pytest.mark.parametrize("path", LISTS)
+def test_a_removed_entry_is_put_back_as_it_was(client: ApiClient, path: str) -> None:
+    fill_lists(client)
+    before = client.get(path).json()
+    oldest = before[-1]
+    client.delete(f"{path}/{oldest['id']}")
+    for _ in range(2):  # the second time changes nothing
+        assert client.post("/api/undo", json=oldest).status_code == 204
+        assert client.get(path).json() == before
+
+
+def test_putting_back_a_word_that_was_added_again_keeps_the_new_one(client: ApiClient) -> None:
+    run_id = fill_lists(client)
+    removed = client.get("/api/words").json()[0]
+    client.delete(f"/api/words/{removed['id']}")
+    body = {"lesson_id": run_id, "word": removed["word"], "reading": removed["reading"]}
+    client.post("/api/words", json=body)
+    words = client.get("/api/words").json()
+    assert client.post("/api/undo", json=removed).status_code == 204
+    assert client.get("/api/words").json() == words and removed not in words
+
+
+@pytest.mark.parametrize("path", LISTS)
+def test_words_and_grammar_outlive_their_lesson(
+    client: ApiClient, conn: sqlite3.Connection, path: str
+) -> None:
+    run_id = fill_lists(client)
+    before = client.get(path).json()
+    csv = client.get("/api/words/export.csv").text
+    conn.execute("DELETE FROM lessons WHERE id = ?", (run_id,))
+
+    without_lesson = [entry | {"lesson_id": None, "lesson_title": None} for entry in before]
+    assert client.get(path).json() == without_lesson
+    assert client.get("/api/words/export.csv").text == csv
+
+    # Removed now, or while the lesson was still there.
+    for entry in (without_lesson[0], before[0]):
+        assert client.delete(f"{path}/{entry['id']}").status_code == 204
+        assert client.post("/api/undo", json=entry).status_code == 204
+        assert client.get(path).json() == without_lesson

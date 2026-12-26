@@ -16,7 +16,6 @@ export const KnownGrammarList = () => {
     useRemovable<KnownGrammar>({
       path: apiPaths.knownGrammar,
       itemPath: apiPaths.knownPattern,
-      addAgain: ({ lesson_id, pattern }) => ({ lesson_id, pattern }),
     });
   if (!data) return <LoadState error={error} onRetry={reload} />;
   return (

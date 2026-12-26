@@ -711,6 +711,18 @@ def remove_known_grammar(grammar_id: int, conn: Conn) -> None:
         raise HTTPException(404, f"No known pattern {grammar_id}.")
 
 
+@router.post("/undo", status_code=204)
+def undo_removal(entry: SavedWord | KnownWord | KnownGrammar, conn: Conn) -> None:
+    """Put back a removed word or pattern as the list had it. It does not need its lesson.
+    \f
+
+    Args:
+        entry: The removed entry.
+        conn: Database connection.
+    """
+    db_lessons.undo_removal(conn, entry)
+
+
 # --- pasted text ---------------------------------------------------------------------------
 
 

@@ -5,6 +5,8 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 ## Next
 
 1. **[Known words](features/known-words.md):** words the learner knows do not count as hard.
+2. **[Delete lessons](features/delete-lessons.md):** completely, with an option to offer the text again.
+3. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
 
 Not planned in detail yet:
 

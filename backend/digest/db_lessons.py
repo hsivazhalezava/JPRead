@@ -254,7 +254,7 @@ def latest_lesson_for_date(conn: sqlite3.Connection, lesson_date: str) -> Lesson
 
 _SAVED_WORDS = """
     SELECT w.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM saved_words w JOIN lessons l ON l.id = w.lesson_id
+    FROM saved_words w LEFT JOIN lessons l ON l.id = w.lesson_id
 """
 
 
@@ -323,7 +323,7 @@ def delete_word(conn: sqlite3.Connection, word_id: int) -> bool:
 
 _KNOWN_WORDS = """
     SELECT w.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM known_words w JOIN lessons l ON l.id = w.lesson_id
+    FROM known_words w LEFT JOIN lessons l ON l.id = w.lesson_id
 """
 
 
@@ -392,7 +392,7 @@ def delete_known_word(conn: sqlite3.Connection, word_id: int) -> bool:
 
 _KNOWN_GRAMMAR = """
     SELECT g.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM known_grammar g JOIN lessons l ON l.id = g.lesson_id
+    FROM known_grammar g LEFT JOIN lessons l ON l.id = g.lesson_id
 """
 
 
@@ -442,3 +442,32 @@ def delete_known_grammar(conn: sqlite3.Connection, grammar_id: int) -> bool:
         False if there is no such pattern.
     """
     return conn.execute("DELETE FROM known_grammar WHERE id = ?", (grammar_id,)).rowcount > 0
+
+
+# --- undo --------------------------------------------------------------------------------------
+
+_LIST_TABLES = {
+    SavedWord: "saved_words",
+    KnownWord: "known_words",
+    KnownGrammar: "known_grammar",
+}
+
+
+def undo_removal(conn: sqlite3.Connection, entry: SavedWord | KnownWord | KnownGrammar) -> None:
+    """Put an entry back into the list it was removed from, as it was. Its lesson may be gone. If it
+    has been added again since, nothing changes.
+
+    Args:
+        conn: Database connection.
+        entry: The removed entry. Its type says which list it belongs to.
+    """
+    fields = entry.model_dump(exclude={"lesson_title"})
+    values = ", ".join(
+        "(SELECT id FROM lessons WHERE id = :lesson_id)" if name == "lesson_id" else f":{name}"
+        for name in fields
+    )
+    conn.execute(
+        f"INSERT INTO {_LIST_TABLES[type(entry)]} ({', '.join(fields)}) VALUES ({values}) "
+        "ON CONFLICT DO NOTHING",
+        fields,
+    )

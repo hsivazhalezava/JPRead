@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
@@ -6,10 +6,14 @@ import { accept, answer, makeKnownGrammar, makeWord, renderAt, server } from '..
 import { WordsPage } from './WordsPage';
 
 it('lists the words with their lesson, and removes one', async () => {
-  answer('/words', [
-    makeWord({ id: 2, word: '駅', reading: 'えき', meaning: 'station', meaning_source: 'jmdict' }),
-    makeWord(),
-  ]);
+  const station = makeWord({
+    id: 2,
+    word: '駅',
+    reading: 'えき',
+    meaning: 'station',
+    meaning_source: 'jmdict',
+  });
+  answer('/words', [station, makeWord()]);
   const removed: string[] = [];
   server.use(
     http.delete('*/api/words/:id', ({ params }) => {
@@ -36,14 +40,40 @@ it('lists the words with their lesson, and removes one', async () => {
   expect(removed).toEqual(['2']);
   expect(screen.queryByText(/JMdict/)).not.toBeInTheDocument();
 
-  // Undo saves it again, with a new id.
-  const saved = accept('post', '/words', makeWord({ id: 9, word: '駅', reading: 'えき' }), 201);
+  const undone = accept('post', '/undo', {});
   expect(screen.getByRole('status')).toHaveTextContent('Removed 駅.');
   expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByText('2 saved words')).toBeVisible();
-  expect(saved).toEqual([{ lesson_id: 'run1', word: '駅', reading: 'えき' }]);
+  expect(undone).toEqual([station]);
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
+});
+
+it('puts a word back at its old place', async () => {
+  const oldest = makeWord({ id: 1, word: '町' });
+  answer('/words', [makeWord({ id: 3, word: '駅' }), makeWord({ id: 2 }), oldest]);
+  server.use(http.delete('*/api/words/:id', () => new HttpResponse(null, { status: 204 })));
+  accept('post', '/undo', {});
+  renderAt(<WordsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove 町' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByText('3 saved words')).toBeVisible();
+  const words = screen.getAllByRole('rowheader').map((th) => th.textContent);
+  expect(words).toEqual(['駅', '発表', '町']);
+});
+
+it('lists words and grammar whose lesson was deleted, without a link', async () => {
+  const deleted = { lesson_id: null, lesson_title: null };
+  answer('/words', [makeWord(deleted)]);
+  answer('/known_grammar', [makeKnownGrammar(deleted)]);
+  renderAt(<WordsPage />);
+  const word = await screen.findByRole('row', { name: /発表/ });
+  expect(within(word).getByRole('cell', { name: '-' })).toBeVisible();
+  expect(within(word).queryByRole('link')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('tab', { name: 'Known grammar' }));
+  const pattern = await screen.findByRole('row', { name: /〜によると/ });
+  expect(within(pattern).getByRole('cell', { name: '-' })).toBeVisible();
+  expect(within(pattern).queryByRole('link')).not.toBeInTheDocument();
 });
 
 it('finds words by their word, reading or meaning', async () => {
@@ -88,10 +118,8 @@ const openGrammar = async () => {
 };
 
 it('lists the known grammar, removes a pattern and brings it back', async () => {
-  answer('/known_grammar', [
-    makeKnownGrammar({ id: 2, pattern: '〜ため' }),
-    makeKnownGrammar({ id: 1 }),
-  ]);
+  const pattern = makeKnownGrammar({ id: 2, pattern: '〜ため' });
+  answer('/known_grammar', [pattern, makeKnownGrammar({ id: 1 })]);
   const removed: string[] = [];
   server.use(
     http.delete('*/api/known_grammar/:id', ({ params }) => {
@@ -109,11 +137,10 @@ it('lists the known grammar, removes a pattern and brings it back', async () => 
   expect(screen.getByRole('status')).toHaveTextContent('Removed 〜ため.');
   expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
 
-  const again = makeKnownGrammar({ id: 9, pattern: '〜ため' });
-  const added = accept('post', '/known_grammar', again, 201);
+  const undone = accept('post', '/undo', {});
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByText(/^2 known patterns\./)).toBeVisible();
-  expect(added).toEqual([{ lesson_id: 'run1', pattern: '〜ため' }]);
+  expect(undone).toEqual([pattern]);
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
 

@@ -25,6 +25,7 @@ export const apiPaths = {
   wordsExport: `${WORDS}/export.csv`,
   knownGrammar: KNOWN_GRAMMAR,
   knownPattern: (id: number) => `${KNOWN_GRAMMAR}/${id}`,
+  undo: '/undo',
   paste: '/paste',
   runs: RUNS,
   unfinishedRuns: `${RUNS}/unfinished`,

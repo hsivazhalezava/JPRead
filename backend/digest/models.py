@@ -156,8 +156,8 @@ class SavedWord(BaseModel):
     reading: str
     meaning: str | None
     meaning_source: MeaningSource | None
-    lesson_id: str  # where it was saved first
-    lesson_title: str
+    lesson_id: str | None  # where it was saved first. None once that lesson is deleted
+    lesson_title: str | None
     saved_at: str  # UTC ISO timestamp
 
 
@@ -167,16 +167,16 @@ class KnownWord(BaseModel):
     reading: str
     meaning: str | None
     meaning_source: MeaningSource | None
-    lesson_id: str  # where it was marked first
-    lesson_title: str
+    lesson_id: str | None  # like that of a saved word
+    lesson_title: str | None
     known_at: str  # UTC ISO timestamp
 
 
 class KnownGrammar(BaseModel):
     id: int
     pattern: str  # as the note has it
-    lesson_id: str  # the lesson of the note
-    lesson_title: str
+    lesson_id: str | None  # like that of a saved word
+    lesson_title: str | None
     known_at: str  # UTC ISO timestamp
 
 

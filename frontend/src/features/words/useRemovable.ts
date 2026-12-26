@@ -1,21 +1,16 @@
 import { useState } from 'react';
 import { post, remove } from '../../api/client';
+import { apiPaths } from '../../api/paths';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
 
-interface RemovableOptions<T> {
+interface RemovableOptions {
   path: string;
   itemPath: (id: number) => string;
-  /** The request that adds a removed item again. */
-  addAgain: (item: T) => object;
 }
 
 /** A list of the learner's, whose items can be removed, with undo for the last one. */
-export const useRemovable = <T extends { id: number }>({
-  path,
-  itemPath,
-  addAgain,
-}: RemovableOptions<T>) => {
+export const useRemovable = <T extends { id: number }>({ path, itemPath }: RemovableOptions) => {
   const { data, error, reload, setData } = useGet<T[]>(path);
   const { busy, error: changeError, run } = useAction();
   const [removed, setRemoved] = useState<T | null>(null);
@@ -36,9 +31,8 @@ export const useRemovable = <T extends { id: number }>({
       }),
     onUndo: (item: T) =>
       void run(async () => {
-        const added = await post<T>(path, addAgain(item));
-        // A new id and date, so it is the newest.
-        setData([added, ...items.filter((i) => i.id !== added.id)]);
+        await post<null>(apiPaths.undo, item);
+        setData([...items, item].sort((a, b) => b.id - a.id)); // the newest first
         setRemoved(null);
       }),
   };

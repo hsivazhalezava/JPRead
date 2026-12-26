@@ -150,13 +150,14 @@ CREATE TABLE IF NOT EXISTS coach_feedback (
     PRIMARY KEY (lesson_id, sentence)
 );
 
+-- Words and patterns do not belong to a lesson. lesson_id only says where they were first met.
 CREATE TABLE IF NOT EXISTS saved_words (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     word            TEXT NOT NULL,      -- dictionary form
     reading         TEXT NOT NULL,
     meaning         TEXT,
     meaning_source  TEXT,
-    lesson_id       TEXT NOT NULL REFERENCES lessons(id),
+    lesson_id       TEXT REFERENCES lessons(id) ON DELETE SET NULL,
     saved_at        TEXT NOT NULL,
     UNIQUE (word, reading)
 );
@@ -168,7 +169,7 @@ CREATE TABLE IF NOT EXISTS known_words (
     reading         TEXT NOT NULL,
     meaning         TEXT,
     meaning_source  TEXT,
-    lesson_id       TEXT NOT NULL REFERENCES lessons(id),
+    lesson_id       TEXT REFERENCES lessons(id) ON DELETE SET NULL,
     known_at        TEXT NOT NULL,
     UNIQUE (word, reading)
 );
@@ -177,7 +178,7 @@ CREATE TABLE IF NOT EXISTS known_words (
 CREATE TABLE IF NOT EXISTS known_grammar (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     pattern    TEXT NOT NULL UNIQUE,
-    lesson_id  TEXT NOT NULL REFERENCES lessons(id),
+    lesson_id  TEXT REFERENCES lessons(id) ON DELETE SET NULL,
     known_at   TEXT NOT NULL
 );
 

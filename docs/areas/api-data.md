@@ -6,11 +6,13 @@ Code: `digest/api/`, and `db.py`, `db_articles.py` and `db_lessons.py` in `diges
 
 Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_words` (words the learner knows), `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
 
-A saved word keeps its dictionary form, reading, English meaning and the lesson it came from. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
+A saved word keeps its dictionary form, reading and English meaning. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
 A known word keeps the same fields. The two lists are independent, and a word can be in both.
 
-Only words of the lesson can be saved or marked as known. The spelling and reading must both match a word of the lesson, and the meaning comes from the lesson or JMdict, not from the request.
+Saved words, known words and known grammar do not belong to a lesson. `lesson_id` only says where one was first met, and is cleared if that lesson is deleted.
+
+Only words of the lesson can be saved or marked as known. The spelling and reading must both match a word of the lesson, and the meaning comes from the lesson or JMdict, not from the request. The exception is Undo: a removed entry is put back as the list had it, so that it does not need its lesson.
 
 A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる. Older lessons have some of these in the other kana, so readings are compared without the difference.
 
@@ -43,6 +45,7 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | GET, POST | `/api/known_grammar` | List and add known grammar patterns. Only patterns of a lesson's notes |
 | GET | `/api/lessons/{id}/known_grammar` | The notes of a lesson that are known, also in another spelling |
 | DELETE | `/api/known_grammar/{id}` | Remove a known pattern |
+| POST | `/api/undo` | Put back a removed saved word, known word or known pattern, with its old id and date |
 | GET | `/api/paste` | The pasted text the next lesson would use, if one is waiting or has parts left |
 | POST | `/api/paste` | Store a private article. A run with the source `paste` makes its lesson |
 | GET, PUT | `/api/settings` | Level, voice, exclusions, monthly spending limit |

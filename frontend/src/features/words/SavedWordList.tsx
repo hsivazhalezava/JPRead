@@ -20,7 +20,6 @@ export const SavedWordList = () => {
     useRemovable<SavedWord>({
       path: apiPaths.words,
       itemPath: apiPaths.word,
-      addAgain: ({ lesson_id, word, reading }) => ({ lesson_id, word, reading }),
     });
   if (!data) return <LoadState error={error} onRetry={reload} />;
   return (

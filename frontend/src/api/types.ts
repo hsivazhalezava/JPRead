@@ -106,8 +106,8 @@ export interface SavedWord {
   reading: string;
   meaning: string | null;
   meaning_source: MeaningSource | null;
-  lesson_id: string;
-  lesson_title: string;
+  lesson_id: string | null; // null once that lesson is deleted
+  lesson_title: string | null;
   saved_at: string;
 }
 
@@ -115,8 +115,8 @@ export interface SavedWord {
 export interface KnownGrammar {
   id: number;
   pattern: string;
-  lesson_id: string;
-  lesson_title: string;
+  lesson_id: string | null; // null once that lesson is deleted
+  lesson_title: string | null;
   known_at: string;
 }
 

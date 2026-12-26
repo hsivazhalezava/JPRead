@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import type { KnownGrammar } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Pager } from '../../components/Pager';
 import { pageOf } from '../../components/pages';
 import { Table } from '../../components/Table';
 import { formatShortDate } from '../../utils/format';
-import { lessonRoute } from '../../utils/routes';
+import { FromLesson } from './FromLesson';
 import styles from './WordsPage.module.css';
 
 const PAGE = 11;
@@ -44,9 +43,7 @@ export const KnownGrammarTable = ({ patterns, disabled, onRemove }: KnownGrammar
                 {known.pattern}
               </th>
               <td className={styles.lesson}>
-                <Link to={lessonRoute(known.lesson_id)} lang="ja">
-                  {known.lesson_title}
-                </Link>
+                <FromLesson id={known.lesson_id} title={known.lesson_title} />
               </td>
               <td className={styles.saved}>{formatShortDate(known.known_at)}</td>
               <td>
