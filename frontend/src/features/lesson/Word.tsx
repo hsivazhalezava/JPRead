@@ -5,7 +5,7 @@ import { classNames } from '../../utils/classNames';
 import { CardAnchor } from './CardAnchor';
 import styles from './Word.module.css';
 import type { OpenCardState } from './useOpenCard';
-import type { SavedWords } from './useSavedWords';
+import type { WordLists } from './useWordLists';
 import { WordCard } from './WordCard';
 
 interface WordProps {
@@ -13,11 +13,13 @@ interface WordProps {
   cardKey: string;
   card: OpenCardState;
   token: Token;
+  /** Of the lesson. */
+  targetLevel: string;
   glossaryItem: GlossaryItem | undefined;
   /** The notes whose phrase has this word. */
   grammarNotes: GrammarNote[];
   onOpenNote: (note: GrammarNote) => void;
-  savedWords: SavedWords;
+  wordLists: WordLists;
   breakAfter: boolean;
 }
 
@@ -26,10 +28,11 @@ export const Word = ({
   cardKey,
   card,
   token,
+  targetLevel,
   glossaryItem,
   grammarNotes,
   onOpenNote,
-  savedWords,
+  wordLists,
   breakAfter,
 }: WordProps) => {
   const button = useRef<HTMLSpanElement>(null);
@@ -48,13 +51,14 @@ export const Word = ({
     >
       <WordCard
         token={token}
+        targetLevel={targetLevel}
         glossaryItem={glossaryItem}
         grammarNotes={grammarNotes}
         onOpenNote={(note) => {
           card.close();
           onOpenNote(note);
         }}
-        savedWords={savedWords}
+        wordLists={wordLists}
         onClose={card.pinned ? close : undefined}
       />
     </CardAnchor>

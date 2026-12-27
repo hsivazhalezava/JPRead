@@ -20,7 +20,7 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 
 - **Today:** lesson with Listen, Read and Translate steps
 - **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
-- **Words & Grammar:** two tabs. Saved words: remove a word, export CSV. Known grammar: remove a pattern
+- **Words & Grammar:** three tabs. Saved words: remove a word, export CSV. Known words: remove a word. Known grammar: remove a pattern
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen.
 

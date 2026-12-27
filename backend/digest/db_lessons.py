@@ -4,6 +4,7 @@ grammar."""
 from __future__ import annotations
 
 import sqlite3
+from typing import NamedTuple
 
 from digest.db import utcnow
 from digest.models import (
@@ -250,210 +251,85 @@ def latest_lesson_for_date(conn: sqlite3.Connection, lesson_date: str) -> Lesson
     return Lesson.model_validate_json(row["data"]) if row else None
 
 
-# --- saved words -------------------------------------------------------------------------------
+# --- saved words, known words and known grammar ------------------------------------------------
 
-_SAVED_WORDS = """
-    SELECT w.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM saved_words w LEFT JOIN lessons l ON l.id = w.lesson_id
-"""
+type ListEntry = SavedWord | KnownWord | KnownGrammar
 
 
-def save_word(
-    conn: sqlite3.Connection,
-    *,
-    word: str,
-    reading: str,
-    meaning: str | None,
-    meaning_source: str | None,
-    lesson_id: str,
-) -> SavedWord:
-    """Add a word to the learner's list. A word that is in it already is left as it is.
-
-    Args:
-        conn: Database connection.
-        word: Dictionary form.
-        reading: Its reading.
-        meaning: English meaning.
-        meaning_source: Where the meaning came from.
-        lesson_id: The lesson it is saved from.
-
-    Returns:
-        The stored word.
-    """
-    conn.execute(
-        """
-        INSERT INTO saved_words (word, reading, meaning, meaning_source, lesson_id, saved_at)
-        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (word, reading) DO NOTHING
-        """,
-        (word, reading, meaning, meaning_source, lesson_id, utcnow()),
-    )
-    row = conn.execute(
-        f"{_SAVED_WORDS} WHERE w.word = ? AND w.reading = ?", (word, reading)
-    ).fetchone()
-    return SavedWord.model_validate(dict(row))
+class _ListTable(NamedTuple):
+    name: str
+    key: tuple[str, ...]  # the unique columns
+    added: str  # column with the time an entry was added
 
 
-def saved_words(conn: sqlite3.Connection) -> list[SavedWord]:
-    """The learner's words, the newest first.
-
-    Args:
-        conn: Database connection.
-
-    Returns:
-        The words.
-    """
-    rows = conn.execute(f"{_SAVED_WORDS} ORDER BY w.id DESC").fetchall()
-    return [SavedWord.model_validate(dict(r)) for r in rows]
-
-
-def delete_word(conn: sqlite3.Connection, word_id: int) -> bool:
-    """Remove a word from the learner's list.
-
-    Args:
-        conn: Database connection.
-        word_id: Id of the saved word.
-
-    Returns:
-        False if there is no such word.
-    """
-    return conn.execute("DELETE FROM saved_words WHERE id = ?", (word_id,)).rowcount > 0
-
-
-# --- known words -------------------------------------------------------------------------------
-
-_KNOWN_WORDS = """
-    SELECT w.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM known_words w LEFT JOIN lessons l ON l.id = w.lesson_id
-"""
-
-
-def add_known_word(
-    conn: sqlite3.Connection,
-    *,
-    word: str,
-    reading: str,
-    meaning: str | None,
-    meaning_source: str | None,
-    lesson_id: str,
-) -> KnownWord:
-    """Add a word the learner knows. One that is in the list already is left as it is.
-
-    Args:
-        conn: Database connection.
-        word: Dictionary form.
-        reading: Its reading.
-        meaning: English meaning.
-        meaning_source: Where the meaning came from.
-        lesson_id: The lesson it is marked in.
-
-    Returns:
-        The stored word.
-    """
-    conn.execute(
-        """
-        INSERT INTO known_words (word, reading, meaning, meaning_source, lesson_id, known_at)
-        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (word, reading) DO NOTHING
-        """,
-        (word, reading, meaning, meaning_source, lesson_id, utcnow()),
-    )
-    row = conn.execute(
-        f"{_KNOWN_WORDS} WHERE w.word = ? AND w.reading = ?", (word, reading)
-    ).fetchone()
-    return KnownWord.model_validate(dict(row))
-
-
-def known_words(conn: sqlite3.Connection) -> list[KnownWord]:
-    """The words the learner knows, the newest first.
-
-    Args:
-        conn: Database connection.
-
-    Returns:
-        The words.
-    """
-    rows = conn.execute(f"{_KNOWN_WORDS} ORDER BY w.id DESC").fetchall()
-    return [KnownWord.model_validate(dict(r)) for r in rows]
-
-
-def delete_known_word(conn: sqlite3.Connection, word_id: int) -> bool:
-    """Remove a word from the ones the learner knows.
-
-    Args:
-        conn: Database connection.
-        word_id: Id of the known word.
-
-    Returns:
-        False if there is no such word.
-    """
-    return conn.execute("DELETE FROM known_words WHERE id = ?", (word_id,)).rowcount > 0
-
-
-# --- known grammar -----------------------------------------------------------------------------
-
-_KNOWN_GRAMMAR = """
-    SELECT g.*, json_extract(l.data, '$.title') AS lesson_title
-    FROM known_grammar g LEFT JOIN lessons l ON l.id = g.lesson_id
-"""
-
-
-def add_known_grammar(conn: sqlite3.Connection, pattern: str, lesson_id: str) -> KnownGrammar:
-    """Add a pattern the learner knows. One that is in the list already is left as it is.
-
-    Args:
-        conn: Database connection.
-        pattern: Grammar pattern, as the note has it.
-        lesson_id: The lesson of the note.
-
-    Returns:
-        The stored pattern.
-    """
-    conn.execute(
-        """
-        INSERT INTO known_grammar (pattern, lesson_id, known_at)
-        VALUES (?, ?, ?) ON CONFLICT (pattern) DO NOTHING
-        """,
-        (pattern, lesson_id, utcnow()),
-    )
-    row = conn.execute(f"{_KNOWN_GRAMMAR} WHERE g.pattern = ?", (pattern,)).fetchone()
-    return KnownGrammar.model_validate(dict(row))
-
-
-def known_grammar(conn: sqlite3.Connection) -> list[KnownGrammar]:
-    """The patterns the learner knows, the newest first.
-
-    Args:
-        conn: Database connection.
-
-    Returns:
-        The patterns.
-    """
-    rows = conn.execute(f"{_KNOWN_GRAMMAR} ORDER BY g.id DESC").fetchall()
-    return [KnownGrammar.model_validate(dict(r)) for r in rows]
-
-
-def delete_known_grammar(conn: sqlite3.Connection, grammar_id: int) -> bool:
-    """Remove a pattern from the ones the learner knows.
-
-    Args:
-        conn: Database connection.
-        grammar_id: Id of the pattern.
-
-    Returns:
-        False if there is no such pattern.
-    """
-    return conn.execute("DELETE FROM known_grammar WHERE id = ?", (grammar_id,)).rowcount > 0
-
-
-# --- undo --------------------------------------------------------------------------------------
-
-_LIST_TABLES = {
-    SavedWord: "saved_words",
-    KnownWord: "known_words",
-    KnownGrammar: "known_grammar",
+_LISTS: dict[type[ListEntry], _ListTable] = {
+    SavedWord: _ListTable("saved_words", ("word", "reading"), "saved_at"),
+    KnownWord: _ListTable("known_words", ("word", "reading"), "known_at"),
+    KnownGrammar: _ListTable("known_grammar", ("pattern",), "known_at"),
 }
 
 
-def undo_removal(conn: sqlite3.Connection, entry: SavedWord | KnownWord | KnownGrammar) -> None:
+def _select(table: _ListTable) -> str:
+    return (
+        "SELECT e.*, json_extract(l.data, '$.title') AS lesson_title "
+        f"FROM {table.name} e LEFT JOIN lessons l ON l.id = e.lesson_id"
+    )
+
+
+def add_entry[E: ListEntry](conn: sqlite3.Connection, kind: type[E], **values: str | None) -> E:
+    """Add an entry to one of the learner's lists. One that is in it already is left as it is.
+
+    Args:
+        conn: Database connection.
+        kind: Model of the entry, which says which list it is.
+        **values: Its columns, without the id and the time.
+
+    Returns:
+        The stored entry.
+    """
+    table = _LISTS[kind]
+    columns = values | {table.added: utcnow()}
+    conn.execute(
+        f"INSERT INTO {table.name} ({', '.join(columns)}) "
+        f"VALUES ({', '.join(f':{name}' for name in columns)}) "
+        f"ON CONFLICT ({', '.join(table.key)}) DO NOTHING",
+        columns,
+    )
+    same = " AND ".join(f"e.{name} = :{name}" for name in table.key)
+    row = conn.execute(f"{_select(table)} WHERE {same}", values).fetchone()
+    return kind.model_validate(dict(row))
+
+
+def entries[E: ListEntry](conn: sqlite3.Connection, kind: type[E]) -> list[E]:
+    """One of the learner's lists, the newest first.
+
+    Args:
+        conn: Database connection.
+        kind: Model of its entries.
+
+    Returns:
+        The entries.
+    """
+    rows = conn.execute(f"{_select(_LISTS[kind])} ORDER BY e.id DESC").fetchall()
+    return [kind.model_validate(dict(r)) for r in rows]
+
+
+def delete_entry(conn: sqlite3.Connection, kind: type[ListEntry], entry_id: int) -> bool:
+    """Remove an entry from one of the learner's lists.
+
+    Args:
+        conn: Database connection.
+        kind: Model of the entry.
+        entry_id: Its id.
+
+    Returns:
+        False if there is no such entry.
+    """
+    sql = f"DELETE FROM {_LISTS[kind].name} WHERE id = ?"
+    return conn.execute(sql, (entry_id,)).rowcount > 0
+
+
+def undo_removal(conn: sqlite3.Connection, entry: ListEntry) -> None:
     """Put an entry back into the list it was removed from, as it was. Its lesson may be gone. If it
     has been added again since, nothing changes.
 
@@ -467,7 +343,7 @@ def undo_removal(conn: sqlite3.Connection, entry: SavedWord | KnownWord | KnownG
         for name in fields
     )
     conn.execute(
-        f"INSERT INTO {_LIST_TABLES[type(entry)]} ({', '.join(fields)}) VALUES ({values}) "
+        f"INSERT INTO {_LISTS[type(entry)].name} ({', '.join(fields)}) VALUES ({values}) "
         "ON CONFLICT DO NOTHING",
         fields,
     )

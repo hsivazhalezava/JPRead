@@ -9,6 +9,7 @@ from datetime import date
 from digest import db_lessons
 from digest.config import Settings
 from digest.grading.wordlist import WordList
+from digest.models import KnownGrammar, KnownWord
 from digest.runner import RunOutcome, run_lesson
 from digest.tracing import Tracer
 from tests.conftest import (
@@ -150,11 +151,9 @@ def know(conn: sqlite3.Connection, *patterns: str, words: tuple[tuple[str, str],
         "FROM articles LIMIT 1"
     )
     for pattern in patterns:
-        db_lessons.add_known_grammar(conn, pattern, "old")
+        db_lessons.add_entry(conn, KnownGrammar, pattern=pattern, lesson_id="old")
     for word, reading in words:
-        db_lessons.add_known_word(
-            conn, word=word, reading=reading, meaning=None, meaning_source=None, lesson_id="old"
-        )
+        db_lessons.add_entry(conn, KnownWord, word=word, reading=reading, lesson_id="old")
 
 
 def grammar_issues(*issues: tuple[str, str]) -> dict:

@@ -61,5 +61,7 @@
   --card-width-large: 24rem; /* with a lot in it. Also read by placeCard.ts */
   --card-max-height-large: 24rem;
   --control-height: 2.75rem;
+  --icon-button: 2rem; /* Save word and I know this, on cards and glossary rows */
+  --toast-width: 35rem; /* error popup when a word action fails */
   --header-height: 4.75rem; /* a screen that fills the window takes the rest */
 }

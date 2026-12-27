@@ -6,8 +6,10 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 ## Behaviour
 
 **Marking a word**
-- "I know this" is on the word card and in the glossary, for words above the lesson's target level and graded words without a level. At N1 it is on every glossary word.
+- "I know this" is on the word card and in the glossary, for words above the lesson's target level and graded words without a level. So at N1 only words without a level have it, although the glossary has N1 words too.
 - Particles, names and other words that are not graded have no level either, and get no button. New lessons mark which words are graded. In lessons that exist already, a word without a level has the button only if it is in the glossary.
+- On the card and in the glossary, Save word and I know this are two icon buttons side by side, as in the design. If one fails, a popup over the text names the word and offers to try again.
+- The card belongs to the word and reading in the text. A glossary entry with the same spelling but another reading is not used.
 - Known and saved words are independent lists, and a word can be in both, for example to refresh it. Marking or removing a word in one does not change the other. The known words are a filter for the app, not a list to study, so they have no CSV export.
 - The Words page gets a third tab, "Known words", with the same search, table and undo as the saved words.
 - As with saved words, only words of a lesson are accepted, and none from Tadoku books.
@@ -32,7 +34,7 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 - [x] 1. Table `known_words` and its endpoints: list, add, remove. One form of the reading for saved and known words
 - [x] 2. Level check, glossary and the examples of grammar notes. The grade report stores the known words it did not count
 - [x] 3. Known words in the three simplifier prompts
-- [ ] 4. Word card, glossary and the known words on the Words page. The card sends the reading of the word in the text, not the one of a glossary entry with the same spelling
+- [x] 4. Word card, glossary and the known words on the Words page. The card sends the reading of the word in the text, not the one of a glossary entry with the same spelling
 - [ ] 5. "Why?" and "How it was made"
 
 ## Acceptance criteria
@@ -45,5 +47,5 @@ Areas: [level](../areas/level.md), [pipeline](../areas/pipeline.md), [api-data](
 - [x] Tests: known words are not in the glossary, and an example of a grammar note may have one
 - [x] Tests: marking or removing a known word does not change the saved words or the CSV, and removing a saved word does not change the known ones
 - [x] Tests: 種 read しゅ and 種 read たね are stored as two words, and a katakana word is one word, whichever kana its reading has
-- [ ] Tests: a word can be marked and unmarked by keyboard on the card and in the glossary, and removed on the Words page with undo
+- [x] Tests: a word can be marked and unmarked by keyboard on the card and in the glossary, and removed on the Words page with undo
 - [ ] In a real lesson, made by the owner, a known hard word from the source is still in the text

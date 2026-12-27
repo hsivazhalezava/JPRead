@@ -515,7 +515,7 @@ def words(conn: Conn) -> list[SavedWord]:
     Returns:
         The words.
     """
-    return db_lessons.saved_words(conn)
+    return db_lessons.entries(conn, SavedWord)
 
 
 @router.post("/words", status_code=201)
@@ -539,7 +539,7 @@ def add_word(body: WordIn, ctx: Ctx, conn: Conn) -> SavedWord:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
             does not have the word.
     """
-    return db_lessons.save_word(conn, **asdict(lesson_word(ctx, conn, body)))
+    return db_lessons.add_entry(conn, SavedWord, **asdict(lesson_word(ctx, conn, body)))
 
 
 @router.get("/words/export.csv")
@@ -554,7 +554,7 @@ def export_words(conn: Conn) -> Response:
         The file.
     """
     return Response(
-        words_csv(db_lessons.saved_words(conn)),
+        words_csv(db_lessons.entries(conn, SavedWord)),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="japanese-words.csv"'},
     )
@@ -572,7 +572,7 @@ def remove_word(word_id: int, conn: Conn) -> None:
     Raises:
         HTTPException: 404 if there is no such word.
     """
-    if not db_lessons.delete_word(conn, word_id):
+    if not db_lessons.delete_entry(conn, SavedWord, word_id):
         raise HTTPException(404, f"No saved word {word_id}.")
 
 
@@ -590,7 +590,7 @@ def known_words(conn: Conn) -> list[KnownWord]:
     Returns:
         The words.
     """
-    return db_lessons.known_words(conn)
+    return db_lessons.entries(conn, KnownWord)
 
 
 @router.post("/known_words", status_code=201)
@@ -611,7 +611,7 @@ def add_known_word(body: WordIn, ctx: Ctx, conn: Conn) -> KnownWord:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book, 422 if the lesson
             does not have the word.
     """
-    return db_lessons.add_known_word(conn, **asdict(lesson_word(ctx, conn, body)))
+    return db_lessons.add_entry(conn, KnownWord, **asdict(lesson_word(ctx, conn, body)))
 
 
 @router.delete("/known_words/{word_id}", status_code=204)
@@ -626,7 +626,7 @@ def remove_known_word(word_id: int, conn: Conn) -> None:
     Raises:
         HTTPException: 404 if there is no such word.
     """
-    if not db_lessons.delete_known_word(conn, word_id):
+    if not db_lessons.delete_entry(conn, KnownWord, word_id):
         raise HTTPException(404, f"No known word {word_id}.")
 
 
@@ -644,7 +644,7 @@ def known_grammar(conn: Conn) -> list[KnownGrammar]:
     Returns:
         The patterns.
     """
-    return db_lessons.known_grammar(conn)
+    return db_lessons.entries(conn, KnownGrammar)
 
 
 @router.post("/known_grammar", status_code=201)
@@ -667,8 +667,11 @@ def add_known_grammar(body: KnownGrammarIn, conn: Conn) -> KnownGrammar:
     found = text_lesson(conn, body.lesson_id, "A Tadoku book has no grammar notes.")
     if body.pattern not in {n.pattern for n in found.grammar_notes}:
         raise HTTPException(422, f"The lesson has no grammar note on {body.pattern}.")
-    known = (k for k in db_lessons.known_grammar(conn) if same_pattern(k.pattern, body.pattern))
-    return next(known, None) or db_lessons.add_known_grammar(conn, body.pattern, found.id)
+    known = db_lessons.entries(conn, KnownGrammar)
+    same = next((k for k in known if same_pattern(k.pattern, body.pattern)), None)
+    return same or db_lessons.add_entry(
+        conn, KnownGrammar, pattern=body.pattern, lesson_id=found.id
+    )
 
 
 @router.get("/lessons/{lesson_id}/known_grammar")
@@ -687,7 +690,7 @@ def known_notes(lesson_id: str, conn: Conn) -> list[KnownNote]:
         HTTPException: 404 if there is no such lesson, 409 for a Tadoku book.
     """
     found = text_lesson(conn, lesson_id, "A Tadoku book has no grammar notes.")
-    known = db_lessons.known_grammar(conn)
+    known = db_lessons.entries(conn, KnownGrammar)
     matches = {
         n.pattern: [k.id for k in known if same_pattern(k.pattern, n.pattern)]
         for n in found.grammar_notes
@@ -707,7 +710,7 @@ def remove_known_grammar(grammar_id: int, conn: Conn) -> None:
     Raises:
         HTTPException: 404 if there is no such pattern.
     """
-    if not db_lessons.delete_known_grammar(conn, grammar_id):
+    if not db_lessons.delete_entry(conn, KnownGrammar, grammar_id):
         raise HTTPException(404, f"No known pattern {grammar_id}.")
 
 

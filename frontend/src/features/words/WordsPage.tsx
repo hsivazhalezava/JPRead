@@ -2,16 +2,18 @@ import { useId, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { TabList } from '../../components/TabList';
 import { KnownGrammarList } from './KnownGrammarList';
+import { KnownWordList } from './KnownWordList';
 import { SavedWordList } from './SavedWordList';
 import styles from './WordsPage.module.css';
 
 const TABS = [
   { value: 'words', label: 'Saved words' },
+  { value: 'known', label: 'Known words' },
   { value: 'grammar', label: 'Known grammar' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
-const LISTS = { words: SavedWordList, grammar: KnownGrammarList };
+const LISTS = { words: SavedWordList, known: KnownWordList, grammar: KnownGrammarList };
 
 export const WordsPage = () => {
   const [open, setOpen] = useState<Tab>('words');

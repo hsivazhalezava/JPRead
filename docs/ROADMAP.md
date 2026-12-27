@@ -5,10 +5,11 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 ## Next
 
 1. **[Known words](features/known-words.md):** words the learner knows do not count as hard.
-2. **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
-3. **[Delete lessons](features/delete-lessons.md):** completely, with an option to offer the text again.
-4. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
-5. **[Scheduler](features/scheduler.md):** today's lesson is made by itself once a day, from a random source.
+2. **[Part of speech](features/part-of-speech.md):** the word card says noun, verb and so on, and particles get a shorter card.
+3. **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
+4. **[Delete lessons](features/delete-lessons.md):** completely, with an option to offer the text again.
+5. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
+6. **[Private texts use main](features/private-main.md):** pasted texts, and later private sources, never go to the free tier. Needed before any new private source.
 
 Not planned in detail yet:
 
@@ -27,6 +28,7 @@ Not planned in detail yet:
 
 ## Later
 
+- **[Scheduler](features/scheduler.md):** today's lesson is made by itself once a day, from a random source. Until then, lessons are made by hand.
 - Phone layout (D27)
 - New sources
 - Dictation exercise

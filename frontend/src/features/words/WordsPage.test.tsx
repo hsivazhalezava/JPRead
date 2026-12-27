@@ -2,7 +2,15 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { accept, answer, makeKnownGrammar, makeWord, renderAt, server } from '../../test/helpers';
+import {
+  accept,
+  answer,
+  makeKnownGrammar,
+  makeKnownWord,
+  makeWord,
+  renderAt,
+  server,
+} from '../../test/helpers';
 import { WordsPage } from './WordsPage';
 
 it('lists the words with their lesson, and removes one', async () => {
@@ -112,6 +120,46 @@ it('says how to save words when there are none', async () => {
   expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
 });
 
+const openKnownWords = async () => {
+  renderAt(<WordsPage />);
+  await userEvent.click(screen.getByRole('tab', { name: 'Known words' }));
+};
+
+it('lists the known words, finds, removes and brings one back', async () => {
+  const medal = makeKnownWord({ id: 2, word: 'メダル', reading: 'メダル', meaning: 'medal' });
+  answer('/known_words', [medal, makeKnownWord({ meaning_source: 'jmdict' })]);
+  const removed: string[] = [];
+  server.use(
+    http.delete('*/api/known_words/:id', ({ params }) => {
+      removed.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await openKnownWords();
+  expect(await screen.findByRole('row', { name: /発表.*announcement.*18 Dec 2026/ })).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Marked' })).toBeVisible();
+  expect(screen.getByText(/JMdict/)).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
+
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'medal');
+  expect(screen.getByRole('rowheader')).toHaveTextContent('メダル');
+  screen.getByRole('button', { name: 'Remove メダル' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByText(/^1 known word\./)).toBeVisible();
+  expect(removed).toEqual(['2']);
+
+  const undone = accept('post', '/undo', {});
+  expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByText(/^2 known words\./)).toBeVisible();
+  expect(undone).toEqual([medal]);
+});
+
+it('says how to mark words as known when there are none', async () => {
+  await openKnownWords();
+  expect(await screen.findByText('No known words yet')).toBeVisible();
+});
+
 const openGrammar = async () => {
   renderAt(<WordsPage />);
   await userEvent.click(screen.getByRole('tab', { name: 'Known grammar' }));
@@ -171,8 +219,8 @@ it('moves between the lists with the arrow keys', async () => {
   answer('/known_grammar', []);
   await openGrammar();
   await userEvent.keyboard('{ArrowLeft}');
-  expect(screen.getByRole('tab', { name: 'Saved words' })).toHaveFocus();
-  expect(await screen.findByText('No saved words yet')).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Known words' })).toHaveFocus();
+  expect(await screen.findByText('No known words yet')).toBeVisible();
 });
 
 it('says how to mark grammar as known when there is none', async () => {

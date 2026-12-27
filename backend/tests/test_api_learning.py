@@ -14,7 +14,7 @@ from digest import coach, db, db_lessons
 from digest.coach import NOT_A_TRANSLATION, verdict_for
 from digest.grading.jmdict import jmdict_path
 from digest.llm.errors import LLMError, RateLimited, Transient
-from digest.models import GlossaryItem, LessonToken
+from digest.models import GlossaryItem, KnownGrammar, LessonToken
 from tests.api_helpers import JMDICT, ApiClient, comments, send_to_coach, start_and_wait
 from tests.conftest import EASY_SENTENCE, SOURCE_TEXT, text_of_ratio
 
@@ -411,14 +411,14 @@ def test_another_spelling_of_known_grammar_adds_nothing(
     client: ApiClient, conn: sqlite3.Connection
 ) -> None:
     run_id = start_and_wait(client)
-    known = db_lessons.add_known_grammar(conn, "〜が / 〜は", run_id)
+    known = db_lessons.add_entry(conn, KnownGrammar, pattern="〜が / 〜は", lesson_id=run_id)
     r = client.post("/api/known_grammar", json={"lesson_id": run_id, "pattern": "が"})
     assert r.json() == known.model_dump()
     notes = client.get(f"/api/lessons/{run_id}/known_grammar").json()
     assert notes == [{"pattern": "が", "known_ids": [known.id]}]
-    db_lessons.delete_known_grammar(conn, known.id)
+    db_lessons.delete_entry(conn, KnownGrammar, known.id)
     assert client.get(f"/api/lessons/{run_id}/known_grammar").json() == []
-    db_lessons.add_known_grammar(conn, "〜が / 〜は", run_id)
+    db_lessons.add_entry(conn, KnownGrammar, pattern="〜が / 〜は", lesson_id=run_id)
     assert [k["pattern"] for k in client.get("/api/known_grammar").json()] == ["〜が / 〜は"]
 
 

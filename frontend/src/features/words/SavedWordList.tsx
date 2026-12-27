@@ -1,19 +1,16 @@
-import { useState } from 'react';
 import { API_ROOT, apiPaths } from '../../api/paths';
 import type { SavedWord } from '../../api/types';
-import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
-import { SearchField } from '../../components/SearchField';
 import { count } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
-import { matches } from '../../utils/search';
+import { DictionaryCredit } from './DictionaryCredit';
 import { RemovedNotice } from './RemovedNotice';
 import { useRemovable } from './useRemovable';
+import { WordSearch } from './WordSearch';
 import styles from './WordsPage.module.css';
-import { WordTable } from './WordTable';
 
 export const SavedWordList = () => {
   const { data, error, reload, busy, changeError, removed, onRemove, onUndo } =
@@ -38,57 +35,32 @@ export const SavedWordList = () => {
         busy={busy}
         onUndo={() => removed && onUndo(removed)}
       />
-      {data.length > 0 ? <Words words={data} disabled={busy} onRemove={onRemove} /> : <NoWords />}
-    </>
-  );
-};
-
-interface WordsProps {
-  words: SavedWord[];
-  disabled: boolean;
-  onRemove: (word: SavedWord) => void;
-}
-
-const Words = ({ words, disabled, onRemove }: WordsProps) => {
-  const [query, setQuery] = useState('');
-  const found = words.filter((word) => matches(query, word.word, word.reading, word.meaning));
-  return (
-    <>
-      <div className={styles.search}>
-        <SearchField
-          label="Search"
-          placeholder="Word, reading or meaning"
-          value={query}
-          onChange={setQuery}
-        />
-      </div>
-      {found.length > 0 ? (
-        <WordTable key={query} words={found} disabled={disabled} onRemove={onRemove} />
+      {data.length > 0 ? (
+        <>
+          <WordSearch
+            words={data}
+            dateLabel="Saved"
+            dateOf={(word) => word.saved_at}
+            disabled={busy}
+            onRemove={onRemove}
+          />
+          <ExportNote words={data} />
+        </>
       ) : (
-        <section role="status">
-          <p>No words match this search.</p>
-          <Button onClick={() => setQuery('')}>Clear search</Button>
-        </section>
+        <NoWords />
       )}
-      <ExportNote words={words} />
     </>
   );
 };
 
-const ExportNote = ({ words }: Pick<WordsProps, 'words'>) => {
-  const fromDictionary = words.some((w) => w.meaning && w.meaning_source !== 'llm');
+const ExportNote = ({ words }: { words: SavedWord[] }) => {
   return (
     <section className={styles.note}>
       <p>
         The CSV has three columns: word, reading and meaning. When you import it, pick a note type
         with three fields and match them to the columns. There are no flashcards in this app.
       </p>
-      {fromDictionary && (
-        <p>
-          Some meanings are from JMdict by the Electronic Dictionary Research and Development Group,{' '}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-        </p>
-      )}
+      <DictionaryCredit words={words} />
     </section>
   );
 };

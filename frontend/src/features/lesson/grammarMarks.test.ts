@@ -10,6 +10,7 @@ const makeSentence = (...words: string[]): Sentence => ({
     dictionary_form: surface,
     reading: surface,
     level: null,
+    is_content_word: false,
     ruby: [{ text: surface, reading: null }],
   })),
   en: null,

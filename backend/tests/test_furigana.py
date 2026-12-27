@@ -97,3 +97,10 @@ def test_the_reading_of_a_word_in_katakana_stays_in_katakana() -> None:
         ("を", "を"),
         ("使う", "つかう"),
     ]
+
+
+def test_content_words_are_marked() -> None:
+    words = WordList.from_entries([("魚", "さかな", "N5")])
+    tokens = annotate("東京で魚と心理学。", words)
+    content = [(t.surface, t.level) for t in tokens if t.is_content_word]
+    assert content == [("魚", "N5"), ("心理学", None)]

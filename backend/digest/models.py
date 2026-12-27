@@ -94,7 +94,9 @@ class LessonToken(BaseModel):
     surface: str
     dictionary_form: str
     reading: str  # reading of the dictionary form
-    level: str | None  # None for unlisted words and for words that are not graded
+    level: str | None  # None if the word is not in the JLPT list, or not a content word
+    # False for particles, names and numbers, which get no level. Also false in older lessons.
+    is_content_word: bool = False
     ruby: list[RubySpan]
 
 

@@ -6,6 +6,7 @@ import type { TextLesson } from '../../api/types';
 import {
   accept,
   answer,
+  makeKnownWord,
   makeLesson,
   makeSentences,
   makeWord,
@@ -45,7 +46,7 @@ it('shows the glossary meaning on hover, and only while hovering', async () => {
   show();
   await userEvent.hover(word('発表'));
   expect(screen.getByRole('status')).toHaveTextContent('announcement');
-  expect(screen.getByRole('status')).toHaveTextContent('about N3');
+  expect(screen.getByRole('status')).toHaveTextContent('about N2');
   await userEvent.unhover(word('発表'));
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
@@ -189,6 +190,234 @@ it('shows a katakana word as saved when the text has its reading in hiragana', a
   });
   await userEvent.click(word('ユーロ'));
   expect(await screen.findByRole('button', { name: 'Saved: ユーロ' })).toBeVisible();
+});
+
+it('marks a word as known and undoes it by keyboard, on the card and in the glossary', async () => {
+  const known = accept('post', '/known_words', makeKnownWord({ id: 5 }), 201);
+  const removed: string[] = [];
+  server.use(
+    http.delete('*/api/known_words/:id', ({ params }) => {
+      removed.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  show();
+  word('発表').focus();
+  await userEvent.keyboard('{Enter}');
+  const inCard = within(screen.getByRole('status'));
+  await expect.poll(() => inCard.getByRole('button', { name: /I know this/ })).toBeEnabled();
+  await userEvent.tab(); // Close
+  await userEvent.tab(); // Save word
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  const added = await inCard.findByRole('button', { name: 'Known: 発表' });
+  expect(added).toHaveFocus();
+  expect(known).toEqual([{ lesson_id: 'run1', word: '発表', reading: 'はっぴょう' }]);
+  expect(inCard.getByRole('button', { name: 'Save word: 発表' })).toBeVisible();
+
+  const inGlossary = within(screen.getByRole('tabpanel'));
+  inGlossary.getByRole('button', { name: 'Known: 発表' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(await inGlossary.findByRole('button', { name: 'I know this: 発表' })).toHaveFocus();
+  expect(removed).toEqual(['5']);
+});
+
+it('offers "I know this" only for words that count as hard', async () => {
+  const tokens = [
+    token('逆転', 'ぎゃくてん', 'N1'),
+    token('会社', 'かいしゃ', 'N5'),
+    token('保持', 'ほじ', 'N3'),
+    { ...token('競泳', 'きょうえい', null), is_content_word: true },
+    token('東京', 'とうきょう', null),
+  ];
+  answer('/meanings', { word: '', reading: '', meaning: null, meaning_source: null });
+  show({
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),
+    glossary: [],
+    grammar_notes: [],
+  });
+  const offered = async (text: string) => {
+    await userEvent.click(word(text));
+    const card = within(screen.getByRole('status'));
+    expect(card.getByRole('button', { name: `Save word: ${text}` })).toBeVisible();
+    return card.queryByRole('button', { name: `I know this: ${text}` }) !== null;
+  };
+  expect(await offered('逆転')).toBe(true);
+  expect(await offered('会社')).toBe(false);
+  expect(await offered('保持')).toBe(false); // the level of the lesson
+  expect(await offered('競泳')).toBe(true);
+  expect(screen.getByRole('status')).toHaveTextContent('not in the word list');
+  expect(await offered('東京')).toBe(false);
+  expect(screen.getByRole('status')).not.toHaveTextContent('word list');
+});
+
+it('offers "I know this" at N1 only for words without a level', async () => {
+  const item = { meaning: 'x', meaning_source: 'llm' } as const;
+  const tokens = [token('逆転', 'ぎゃくてん', 'N1'), token('競泳', 'きょうえい', null)];
+  show({
+    target_level: 'N1',
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),
+    glossary: [
+      { ...item, word: '逆転', reading: 'ぎゃくてん', level: 'N1' },
+      { ...item, word: '競泳', reading: 'きょうえい', level: null },
+    ],
+  });
+  const known = (panel: HTMLElement) =>
+    within(panel)
+      .queryAllByRole('button', { name: /^I know this/ })
+      .map((button) => button.getAttribute('aria-label'));
+  expect(known(screen.getByRole('tabpanel'))).toEqual(['I know this: 競泳']);
+  await userEvent.click(word('逆転'));
+  expect(known(screen.getByRole('status'))).toEqual([]);
+  await userEvent.click(word('競泳'));
+  expect(known(screen.getByRole('status'))).toEqual(['I know this: 競泳']);
+});
+
+it('takes a word with another reading than the glossary has for another word', async () => {
+  answer('/meanings', { word: '金', reading: 'かね', meaning: 'money', meaning_source: 'jmdict' });
+  const known = accept('post', '/known_words', makeKnownWord({ word: '金', reading: 'かね' }), 201);
+  const gold = {
+    word: '金',
+    reading: 'きん',
+    level: null,
+    meaning: 'gold',
+    meaning_source: 'llm',
+  } as const;
+  const tokens = [{ ...token('金', 'かね', null), is_content_word: true }];
+  show({
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),
+    glossary: [gold],
+  });
+  await userEvent.click(word('金'));
+  const card = within(screen.getByRole('status'));
+  expect(await card.findByText('money')).toBeVisible();
+  expect(card.queryByText('gold')).not.toBeInTheDocument();
+  await expect.poll(() => card.getByRole('button', { name: /I know this/ })).toBeEnabled();
+  await userEvent.click(card.getByRole('button', { name: /I know this/ }));
+  expect(await card.findByRole('button', { name: 'Known: 金' })).toBeVisible();
+  expect(known).toEqual([{ lesson_id: 'run1', word: '金', reading: 'かね' }]);
+  const glossary = within(screen.getByRole('tabpanel'));
+  expect(glossary.getByRole('button', { name: 'I know this: 金' })).toBeVisible();
+});
+
+it('names a word that could not be marked, and tries again', async () => {
+  accept('post', '/known_words', { detail: 'database is locked' }, 500);
+  show();
+  const know = within(screen.getByRole('tabpanel')).getByRole('button', {
+    name: 'I know this: 発表',
+  });
+  await expect.poll(() => know).toBeEnabled();
+  await userEvent.click(know);
+  const popup = await screen.findByRole('alert');
+  expect(popup).toHaveTextContent("Couldn't mark 発表 as known.");
+  expect(popup).toHaveTextContent('database is locked');
+  await userEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  await userEvent.click(know);
+  accept('post', '/known_words', makeKnownWord(), 201);
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('button', { name: 'Known: 発表' })).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    path: '/words',
+    entry: makeWord({ id: 7 }),
+    on: 'Saved: 発表',
+    off: 'Save word: 発表',
+    message: "Couldn't remove 発表 from the saved words.",
+  },
+  {
+    path: '/known_words',
+    entry: makeKnownWord({ id: 7 }),
+    on: 'Known: 発表',
+    off: 'I know this: 発表',
+    message: "Couldn't remove 発表 from the known words.",
+  },
+])('keeps a word that could not be removed from $path, and tries again', async (list) => {
+  answer(list.path, [list.entry]);
+  const asked: string[] = [];
+  const answerDelete = (status: number) =>
+    server.use(
+      http.delete(`*/api${list.path}/:id`, ({ params }) => {
+        asked.push(String(params.id));
+        return status === 204
+          ? new HttpResponse(null, { status })
+          : HttpResponse.json({ detail: 'database is locked' }, { status });
+      }),
+    );
+  answerDelete(500);
+  show();
+  const glossary = within(screen.getByRole('tabpanel'));
+  await userEvent.click(await glossary.findByRole('button', { name: list.on }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(list.message);
+  expect(glossary.getByRole('button', { name: list.on })).toBeVisible();
+
+  answerDelete(204);
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await glossary.findByRole('button', { name: list.off })).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(asked).toEqual(['7', '7']);
+});
+
+it('gives the focus back when the popup of a failed word closes', async () => {
+  accept('post', '/known_words', { detail: 'database is locked' }, 500);
+  show();
+  word('発表').focus();
+  await userEvent.keyboard('{Enter}');
+  const card = within(screen.getByRole('status'));
+  const know = card.getByRole('button', { name: 'I know this: 発表' });
+  await expect.poll(() => know).toBeEnabled();
+  const press = async (name: string) => {
+    (await screen.findByRole('button', { name })).focus();
+    await userEvent.keyboard('{Enter}');
+  };
+  know.focus();
+  await userEvent.keyboard('{Enter}');
+  await press('Try again');
+  expect(know).toHaveFocus();
+
+  const popup = within(await screen.findByRole('alert'));
+  await userEvent.click(screen.getByRole('tab', { name: /Glossary/ })); // closes the card
+  expect(know).not.toBeInTheDocument();
+  popup.getByRole('button', { name: 'Close' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveAttribute('data-step-panel');
+});
+
+it('does not take another known word until the first one is stored', async () => {
+  const stored: unknown[] = [];
+  let finish = () => {};
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.post('*/api/known_words', async ({ request }) => {
+      stored.push(await request.json());
+      await wait;
+      return HttpResponse.json(makeKnownWord(), { status: 201 });
+    }),
+  );
+  const items = makeLesson().glossary;
+  const others = items.map((item) => ({ ...item, word: '逆転', reading: 'ぎゃくてん' }));
+  show({ glossary: [...items, ...others] });
+  const glossary = within(screen.getByRole('tabpanel'));
+  const first = glossary.getByRole('button', { name: 'I know this: 発表' });
+  const second = glossary.getByRole('button', { name: 'I know this: 逆転' });
+  await expect.poll(() => first).toBeEnabled();
+  await userEvent.click(first);
+  expect(second).toHaveAttribute('aria-disabled', 'true');
+  expect(glossary.getByRole('button', { name: 'Save word: 逆転' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+  await userEvent.click(second);
+  finish();
+  expect(await glossary.findByRole('button', { name: 'Known: 発表' })).toBeVisible();
+  await expect.poll(() => second.hasAttribute('aria-disabled')).toBe(false);
+  expect(stored).toHaveLength(1);
 });
 
 it('says why a word could not be saved', async () => {

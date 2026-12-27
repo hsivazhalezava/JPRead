@@ -19,6 +19,7 @@ from digest.api.jobs import KEPT_LOGS
 from digest.grading.jmdict import WordDataMissing
 from digest.grading.wordlist import WordList
 from digest.llm.errors import RateLimited, Transient
+from digest.models import KnownGrammar
 from digest.runner import run_lock
 from tests.api_helpers import ApiClient, sse, start_and_wait, stored_run, unusable_drafts
 from tests.conftest import CLEAN_GRAMMAR, EASY_SENTENCE, FakeSpeech, add_article
@@ -396,7 +397,8 @@ def test_only_the_newest_event_logs_are_kept(client: ApiClient, conn: sqlite3.Co
 def test_how_it_was_made_names_the_known_grammar_of_a_draft(
     client: ApiClient, conn: sqlite3.Connection
 ) -> None:
-    db_lessons.add_known_grammar(conn, "〜ざるを得ない", start_and_wait(client))
+    run_id = start_and_wait(client)
+    db_lessons.add_entry(conn, KnownGrammar, pattern="〜ざるを得ない", lesson_id=run_id)
     issue = {
         "phrase": EASY_SENTENCE[:6],
         "pattern": "〜ざるを得ない",

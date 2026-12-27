@@ -21,6 +21,7 @@ export interface Token {
   dictionary_form: string;
   reading: string;
   level: string | null;
+  is_content_word: boolean; // false for particles, names and numbers, and in older lessons
   ruby: RubySpan[];
 }
 
@@ -100,7 +101,8 @@ export interface SentenceFeedback {
   comment: string;
 }
 
-export interface SavedWord {
+/** What a saved and a known word have in common. */
+export interface WordEntry {
   id: number;
   word: string;
   reading: string;
@@ -108,7 +110,15 @@ export interface SavedWord {
   meaning_source: MeaningSource | null;
   lesson_id: string | null; // null once that lesson is deleted
   lesson_title: string | null;
+}
+
+export interface SavedWord extends WordEntry {
   saved_at: string;
+}
+
+/** A word the learner knows. Later lessons do not count it as hard. */
+export interface KnownWord extends WordEntry {
+  known_at: string;
 }
 
 /** A grammar pattern the learner knows. */

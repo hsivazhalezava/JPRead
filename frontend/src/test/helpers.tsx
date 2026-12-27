@@ -17,6 +17,7 @@ import type {
   RunState,
   SavedWord,
   KnownGrammar,
+  KnownWord,
   Sentence,
   Settings,
   TextLesson,
@@ -24,9 +25,10 @@ import type {
 } from '../api/types';
 import type { Theme } from '../hooks/useTheme';
 
-/** What most tests do not look at: saved words, known grammar, stored progress, settings, and a run's drafts. */
+/** What most tests do not look at: saved and known words, known grammar, stored progress, settings, and a run's drafts. */
 export const server = setupServer(
   http.get('*/api/words', () => HttpResponse.json([])),
+  http.get('*/api/known_words', () => HttpResponse.json([])),
   http.get('*/api/lessons/:id/known_grammar', () => HttpResponse.json([])),
   http.put('*/api/lessons/:id/progress', () =>
     HttpResponse.json({ status: 'started', last_step: null }),
@@ -129,6 +131,7 @@ export const token = (surface: string, reading: string | null, level: string | n
     dictionary_form: surface,
     reading: reading ?? surface,
     level,
+    is_content_word: level !== null,
     ruby: [{ text: surface, reading }],
   };
 };
@@ -141,7 +144,7 @@ export const makeSentences = (withAudio = true): Sentence[] => {
       tokens: [
         token('会社', 'かいしゃ', 'N5'),
         token('が', null, null),
-        token('発表', 'はっぴょう', 'N3'),
+        token('発表', 'はっぴょう', 'N2'),
         token('。', null, null),
       ],
       en: 'The company made an announcement.',
@@ -181,7 +184,7 @@ export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
       {
         word: '発表',
         reading: 'はっぴょう',
-        level: 'N3',
+        level: 'N2',
         meaning: 'announcement',
         meaning_source: 'llm',
       },
@@ -263,6 +266,20 @@ export const makeWord = (changes: Partial<SavedWord> = {}): SavedWord => {
     lesson_id: 'run1',
     lesson_title: '新しい電車',
     saved_at: '2026-12-18T09:00:00+00:00',
+    ...changes,
+  };
+};
+
+export const makeKnownWord = (changes: Partial<KnownWord> = {}): KnownWord => {
+  return {
+    id: 1,
+    word: '発表',
+    reading: 'はっぴょう',
+    meaning: 'announcement',
+    meaning_source: 'llm',
+    lesson_id: 'run1',
+    lesson_title: '新しい電車',
+    known_at: '2026-12-18T09:00:00+00:00',
     ...changes,
   };
 };

@@ -1,0 +1,56 @@
+/* Stays at the bottom of the text while it scrolls, and takes no space there. Over a word card. */
+.corner {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  height: 0;
+}
+
+.popups {
+  display: flex;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--toast-width);
+}
+
+.popup {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius-lg);
+  background: var(--bad-bg);
+  box-shadow: 0 0.5rem 2rem color-mix(in srgb, var(--shade) 18%, transparent);
+  padding: var(--space-4);
+}
+
+.sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--bad);
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--bad-bg);
+  font-weight: 700;
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+}
+
+.message p {
+  margin: var(--space-1) 0 0;
+}
+
+.message .raw {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

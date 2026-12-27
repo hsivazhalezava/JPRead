@@ -7,13 +7,13 @@ import { GrammarNotes } from './GrammarNotes';
 import styles from './LessonNotes.module.css';
 import { CloseIcon } from './PlayerIcons';
 import type { KnownNotes } from './useKnownGrammar';
-import type { SavedWords } from './useSavedWords';
+import type { WordLists } from './useWordLists';
 
 export type NotesTab = 'glossary' | 'grammar';
 
 interface LessonNotesProps {
   lesson: TextLesson;
-  savedWords: SavedWords;
+  wordLists: WordLists;
   knownNotes: KnownNotes;
   furigana: boolean;
   tab: NotesTab;
@@ -26,7 +26,7 @@ interface LessonNotesProps {
 /** The side column of Read. */
 export const LessonNotes = ({
   lesson,
-  savedWords,
+  wordLists,
   knownNotes,
   furigana,
   tab: open,
@@ -71,7 +71,11 @@ export const LessonNotes = ({
         className={styles.panel}
       >
         {open === 'glossary' ? (
-          <Glossary items={lesson.glossary} savedWords={savedWords} />
+          <Glossary
+            items={lesson.glossary}
+            targetLevel={lesson.target_level}
+            wordLists={wordLists}
+          />
         ) : (
           <GrammarNotes
             notes={lesson.grammar_notes}

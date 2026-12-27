@@ -1,19 +1,22 @@
 import type { GlossaryItem } from '../../api/types';
 import { ErrorText } from '../../components/ErrorText';
+import { isAbove } from '../../utils/levels';
 import styles from './LessonNotes.module.css';
-import { SaveWordButton } from './SaveWordButton';
-import type { SavedWords } from './useSavedWords';
+import type { WordLists } from './useWordLists';
+import { WordToggles } from './WordToggles';
 
 interface GlossaryProps {
   items: GlossaryItem[];
-  savedWords: SavedWords;
+  /** Of the lesson. */
+  targetLevel: string;
+  wordLists: WordLists;
 }
 
-export const Glossary = ({ items, savedWords }: GlossaryProps) => {
+export const Glossary = ({ items, targetLevel, wordLists }: GlossaryProps) => {
   if (items.length === 0) return <p>This lesson has no glossary.</p>;
   return (
     <>
-      <ErrorText error={savedWords.error} />
+      <ErrorText error={wordLists.saved.error ?? wordLists.known.error} />
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.word} className={styles.word}>
@@ -31,7 +34,13 @@ export const Glossary = ({ items, savedWords }: GlossaryProps) => {
                 </span>
               </p>
             </div>
-            <SaveWordButton small word={item.word} reading={item.reading} savedWords={savedWords} />
+            {/* At N1, the glossary also has words of the target level. */}
+            <WordToggles
+              word={item.word}
+              reading={item.reading}
+              canKnow={item.level === null || isAbove(item.level, targetLevel)}
+              wordLists={wordLists}
+            />
           </li>
         ))}
       </ul>

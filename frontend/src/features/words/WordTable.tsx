@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SavedWord } from '../../api/types';
+import type { WordEntry } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Pager } from '../../components/Pager';
 import { pageOf } from '../../components/pages';
@@ -10,14 +10,23 @@ import styles from './WordsPage.module.css';
 
 const PAGE = 11;
 
-interface WordTableProps {
-  words: SavedWord[];
+export interface WordTableProps<T extends WordEntry> {
+  words: T[];
+  /** Name of the date column. */
+  dateLabel: string;
+  dateOf: (word: T) => string;
   disabled: boolean;
-  onRemove: (word: SavedWord) => void;
+  onRemove: (word: T) => void;
 }
 
 /** Give it the search as key, so that other words start at the first page. */
-export const WordTable = ({ words, disabled, onRemove }: WordTableProps) => {
+export const WordTable = <T extends WordEntry>({
+  words,
+  dateLabel,
+  dateOf,
+  disabled,
+  onRemove,
+}: WordTableProps<T>) => {
   const [wanted, setPage] = useState(0);
   const { rows, page } = pageOf(words, wanted, PAGE);
   return (
@@ -36,7 +45,7 @@ export const WordTable = ({ words, disabled, onRemove }: WordTableProps) => {
             </th>
             <th scope="col">From lesson</th>
             <th scope="col" className={styles.savedColumn}>
-              Saved
+              {dateLabel}
             </th>
             <th scope="col" className={styles.removeColumn}>
               Remove
@@ -54,7 +63,7 @@ export const WordTable = ({ words, disabled, onRemove }: WordTableProps) => {
               <td className={styles.lesson}>
                 <FromLesson id={word.lesson_id} title={word.lesson_title} />
               </td>
-              <td className={styles.saved}>{formatShortDate(word.saved_at)}</td>
+              <td className={styles.saved}>{formatShortDate(dateOf(word))}</td>
               <td>
                 <Button
                   variant="link"

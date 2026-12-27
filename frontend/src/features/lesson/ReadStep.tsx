@@ -6,7 +6,8 @@ import styles from './ReadStep.module.css';
 import { ReadText } from './ReadText';
 import { StepPanel, type StepPanelFrame } from './StepPanel';
 import { useKnownGrammar } from './useKnownGrammar';
-import { useSavedWords } from './useSavedWords';
+import { useWordLists } from './useWordLists';
+import { WordErrors } from './WordErrors';
 
 /** Null if there is an original text to compare with. */
 const whyNoOriginal = ({ text, source_text }: TextLesson): string | null => {
@@ -45,7 +46,7 @@ export const ReadStep = ({
   const [tab, setTab] = useState<NotesTab>('glossary');
   // Asked for in a word card. A new object each time, so that the same note can be opened again.
   const [noteRequest, setNoteRequest] = useState<{ note: GrammarNote } | null>(null);
-  const savedWords = useSavedWords(lesson.id);
+  const wordLists = useWordLists(lesson.id);
   const knownNotes = useKnownGrammar(lesson.id);
   const notesSwitch = useRef<HTMLButtonElement>(null);
   const whyId = useId();
@@ -99,7 +100,7 @@ export const ReadStep = ({
         notes && (
           <LessonNotes
             lesson={lesson}
-            savedWords={savedWords}
+            wordLists={wordLists}
             knownNotes={knownNotes}
             furigana={furigana}
             tab={tab}
@@ -124,8 +125,9 @@ export const ReadStep = ({
         original={original}
         showGrammar={showGrammar}
         onOpenNote={openNote}
-        savedWords={savedWords}
+        wordLists={wordLists}
       />
+      <WordErrors wordLists={wordLists} />
     </StepPanel>
   );
 };

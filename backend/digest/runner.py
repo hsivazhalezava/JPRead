@@ -28,7 +28,7 @@ from digest.llm.budget import Budget
 from digest.llm.caller import LLMCaller
 from digest.llm.errors import InvalidOutput, LimitReached, LLMError, SpendingLimitReached
 from digest.llm.factory import LLMClient, build_client
-from digest.models import ItemStatus, Lesson, RunStatus, Source
+from digest.models import ItemStatus, KnownGrammar, KnownWord, Lesson, RunStatus, Source
 from digest.prompts import Prompts
 from digest.sources.tadoku import SourceError
 from digest.speech.voicevox import SpeechEngine, Voicevox, load_reading_fixes
@@ -279,8 +279,10 @@ def run_lesson(
             speech=speech,
             lesson_date=run.lesson_date,
             scp_terms=load_terms(settings.scp_terms_path),
-            known_grammar=[k.pattern for k in db_lessons.known_grammar(conn)],
-            known_words=KnownWords((w.word, w.reading) for w in db_lessons.known_words(conn)),
+            known_grammar=[k.pattern for k in db_lessons.entries(conn, KnownGrammar)],
+            known_words=KnownWords(
+                (w.word, w.reading) for w in db_lessons.entries(conn, KnownWord)
+            ),
             progress=progress,
             on_node=on_node,
         )

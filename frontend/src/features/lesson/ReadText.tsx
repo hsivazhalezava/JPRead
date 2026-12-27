@@ -7,7 +7,7 @@ import { paragraphRows, sentenceParagraphs, textParagraphs } from '../../utils/p
 import { ReadSentence } from './ReadSentence';
 import styles from './ReadStep.module.css';
 import { useOpenCard } from './useOpenCard';
-import type { SavedWords } from './useSavedWords';
+import type { WordLists } from './useWordLists';
 
 interface ReadTextProps {
   lesson: TextLesson;
@@ -19,7 +19,7 @@ interface ReadTextProps {
   /** Mark the phrases of the grammar notes. */
   showGrammar: boolean;
   onOpenNote: (note: GrammarNote) => void;
-  savedWords: SavedWords;
+  wordLists: WordLists;
 }
 
 const toRows = ({ text, sentences, source_text }: TextLesson) => {
@@ -33,7 +33,7 @@ export const ReadText = ({
   original,
   showGrammar,
   onOpenNote,
-  savedWords,
+  wordLists,
 }: ReadTextProps) => {
   const card = useOpenCard();
   const currentSentence = useRef<HTMLSpanElement>(null);
@@ -63,13 +63,14 @@ export const ReadText = ({
                     <ReadSentence
                       ref={position === current ? currentSentence : undefined}
                       sentence={sentence}
+                      targetLevel={lesson.target_level}
                       isCurrent={position === current}
                       glossary={glossary}
                       grammarNotes={lesson.grammar_notes}
                       showGrammar={showGrammar}
                       onOpenNote={onOpenNote}
                       card={card}
-                      savedWords={savedWords}
+                      wordLists={wordLists}
                     />
                   </span>
                 ))}

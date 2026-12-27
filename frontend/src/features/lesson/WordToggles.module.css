@@ -1,0 +1,66 @@
+.toggles {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.toggle {
+  --fill: var(--accent);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--track);
+  border-radius: var(--radius-md);
+  background: none;
+  padding: 0;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toggle:hover:enabled {
+  background: var(--soft);
+}
+
+.toggle:disabled {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* While another word is being saved. */
+.toggle[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.toggle.known {
+  --fill: var(--ok);
+}
+
+.toggle.on {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-accent);
+}
+
+.toggle.on:hover:enabled {
+  background: color-mix(in srgb, var(--fill) 88%, var(--text));
+}
+
+.toggle svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 50%;
+}
+
+/* The bookmark only: a filled check has no shape. */
+.toggle.on:not(.known) svg {
+  fill: currentcolor;
+}
