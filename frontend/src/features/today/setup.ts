@@ -12,11 +12,6 @@ const NEEDS: Partial<Record<string, SetupItem[]>> = {
 
 const needsOf = (source: string): SetupItem[] => NEEDS[source] ?? ALL;
 
-/** The data that lessons from these sources need. */
-export const neededItems = (sources: string[]): SetupItem[] => {
-  return ALL.filter((item) => sources.some((source) => needsOf(source).includes(item)));
-};
-
 /** A Tadoku book needs neither the models nor any of the data. */
 export const canMake = (status: AppStatus | null, source: string): boolean => {
   if (source === Source.TADOKU) return true;

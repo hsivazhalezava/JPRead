@@ -37,6 +37,12 @@
   color: var(--muted);
 }
 
+/* Nothing to say yet. */
+.quiet {
+  border-color: var(--track);
+  color: var(--muted);
+}
+
 .outlined {
   border-color: currentcolor;
 }

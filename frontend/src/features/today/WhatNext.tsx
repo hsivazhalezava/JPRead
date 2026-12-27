@@ -13,7 +13,7 @@ export const WhatNext = ({ source, level }: WhatNextProps) => {
       <h2>What happens next</h2>
       {source === Source.TADOKU ? (
         <ol>
-          <li>The next book you have not had is picked from tadoku.org.</li>
+          <li>A Tadoku book is picked that has not been read yet.</li>
           <li>The book and its recording are downloaded, and shown as published.</li>
         </ol>
       ) : (
@@ -26,8 +26,8 @@ export const WhatNext = ({ source, level }: WhatNextProps) => {
               <li>It is not rewritten: N1 lessons use the published text.</li>
             ) : (
               <li>
-                It is rewritten at about your level. Each draft is checked for facts and for level,
-                and rewritten if a check fails.
+                It is rewritten at about your level. Each draft is checked for facts, level and
+                fidelity to the original, and rewritten if a check fails.
               </li>
             )}
             <li>Translations, furigana and audio are added.</li>

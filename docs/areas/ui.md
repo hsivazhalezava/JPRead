@@ -87,6 +87,12 @@ Where the app differs on purpose:
 - In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
 - The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.
 - The Library tables have pages, which the mockup leaves out.
+- On Today too, Try again goes on from the last finished step. If the article was the problem, the server picks another one.
+- Today says at which step a lesson failed, and shows the raw error. It does not guess a cause in words, as the mockup does.
+- The setup replaces the start texts only while the chosen source needs something, and the source can still be changed, because Tadoku books need no setup.
+- Two buttons of the mockup are left out for now, because both need an endpoint (owner, 2026-12-27). Instead of "Discard the rest of this text" there is "Paste a different text", which keeps the waiting one for later. Instead of "Try again" for a failed setup download, the screen says to restart the app.
+- While a lesson is made, "All messages" under the steps has the server's messages. The mockup has no such list.
+- The server picks the draft for the last fidelity check. If that is not the newest draft, the app does not know which one it is until the check is done, so no draft is marked as being checked.
 - While VOICEVOX is off, Settings shows the style number of the chosen voice, because only VOICEVOX knows its name. There is no raw error: it is enough to see that the service is off (owner, 2026-12-27).
 
 ### D16. Learning loop

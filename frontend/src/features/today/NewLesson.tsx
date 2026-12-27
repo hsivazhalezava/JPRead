@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { get, post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
@@ -5,6 +6,7 @@ import {
   RunStatus,
   Source,
   type AppStatus,
+  type NextPasted,
   type Run,
   type RunRequest,
   type RunSource,
@@ -16,15 +18,18 @@ import {
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { ErrorText } from '../../components/ErrorText';
+import { LoadState } from '../../components/LoadState';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
-import { formatDay } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
-import { PasteSource } from '../paste/PasteSource';
+import { PasteForm } from '../paste/PasteForm';
+import { usePasteForm } from '../paste/usePasteForm';
+import { WaitingText } from '../paste/WaitingText';
 import { RunNotice } from './RunNotice';
 import { canMake } from './setup';
-import { SetupNotice } from './SetupNotice';
+import { SetupList } from './SetupList';
 import { SourceSelect } from './SourceSelect';
+import { StartIntro } from './StartIntro';
 import styles from './Today.module.css';
 import { WhatNext } from './WhatNext';
 
@@ -54,11 +59,15 @@ export const NewLesson = ({
   onSourceChange,
   onStarted,
 }: NewLessonProps) => {
-  const { run, lesson } = today;
+  const { run, lesson, date } = today;
+  const isPaste = source === Source.PASTE;
   const { data: settings } = useGet<Settings>(apiPaths.settings);
-  const { busy, error, run: act } = useAction();
-  const canStart = (from: string) => !busy && canMake(status, from);
+  const pasted = useGet<NextPasted | null>(isPaste ? apiPaths.paste : null);
+  const [pasteNew, setPasteNew] = useState(false);
+  const { busy: starting, error, run: act } = useAction();
   const follow = async (id: string) => onStarted(await get<Run>(apiPaths.run(id)));
+  const form = usePasteForm(follow);
+  const busy = starting || form.busy;
   const start = (request: RunRequest) =>
     void act(async () => {
       const { id } = await post<RunStarted>(apiPaths.runs, request);
@@ -66,8 +75,12 @@ export const NewLesson = ({
     });
 
   const stopped = isUnfinished(run) ? run : null;
-  const isPaste = source === Source.PASTE; // needs a text first, so it has its own buttons
+  const waiting = pasteNew ? null : pasted.data;
+  const usesForm = isPaste && !waiting;
+  const canStart = !busy && !pasted.loading && canMake(status, source);
+  const needsSetup = status !== null && !canMake(status, source);
   const level = settings?.level ?? null;
+
   const choice = (
     <>
       <SourceSelect source={source} disabled={busy} onSourceChange={onSourceChange} />
@@ -76,59 +89,86 @@ export const NewLesson = ({
           Level: {level} · <Link to={AppRoute.SETTINGS}>change in Settings</Link>
         </p>
       )}
-      {!isPaste && (
+      <div className={styles.actions}>
         <Button
           variant={stopped ? 'secondary' : 'primary'}
           busy={busy}
-          disabled={!canStart(source)}
-          onClick={() => start(stopped || lesson ? { new_run: true, source } : { source })}
+          disabled={!canStart || (usesForm && !form.ready)}
+          onClick={() => {
+            if (usesForm) form.makeLesson();
+            else start(stopped || lesson || isPaste ? { new_run: true, source } : { source });
+          }}
         >
-          {makeLabel(stopped !== null, lesson !== null)}
+          {isPaste ? pasteLabel(waiting) : makeLabel(stopped !== null, lesson !== null)}
         </Button>
-      )}
-      {busy && <p role="status">Starting...</p>}
+        {!stopped && lesson && <Link to={AppRoute.TODAY}>Back to today&apos;s lesson</Link>}
+      </div>
+      {starting && <p role="status">Starting...</p>}
       <ErrorText error={error} />
     </>
   );
-  return (
-    <div className={stopped ? styles.stopped : styles.start}>
-      {stopped ? (
+
+  let preview: ReactNode = null;
+  if (isPaste) {
+    preview = (
+      <>
+        {pasted.error && <LoadState error={pasted.error} onRetry={pasted.reload} />}
+        {waiting ? (
+          <WaitingText text={waiting} onPasteNew={() => setPasteNew(true)} />
+        ) : (
+          !pasted.loading && (
+            <Card>
+              <PasteForm form={form} disabled={!canStart}>
+                {pasted.data && (
+                  <Button variant="link" onClick={() => setPasteNew(false)}>
+                    Cancel
+                  </Button>
+                )}
+              </PasteForm>
+            </Card>
+          )
+        )}
+      </>
+    );
+  } else if (!stopped) {
+    preview = <WhatNext source={source} level={level} />;
+  }
+
+  if (stopped) {
+    return (
+      <div className={styles.stopped}>
         <RunNotice
           run={stopped}
           reason={reason}
-          disabled={!canStart(stopped.source)}
+          disabled={busy || !canMake(status, stopped.source)}
           onStart={start}
         />
-      ) : (
-        <div>
-          <Intro date={today.date} hasLesson={lesson !== null} />
-          {choice}
-        </div>
-      )}
-      <div className={styles.side}>
-        {stopped && (
+        <div className={styles.side}>
           <Card>
             <h2>Or make a different one</h2>
             {choice}
+            <p className={styles.hint}>{keptNote(stopped)}</p>
           </Card>
-        )}
-        {status && (
-          <SetupNotice
-            status={status}
-            sources={stopped ? [stopped.source, source] : [source]}
-            onCheck={onCheckStatus}
-          />
-        )}
-        {isPaste && canMake(status, source) && (
-          <PasteSource
-            disabled={!canStart(source)}
-            onContinue={() => start({ new_run: true, source })}
-            onStarted={follow}
-          />
-        )}
-        {!stopped && !isPaste && canMake(status, source) && (
-          <WhatNext source={source} level={level} />
-        )}
+          {status && (needsSetup || !canMake(status, stopped.source)) && (
+            <SetupList status={status} onCheck={onCheckStatus} />
+          )}
+          {!needsSetup && preview}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.start}>
+      <div>
+        <StartIntro
+          date={date}
+          hasLesson={lesson !== null}
+          missingFrom={needsSetup ? status : null}
+        />
+        {choice}
+      </div>
+      <div className={styles.side}>
+        {needsSetup ? <SetupList status={status} onCheck={onCheckStatus} /> : preview}
       </div>
     </div>
   );
@@ -139,28 +179,16 @@ const makeLabel = (stopped: boolean, hasLesson: boolean): string => {
   return hasLesson ? 'Make another lesson' : "Make today's lesson";
 };
 
-interface IntroProps {
-  date: string;
-  hasLesson: boolean;
-}
+const pasteLabel = (waiting: NextPasted | null): string => {
+  const isLater = waiting !== null && waiting.part > 1;
+  return `Make a lesson from ${isLater ? `part ${waiting.part}` : 'this text'}`;
+};
 
-const Intro = ({ date, hasLesson }: IntroProps) => {
-  return (
-    <>
-      <p className={styles.meta}>Today · {formatDay(date)}</p>
-      <h1 className={styles.heading}>
-        {hasLesson ? 'Make another lesson' : 'No lesson for today yet'}
-      </h1>
-      <p>
-        {hasLesson ? (
-          <>
-            Today&apos;s lesson stays in the Library. Pick a source for one more.{' '}
-            <Link to={AppRoute.TODAY}>Back to today&apos;s lesson</Link>
-          </>
-        ) : (
-          "Pick a source and make today's lesson. It takes a few minutes."
-        )}
-      </p>
-    </>
-  );
+/** What happens to the stopped lesson if a new one is made. */
+const keptNote = ({ status, resumable }: UnfinishedRun): string => {
+  const section = 'in the Library under Stopped while being made';
+  if (status === RunStatus.FAILED) {
+    return `The drafts of this lesson stay ${section} for two days.`;
+  }
+  return `This lesson stays ${section}.${resumable ? ' You can resume it there later.' : ''}`;
 };

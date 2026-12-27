@@ -24,14 +24,15 @@ const start = () => {
 
 const activeStep = () => screen.getByRole('listitem', { current: 'step' });
 
-it('shows the latest message and the active step', () => {
+it('says what is being done, and marks the active step', () => {
   const { source } = start();
   expect(source.url).toBe('/api/runs/run1/events');
   source.send(node('split', 'started'));
   source.send(progress('split', 'split: 1 part'));
   expect(activeStep()).toHaveTextContent('SplitWorking...');
   source.send(node('split', 'done'));
-  expect(screen.getByRole('status')).toHaveTextContent('split: 1 part');
+  expect(screen.getByRole('status')).toHaveTextContent('Draft 1: simplifying');
+  expect(screen.getByText('split: 1 part')).not.toBeVisible(); // under All messages
   expect(activeStep()).toHaveTextContent('SimplifyWorking...');
 });
 
@@ -70,5 +71,5 @@ it('shows each draft with its checks, and fetches them again as steps start', as
   drafts = [failed, makeDraft({ index: 2, facts: null, grade: null, fidelity: null })];
   source.send(node('guardrail', 'started'));
   const second = (await screen.findByText('Draft 2')).closest('li');
-  expect(second).toHaveTextContent('Facts… CheckingLevelWaiting');
+  expect(second).toHaveTextContent('Facts… CheckingLevelWaitingFidelityWaiting');
 });

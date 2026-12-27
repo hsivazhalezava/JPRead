@@ -45,3 +45,15 @@ it('reports an error', async () => {
   const { result } = renderHook(() => useGet('/a'));
   await waitFor(() => expect(result.current.error).toBe('No.'));
 });
+
+it('fetches nothing while the path is null', async () => {
+  answer('/a', { n: 1 });
+  const initialProps: { path: string | null } = { path: null };
+  const { result, rerender } = renderHook(({ path }) => useGet(path), { initialProps });
+  expect(result.current).toMatchObject({ data: null, loading: false });
+
+  rerender({ path: '/a' });
+  await waitFor(() => expect(result.current.data).toEqual({ n: 1 }));
+  rerender({ path: null });
+  expect(result.current).toMatchObject({ data: null, loading: false });
+});

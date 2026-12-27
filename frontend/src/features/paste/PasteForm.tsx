@@ -1,19 +1,14 @@
-import { useState } from 'react';
-import { post } from '../../api/client';
-import { apiPaths } from '../../api/paths';
-import { Source, type RunRequest, type RunStarted } from '../../api/types';
-import { Button } from '../../components/Button';
+import type { ReactNode } from 'react';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
-import { useAction } from '../../hooks/useAction';
 import { classNames } from '../../utils/classNames';
 import { count } from '../../utils/format';
 import styles from './PasteForm.module.css';
+import { UNTITLED, type PasteFormState } from './usePasteForm';
 
 // As in backend/digest/api/schemas.py and sources/paste.py.
 const MAX_TITLE = 200;
 const MAX_TEXT = 20_000;
-const UNTITLED = '無題';
 
 /** The sentences are a guess: the app splits the text itself. */
 const describeText = (text: string): string => {
@@ -24,35 +19,21 @@ const describeText = (text: string): string => {
 };
 
 interface PasteFormProps {
+  form: PasteFormState;
   /** Something a lesson needs is missing, or a run is being started. */
   disabled?: boolean;
-  onStarted: (runId: string) => void | Promise<void>;
-  onCancel?: () => void;
+  /** Buttons, if they are not elsewhere on the screen. */
+  children?: ReactNode;
 }
 
-/** Makes a private lesson from the learner's own text. */
-export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormProps) => {
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [stored, setStored] = useState(false);
-  const { busy, error, run } = useAction();
-
-  const makeLesson = () =>
-    void run(async () => {
-      // If only the start fails, the text must not be stored a second time.
-      if (!stored) await post(apiPaths.paste, { title: title.trim() || UNTITLED, text });
-      setStored(true);
-      const request: RunRequest = { source: Source.PASTE, new_run: true };
-      const { id } = await post<RunStarted>(apiPaths.runs, request);
-      await onStarted(id);
-    });
-
+export const PasteForm = ({ form, disabled = false, children }: PasteFormProps) => {
+  const { title, setTitle, text, setText, stored, ready, busy, error, makeLesson } = form;
   return (
     <form
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
-        makeLesson();
+        if (ready && !disabled) makeLesson();
       }}
     >
       <fieldset disabled={busy || stored}>
@@ -95,14 +76,7 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
           use that. On Gemini&apos;s free tier Google may use it to improve its products. Do not
           paste anything confidential. A long text becomes several lessons.
         </div>
-        {onCancel && (
-          <Button variant="link" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-        <Button variant="primary" type="submit" busy={busy} disabled={disabled || !text.trim()}>
-          Make lesson
-        </Button>
+        {children}
       </div>
       {busy && <p role="status">Starting...</p>}
       <ErrorText error={error} />

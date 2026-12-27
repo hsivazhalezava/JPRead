@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
@@ -161,14 +161,16 @@ it.each([
   },
 );
 
-it('asks only for what the chosen source needs', async () => {
+it('shows the setup only if the chosen source needs something', async () => {
   const { setup } = makeStatus();
   const status = makeStatus({ setup: { ...setup, missing: ['scp'] } });
   show(() => ({ date: DATE, lesson: null, run: null }), status);
   expect(await screen.findByRole('heading', { name: 'What happens next' })).toBeVisible();
   await chooseSource('SCP Foundation Japan');
   expect(screen.getByRole('region', { name: 'Setup' })).toHaveTextContent('SCP stories✗ Missing');
-  expect(screen.queryByText('Wikinews archive')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Getting ready' })).toBeVisible();
+  await chooseSource('Tadoku');
+  expect(screen.queryByRole('region', { name: 'Setup' })).not.toBeInTheDocument();
 });
 
 it('offers only a new lesson when the last run cannot continue', async () => {
@@ -231,10 +233,7 @@ it.each([
   await chooseSource('Pasted text');
 
   // Without a text there is nothing to start.
-  expect(
-    screen.queryByRole('button', { name: /another lesson|today's lesson|a new lesson/ }),
-  ).toBeNull();
-  const make = await screen.findByRole('button', { name: 'Make lesson' });
+  const make = await screen.findByRole('button', { name: 'Make a lesson from this text' });
   expect(make).toBeDisabled();
   await userEvent.type(screen.getByLabelText('Title'), '日記');
   await userEvent.type(screen.getByLabelText('Japanese text'), '駅に行った。');
@@ -242,6 +241,21 @@ it.each([
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
   expect(pasted).toEqual([{ title: '日記', text: '駅に行った。' }]);
   expect(started).toEqual([{ source: 'paste', new_run: true }]);
+});
+
+it('asks for the waiting text only when Pasted text is chosen', async () => {
+  let requests = 0;
+  answer('/paste', () => {
+    requests += 1;
+    return null;
+  });
+  show(() => ({ date: DATE, lesson: null, run: null }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: "Make today's lesson" })).toBeEnabled(),
+  );
+  expect(requests).toBe(0);
+  await chooseSource('Pasted text');
+  await waitFor(() => expect(requests).toBe(1));
 });
 
 it('offers the pasted text that has parts left', async () => {
@@ -253,10 +267,13 @@ it('offers the pasted text that has parts left', async () => {
   expect(await screen.findByText('長い話')).toBeVisible();
   expect(screen.getByText('Part 2 of 3')).toBeVisible();
 
+  expect(screen.getByText(/Part 1 is already a lesson/)).toBeVisible();
+
   await userEvent.click(screen.getByRole('button', { name: 'Paste a different text' }));
+  expect(screen.getByRole('button', { name: 'Make a lesson from this text' })).toBeDisabled();
   expect(screen.getByLabelText('Japanese text')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Make a lesson from this text' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Make a lesson from part 2' }));
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
   expect(started).toEqual([{ source: 'paste', new_run: true }]);
 });

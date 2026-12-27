@@ -7,6 +7,7 @@ import { StepIcon } from '../../components/StepIcon';
 import { useGet } from '../../hooks/useGet';
 import { classNames } from '../../utils/classNames';
 import { DraftChecks } from './DraftChecks';
+import { describeStep } from './runPosition';
 import styles from './RunProgress.module.css';
 import { runSteps, type StepState } from './runSteps';
 import { RunTitle } from './RunTitle';
@@ -36,13 +37,15 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
 
   const messages = events.filter((event) => event.type === 'progress');
   const steps = runSteps(events, run);
-  const active = steps.find((step) => step.state === 'active')?.node ?? 'none';
+  const active = steps.find((step) => step.state === 'active')?.node;
   const drafts = making?.drafts ?? [];
   return (
     <section aria-label="Progress" className={styles.screen}>
       <RunTitle run={run} title="Making the lesson" article={making?.article ?? null} />
-      <Notice>
-        <p role="status">{messages.at(-1)?.message ?? 'Starting...'}</p>
+      <Notice tone="accent">
+        <p role="status" className={styles.now}>
+          {events.length > 0 && active ? describeStep(active, drafts) : 'Starting...'}
+        </p>
         <p>This takes a few minutes. You can leave this page; the lesson keeps going.</p>
       </Notice>
       <div className={styles.scroll}>
@@ -58,7 +61,7 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
               <span className={styles.state}>{STATES[step.state]}</span>
               {step.node === 'simplifier' && drafts.length > 0 && (
                 <div className={styles.drafts}>
-                  <DraftChecks drafts={drafts} active={active} />
+                  <DraftChecks drafts={drafts} at={active} />
                 </div>
               )}
             </li>

@@ -44,6 +44,35 @@
   margin: 0 0 var(--space-3);
 }
 
+.lead {
+  margin: 0 0 var(--space-5);
+  max-width: 39rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.stopped section.paused {
+  border-left: 4px solid var(--warn);
+}
+
+.stopped section.failed {
+  border-left: 4px solid var(--bad);
+}
+
+.headline {
+  font-weight: 700;
+}
+
 .article {
   margin: 0 0 var(--space-3);
   font-size: var(--text-lg);

@@ -70,12 +70,16 @@ textarea.text {
 }
 
 .waiting {
-  font-size: var(--text-ja-lg);
-  font-weight: 700;
-}
-
-.actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.waiting strong {
+  font-size: var(--text-ja-lg);
+}
+
+.hint {
+  color: var(--muted);
 }

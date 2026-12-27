@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
 import { apiPaths } from '../../api/paths';
 import type { LessonSummary, UnfinishedLesson } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -8,11 +7,10 @@ import { EmptyState } from '../../components/EmptyState';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
 import { PageHeader } from '../../components/PageHeader';
-import { SidePanel } from '../../components/SidePanel';
 import { useGet } from '../../hooks/useGet';
 import { count } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
-import { PasteForm } from '../paste/PasteForm';
+import { PastePanel } from '../paste/PastePanel';
 import { applyFilters, applyToStopped, isFiltered, levelsOf, NO_FILTERS } from './filters';
 import { LessonTable } from './LessonTable';
 import { LibraryFilters } from './LibraryFilters';
@@ -25,7 +23,6 @@ const UNFINISHED_PAGE = 5;
 
 export const LibraryPage = () => {
   const [pasting, setPasting] = useState(false);
-  const navigate = useNavigate();
   const lessons = useGet<LessonSummary[]>(apiPaths.lessons);
   const stopped = useGet<UnfinishedLesson[]>(apiPaths.unfinishedRuns);
   const data = stopped.loading ? null : lessons.data; // both at once, so that nothing jumps
@@ -41,15 +38,7 @@ export const LibraryPage = () => {
       {data && stopped.error && <ErrorText error={`Lessons that stopped: ${stopped.error}`} />}
       {data && total === 0 && <NoLessons>{pasteButton}</NoLessons>}
       {data && total > 0 && <Lessons lessons={data} stopped={stopped.data ?? []} />}
-      <SidePanel
-        title="Paste your own text"
-        note="It becomes a private lesson, kept in your Library only."
-        open={pasting}
-        onClose={() => setPasting(false)}
-      >
-        {/* Today shows the progress. */}
-        <PasteForm onStarted={() => navigate(AppRoute.TODAY)} onCancel={() => setPasting(false)} />
-      </SidePanel>
+      <PastePanel open={pasting} onClose={() => setPasting(false)} />
     </>
   );
 };

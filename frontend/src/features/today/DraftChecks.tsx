@@ -1,27 +1,48 @@
+import type { ReactNode } from 'react';
 import type { Draft } from '../../api/types';
-import type { PipelineNode } from '../../utils/pipeline';
+import { LevelProblems } from '../../components/LevelProblems';
 import { reportVerdict, VerdictChip, type Verdict } from '../../components/VerdictChip';
+import type { PipelineNode } from '../../utils/pipeline';
 import styles from './DraftChecks.module.css';
+import { isReadyForFidelity } from './runPosition';
 
 interface DraftChecksProps {
   drafts: Draft[];
-  /** While a run is going: the running node, or 'none' between two. */
-  active?: PipelineNode | 'none' | undefined;
+  /** The step the run is at. Undefined between two. */
+  at: PipelineNode | undefined;
+  /** It stopped there, and does not go on by itself. */
+  stopped?: boolean;
 }
 
 /** Each draft with the verdicts of its checks, and what they found. */
-export const DraftChecks = ({ drafts, active }: DraftChecksProps) => {
+export const DraftChecks = ({ drafts, at, stopped = false }: DraftChecksProps) => {
   return (
     <ol className={styles.drafts} aria-label="Drafts">
       {drafts.map((draft, i) => {
-        const running = i === drafts.length - 1 ? active : undefined; // only the last is checked
+        const { index, facts, grade, fidelity } = draft;
+        const isLast = i === drafts.length - 1; // the others have had their checks
+        const verdict = (node: PipelineNode, comes = true): Verdict => {
+          if (!isLast || !comes) return 'none';
+          if (at === node) return stopped ? 'stopped' : 'checking';
+          return stopped ? 'none' : 'waiting';
+        };
+        const failed = facts?.passed === false || grade?.passed === false;
+        const fidelityComes = at === 'fidelity' ? isReadyForFidelity(draft) : !failed;
         return (
-          <li key={draft.index}>
-            <strong>Draft {draft.index}</strong>
-            <Check name="Facts" report={draft.facts} node="guardrail" active={running} />
-            <Check name="Level" report={draft.grade} node="grader" active={running} />
-            {/* Runs last, and for one draft only, which may be an earlier one. */}
-            {draft.fidelity && <Check name="Fidelity" report={draft.fidelity} node="fidelity" />}
+          <li key={index}>
+            <strong>Draft {index}</strong>
+            <Check name="Facts" verdict={facts ? reportVerdict(facts) : verdict('guardrail')}>
+              <Problems problems={facts?.problems} />
+            </Check>
+            <Check name="Level" verdict={grade ? reportVerdict(grade) : verdict('grader')}>
+              {grade && grade.problems.length > 0 && <LevelProblems grade={grade} />}
+            </Check>
+            <Check
+              name="Fidelity"
+              verdict={fidelity ? reportVerdict(fidelity) : verdict('fidelity', fidelityComes)}
+            >
+              <Problems problems={fidelity?.problems} />
+            </Check>
           </li>
         );
       })}
@@ -31,31 +52,34 @@ export const DraftChecks = ({ drafts, active }: DraftChecksProps) => {
 
 interface CheckProps {
   name: string;
-  report: { passed: boolean; problems: string[] } | null;
-  node: PipelineNode;
-  active?: PipelineNode | 'none' | undefined;
+  verdict: Verdict;
+  /** What it found. */
+  children: ReactNode;
 }
 
-const verdictOf = ({ report, node, active }: CheckProps): Verdict => {
-  if (report || active === undefined) return reportVerdict(report);
-  return active === node ? 'checking' : 'waiting';
-};
-
-const Check = (props: CheckProps) => {
-  const { name, report } = props;
+const Check = ({ name, verdict, children }: CheckProps) => {
   return (
     <div className={styles.check}>
       <span className={styles.name}>{name}</span>
       <span>
-        <VerdictChip verdict={verdictOf(props)} />
+        <VerdictChip verdict={verdict} />
       </span>
-      {report && report.problems.length > 0 && (
-        <ul className={styles.problems}>
-          {report.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
-      )}
+      <div className={styles.found}>{children}</div>
     </div>
+  );
+};
+
+interface ProblemsProps {
+  problems: string[] | undefined;
+}
+
+const Problems = ({ problems = [] }: ProblemsProps) => {
+  if (problems.length === 0) return null;
+  return (
+    <ul className={styles.problems}>
+      {problems.map((problem) => (
+        <li key={problem}>{problem}</li>
+      ))}
+    </ul>
   );
 };
