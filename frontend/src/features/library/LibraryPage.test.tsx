@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, expect, it } from 'vitest';
-import { answer, makeSummary, renderAt, server } from '../../test/helpers';
+import { answer, makeRun, makeSummary, renderAt, server, stopped } from '../../test/helpers';
 import { LibraryPage } from './LibraryPage';
 
 beforeEach(() => answer('/runs/unfinished', []));
@@ -21,10 +21,11 @@ it('lists lessons, and finds them by level and title', async () => {
   expect(row).toHaveTextContent('12 Mar 2011');
 
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'about N2');
-  expect(screen.getByText('Found 1 lesson')).toBeVisible();
+  expect(screen.getByText('1 of 2 lessons')).toBeVisible();
   expect(screen.queryByRole('link', { name: '新しい電車' })).not.toBeInTheDocument();
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search titles' }), '電車');
   expect(screen.getByRole('heading', { name: 'No lessons match' })).toBeVisible();
+  expect(screen.getByText('"電車"')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
   expect(screen.getByRole('link', { name: '新しい電車' })).toBeVisible();
 });
@@ -91,4 +92,34 @@ it.each([
   ]);
   renderAt(<LibraryPage />);
   expect(await screen.findByRole('cell', { name: shown })).toBeVisible();
+});
+
+it('counts and filters stopped lessons with the others', async () => {
+  answer('/lessons', [makeSummary()]);
+  answer('/runs/unfinished', [
+    { run: makeRun(stopped('interrupted')), title: '眠い町', can_continue: true },
+  ]);
+  renderAt(<LibraryPage />);
+  expect(await screen.findByText('2 lessons')).toBeVisible();
+  const title = screen.getByRole('link', { name: '眠い町' });
+  expect(title).toHaveAttribute('href', '/runs/run1');
+  expect(screen.getByRole('cell', { name: 'aimed at N3' })).toHaveTextContent(/^N3$/);
+
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'about N3');
+  expect(screen.getByText('2 of 2 lessons')).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'New');
+  expect(screen.getByText('1 of 2 lessons')).toBeVisible();
+  expect(screen.queryByText('眠い町')).not.toBeInTheDocument();
+});
+
+it('still shows the lessons when the stopped ones cannot be loaded', async () => {
+  answer('/lessons', [makeSummary()]);
+  server.use(
+    http.get('*/api/runs/unfinished', () =>
+      HttpResponse.json({ detail: 'Busy.' }, { status: 500 }),
+    ),
+  );
+  renderAt(<LibraryPage />);
+  expect(await screen.findByRole('link', { name: '新しい電車' })).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('Lessons that stopped: Busy.');
 });

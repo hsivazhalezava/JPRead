@@ -19,7 +19,7 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 ## Screens
 
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** a form to paste text, and past lessons, filter by source and level. Each shows New, Started or Done, and reopens at the last step (D16). Below them, collapsed: unfinished lessons, with Resume for paused and interrupted ones, and Try again after a temporary failure (D26)
+- **Library:** a form to paste text, and all lessons in sections that can be collapsed: Done, Unfinished (New or Started) and Stopped while being made. Search and filters apply to all of them. A lesson reopens at the last step (D16). A stopped one has Resume, or Try again after a temporary failure, and its title opens How it was made (D26)
 - **Words & Grammar:** three tabs. Saved words: remove a word, export CSV. Known words: remove a word. Known grammar: remove a pattern
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen.
@@ -65,7 +65,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 - The design decides how the UI looks and behaves, also where it differs from these docs. The app wins on facts, licences and data it does not have. `design/` is kept as delivered, so that a new version can replace it. The screens are being changed to v3 one by one ([design update](../features/design-update.md)).
 - The target is a 1920 x 1080 desktop window. Library, Words & Grammar and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
 - The original text is offered at every level, not only from N3 up.
-- The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
+- The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. A lesson without an estimated level, such as a stopped one, is found by its target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
 
 Where the app differs on purpose:
 
@@ -77,6 +77,9 @@ Where the app differs on purpose:
 - A paste is "about N sentences": the app splits the text itself.
 - Setup names the path of the JLPT word list, `data/jlpt/jlpt_vocab.csv`, and has no link to it, because the list is not published.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
+- In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
+- The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.
+- The Library tables have pages, which the mockup leaves out.
 - While VOICEVOX is off, Settings shows the style number of the chosen voice, because only VOICEVOX knows its name. There is no raw error: it is enough to see that the service is off (owner, 2026-12-27).
 
 ### D16. Learning loop

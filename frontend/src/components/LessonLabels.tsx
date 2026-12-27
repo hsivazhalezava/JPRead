@@ -7,8 +7,6 @@ interface LessonLabelsProps {
     LessonSummary,
     'part' | 'parts_total' | 'harder_than_requested' | 'length_off_target' | 'generated_in_dev_mode'
   >;
-  /** For a list, where the long texts do not fit. */
-  compact?: boolean;
 }
 
 interface Label {
@@ -17,7 +15,7 @@ interface Label {
   applies: boolean;
 }
 
-export const LessonLabels = ({ lesson, compact = false }: LessonLabelsProps) => {
+export const LessonLabels = ({ lesson }: LessonLabelsProps) => {
   const all: Label[] = [
     {
       text: `Part ${lesson.part} of ${lesson.parts_total}`,
@@ -27,7 +25,7 @@ export const LessonLabels = ({ lesson, compact = false }: LessonLabelsProps) => 
     { text: 'Harder than requested', tone: 'warn', applies: lesson.harder_than_requested },
     { text: 'Length off target', tone: 'warn', applies: lesson.length_off_target },
     {
-      text: compact ? 'Lite' : 'Lite: made with the cheaper model',
+      text: 'Lite: made with the cheaper model',
       tone: 'dashed',
       applies: lesson.generated_in_dev_mode,
     },

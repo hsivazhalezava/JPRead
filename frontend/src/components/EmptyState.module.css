@@ -2,8 +2,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
-  gap: var(--space-7);
-  max-width: var(--width-page);
+  gap: var(--space-8);
+  max-width: 82.5rem;
+  min-height: 65vh;
   margin: var(--space-7) auto;
 }
 

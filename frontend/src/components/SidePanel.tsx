@@ -40,7 +40,11 @@ export const SidePanel = ({ title, note, open, onClose, children }: SidePanelPro
             <h2 id={titleId}>{title}</h2>
             {note && <p className={styles.note}>{note}</p>}
           </div>
-          <Button onClick={onClose}>Close</Button>
+          <Button aria-label="Close" className={styles.close} onClick={onClose}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </Button>
         </header>
         <div className={styles.body}>{children}</div>
       </div>

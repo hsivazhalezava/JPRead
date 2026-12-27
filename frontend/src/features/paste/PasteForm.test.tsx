@@ -59,3 +59,11 @@ it('keeps the text when it is refused', async () => {
   expect(screen.queryByText(/The text is stored/)).not.toBeInTheDocument();
   expect(screen.getByLabelText('Japanese text')).toBeEnabled();
 });
+
+it('needs no title', async () => {
+  await fillIn();
+  const pasted = accept('post', '/paste', { detail: 'Busy.' }, 409);
+  await userEvent.clear(screen.getByLabelText('Title'));
+  await userEvent.click(screen.getByRole('button', { name: 'Make lesson' }));
+  await expect.poll(() => pasted).toEqual([{ title: '無題', text: '駅に行った。' }]);
+});

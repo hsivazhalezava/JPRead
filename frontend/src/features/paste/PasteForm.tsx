@@ -13,6 +13,7 @@ import styles from './PasteForm.module.css';
 // As in backend/digest/api/schemas.py and sources/paste.py.
 const MAX_TITLE = 200;
 const MAX_TEXT = 20_000;
+const UNTITLED = '無題';
 
 /** The sentences are a guess: the app splits the text itself. */
 const describeText = (text: string): string => {
@@ -39,7 +40,7 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
   const makeLesson = () =>
     void run(async () => {
       // If only the start fails, the text must not be stored a second time.
-      if (!stored) await post(apiPaths.paste, { title, text });
+      if (!stored) await post(apiPaths.paste, { title: title.trim() || UNTITLED, text });
       setStored(true);
       const request: RunRequest = { source: Source.PASTE, new_run: true };
       const { id } = await post<RunStarted>(apiPaths.runs, request);
@@ -61,7 +62,8 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
               {...control}
               className={classNames(control.className, styles.title)}
               type="text"
-              required
+              lang="ja"
+              placeholder={UNTITLED}
               maxLength={MAX_TITLE}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -75,6 +77,7 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
               className={classNames(control.className, styles.text)}
               lang="ja"
               rows={8}
+              placeholder="ここに日本語の文章を貼り付けてください。"
               required
               maxLength={MAX_TEXT}
               value={text}
@@ -97,12 +100,7 @@ export const PasteForm = ({ disabled = false, onStarted, onCancel }: PasteFormPr
             Cancel
           </Button>
         )}
-        <Button
-          variant="primary"
-          type="submit"
-          busy={busy}
-          disabled={disabled || !title.trim() || !text.trim()}
-        >
+        <Button variant="primary" type="submit" busy={busy} disabled={disabled || !text.trim()}>
           Make lesson
         </Button>
       </div>

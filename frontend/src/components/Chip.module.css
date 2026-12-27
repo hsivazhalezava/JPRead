@@ -5,6 +5,7 @@
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
+  white-space: nowrap;
 }
 
 .neutral {
@@ -34,4 +35,16 @@
 .dashed {
   border: 1px dashed var(--track);
   color: var(--muted);
+}
+
+.outlined {
+  border-color: currentcolor;
+}
+
+.outlined.neutral {
+  border-color: var(--track);
+}
+
+.outlined.accent {
+  border-color: var(--accent);
 }

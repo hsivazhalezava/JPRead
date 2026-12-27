@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { makeSummary } from '../../test/helpers';
-import { applyFilters, levelsOf, NO_FILTERS } from './filters';
+import { applyFilters, levelsOf, NO_FILTERS, shortLevel } from './filters';
 
 const book = { source: 'tadoku', target_level: null, estimated_level: null } as const;
 const LESSONS = [
@@ -22,17 +22,17 @@ it('combines the search with the filters', () => {
 });
 
 it('offers only levels that some lesson has', () => {
-  expect(levelsOf(LESSONS)).toEqual([
+  expect(levelsOf(LESSONS, [])).toEqual([
     'about N4', // the book
     'about N3',
     'about N2',
-    'aimed at N1',
+    'about N1',
   ]);
 });
 
 it('lists the levels from easy to hard', () => {
   const books = [4, 0, 5, 1].map((level) => makeSummary({ ...book, book_level: level }));
-  expect(levelsOf([...LESSONS, ...books])).toEqual([
+  expect(levelsOf([...LESSONS, ...books], [])).toEqual([
     'Tadoku Level 0',
     'about N5',
     'about N4',
@@ -40,6 +40,14 @@ it('lists the levels from easy to hard', () => {
     'about N3-N2',
     'about N2',
     'about N2-N1',
-    'aimed at N1',
+    'about N1',
   ]);
+});
+
+it.each([
+  ['about N3-N2', '~N3-N2'],
+  ['aimed at N3', 'N3'],
+  ['Tadoku Level 0', 'Level 0'],
+])('shortens %s to %s', (level, short) => {
+  expect(shortLevel(level)).toBe(short);
 });

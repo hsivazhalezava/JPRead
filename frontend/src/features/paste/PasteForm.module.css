@@ -12,6 +12,18 @@
   margin: 0;
 }
 
+/* The title and the text are what counts here, not their labels. */
+.form label {
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.form ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 /* A line to write the title on, above the sheet. */
 input.title {
   border: 0;

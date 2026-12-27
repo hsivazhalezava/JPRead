@@ -13,14 +13,20 @@
   padding: var(--space-3);
   font-weight: inherit;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .table thead th {
-  border-bottom-color: var(--track);
+  border-bottom-color: var(--text);
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.compact th,
+.compact td {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .table tfoot {

@@ -1,26 +1,25 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { post } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import {
   RunStatus,
-  Source,
   type RunStarted,
   type UnfinishedLesson,
   type UnfinishedRun,
 } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Chip, type ChipTone } from '../../components/Chip';
-import { Disclosure } from '../../components/Disclosure';
 import { ErrorText } from '../../components/ErrorText';
 import { Pager } from '../../components/Pager';
 import { pageOf } from '../../components/pages';
 import { Table } from '../../components/Table';
 import { useAction } from '../../hooks/useAction';
-import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { formatDateTime, formatShortDate, resumeLabel, runSourceLabel } from '../../utils/format';
 import { AppRoute, makingRoute } from '../../utils/routes';
+import { stoppedLevelOf } from './filters';
+import { LevelCell, TitleCell } from './LibraryCells';
 import styles from './LibraryPage.module.css';
 
 const STATUS_NAMES: Record<UnfinishedRun['status'], string> = {
@@ -33,19 +32,21 @@ const STATUS_NAMES: Record<UnfinishedRun['status'], string> = {
 const STATUS_TONES: Record<UnfinishedRun['status'], ChipTone> = {
   [RunStatus.PAUSED_QUOTA]: 'warn',
   [RunStatus.PAUSED_SPENDING]: 'warn',
-  [RunStatus.INTERRUPTED]: 'neutral',
+  [RunStatus.INTERRUPTED]: 'warn',
   [RunStatus.FAILED]: 'bad',
 };
 const PAGE = 5;
 
-/** Runs of any day that stopped without a lesson. Nothing if there are none. */
-export const StoppedLessons = () => {
-  const { data, error } = useGet<UnfinishedLesson[]>(apiPaths.unfinishedRuns);
-  const { busy, error: startError, run: act } = useAction();
+interface StoppedLessonsProps {
+  lessons: UnfinishedLesson[];
+}
+
+/** Give it the filters as key, so that other lessons start at the first page. */
+export const StoppedLessons = ({ lessons }: StoppedLessonsProps) => {
+  const { busy, error, run: act } = useAction();
   const navigate = useNavigate();
   const [wanted, setPage] = useState(0);
-  if (error) return <ErrorText error={`Lessons that stopped: ${error}`} />;
-  if (!data || data.length === 0) return null;
+  const { rows, page } = pageOf(lessons, wanted, PAGE);
 
   const resume = (id: string) =>
     void act(async () => {
@@ -53,19 +54,10 @@ export const StoppedLessons = () => {
       await navigate(AppRoute.TODAY); // Today shows the progress
     });
 
-  const { rows, page } = pageOf(data, wanted, PAGE);
   return (
-    <Disclosure
-      className={styles.section}
-      summary={
-        <h2>
-          Stopped while being made <span className={styles.count}>{data.length}</span>
-        </h2>
-      }
-    >
-      <p>A resumed lesson becomes the lesson of today. Failed ones are listed for two days.</p>
-      <ErrorText error={startError} />
-      <Table fixed>
+    <>
+      <ErrorText error={error} />
+      <Table fixed compact>
         <thead>
           <tr>
             <th scope="col" className={styles.narrowColumn}>
@@ -78,15 +70,13 @@ export const StoppedLessons = () => {
             <th scope="col" className={styles.sourceColumn}>
               Source
             </th>
-            <th scope="col" className={styles.narrowColumn}>
+            <th scope="col" className={styles.levelColumn}>
               Level
             </th>
             <th scope="col" className={styles.narrowColumn}>
               Status
             </th>
-            <th scope="col" className={styles.actionColumn}>
-              Continue
-            </th>
+            <th scope="col" aria-label="Actions" className={styles.narrowColumn} />
           </tr>
         </thead>
         <tbody>
@@ -98,12 +88,12 @@ export const StoppedLessons = () => {
       <Pager
         label="Pages of stopped lessons"
         noun="lessons"
-        total={data.length}
+        total={lessons.length}
         size={PAGE}
         page={page}
         onPageChange={setPage}
       />
-    </Disclosure>
+    </>
   );
 };
 
@@ -119,29 +109,30 @@ const StoppedRow = ({ lesson, disabled, onResume }: StoppedRowProps) => {
   return (
     <tr>
       <td className={styles.date}>{formatShortDate(run.lesson_date)}</td>
-      <td>{title ? <span lang="ja">{title}</span> : 'No article picked yet'}</td>
+      {/* How it was made shows how far it got. */}
+      <TitleCell title={title} to={makingRoute(run.id)} />
       <td>
         <span className={styles.reason}>
           <Reason lesson={lesson} quotaBack={quotaBack} />
         </span>
       </td>
       <td>{runSourceLabel(run.source)}</td>
-      <td>{run.source === Source.TADOKU ? '-' : run.target_level}</td>
+      <LevelCell level={stoppedLevelOf(lesson)} />
       <td>
-        <Chip tone={STATUS_TONES[run.status]}>{STATUS_NAMES[run.status]}</Chip>
+        <Chip outlined tone={STATUS_TONES[run.status]}>
+          {STATUS_NAMES[run.status]}
+        </Chip>
       </td>
-      <td>
-        <div className={styles.rowActions}>
-          {canContinue && (
-            <Button
-              disabled={disabled || !(quotaBack || run.status === RunStatus.PAUSED_SPENDING)}
-              onClick={() => onResume(run.id)}
-            >
-              {resumeLabel(run.status)}
-            </Button>
-          )}
-          <Link to={makingRoute(run.id)}>See how far it got</Link>
-        </div>
+      <td className={styles.action}>
+        {canContinue && (
+          <Button
+            small
+            disabled={disabled || !(quotaBack || run.status === RunStatus.PAUSED_SPENDING)}
+            onClick={() => onResume(run.id)}
+          >
+            {resumeLabel(run.status)}
+          </Button>
+        )}
       </td>
     </tr>
   );

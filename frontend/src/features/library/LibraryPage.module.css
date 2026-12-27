@@ -1,13 +1,14 @@
 .filters {
   display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr) 4rem;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) 5rem;
   align-items: end;
   gap: var(--space-4);
 }
 
 /* On the line of the fields, which have a margin below. */
 .clear {
-  min-height: var(--control-height);
+  justify-self: start;
+  min-height: 3.25rem;
   margin-bottom: var(--space-4);
 }
 
@@ -28,27 +29,24 @@
 
 /* The title takes the rest. */
 .narrowColumn {
-  width: 8%;
+  width: 7.5rem;
 }
 
 .publishedColumn {
-  width: 12%;
+  width: 10.625rem;
 }
 
 .sourceColumn {
-  width: 13%;
+  width: 13.125rem;
 }
 
+/* Wide enough for a range, ~N3-N2. */
 .levelColumn {
-  width: 11%;
+  width: 5.5rem;
 }
 
 .reasonColumn {
-  width: 28%;
-}
-
-.actionColumn {
-  width: 12%;
+  width: 22.5rem;
 }
 
 /* A failed request can say a lot. How it was made has all of it. */
@@ -58,40 +56,80 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  font-size: var(--text-sm);
 }
 
-.rowActions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
+.action button {
+  display: block;
+  margin-left: auto;
 }
 
-.date {
+.date,
+.level {
   white-space: nowrap;
 }
 
 .title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
 }
 
 .title a {
+  overflow: hidden;
   color: var(--text);
   text-decoration-color: var(--track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title > :not(a) {
+  flex: none;
 }
 
 .section {
-  margin-top: var(--space-6);
+  margin: var(--space-5) 0 0;
+  border-top: 1px solid var(--rule);
 }
 
 .section > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3.25rem;
+  padding: 0;
   color: var(--text);
 }
 
-.section > summary h2 {
-  display: inline;
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section h2 {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sectionNote {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+}
+
+.arrow {
+  width: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  transform: rotate(-90deg);
+}
+
+.section[open] > summary .arrow {
+  transform: none;
+}
+
+.lead {
+  max-width: 32.5rem;
+  font-size: var(--text-lg);
 }
 
 .actions {
@@ -101,15 +139,20 @@
   margin-top: var(--space-5);
 }
 
-.preview {
+.previewHead {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
+  grid-template-columns: 7rem 1fr 6rem 5rem;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--text);
+  padding-bottom: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
-.preview small {
-  color: var(--muted);
+.previewRow {
+  height: 2.875rem;
+  border-bottom: 1px solid var(--rule);
 }
 
 .noMatch {
@@ -117,7 +160,7 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-7);
   border-top: 1px solid var(--rule);
-  padding: var(--space-6) 0;
+  padding: var(--space-7) 0;
 }
 
 .noMatch h2 {
