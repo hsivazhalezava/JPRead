@@ -298,6 +298,13 @@ export interface HardWord {
   topic: boolean; // kept on purpose, so it does not count against the limits
 }
 
+/** Would count as hard, but the learner knows it. */
+export interface KnownHardWord {
+  word: string;
+  surface: string;
+  level: string | null; // null if it is not in the JLPT list
+}
+
 export interface GrammarIssue {
   phrase: string;
   pattern: string;
@@ -315,6 +322,7 @@ export interface GradeReport {
   unlisted_share: number;
   max_unlisted_share: number;
   words_above: HardWord[]; // also those within the limits
+  known_words: KnownHardWord[]; // above the target or unlisted, but not counted
   offending_words: OffendingWord[];
   offending_grammar: GrammarIssue[];
   next_level_grammar: GrammarIssue[]; // one level above the target, within the limit

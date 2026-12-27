@@ -13,7 +13,7 @@ Each step is one screen, and the owner checks it in the browser before the next 
 - [ ] 4. Lesson bar, details and Listen
 - [ ] 5. Translate
 - [ ] 6. Tadoku
-- [ ] 7. After [known words](known-words.md): Read, Words & Grammar, "Why?" and How it was made
+- [ ] 7. Read, Words & Grammar, "Why?" and How it was made
 
 ## Decided
 

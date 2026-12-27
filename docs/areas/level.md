@@ -34,7 +34,7 @@ Code stage:
    - length is not a pass condition (D23). A length outside the range above, with 5 points of tolerance, is reported and labelled `length_off_target`.
 5. Report unlisted words separately and pass them to the LLM stage.
 
-Words the learner knows count as easy in all of this, also unlisted ones, and their kanji give no warning. They are not in the glossary, and the examples of grammar notes may use them. The estimated level ignores the list, and evaluations never use it. The report names the known words that would have counted. Which words of a text a known word covers is in `digest/grading/known.py`.
+Words the learner knows count as easy in all of this, also unlisted ones, and their kanji give no warning. They are not in the glossary, and the examples of grammar notes may use them. The estimated level ignores the list, and evaluations never use it. The report names the known words that would have counted, and "Why?" and "How it was made" show them. Which words of a text a known word covers is in D44.
 
 LLM stage, only if the code stage passes: identify grammar above the target level and judge the unlisted words. It must quote each offending phrase. Up to `stretch_grammar` different patterns from the next level pass. If there are more, all of them are sent back, with how many to rewrite. Any pattern from two or more levels up fails the draft. Known grammar does not count, and spellings of one pattern count once. The simplifier is still asked for no grammar above the target: the allowance only decides what the check lets through. The translator is told which patterns above the target the chosen draft has, so that they get a note. Hard unlisted words are warnings and do not fail a draft (D17).
 
@@ -72,6 +72,19 @@ Rejected:
 
 - Recognising ministries and laws by their capitalised English name in JMdict. It also caught ordinary words such as 立ち入り禁止 ("Keep Out"). Ministries therefore still count as unlisted.
 - Counting frequent unlisted words as N3. Many of them are hard, such as 喚問 and 派閥.
+
+### D44. Known words
+
+The list is a filter for the app, not a list to study. It is independent of the saved words.
+
+- Words are matched by dictionary form and reading together, whichever kana the reading is in. The reading is Sudachi's and can be wrong: 種 in 種をまく is read しゅ ([word readings](../features/word-readings.md)).
+- A known word also covers another spelling with the same reading and normalized form, if that spelling has no new kanji. 子供 covers 子ども, but not the other way round, and 測る does not cover 計る, although Sudachi normalizes both to 測る.
+- 使う does not cover 使える: a form with a reading of its own is another word.
+- A compound is known only if it was marked itself. Its meaning can differ from that of its parts: 手 and 紙 do not give 手紙.
+- A known topic word does not use up one of the 3 places.
+- The simplifier prompt names the known words of the source that would count as hard or unlisted, and says to keep them. Otherwise the model replaces them before the check sees them. Without such words the prompt has no line about it, so the evaluation baselines stay valid.
+- The estimate ignores the list, so a text can be "about N2" and still pass at N3. "Why?" then says that it is harder for most learners. It does not say that the known words made it fit, because the estimate can also come from the grammar.
+- The owner has checked with a pasted text that the model keeps known words. No evaluation set measures it.
 
 ### D14. Kanji and sentence length are warnings
 

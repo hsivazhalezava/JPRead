@@ -1,6 +1,7 @@
 import type { Draft, GradeReport } from '../../api/types';
 import { reportVerdict, VerdictChip } from '../../components/VerdictChip';
 import { joinWords, percent } from '../../utils/format';
+import { withLevel } from '../../utils/levels';
 import { markProblems } from './draftMarks';
 import styles from './DraftPanel.module.css';
 import { fixedInNext } from './drafts';
@@ -80,11 +81,13 @@ const levelDetail = (grade: GradeReport, level: string): string => {
 
 const levelNotes = (grade: GradeReport): string[] => {
   const allowed = joinWords(grade.next_level_grammar.map((issue) => issue.pattern));
-  const known = joinWords(grade.known_grammar.map((issue) => issue.pattern));
+  const knownWords = joinWords(grade.known_words.map(withLevel));
+  const knownGrammar = joinWords(grade.known_grammar.map((issue) => issue.pattern));
   return [
     ...(grade.length_note ? [grade.length_note] : []),
     ...(allowed ? [`Grammar one level above, within the limit: ${allowed}`] : []),
-    ...(known ? [`Grammar you know, not counted: ${known}`] : []),
+    ...(knownWords ? [`Words you know, not counted: ${knownWords}`] : []),
+    ...(knownGrammar ? [`Grammar you know, not counted: ${knownGrammar}`] : []),
     ...grade.warnings,
   ];
 };

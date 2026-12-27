@@ -2,10 +2,12 @@ import { apiPaths } from '../../api/paths';
 import type { GradeReport, Making, TextLesson } from '../../api/types';
 import { Chip } from '../../components/Chip';
 import { ErrorText } from '../../components/ErrorText';
+import { Notice } from '../../components/Notice';
 import { Popover } from '../../components/Popover';
 import styles from './LessonHeader.module.css';
 import { useGet } from '../../hooks/useGet';
 import { count, joinWords, percent } from '../../utils/format';
+import { isAbove, withLevel } from '../../utils/levels';
 
 interface LevelInfoProps {
   lesson: Pick<TextLesson, 'id' | 'target_level' | 'estimated_level'>;
@@ -44,7 +46,30 @@ interface GradeReasonsProps {
 }
 
 const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
-  const above = grade.words_above.map((w) => `${w.surface} (${w.level})`);
+  return (
+    <>
+      <HarderForOthers grade={grade} level={level} />
+      <ReasonList grade={grade} level={level} />
+    </>
+  );
+};
+
+/** Why a text can pass although its estimated level, which ignores what the learner knows, is
+ *  above the target. */
+const HarderForOthers = ({ grade, level }: GradeReasonsProps) => {
+  const { passed, estimated_level: estimate, known_words, known_grammar } = grade;
+  const known = known_words.length + known_grammar.length > 0;
+  if (!passed || !known || estimate === null || !isAbove(estimate, level)) return null;
+  return (
+    <Notice tone="ok">
+      For most learners this text is about {estimate}. It passed the check for {level}, where what
+      you already know does not count.
+    </Notice>
+  );
+};
+
+const ReasonList = ({ grade, level }: GradeReasonsProps) => {
+  const above = grade.words_above.map(withLevel);
   return (
     <ul>
       <li>
@@ -66,6 +91,12 @@ const GradeReasons = ({ grade, level }: GradeReasonsProps) => {
           Grammar of about {issue.level}: <span lang="ja">{issue.pattern}</span>
         </li>
       ))}
+      {grade.known_words.length > 0 && (
+        <li>
+          Words you know, not counted:{' '}
+          <span lang="ja">{joinWords(grade.known_words.map(withLevel))}</span>
+        </li>
+      )}
       {grade.known_grammar.length > 0 && (
         <li>
           Grammar you know, not counted:{' '}

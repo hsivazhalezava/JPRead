@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
+import type { GradeReport } from '../../api/types';
 import { answer, makeDraft, makeGrade, makeLesson, makeMaking } from '../../test/helpers';
 import { LevelInfo } from './LevelInfo';
 
@@ -50,4 +51,39 @@ it('names the known grammar that was not counted', async () => {
   expect(await screen.findByText(/Grammar you know, not counted/)).toHaveTextContent(
     'Grammar you know, not counted: 〜ざるを得ない',
   );
+});
+
+const knownWords = [
+  { word: '握手', surface: '握手', level: 'N2' },
+  { word: '競泳', surface: '競泳', level: null },
+];
+
+const openWhy = async (grade: Partial<GradeReport>, level = 'N3') => {
+  answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade: makeGrade(grade) })] }));
+  render(<LevelInfo lesson={makeLesson({ estimated_level: level })} />);
+  await userEvent.click(screen.getByRole('button', { name: `Why about ${level}?` }));
+  await screen.findByRole('list');
+};
+
+it('names the known words that were not counted', async () => {
+  await openWhy({ known_words: knownWords });
+  expect(screen.getByText(/Words you know, not counted/)).toHaveTextContent(
+    'Words you know, not counted: 握手 (N2)、競泳',
+  );
+  expect(screen.queryByText(/For most learners/)).not.toBeInTheDocument();
+});
+
+it('says that a text is harder for learners who do not know its words', async () => {
+  await openWhy({ estimated_level: 'N2', known_words: knownWords }, 'N2');
+  expect(screen.getByText(/For most learners this text is about N2/)).toHaveTextContent(
+    'It passed the check for N3',
+  );
+});
+
+it.each([
+  { why: 'the draft failed', grade: { passed: false, known_words: knownWords } },
+  { why: 'nothing in it is known', grade: {} },
+])('does not say so if $why', async ({ grade }) => {
+  await openWhy({ estimated_level: 'N2', ...grade }, 'N2');
+  expect(screen.queryByText(/For most learners/)).not.toBeInTheDocument();
 });

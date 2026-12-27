@@ -8,7 +8,7 @@ Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with use
 
 A saved word keeps its dictionary form, reading and English meaning. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
-A known word keeps the same fields. The two lists are independent, and a word can be in both.
+A known word keeps the same fields. The two lists are independent, and a word can be in both. Known words have no CSV export, because they are not for study (D44).
 
 Saved words, known words and known grammar do not belong to a lesson. `lesson_id` only says where one was first met, and is cleared if that lesson is deleted.
 

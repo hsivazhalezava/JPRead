@@ -394,6 +394,7 @@ export const makeGrade = (changes: Partial<GradeReport> = {}): GradeReport => {
     unlisted_share: 0.1,
     max_unlisted_share: 0.15,
     words_above: [],
+    known_words: [],
     offending_words: [],
     offending_grammar: [],
     next_level_grammar: [],
