@@ -45,21 +45,23 @@ export const SpendingSection = ({ spending, disabled, onLimitChange }: SpendingS
           hint="A request that could go over the limit is not sent, and the lesson is paused. So a small part of the limit can stay unused."
         >
           {(control) => (
-            <input
-              {...control}
-              type="number"
-              min={0}
-              max={1000}
-              step="0.01"
-              required
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
+            <div className={styles.limitRow}>
+              <input
+                {...control}
+                type="number"
+                min={0}
+                max={1000}
+                step="0.01"
+                required
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
+              <Button type="submit" disabled={disabled || (text !== '' && wanted === limit)}>
+                Save limit
+              </Button>
+            </div>
           )}
         </Field>
-        <Button type="submit" disabled={disabled || (text !== '' && wanted === limit)}>
-          Save limit
-        </Button>
       </form>
     </Card>
   );

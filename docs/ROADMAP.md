@@ -10,6 +10,7 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 4. **[Delete lessons](features/delete-lessons.md):** completely, with an option to offer the text again.
 5. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
 6. **[Private texts use main](features/private-main.md):** pasted texts, and later private sources, never go to the free tier. Needed before any new private source.
+7. **[Design update](features/design-update.md):** the screens follow v3 of the design, one at a time. Screens that another feature is changing wait for it.
 
 Not planned in detail yet:
 

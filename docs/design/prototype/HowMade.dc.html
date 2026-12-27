@@ -21,66 +21,110 @@ body{margin:0}
 <nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
 <button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
 </header>
+<div style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 14px 64px 0">
+<div style="flex: 0 0 auto; display: flex; align-items: center; gap: 12px"><a href="Lesson.dc.html" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; min-height: 28px; padding: 0">Back to the lesson</a><span style="font-size: 15px; color: {{t.muted}}">Wikinews · started Wed 23 Dec, 21:09</span></div>
+<div style="flex: 0 0 auto; display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: nowrap">
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2; font-size: 30px; margin-right: 14px; white-space: nowrap">How it was made</h1>
+<span style="font-size: 15px; font-weight: 700; color: {{res.c}}; background: {{res.bg}}; border-radius: 8px; padding: 6px 12px; white-space: nowrap"><span aria-hidden="true">{{res.sign}} </span>{{res.text}}</span>
+<sc-if value="{{isRemake}}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; background: {{t.soft}}; border-radius: 8px; padding: 6px 12px; white-space: nowrap">Remade lesson</span></sc-if>
+<sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><span style="font-size: 15px; background: {{t.soft}}; border-radius: 8px; padding: 6px 12px; white-space: nowrap"><strong>{{x.n}}</strong> {{x.l}}</span></sc-for>
+<span style="font-size: 14px; border: 1px dashed {{t.track}}; border-radius: 8px; padding: 5px 10px; white-space: nowrap">Lite: made with the cheaper model</span>
+<span style="flex: 1 1 auto"></span>
+<a href="#langfuse-trace" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 15px; min-height: 40px; white-space: nowrap">Trace in Langfuse</a>
+</div><sc-if value="{{hasErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="flex: 0 0 auto; margin-top: 10px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; background: {{t.badBg}}; border-radius: 10px; padding: 10px 16px"><span style="font-size: 16px; line-height: 1.5">{{errText}}</span><code style="font-family: ui-monospace, Menlo, monospace; font-size: 14px">{{errRaw}}</code></div></sc-if><div role="tablist" aria-label="Views" style="flex: 0 0 auto; display: flex; gap: 4px; margin-top: 10px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="font: inherit; font-size: 17px; color: {{tb.color}}; font-weight: {{tb.fw}}; background: none; border: 0; border-bottom: 3px solid {{tb.line}}; padding: 8px 14px 7px; min-height: 46px; cursor: pointer; white-space: nowrap">{{tb.label}} <span style="font-size: 14px; font-weight: 400; color: {{tb.vc}}">{{tb.v}}</span></button></sc-for></div><sc-if value="{{isPipe}}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; flex: 0 0 auto; height: {{gH}}px; margin-top: 18px">
+<div style="position: absolute; left: {{loop.x}}px; top: {{loop.y}}px; width: {{loop.w}}px; height: {{loop.h}}px; box-sizing: border-box; border-radius: 16px; background: {{t.soft}}"></div>
+<div style="position: absolute; left: {{loop.lx}}px; top: {{loop.ly}}px; font-size: 15px; font-weight: 600">Simplify and check <span style="font-weight: 400; color: {{t.muted}}">{{loop.sub}}</span></div>
+<svg aria-hidden="true" width="1792" height="{{gH}}" style="position: absolute; left: 0; top: 0">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="{{t.text}}"/></marker>
+<marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="{{t.track}}"/></marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="{{t.bad}}"/></marker>
+</defs>
+<sc-for list="{{edges}}" as="e" hint-placeholder-count="6"><path d="{{e.d}}" fill="none" stroke="{{e.c}}" stroke-width="{{e.sw}}" stroke-dasharray="{{e.dash}}" marker-end="{{e.m}}"/></sc-for>
+</svg>
+<sc-for list="{{labels}}" as="lb" hint-placeholder-count="1"><div style="position: absolute; left: {{lb.x}}px; top: {{lb.y}}px; font-size: 14px; line-height: 1.35; color: {{lb.c}}; background: {{lb.bg}}; padding: 0 6px; white-space: nowrap">{{lb.text}}</div></sc-for>
+<sc-for list="{{empty}}" as="er" hint-placeholder-count="1"><div style="position: absolute; left: {{er.x}}px; top: {{er.y}}px; width: {{er.w}}px; height: {{er.h}}px; box-sizing: border-box; border: 1.5px dashed {{t.track}}; border-radius: 10px; display: flex; align-items: center; padding: 0 16px; font-size: 15px; color: {{t.muted}}">{{er.text}}</div></sc-for>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2"><button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" aria-label="Draft {{r.n}}: {{r.verdict}}"
+ style="position: absolute; left: {{r.x}}px; top: {{r.y}}px; width: 112px; height: {{r.h}}px; box-sizing: border-box; font: inherit; cursor: pointer; text-align: left;
+ background: {{r.bg}}; color: {{t.text}}; border: 1.5px solid {{r.bc}}; box-shadow: {{r.ring}}; border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+<span style="font-size: 16px; font-weight: 700; white-space: nowrap">Draft {{r.n}}</span><span style="font-size: 14px; font-weight: 600; color: {{r.sc}}; white-space: nowrap">{{r.verdict}}</span></button></sc-for>
+<sc-for list="{{nodes}}" as="n" hint-placeholder-count="11"><button type="button" onClick="{{n.pick}}" aria-pressed="{{n.on}}" aria-label="{{n.aria}}"
+ style="position: absolute; left: {{n.x}}px; top: {{n.y}}px; width: {{n.w}}px; height: {{n.h}}px; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer;
+ background: {{n.bg}}; color: {{t.text}}; border: 1.5px {{n.bs}} {{n.bc}}; box-shadow: {{n.ring}}; border-radius: 10px; padding: 7px 12px; display: flex; flex-direction: column; justify-content: center; gap: 1px">
+<span style="font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap">{{n.name}}</span>
+<span style="font-size: 14px; line-height: 1.3; font-weight: 600; color: {{n.sc}}; white-space: nowrap"><span aria-hidden="true" style="display: inline-block; width: 16px">{{n.sign}}</span>{{n.state}}</span>
+<span style="font-size: 13px; line-height: 1.3; color: {{t.muted}}">{{n.uses}}</span>
+</button></sc-for>
+</div>
+<p style="flex: 0 0 auto; margin: 6px 0 0; font-size: 14px; color: {{t.muted}}">Solid line: the path this lesson took. Dashed: a path it did not take. Select a step to see it below, or a draft to open it. Tab and Enter work too.</p></sc-if>
+<section aria-labelledby="d-h" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 4px">
+<div style="flex: 0 0 auto; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding-top: 12px">
+<h2 id="d-h" style="margin: 0; font-size: 20px; font-weight: 600">{{det.title}}</h2>
+<sc-if value="{{det.hasState}}" hint-placeholder-val="{{ true }}"><span style="font-size: 15px; font-weight: 600; color: {{det.sc}}"><span aria-hidden="true">{{det.sign}} </span>{{det.state}}</span></sc-if>
+<sc-if value="{{det.hasVerdicts}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; gap: 8px; margin-left: 6px"><sc-for list="{{det.verdicts}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 15px"><strong>{{c.name}}</strong> <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: {{c.vc}}; background: {{c.vb}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap"><span aria-hidden="true">{{c.sign}}</span>{{c.verdict}}</span></span></sc-for></span></sc-if>
+<sc-if value="{{det.hasLink}}" hint-placeholder-val="{{ false }}"><a href="{{det.link}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 15px; min-height: 40px; margin-left: auto; align-self: center">Original article on Wikinews</a></sc-if><sc-if value="{{det.hasOpen}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{det.open}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; font-size: 15px; min-height: 40px; margin-left: auto; align-self: center; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">{{det.openLabel}}</button></sc-if>
+<sc-if value="{{det.meta}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: {{t.muted}}; flex-basis: 100%">{{det.meta}}</span></sc-if>
+</div>
+<sc-if value="{{det.isSplit}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 760px minmax(0, 1fr); gap: 40px">
+<div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{det.hasFacts}}" hint-placeholder-val="{{ false }}"><dl style="margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 20px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{det.facts}}" as="f" hint-placeholder-count="3"><div style="display: contents"><dt style="grid-column: {{f.dcol}}; font-size: 14px; color: {{t.muted}}; padding: 7px 0; border-top: 1px solid {{t.rule}}">{{f.k}}</dt><dd lang="{{f.lang}}" style="grid-column: {{f.span}}; margin: 0; padding: 7px 0; border-top: 1px solid {{t.rule}}; font-size: 16px; line-height: 1.55">{{f.v}}</dd></div></sc-for></dl></sc-if>
+<sc-for list="{{det.cards}}" as="c" hint-placeholder-count="3"><article style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 14px; padding: 14px 18px; min-width: 0">
+<header style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div><h4 style="margin: 0; font-size: 17px">{{c.name}}</h4><div style="font-size: 14px; color: {{t.muted}}; margin-top: 1px">{{c.how}}</div></div><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: {{c.vc}}; background: {{c.vb}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap"><span aria-hidden="true">{{c.sign}}</span>{{c.verdict}}</span></header>
+<sc-for list="{{c.lines}}" as="ln" hint-placeholder-count="1"><p style="margin: 8px 0 0; font-size: 16px; line-height: 1.55">{{ln}}</p></sc-for>
+<sc-if value="{{c.hasFid}}" hint-placeholder-val="{{ false }}"><ul style="list-style: none; margin: 8px 0 0; padding: 0"><sc-for list="{{c.fid}}" as="fi" hint-placeholder-count="1"><li style="border-top: 1px solid {{t.rule}}; padding: 10px 0 2px; font-size: 15px; line-height: 1.6"><strong>{{fi.head}}</strong> {{fi.body}}</li></sc-for></ul></sc-if>
+<sc-if value="{{c.hasGram}}" hint-placeholder-val="{{ false }}"><h5 style="margin: 14px 0 4px; font-size: 15px">Grammar above {{target}}: {{c.gramCount}}</h5><ol style="list-style: none; margin: 0; padding: 0"><sc-for list="{{c.gram}}" as="g" hint-placeholder-count="3"><li style="border-top: 1px solid {{t.rule}}; padding: 10px 0 2px; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 4px 12px; font-size: 15px">
+<span style="color: {{t.muted}}">Phrase</span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.6">{{g.phrase}}</span>
+<span style="color: {{t.muted}}">Pattern</span><span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{g.pattern}}</span> <span style="font-size: 13px; font-weight: 600; background: {{t.warnBg}}; color: {{t.warn}}; border-radius: 999px; padding: 1px 8px; margin-left: 4px; white-space: nowrap">about {{g.level}}</span></span>
+<span style="color: {{t.muted}}">Suggestion</span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.6">{{g.suggestion}}</span></li></sc-for></ol></sc-if>
+<sc-for list="{{c.groups}}" as="gr" hint-placeholder-count="2"><h5 style="margin: 14px 0 6px; font-size: 15px">{{gr.label}}</h5><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{gr.words}}" as="w" hint-placeholder-count="6"><span lang="ja" style="display: inline-flex; gap: 6px; align-items: baseline; font-size: 15px; background: {{t.soft}}; border-radius: 6px; padding: 2px 8px"><span style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{w.w}}</span><span style="font-size: 13px; color: {{t.muted}}">{{w.l}}</span></span></sc-for></div></sc-for>
+<sc-if value="{{c.hasWarn}}" hint-placeholder-val="{{ false }}"><h5 style="margin: 14px 0 4px; font-size: 15px">Warnings</h5><sc-for list="{{c.warn}}" as="wn" hint-placeholder-count="1"><p style="margin: 0; font-size: 15px">{{wn}}. Marked in the text.</p></sc-for></sc-if>
+</article></sc-for>
 
-<div style="flex: 0 0 auto; padding: 20px 64px 18px; border-bottom: 1px solid {{t.rule}}">
-<a href="Lesson.dc.html" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; min-height: 32px; padding: 0">← Back to the lesson</a>
-<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-top: 4px">
-<div style="min-width: 0"><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">{{title}}</h1><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.55; max-width: 980px">{{summary}}</p></div>
-<div style="flex: 0 0 auto; display: flex; gap: 10px; align-items: center"><sc-for list="{{stats}}" as="x" hint-placeholder-count="2"><span style="font-size: 15px; background: {{t.soft}}; border-radius: 8px; padding: 6px 12px"><strong>{{x.n}}</strong> {{x.l}}</span></sc-for><a href="#langfuse-trace" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 15px">View trace in Langfuse ↗</a></div>
 </div>
-<sc-if value="{{hasErr}}" hint-placeholder-val="{{ false }}"><div role="note" style="margin-top: 14px; display: flex; gap: 14px; align-items: flex-start; background: {{t.badBg}}; border-radius: 10px; padding: 12px 16px"><span style="font-weight: 700; color: {{t.bad}}">✗ Stopped</span><span style="line-height: 1.55">The AI service returned an error during Draft 3, facts check. No lesson was made. <code style="font-family: ui-monospace, Menlo, monospace; font-size: 14px">503 Service Unavailable: The model is overloaded.</code></span></div></sc-if>
-</div>
-<div style="flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 600px minmax(0, 1fr)">
-<section aria-labelledby="pipe-h" style="min-height: 0; overflow: auto; padding: 18px 32px 24px 64px; border-right: 1px solid {{t.rule}}">
-<h2 id="pipe-h" style="margin: 0; font-size: 20px; font-weight: 600">The pipeline</h2>
-<p style="margin: 4px 0 6px; font-size: 15px; color: {{t.muted}}">Each step, what it produced, the model it used, and its requests and time. Steps without a model show neither.</p>
-<ol style="list-style: none; margin: 0; padding: 0; border-top: 1px solid {{t.rule}}"><sc-for list="{{steps}}" as="s" hint-placeholder-count="7"><li style="display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid {{t.rule}}; align-items: start">
-<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; margin-top: 2px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: {{s.ic}}; background: {{s.ib}}; border: 2px solid {{s.ir}}; box-sizing: border-box">{{s.icon}}</span>
-<div style="min-width: 0"><div style="display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap"><span style="font-size: 17px; font-weight: 600">{{s.name}}</span><span style="font-size: 15px; color: {{t.muted}}">{{s.model}}</span></div><div style="font-size: 15px; margin-top: 2px">{{s.result}}</div>
-<sc-if value="{{s.hasDrafts}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; display: flex; flex-direction: column; gap: 4px"><sc-for list="{{s.drafts}}" as="d" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 64px auto auto; gap: 8px; font-size: 14px; align-items: center; justify-content: start"><span style="font-weight: 600">Draft {{d.k}}</span><span style="color: {{d.fc}}; background: {{d.fb}}; border-radius: 6px; padding: 1px 8px">Facts {{d.f}}</span><span style="color: {{d.lc}}; background: {{d.lb}}; border-radius: 6px; padding: 1px 8px">Level {{d.l}}</span></div></sc-for></div></sc-if></div>
-<div style="text-align: right; font-size: 14px; color: {{t.muted}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{s.req}}<br>{{s.time}}</div>
-</li></sc-for></ol>
-<p style="margin: 12px 0 0; font-size: 15px">{{reqLine}}</p>
-</section>
-<section aria-label="Texts" style="min-height: 0; display: flex; flex-direction: column">
-<div role="tablist" aria-label="Texts" style="flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 64px 0 40px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="font: inherit; font-size: 17px; color: {{tb.color}}; font-weight: {{tb.fw}}; background: none; border: 0; border-bottom: 3px solid {{tb.line}}; padding: 10px 14px 9px; min-height: 48px; cursor: pointer">{{tb.label}} <span style="font-size: 14px; font-weight: 400; color: {{tb.vc}}">{{tb.verdict}}</span></button></sc-for></div>
-<div role="tabpanel" style="flex: 1 1 auto; min-height: 0; overflow: auto; padding: 20px 64px 28px 40px">
-<sc-if value="{{isDraft}}" hint-placeholder-val="{{ true }}">
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><sc-for list="{{tabV}}" as="v" hint-placeholder-count="2"><div style="background: {{v.bg}}; border-radius: 10px; padding: 12px 14px"><div style="font-weight: 700; color: {{v.color}}">{{v.word}}</div><div style="margin-top: 2px; line-height: 1.5">{{v.text}}</div></div></sc-for></div>
-<sc-if value="{{hasFix}}" hint-placeholder-val="{{ true }}"><p style="margin: 12px 0 0; border: 1px solid {{t.rule}}; border-radius: 10px; padding: 12px 14px; line-height: 1.55"><strong>Fixed in the next draft:</strong> {{fix}}</p></sc-if>
-<p style="margin: 18px 0 10px; font-size: 15px; color: {{t.muted}}">{{draftNote}}</p>
-<div style="max-width: 1100px"><sc-for list="{{draftParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 16px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 22px; line-height: 2.1"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="4"><span style="background: {{x.bg}}; font-weight: {{x.fw}}; text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 6px; border-radius: 3px">{{x.t}}</span></sc-for></p></sc-for></div>
-</sc-if>
-<sc-if value="{{isCompare}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0 0 12px; font-size: 15px; color: {{t.muted}}">Changed parts are highlighted in both texts.</p>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px"><div><h3 style="margin: 0 0 10px; font-size: 16px">Original · Japanese Wikinews</h3><sc-for list="{{origParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 16px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; line-height: 2.1"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="4"><span style="background: {{x.bg}}; font-weight: {{x.fw}}; text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 6px; border-radius: 3px">{{x.t}}</span></sc-for></p></sc-for></div><div><h3 style="margin: 0 0 10px; font-size: 16px">Final · about N3</h3><sc-for list="{{finParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 16px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; line-height: 2.1"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="4"><span style="background: {{x.bg}}; font-weight: {{x.fw}}; text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 6px; border-radius: 3px">{{x.t}}</span></sc-for></p></sc-for></div></div>
-</sc-if>
-<sc-if value="{{isPlainText}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0 0 12px; font-size: 15px; color: {{t.muted}}">{{plainNote}}</p>
-<div style="max-width: 1100px"><sc-for list="{{origParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 16px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 22px; line-height: 2.1"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="4"><span style="background: {{x.bg}}; font-weight: {{x.fw}}; text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 6px; border-radius: 3px">{{x.t}}</span></sc-for></p></sc-for></div>
-</sc-if>
-</div>
-</section>
-</div>
-
+<div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0"><sc-for list="{{det.rcards}}" as="c" hint-placeholder-count="0"><div style="margin-bottom: 18px"><article style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 14px; padding: 14px 18px; min-width: 0">
+<header style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div><h4 style="margin: 0; font-size: 17px">{{c.name}}</h4><div style="font-size: 14px; color: {{t.muted}}; margin-top: 1px">{{c.how}}</div></div><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: {{c.vc}}; background: {{c.vb}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap"><span aria-hidden="true">{{c.sign}}</span>{{c.verdict}}</span></header>
+<sc-for list="{{c.lines}}" as="ln" hint-placeholder-count="1"><p style="margin: 8px 0 0; font-size: 16px; line-height: 1.55">{{ln}}</p></sc-for>
+<sc-if value="{{c.hasFid}}" hint-placeholder-val="{{ false }}"><ul style="list-style: none; margin: 8px 0 0; padding: 0"><sc-for list="{{c.fid}}" as="fi" hint-placeholder-count="1"><li style="border-top: 1px solid {{t.rule}}; padding: 10px 0 2px; font-size: 15px; line-height: 1.6"><strong>{{fi.head}}</strong> {{fi.body}}</li></sc-for></ul></sc-if>
+<sc-if value="{{c.hasGram}}" hint-placeholder-val="{{ false }}"><h5 style="margin: 14px 0 4px; font-size: 15px">Grammar above {{target}}: {{c.gramCount}}</h5><ol style="list-style: none; margin: 0; padding: 0"><sc-for list="{{c.gram}}" as="g" hint-placeholder-count="3"><li style="border-top: 1px solid {{t.rule}}; padding: 10px 0 2px; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 4px 12px; font-size: 15px">
+<span style="color: {{t.muted}}">Phrase</span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.6">{{g.phrase}}</span>
+<span style="color: {{t.muted}}">Pattern</span><span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{g.pattern}}</span> <span style="font-size: 13px; font-weight: 600; background: {{t.warnBg}}; color: {{t.warn}}; border-radius: 999px; padding: 1px 8px; margin-left: 4px; white-space: nowrap">about {{g.level}}</span></span>
+<span style="color: {{t.muted}}">Suggestion</span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.6">{{g.suggestion}}</span></li></sc-for></ol></sc-if>
+<sc-for list="{{c.groups}}" as="gr" hint-placeholder-count="2"><h5 style="margin: 14px 0 6px; font-size: 15px">{{gr.label}}</h5><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{gr.words}}" as="w" hint-placeholder-count="6"><span lang="ja" style="display: inline-flex; gap: 6px; align-items: baseline; font-size: 15px; background: {{t.soft}}; border-radius: 6px; padding: 2px 8px"><span style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{w.w}}</span><span style="font-size: 13px; color: {{t.muted}}">{{w.l}}</span></span></sc-for></div></sc-for>
+<sc-if value="{{c.hasWarn}}" hint-placeholder-val="{{ false }}"><h5 style="margin: 14px 0 4px; font-size: 15px">Warnings</h5><sc-for list="{{c.warn}}" as="wn" hint-placeholder-count="1"><p style="margin: 0; font-size: 15px">{{wn}}. Marked in the text.</p></sc-for></sc-if>
+</article></div></sc-for><h3 style="margin: 0 0 4px; font-size: 17px">{{det.textTitle}}</h3><p style="margin: 0 0 12px; font-size: 14px; color: {{t.muted}}">{{det.textNote}}</p><sc-if value="{{det.hasFix}}" hint-placeholder-val="{{ false }}"><p style="margin: -4px 0 14px; font-size: 15px"><strong>{{det.fixTitle}}:</strong> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{det.fix}}</span></p></sc-if><sc-for list="{{det.paras}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 14px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 19px; line-height: 2.05"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="3"><span style="text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 7px; text-decoration-thickness: 1.5px">{{x.t}}</span></sc-for></p></sc-for></div>
+</div></sc-if>
+<sc-if value="{{det.isFacts}}" hint-placeholder-val="{{ false }}"><div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0; flex: 1 1 auto"><dl style="margin: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr) 190px minmax(0, 1fr); column-gap: 24px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{det.facts}}" as="f" hint-placeholder-count="3"><div style="display: contents"><dt style="grid-column: {{f.dcol}}; font-size: 14px; color: {{t.muted}}; padding: 7px 0; border-top: 1px solid {{t.rule}}">{{f.k}}</dt><dd lang="{{f.lang}}" style="grid-column: {{f.span}}; margin: 0; padding: 7px 0; border-top: 1px solid {{t.rule}}; font-size: 16px; line-height: 1.55">{{f.v}}</dd></div></sc-for></dl></div></sc-if>
+<sc-if value="{{det.isCompare}}" hint-placeholder-val="{{ false }}"><div style="flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+<div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0"><h3 style="margin: 0 0 10px; font-size: 17px">Original, Wikinews</h3><sc-for list="{{origParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 14px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 19px; line-height: 2.05"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="3"><span style="text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 7px; text-decoration-thickness: 1.5px">{{x.t}}</span></sc-for></p></sc-for></div>
+<div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0"><h3 style="margin: 0 0 10px; font-size: 17px">Final, about {{target}}</h3><sc-if value="{{hasFinal}}" hint-placeholder-val="{{ true }}"><sc-for list="{{finParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 14px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 19px; line-height: 2.05"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="3"><span style="text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 7px; text-decoration-thickness: 1.5px">{{x.t}}</span></sc-for></p></sc-for></sc-if><sc-if value="{{noFinal}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 16px; color: {{t.muted}}">{{noFinalText}}</p></sc-if></div></div></sc-if>
+<sc-if value="{{det.isOrigOnly}}" hint-placeholder-val="{{ false }}"><div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0; flex: 1 1 auto; max-width: 1240px"><sc-for list="{{origParas}}" as="p" hint-placeholder-count="5"><p lang="ja" style="margin: 0 0 14px; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 19px; line-height: 2.05"><sc-for list="{{p.parts}}" as="x" hint-placeholder-count="3"><span style="text-decoration: {{x.ul}}; text-decoration-color: {{t.bad}}; text-underline-offset: 7px; text-decoration-thickness: 1.5px">{{x.t}}</span></sc-for></p></sc-for></div></sc-if>
+<sc-if value="{{det.isReq}}" hint-placeholder-val="{{ false }}"><div style="min-height: 0; overflow: auto; padding: 14px 4px 20px 0; flex: 1 1 auto"><table style="border-collapse: collapse; width: 100%; max-width: 1240px; font-size: 16px">
+<thead><tr><th style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Model</th><th style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Steps</th><th style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; text-align: right">Requests</th><th style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; text-align: right">Seconds in requests</th><th style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; text-align: right">Tokens</th></tr></thead>
+<tbody><sc-for list="{{reqRows}}" as="q" hint-placeholder-count="3"><tr style="font-weight: {{q.fw}}"><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top">{{q.model}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top">{{q.steps}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; text-align: right; font-variant-numeric: tabular-nums">{{q.n}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; text-align: right; font-variant-numeric: tabular-nums">{{q.s}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; text-align: right; font-variant-numeric: tabular-nums">{{q.tk}}</td></tr></sc-for></tbody></table>
+<p style="margin: 10px 0 0; font-size: 14px; color: {{t.muted}}">Steps that use code or VOICEVOX make no model requests.</p></div></sc-if>
+</section></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "variant": {"editor": "enum", "options": ["normal", "nolesson", "n1"], "default": "normal"}, "tab": {"editor": "text", "default": ""}, "$preview": {"width": 1920, "height": 1080}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "variant": {"editor": "enum", "options": ["sample", "nopass", "n1", "remake", "nogram", "stopped", "working"], "default": "sample"}, "sel": {"editor": "text", "default": "d1:Level check"}, "view": {"editor": "text", "default": "pipe"}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { tab: props.tab || '' }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { sel: props.sel || 'd1:Level check', view: props.view || 'pipe' }; })(props));
   }
 
   renderVals() {
     const st = this.state;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
-  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
     const t = dark ? T.dark : T.light;
     const set = (o) => this.setState(o);
     const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
-    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
+    const nav = ['Today', 'Library', 'Words & Grammar', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
       color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
 
 const mkPager = (items, size, page, key, label, noun) => {
@@ -96,62 +140,162 @@ const mkPager = (items, size, page, key, label, noun) => {
 };
 
     const V = (() => { 
-const DT = {"d1": [[["東京都は、来年の春から都内の公園でごみの", 0], ["分別", 1], ["の新しいルールを", 0], ["施行", 1], ["すると発表しました。今までは、公園のごみ箱に何でも捨てることができましたが、これからは燃えるごみとプラスチックを分けて捨てなければなりません。公園には、燃えるごみとプラスチックを入れる箱が置かれます。箱には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。", 0]], [["都によると、去年、公園から出たごみの量は前の年より一割ぐらい増えました。特に夏の週末は、バーベキューやお花見をする人が多く、ごみ箱がすぐにいっぱいになってしまうそうです。ごみ箱の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。近くに住む人たちからは、何とかしてほしいという声が多く出ていました。", 0]], [["新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。また、週末には係の人が公園を回り、ごみの捨て方を教える予定です。ルールを守らなくても罰金はありませんが、都は一人一人に協力してほしいと話しています。", 0]], [["この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。", 0]], [["都の", 0], ["担当者", 1], ["は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と話しています。公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。", 0]]], "d2": [[["東京都は、来年の春から都内の公園でごみを分ける新しいルールを始めると発表しました。今までは、公園のごみ箱に何でも捨てることができましたが、これからは燃えるごみとプラスチックを分けて捨てなければなりません。公園には、燃えるごみとプラスチックを入れる箱が", 0], ["2万個", 1], ["置かれます。箱には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。", 0]], [["都によると、去年、公園から出たごみの量は前の年より一割ぐらい増えました。特に夏の週末は、バーベキューやお花見をする人が多く、ごみ箱がすぐにいっぱいになってしまうそうです。ごみ箱の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。近くに住む人たちからは、何とかしてほしいという声が多く出ていました。", 0]], [["新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。また、週末には係の人が公園を回り、ごみの捨て方を教える予定です。ルールを守らなくても罰金はありませんが、都は一人一人に協力してほしいと話しています。", 0]], [["この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。", 0]], [["都の担当者は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と話しています。公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。", 0]]], "d3": [[["東京都は、来年の春から都内の公園でごみを分ける新しいルールを始めると発表しました。今までは、公園のごみ箱に何でも捨てることができましたが、これからは燃えるごみとプラスチックを分けて捨てなければなりません。公園には、燃えるごみとプラスチックを入れる箱が置かれます。箱には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。", 0]], [["都によると、去年、公園から出たごみの量は前の年より一割ぐらい増えました。特に夏の週末は、バーベキューやお花見をする人が多く、ごみ箱がすぐにいっぱいになってしまうそうです。ごみ箱の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。近くに住む人たちからは、何とかしてほしいという声が多く出ていました。", 0]], [["新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。また、週末には係の人が公園を回り、ごみの捨て方を教える予定です。ルールを守らなくても罰金はありませんが、都は一人一人に協力してほしいと話しています。", 0]], [["この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。", 0]], [["都の担当者は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と話しています。公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。", 0]]], "orig": [[["東京都は、", 0], ["来春より", 1], ["都内の", 0], ["都立公園において", 1], ["、ごみの", 0], ["分別に関する新たな", 1], ["ルールを", 0], ["施行する", 1], ["と発表した。", 0], ["従来", 1], ["、園内のごみ箱には", 0], ["種類を問わず廃棄することが可能であった", 1], ["が、今後は", 0], ["可燃ごみ", 1], ["と", 0], ["プラスチック類", 1], ["を分別して廃棄することが求められる。各公園には", 0], ["可燃ごみ", 1], ["用およびプラスチック用の", 0], ["回収箱", 1], ["が", 0], ["設置される", 1], ["。", 0], ["回収箱", 1], ["には大型のイラストと文字が表示され、子どもや外国人観光客にも分かりやすい仕様となっている。", 0]], [["都によると、昨年度に都立公園から", 0], ["排出された", 1], ["ごみの量は", 0], ["前年度比で約1割増加した", 1], ["。とりわけ夏季の週末はバーベキューや花見の利用者が多く、ごみ箱が短時間で満杯になる事例が相次いでいるという。ごみ箱周辺に放置されたごみにはカラスや猫が集まり、悪臭も発生していることから、近隣住民からは対策を求める声が多数寄せられていた。", 0]], [["新ルールの下では、公園の出入口に案内板を設置し、分別方法を周知する。また、週末には職員が園内を", 0], ["巡回し", 1], ["、ごみの捨て方を", 0], ["指導する", 1], ["予定だ。ルールに違反した場合でも", 0], ["罰則は設けない", 1], ["が、都は利用者一人一人の協力を呼びかけている。", 0]], [["本取り組みが成果を上げた場合、来年秋以降は駅前広場や河川沿いの遊歩道にも同様のルールを拡大することが検討されている。都は半年ごとにごみの排出量を調査し、その結果をウェブサイトで公表するとしている。", 0]], [["都の担当者は「皆で美しい公園を守っていきたい。ごみの持ち帰りについても検討してほしい」と", 0], ["述べた", 1], ["。公園の利用者からは「分別は多少手間だが、公園がきれいになるのであれば良いと思う」との声が聞かれた。", 0]]], "fin": [[["東京都は、", 0], ["来年の春から", 1], ["都内の", 0], ["公園で", 1], ["ごみを", 0], ["分ける新しい", 1], ["ルールを", 0], ["始める", 1], ["と発表しました。", 0], ["今までは", 1], ["、公園のごみ", 0], ["箱", 1], ["に", 0], ["何でも捨てることができました", 1], ["が、これからは", 0], ["燃えるごみ", 1], ["と", 0], ["プラスチック", 1], ["を分けて捨てなければなりません。公園には、", 0], ["燃えるごみ", 1], ["と", 0], ["プラスチック", 1], ["を入れる", 0], ["箱", 1], ["が", 0], ["置かれます", 1], ["。", 0], ["箱", 1], ["には大きな絵と文字がついていて、子どもや外国から来た人にも分かりやすくなっています。", 0]], [["都によると、去年、公園から", 0], ["出た", 1], ["ごみの量は前の年より", 0], ["一割ぐらい増えました", 1], ["。特に夏の週末は、バーベキューやお花見をする人が多く、ごみ", 0], ["箱", 1], ["がすぐにいっぱいになってしまうそうです。ごみ", 0], ["箱", 1], ["の周りにごみが置かれたままになると、カラスや猫が集まり、においも強くなります。近くに住む人たちからは、何とかしてほしいという声が多く出ていました。", 0]], [["新しいルールでは、公園の入り口に案内の看板を立て、ごみの分け方を説明します。また、週末には係の人が公園を", 0], ["回り", 1], ["、ごみの捨て方を", 0], ["教える", 1], ["予定です。ルールを守らなくても", 0], ["罰金はありません", 1], ["が、都は一人一人に協力してほしいと", 0], ["話しています", 1], ["。", 0]], [["この取り組みがうまくいけば、来年の秋からは駅前の広場や川の近くの道にも、同じルールを広げることが考えられています。都は、半年ごとにごみの量を調べて、結果をホームページで知らせるとしています。", 0]], [["都の担当者は「みんなできれいな公園を守りたい。ごみを家に持って帰ることも考えてほしい」と", 0], ["話しています", 1], ["。公園を使う人からは「分けるのは少し面倒だけど、公園がきれいになるならいいと思う」という声が聞かれました。", 0]]]};
-const v = this.props.variant || 'normal';
-const toParas = (arr, kind) => arr.map((p) => ({ parts: p.map((x) => ({ t: x[0], bg: x[1] && kind === 'hl' ? t.hl : 'transparent', fw: x[1] && kind === 'err' ? '700' : 'inherit', ul: x[1] && kind === 'err' ? 'underline wavy' : 'none' })) }));
-const OK = (txt) => ({ word: '✓ Passed', color: t.ok, bg: t.okBg, text: txt });
-const NO = (txt) => ({ word: '✗ Failed', color: t.bad, bg: t.badBg, text: txt });
-const NA = (txt) => ({ word: '— Not checked', color: t.text, bg: t.soft, text: txt });
-const DR = [
-  { label: 'Draft 1', verdict: 'level failed', ok: false, paras: DT.d1, v: [{ name: 'Facts', ...OK('Facts match the source.') }, { name: 'Level', ...NO('Too hard: 施行 (N1), 分別 (N1), 担当者 (N2). 81% of words are at N3 or below; it needs 85%.') }],
-    fix: '分別 became 分ける and 施行 became 始める. 担当者 stayed: the level passed without changing it.', note: 'Draft 1. Words that failed the level check are underlined.' },
-  { label: 'Draft 2', verdict: 'facts failed', ok: false, paras: DT.d2, v: [{ name: 'Facts', ...NO('“2万個” (20,000 bins) is not in the source.') }, { name: 'Level', ...OK('About N3: 92% of words at N3 or below.') }],
-    fix: 'The number was removed. Draft 3 says only that bins will be placed.', note: 'Draft 2. The part that failed the facts check is underlined.' },
-  { label: 'Draft 3', verdict: v === 'nolesson' ? 'not checked' : 'passed', ok: v !== 'nolesson', paras: DT.d3,
-    v: v === 'nolesson' ? [{ name: 'Facts', ...NA('The facts check stopped with an error.') }, { name: 'Level', ...NA('Not reached.') }] : [{ name: 'Facts', ...OK('Facts match the source.') }, { name: 'Level', ...OK('About N3: 92% of words at N3 or below.') }],
-    fix: '', note: v === 'nolesson' ? 'Draft 3, as written before the run stopped.' : 'Draft 3 became the lesson text.' }];
-let tabsDef;
-if (v === 'n1') tabsDef = [{ key: 'plain', label: 'Text', verdict: '' }];
-else if (v === 'nolesson') tabsDef = [...DR.map((d, i) => ({ key: 'd' + i, label: d.label, verdict: d.verdict, ok: d.ok })), { key: 'plain', label: 'Original', verdict: '' }];
-else tabsDef = [...DR.map((d, i) => ({ key: 'd' + i, label: d.label, verdict: d.verdict, ok: d.ok })), { key: 'cmp', label: 'Original and final', verdict: '' }];
-const tabKey = tabsDef.find((x) => x.key === st.tab) ? st.tab : tabsDef[0].key;
-const tabs = tabsDef.map((x) => { const on = x.key === tabKey; return { label: x.label, verdict: x.verdict, vc: x.verdict ? (x.ok ? t.ok : (x.verdict === 'not checked' ? t.muted : t.bad)) : t.muted,
-  sel: on ? 'true' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ tab: x.key }) }; });
-const di = tabKey[0] === 'd' ? +tabKey.slice(1) : -1;
-const d = di >= 0 ? DR[di] : null;
-const done = { icon: '✓', ic: t.onAccent, ib: t.ok, ir: t.ok };
-const fail = { icon: '✗', ic: t.onAccent, ib: t.bad, ir: t.bad };
-const skip = { icon: '–', ic: t.text, ib: 'transparent', ir: t.track };
-const S = (name, model, result, req, time, st2, extra) => ({ name, model, result, req, time, hasDrafts: false, drafts: [], ...st2, ...(extra || {}) });
-const dv = (k, f, l) => ({ k, f: f ? '✓' : (f === null ? '—' : '✗'), l: l ? '✓' : (l === null ? '—' : '✗'), fc: f ? t.ok : (f === null ? t.text : t.bad), fb: f ? t.okBg : (f === null ? t.soft : t.badBg), lc: l ? t.ok : (l === null ? t.text : t.bad), lb: l ? t.okBg : (l === null ? t.soft : t.badBg) });
-let steps;
-if (v === 'n1') steps = [
-  S('Pick article', 'Gemini 3.5 Flash-Lite', 'Japanese Wikinews, 12 March 2011', '1 request', '4 s', done),
-  S('Split', 'Gemini 3.5 Flash-Lite', 'One part, 14 sentences', '1 request', '2 s', done),
-  S('Rewrite', 'no model', 'Skipped: N1 lessons use the published text.', '', '', skip),
-  S('Translate', 'Gemini 3.8 Flash', '14 sentences', '2 requests', '19 s', done),
-  S('Furigana', 'JMdict, no model', 'Readings added', '', '', done),
-  S('Audio', 'VOICEVOX, no model', '14 clips', '', '', done)];
-else steps = [
-  S('Pick article', 'Gemini 3.5 Flash-Lite', 'Japanese Wikinews, 12 March 2011', '1 request', '4 s', done),
-  S('Split', 'Gemini 3.5 Flash-Lite', 'One part, 15 sentences', '1 request', '2 s', done),
-  S('Rewrite at about N3', 'Gemini 3.8 Flash · checks: Flash-Lite and the JLPT word list', v === 'nolesson' ? 'Stopped at Draft 3, facts check.' : 'Draft 3 kept.', v === 'nolesson' ? '3 + 2 requests' : '3 + 3 requests', v === 'nolesson' ? '1 min 4 s' : '1 min 13 s', v === 'nolesson' ? fail : done,
-    { hasDrafts: true, drafts: v === 'nolesson' ? [dv(1, true, false), dv(2, false, true), dv(3, null, null)] : [dv(1, true, false), dv(2, false, true), dv(3, true, true)] }),
-  ...(v === 'nolesson' ? ['Translate', 'Furigana', 'Audio'].map((n) => S(n, '', 'Not reached', '', '', skip)) : [
-  S('Translate', 'Gemini 3.8 Flash', '15 sentences', '2 requests', '18 s', done),
-  S('Furigana', 'JMdict, no model', 'Readings added', '', '', done),
-  S('Audio', 'VOICEVOX, no model', '15 clips', '', '', done)])];
-const titleMap = { normal: 'How this lesson was made', n1: 'How this lesson was made', nolesson: 'This run didn’t make a lesson' };
-const sumMap = { normal: 'AI agents picked a news article, rewrote it at about N3, and checked each draft for facts and level. A draft that failed a check was rewritten, up to 3 times.',
-  n1: 'At N1 the article is used as published, so there are no drafts: the agents only picked it, split it, and added translations, furigana and audio.',
-  nolesson: 'The run picked an article and wrote three drafts, then stopped with an error from the AI service. Errors like this usually come from the service, not from the article.' };
-const statMap = { normal: [{ n: '3', l: 'drafts' }, { n: '5 of 20', l: 'main-model requests' }], n1: [{ n: '0', l: 'drafts' }, { n: '2 of 20', l: 'main-model requests' }], nolesson: [{ n: '3', l: 'drafts' }, { n: '3 of 20', l: 'main-model requests' }] };
-const reqMap = { normal: 'Requests: 5 to Gemini 3.8 Flash (main model), 5 to Gemini 3.5 Flash-Lite.', n1: 'Requests: 2 to Gemini 3.8 Flash (main model), 2 to Gemini 3.5 Flash-Lite.', nolesson: 'Requests: 3 to Gemini 3.8 Flash (main model), 4 to Gemini 3.5 Flash-Lite.' };
-return { title: titleMap[v], summary: sumMap[v], stats: statMap[v], reqLine: reqMap[v], hasErr: v === 'nolesson', steps, tabs,
-  isDraft: !!d, isCompare: tabKey === 'cmp', isPlainText: tabKey === 'plain',
-  plainNote: v === 'n1' ? 'The published text, used as the lesson.' : 'The source article. No final text: the run stopped.',
-  tabV: d ? d.v : [], hasFix: !!(d && d.fix), fix: d ? d.fix : '', draftNote: d ? d.note : '',
-  draftParas: d ? toParas(d.paras, 'err') : [], origParas: toParas(DT.orig, tabKey === 'cmp' ? 'hl' : 'none'), finParas: toParas(DT.fin, 'hl') };
+let tgtOverride = null;
+const D0 = {"title": "男子100m平泳ぎ：北島選手が世界新記録で金メダル、アテネ五輪に続いて2連覇 - 北京オリンピック・競泳", "url": "https://ja.wikinews.org/wiki/%E7%94%B7%E5%AD%90100m%E5%B9%B3%E6%B3%B3%E3%81%8E%EF%BC%9A%E5%8C%97%E5%B3%B6%E9%81%B8%E6%89%8B%E3%81%8C%E4%B8%96%E7%95%8C%E6%96%B0%E8%A8%98%E9%8C%B2%E3%81%A7%E9%87%91%E3%83%A1%E3%83%80%E3%83%AB%E3%80%81%E3%82%A2%E3%83%86%E3%83%8D%E4%BA%94%E8%BC%AA%E3%81%AB%E7%B6%9A%E3%81%84%E3%81%A62%E9%80%A3%E8%A6%87_-_%E5%8C%97%E4%BA%AC%E3%82%AA%E3%83%AA%E3%83%B3%E3%83%94%E3%83%83%E3%82%AF%E3%83%BB%E7%AB%B6%E6%B3%B3", "licence": "CC BY 4.0, Wikinews contributors (ウィキニュースの寄稿者), adapted for language learners", "published": "13 August 2008", "why": "It presents a dramatic, self-contained sports narrative about Kosuke Kitajima's comeback victory in the Beijing Olympics 100m breaststroke, featuring a clear protagonist, a tense race progression from third place, and a definitive world-record outcome that is engaging for general adult readers at the N3 level.", "tags": ["sports", "olympics", "swimming", "achievement"], "target": "N3", "drafts": [{"n": 1, "used": false, "len": 95, "facts": "passed", "level": "failed", "fidelity": "not checked", "est": "N2", "pct": 87, "above": [{"word": "保持", "level": "N1"}, {"word": "逆転", "level": "N1"}, {"word": "タイム", "level": "N2"}, {"word": "メダル", "level": "N2"}, {"word": "ライバル", "level": "N2"}, {"word": "レース", "level": "N2"}, {"word": "予選", "level": "N2"}, {"word": "喜び", "level": "N2"}, {"word": "国家", "level": "N2"}, {"word": "握手", "level": "N2"}, {"word": "水面", "level": "N2"}, {"word": "決勝", "level": "N2"}, {"word": "準決勝", "level": "N2"}, {"word": "覆う", "level": "N2"}], "nolevel": ["こぶし", "コカ", "平泳ぎ", "沈め", "競泳"], "gram": [{"phrase": "アテネの時以上に気持ちがいいです", "pattern": "〜以上に（〜よりも上の程度を表す）", "level": "N2", "suggestion": "アテネの時よりも気持ちがいいです"}, {"phrase": "北島選手がオリンピックで2回続けて優勝するのは難しいと心配されていました", "pattern": "〜と心配される（受身形）", "level": "N2", "suggestion": "北島選手がオリンピックで2回続けて優勝するのは難しいかもしれないと、みんなが心配していました"}, {"phrase": "金メダルを3個取り、日本の競泳選手で最も多くなりました", "pattern": "連用形による文と文の接続（〜し、〜する）", "level": "N2", "suggestion": "金メダルを3個取って、日本の競泳選手で最も多くなりました"}], "warn": ["Long sentence (78 characters, over 70)"], "topic": ["世界新記録", "電光掲示板", "決勝"], "paras": [[["8月11日、北京オリンピックの競泳男子100m平泳ぎの決勝が北京国家水泳センター（北京市）で行われました。日本代表の北島康介選手（日本コカ・コーラ）が58秒91の世界新記録で優勝しました。", 0]], [["前半の50mは3位でしたが、北島選手は得意のターンと後半で逆転しました。今回の優勝で、北島選手はアテネオリンピックの100mと200mと合わせて", 0], ["金メダルを3個取り、日本の競泳選手で最も多くなりました", 1], ["。このレース前の世界新記録保持者だったブレンダン・ハンセン選手（アメリカ）は4位でした。", 0]], [["北島選手は泳ぎ終わった後、電光掲示板を見て何度もこぶしを突き上げて喜びの声を上げました。その後、ライバル選手と握手をして、水面に体を沈めました。", 0]], [["レース後、北島選手は白いタオルで顔を覆い、「何も言えません」と言いました。しばらく涙で何も話しませんでした。", 0], ["その後、「応援してくれた人がたくさんいたので、本当に金メダルが取れてうれしいです。アテネの時以上に気持ちがいいです。最高です。記録で優勝もできたので、最高です」と話しました。", 1]], [["この100m平泳ぎの予選と準決勝では、ダーレ・オーエン選手（ノルウェー）が北島選手より速いタイムを出していました。そのため、", 0], ["北島選手がオリンピックで2回続けて優勝するのは難しいと心配されていました", 1], ["。", 0]]], "fidIssues": []}, {"n": 2, "used": true, "len": 96, "facts": "passed", "level": "passed", "fidelity": "passed", "est": "N3", "pct": 87, "above": [{"word": "保持", "level": "N1"}, {"word": "逆転", "level": "N1"}, {"word": "タイム", "level": "N2"}, {"word": "メダル", "level": "N2"}, {"word": "ライバル", "level": "N2"}, {"word": "レース", "level": "N2"}, {"word": "予選", "level": "N2"}, {"word": "喜び", "level": "N2"}, {"word": "国家", "level": "N2"}, {"word": "握手", "level": "N2"}, {"word": "水面", "level": "N2"}, {"word": "決勝", "level": "N2"}, {"word": "準決勝", "level": "N2"}, {"word": "覆う", "level": "N2"}], "nolevel": ["こぶし", "コカ", "沈め", "競泳"], "gram": [], "warn": ["Long sentence (75 characters, over 70)"], "topic": ["平泳ぎ", "電光掲示板", "世界新記録"], "paras": [[["8月11日、北京オリンピックの競泳男子100m平泳ぎの決勝が北京国家水泳センター（北京市）で行われました。日本代表の北島康介選手（日本コカ・コーラ）が58秒91の世界新記録で優勝しました。", 0]], [["前半の50mは3位でしたが、北島選手は得意のターンと後半で逆転しました。今回の優勝で、北島選手はアテネオリンピックの100mと200mと合わせて金メダルを3個取って、日本の競泳選手で最も多くなりました。このレース前の世界新記録保持者だったブレンダン・ハンセン選手（アメリカ）は4位でした。", 0]], [["北島選手は泳ぎ終わった後、電光掲示板を見て何度もこぶしを突き上げて喜びの声を上げました。その後、ライバル選手と握手をして、水面に体を沈めました。", 0]], [["レース後、北島選手は白いタオルで顔を覆って、「何も言えません」と言いました。しばらく涙で何も話しませんでした。", 0], ["その後、「応援してくれた人がたくさんいたので、本当に金が取れてうれしいです。アテネの時よりも気持ちがいいです。最高です。記録で優勝もできたので、最高です」と話しました。", 1]], [["この100m平泳ぎの予選と準決勝では、ダーレ・オーエン選手（ノルウェー）が北島選手より速いタイムを出していました。そのため、北島選手がオリンピックで2回続けて優勝するのは難しいかもしれないと、みんなが心配していました。", 0]]], "fidIssues": []}], "reqs": [{"step": "Pick article", "model": "gemini-3.5-flash-lite", "seconds": 24.9, "tokens": 5400}, {"step": "Topic check", "model": "gemini-3.5-flash-lite", "seconds": 2.5, "tokens": 900}, {"step": "Simplify", "model": "gemini-3.5-flash-lite", "seconds": 65.3, "tokens": 8200}, {"step": "Level check (grammar)", "model": "gemini-helium", "seconds": 40.6, "tokens": 6300}, {"step": "Simplify", "model": "gemini-3.5-flash-lite", "seconds": 64.9, "tokens": 8100}, {"step": "Level check (grammar)", "model": "gemini-helium", "seconds": 43.8, "tokens": 6200}, {"step": "Fidelity check", "model": "gemini-3.5-flash-lite", "seconds": 34.8, "tokens": 7600}, {"step": "Translate", "model": "gemini-3.5-flash-lite", "seconds": 56.0, "tokens": 4900}], "orig": [[["11日、北京オリンピック・競泳男子100m平泳ぎの決勝が北京国家水泳センター（北京市）で行われ、日本代表の北島康介選手（日本コカ・コーラ）が58秒91の世界新記録で優勝した。同大会の公式サイトなどで分かった。", 0]], [["読売新聞によると前半の50mは3位で折り返したが、北島選手が得意とするターンと後半で逆転した。今回の優勝により北島選手はアテネオリンピックの100m及び200mを合わせ、金メダルを3個獲得しており、日本の競泳選手で最多となった。このレース前までの世界新記録保持者であったブレンダン・ハンセン選手（アメリカ）は4位だった。", 0]], [["時事通信によると北島選手は泳ぎ終わったあと電光掲示板を見て何度もこぶしを突き上げて雄たけびを上げた。そのあと、ライバル選手と握手をして倒れこむように水面に身を寄せた。", 0]], [["時事通信によるとレース後、白いタオルで顔を覆った北島選手は「何もいえません。」と語り、しばらく涙で何も言わなかった。読売新聞によるとその後、北島選手は「応援してくれた人がたくさんいたので本当に金が取れてうれしい。アテネ以上にチョー気持ちいいです。最高です。記録の優勝もできたので、最高です。」と話した。", 0]], [["読売新聞によるとこの100m平泳ぎの予選、準決勝でダーレ・オーエン選手（ノルウェー）が北島選手のタイムを上回っていて、北島選手の五輪連覇は難しいと心配されていた。", 0]]], "fin": [[["8月11日、北京オリンピックの競泳男子100m平泳ぎの決勝が北京国家水泳センター（北京市）で行われました。日本代表の北島康介選手（日本コカ・コーラ）が58秒91の世界新記録で優勝しました。", 0]], [["前半の50mは3位でしたが、北島選手は得意のターンと後半で逆転しました。今回の優勝で、北島選手はアテネオリンピックの100mと200mと合わせて金メダルを3個取って、日本の競泳選手で最も多くなりました。このレース前の世界新記録保持者だったブレンダン・ハンセン選手（アメリカ）は4位でした。", 0]], [["北島選手は泳ぎ終わった後、電光掲示板を見て何度もこぶしを突き上げて喜びの声を上げました。その後、ライバル選手と握手をして、水面に体を沈めました。", 0]], [["レース後、北島選手は白いタオルで顔を覆って、「何も言えません」と言いました。しばらく涙で何も話しませんでした。その後、「応援してくれた人がたくさんいたので、本当に金が取れてうれしいです。アテネの時よりも気持ちがいいです。最高です。記録で優勝もできたので、最高です」と話しました。", 0]], [["この100m平泳ぎの予選と準決勝では、ダーレ・オーエン選手（ノルウェー）が北島選手より速いタイムを出していました。そのため、北島選手がオリンピックで2回続けて優勝するのは難しいかもしれないと、みんなが心配していました。", 0]]], "secTotal": "332.9", "uses": {"Pick article": "gemini-3.5-flash-lite", "Topic check": "gemini-3.5-flash-lite", "Split": "code", "Simplify": "gemini-3.5-flash-lite", "Fact check": "code", "Level check": "code and word list, gemini-helium", "Fidelity check": "gemini-3.5-flash-lite", "Translate": "gemini-3.5-flash-lite", "Furigana": "code", "Audio": "VOICEVOX", "Save": "code"}};
+const VAR = this.props.variant || 'sample';
+const D = JSON.parse(JSON.stringify(D0));
+const pickReqs = (ix) => ix.map((i) => Object.assign({}, D0.reqs[i]));
+const cp = (d, o) => Object.assign(JSON.parse(JSON.stringify(d)), o);
+const [d1, d2] = D0.drafts;
+D.status = 'made'; D.stepState = {}; D.failedReq = {}; D.error = null; D.remake = false; D.n1 = false;
+if (VAR === 'nopass') {
+  D.drafts = [cp(d1, {}), cp(d1, { n: 2 }), cp(d1, { n: 3, used: true, fidelity: 'passed', lastDraft: true,
+    fidIssues: [{ major: false, kind: 'source left out', draft: '前半の50mは3位でしたが', source: '読売新聞によると前半の50mは3位で折り返したが', why: 'The draft does not say that this comes from the Yomiuri Shimbun.' }] })];
+  D.reqs = pickReqs([0, 1, 2, 3, 4, 5, 2, 3, 6, 7]); D.nopass = true;
+} else if (VAR === 'n1') { D.drafts = []; D.reqs = pickReqs([0, 1, 7]); D.n1 = true; tgtOverride = 'N1'; }
+else if (VAR === 'remake') { D.reqs = pickReqs([2, 3, 4, 5, 6, 7]); D.remake = true; ['Pick article', 'Topic check', 'Split'].forEach((n) => { D.stepState[n] = 'skipped'; }); }
+else if (VAR === 'nogram') { D.uses['Level check'] = 'code and word list'; D.drafts = [cp(d2, { n: 1, gramNotChecked: true })]; D.reqs = pickReqs([0, 1, 4, 6, 7]); }
+else if (VAR === 'stopped' || VAR === 'working') {
+  D.status = VAR; D.drafts = [cp(d1, {}), cp(d2, { used: false, fidelity: VAR })]; D.reqs = pickReqs([0, 1, 2, 3, 4, 5]);
+  ['Translate', 'Furigana', 'Audio', 'Save'].forEach((n) => { D.stepState[n] = 'notreached'; });
+  if (VAR === 'stopped') { D.failedReq['d2:Fidelity check'] = 1;
+    D.error = { text: 'Stopped at the fidelity check of draft 2: the AI service did not answer. No lesson was made. The drafts and checks so far are kept. Try again from the Library.', raw: '503 Service Unavailable: The model is overloaded.' }; }
+}
+if (VAR !== 'sample' && VAR !== 'remake' || D.reqs.length !== D0.reqs.length) D.secTotal = D.reqs.reduce((a, r) => a + r.seconds, 0).toFixed(1);
+if (VAR === 'remake') D.secTotal = D.reqs.reduce((a, r) => a + r.seconds, 0).toFixed(1);
+
+
+const tgt = tgtOverride || D.target;
+const view = st.view || 'pipe';
+let sel = st.sel || 'd1:Level check';
+if (sel[0] === 'd' && !D.drafts[+sel[1] - 1]) sel = 's:Pick article';
+const W = 1792, SW = 196, LW = 214, NH = 80, gH = 450;
+const lx = 0, loopX = lx + SW + 64, rowX = loopX + 24, nodeX0 = rowX + 112 + 36, gapH = 44;
+const loopRight = nodeX0 + 4 * LW + 3 * gapH + 24;
+const rowY = [58, 194, 330];
+const rX = W - SW;
+const ST = { done: { sign: '✓', word: 'Done', c: t.ok, bg: t.okBg, bc: t.ok }, passed: { sign: '✓', word: 'Passed', c: t.ok, bg: t.okBg, bc: t.ok },
+  failed: { sign: '✗', word: 'Failed', c: t.bad, bg: t.badBg, bc: t.bad }, notreached: { sign: '○', word: 'Not reached', c: t.muted, bg: 'transparent', bc: t.track },
+  skipped: { sign: '–', word: 'Skipped', c: t.muted, bg: 'transparent', bc: t.track },
+  working: { sign: '…', word: 'Working', c: t.accent, bg: t.selBg, bc: t.accent }, stopped: { sign: '■', word: 'Stopped here', c: t.bad, bg: t.badBg, bc: t.bad } };
+const modelOf = (n) => { const u = (D.uses[n] || ''); const m = u.split(', ').filter((x) => x.startsWith('gemini')); return m.join(', '); };
+const RING = '0 0 0 3px ' + t.bg + ', 0 0 0 6px ' + t.accent;
+const nodes = [], edges = [], labels = [];
+const mk = (id, name, x, y, w, state, draft) => { const s = ST[state], on = sel === id;
+  nodes.push({ name, x, y, w, h: NH, state: s.word, sign: s.sign, sc: s.c, uses: modelOf(name), on: on ? 'true' : 'false',
+    aria: name + (draft ? ', draft ' + draft : '') + ': ' + s.word + ', ' + D.uses[name], bg: s.bg, bc: s.bc, bs: state === 'notreached' ? 'dashed' : 'solid',
+    ring: on ? RING : 'none', pick: () => set({ sel: id }) }); };
+const E = (d, kind) => edges.push({ d, kind });
+// left column
+const left = ['Pick article', 'Topic check', 'Split'], lg = 24, ly0 = Math.round((gH - (3 * NH + 2 * lg)) / 2);
+left.forEach((n, i) => mk('s:' + n, n, lx, ly0 + i * (NH + lg), SW, D.stepState[n] || 'done'));
+for (let i = 0; i < 2; i++) { const x = lx + SW / 2, y1 = ly0 + i * (NH + lg) + NH; E(`M${x} ${y1} L${x} ${y1 + lg - 2}`, D.remake ? 0 : 1); }
+// loop
+const steps = ['Simplify', 'Fact check', 'Level check', 'Fidelity check'];
+const key = { 'Fact check': 'facts', 'Level check': 'level', 'Fidelity check': 'fidelity' };
+const dState = (d, s) => { if (s === 'Simplify') return 'done'; const v = d[key[s]]; return ['passed', 'failed', 'working', 'stopped'].includes(v) ? v : 'notreached'; };
+const nx = (si) => nodeX0 + si * (LW + gapH);
+const rows = D.drafts.map((d, di) => { const y = rowY[di];
+  steps.forEach((s, si) => mk('d' + d.n + ':' + s, s, nx(si), y, LW, dState(d, s), d.n));
+  E(`M${rowX + 112} ${y + NH / 2} L${nodeX0 - 2} ${y + NH / 2}`, 1);
+  for (let si = 0; si < 3; si++) E(`M${nx(si) + LW} ${y + NH / 2} L${nx(si + 1) - 2} ${y + NH / 2}`, dState(d, steps[si + 1]) !== 'notreached' ? 1 : 0);
+  const on = sel === 'd' + d.n;
+  return { n: d.n, x: rowX, y, h: NH, verdict: d.used ? 'Used' : 'Not used', sc: d.used ? t.ok : t.text,
+    bg: d.used ? t.okBg : t.card, bc: d.used ? t.ok : t.track, on: on ? 'true' : 'false', ring: on ? RING : 'none', pick: () => set({ view: 'd' + d.n }) }; });
+const usedIdx = D.drafts.findIndex((d) => d.used);
+const lastIdx = D.drafts.length - 1;
+const empty = [];
+if (D.n1) empty.push({ x: rowX, y: rowY[1], w: loopRight - 24 - rowX, h: NH, text: 'Skipped at N1: the original text is used as it is, so there are no drafts and no checks.' });
+else for (let i = D.drafts.length; i < 3; i++) empty.push({ x: rowX, y: rowY[i], w: loopRight - 24 - rowX, h: NH,
+  text: D.status === 'working' ? 'Draft ' + (i + 1) + ': only if draft ' + D.drafts.length + ' fails a check.' : D.status === 'stopped' ? 'Draft ' + (i + 1) + ': not reached.' : 'Draft ' + (i + 1) + ' not needed: draft ' + (usedIdx + 1) + ' passed every check.' });
+// split -> draft 1
+const right = ['Translate', 'Furigana', 'Audio', 'Save'], rg = 14, ry0 = Math.round((gH - (4 * NH + 3 * rg)) / 2);
+{ const sy = ly0 + 2 * (NH + lg) + NH / 2, mx = loopX - 24;
+  if (D.n1) { const yy = rowY[1] + NH / 2; E(`M${lx + SW} ${sy} L${mx} ${sy} L${mx} ${yy} L${rowX - 2} ${yy}`, 1); E(`M${loopRight - 24} ${yy} L${rX - 34} ${yy} L${rX - 34} ${ry0 + NH / 2} L${rX - 2} ${ry0 + NH / 2}`, 1); }
+  else E(`M${lx + SW} ${sy} L${mx} ${sy} L${mx} ${rowY[0] + NH / 2} L${rowX - 2} ${rowY[0] + NH / 2}`, D.remake ? 3 : 1); }
+// return arrows
+D.drafts.forEach((d, di) => { if (di + 1 >= D.drafts.length) return;
+  const fi = steps.findIndex((s) => dState(d, s) === 'failed'); if (fi < 0) return;
+  const fx = nx(fi) + LW / 2, y1 = rowY[di] + NH, ym = y1 + 28, x2 = rowX + 56;
+  E(`M${fx} ${y1} L${fx} ${ym} L${x2} ${ym} L${x2} ${rowY[di + 1] - 2}`, 2);
+  labels.push({ x: nodeX0 + 4, y: ym - 10, c: t.bad, bg: t.soft, text: steps[fi] + ' failed: back to Simplify with ' + (d.gram.length ? d.gram.length + ' grammar problems' : 'the problems found') }); });
+// exit
+if (!D.n1) { const ei = usedIdx >= 0 ? usedIdx : lastIdx, y = rowY[ei] + NH / 2, x1 = nx(3) + LW, mx = rX - 34; E(`M${x1} ${y} L${mx} ${y} L${mx} ${ry0 + NH / 2} L${rX - 2} ${ry0 + NH / 2}`, D.status === 'made' ? 1 : 0); }
+right.forEach((n, i) => mk('s:' + n, n, rX, ry0 + i * (NH + rg), SW, D.stepState[n] || 'done'));
+for (let i = 0; i < 3; i++) { const x = rX + SW / 2, y1 = ry0 + i * (NH + rg) + NH; E(`M${x} ${y1} L${x} ${y1 + rg - 2}`, D.status === 'made' ? 1 : 0); }
+edges.forEach((e) => { if (e.kind === 3) e.kind = 1; });
+edges.forEach((e) => Object.assign(e, { c: e.kind === 2 ? t.bad : e.kind ? t.text : t.track, sw: e.kind ? '2' : '1.5', dash: e.kind ? 'none' : '5 5', m: 'url(#ah' + (e.kind === 2 ? 'b' : e.kind ? '' : 'm') + ')' }));
+const loop = { x: loopX, y: 0, w: loopRight - loopX, h: gH, lx: loopX + 24, ly: 18, sub: D.n1 ? 'skipped at N1' : 'one row per draft, at most 3' };
+if (D.remake) labels.push({ x: 24, y: ly0 - 34, text: 'Skipped in a remake', c: t.muted, bg: t.bg });
+// ----- requests -----
+const perDraft = (step, di) => { const out = []; let k = -1; D.reqs.forEach((r) => { if (r.step === 'Simplify') k++; if ((r.step === step || r.step.startsWith(step + ' (')) && k === di) out.push(r); }); return out; };
+const ofStep = (step) => D.reqs.filter((r) => r.step === step || r.step.startsWith(step + ' ('));
+const fmt = (n) => n.toLocaleString('en-GB');
+const reqFacts = (q, name, fk) => { const f = [{ k: 'Uses', v: D.uses[name], lang: 'en' }]; const fr = D.failedReq[fk] || 0;
+  if (fr && !q.length) return f.concat([{ k: 'Requests', v: '0', lang: 'en' }, { k: 'Failed requests', v: String(fr), lang: 'en' }]);
+  if (!q.length) return f.concat([{ k: 'Requests', v: 'None', lang: 'en' }]);
+  return f.concat([{ k: 'Requests', v: String(q.length), lang: 'en' }, { k: 'Seconds in requests', v: q.reduce((a, r) => a + r.seconds, 0).toFixed(1) + ' s', lang: 'en' },
+    { k: 'Tokens', v: fmt(q.reduce((a, r) => a + r.tokens, 0)), lang: 'en' }]); };
+// ----- check cards -----
+const card = (name, how, state, lines, extra) => { const s = ST[state];
+  return Object.assign({ name, how, verdict: state === 'notreached' ? 'Not checked' : state === 'stopped' ? 'Stopped' : s.word, sign: s.sign, vc: state === 'notreached' ? t.text : s.c,
+    vb: state === 'passed' ? t.okBg : state === 'failed' || state === 'stopped' ? t.badBg : state === 'working' ? t.selBg : t.soft, lines: lines || [], hasGram: false, gram: [], gramCount: 0, groups: [], hasWarn: false, warn: [], hasFid: false, fid: [] }, extra || {}); };
+const vs = (v) => ['passed', 'failed', 'working', 'stopped'].includes(v) ? v : 'notreached';
+const factsCard = (d) => card('Facts', D.uses['Fact check'], vs(d.facts));
+const levelCard = (d) => card('Level', D.uses['Level check'], vs(d.level), ['About ' + d.est + '. ' + d.pct + '% of the words with a JLPT level are at ' + tgt + ' or below.'].concat(d.gramNotChecked ? ['Grammar was not checked.'] : []),
+  { hasGram: d.gram.length > 0, gram: d.gram, gramCount: d.gram.length,
+    groups: [{ label: 'Words above ' + tgt + ': ' + d.above.length, words: d.above.map((w) => ({ w: w.word, l: w.level })) }, { label: 'Words without a JLPT level: ' + d.nolevel.length, words: d.nolevel.map((w) => ({ w, l: '' })) }],
+    hasWarn: d.warn.length > 0, warn: d.warn });
+const fidCard = (d) => card('Fidelity', D.uses['Fidelity check'], vs(d.fidelity), [],
+  { hasFid: d.fidIssues.length > 0, fid: d.fidIssues.map((x) => ({ head: x.major ? 'Not faithful to the source, ' + x.kind + ':' : 'Minor difference from the source, ' + x.kind + ':',
+    body: '“' + x.draft + '” (source: “' + x.source + '”). ' + x.why })) });
+const toP = (arr) => arr.map((p) => ({ parts: p.map((x) => ({ t: x[0], ul: x[1] ? 'underline wavy' : 'none' })) }));
+const textNote = (d) => d.gram.length ? 'Wavy underline: grammar above ' + tgt + ' and long sentences that the level check found.' : (d.warn.length ? 'Wavy underline: long sentences that the level check found.' : '');
+const base = { hasState: true, state: '', sign: '', sc: t.text, meta: '', isSplit: false, isFacts: false, isCompare: false, isReq: false, hasFacts: false, facts: [], cards: [], hasFix: false, fix: [], fixTitle: '', hasLink: false, link: '', hasOpen: false, isOrigOnly: false, openLabel: '', open: null, verdicts: [], hasVerdicts: false, rcards: [], paras: [], textTitle: '', textNote: '' };
+let det;
+const draftDet = (d, di) => { const nxt = D.drafts[di + 1];
+  return Object.assign({}, base, { title: 'Draft ' + d.n, state: d.used ? (D.nopass ? 'Used: the easiest draft that passed the fidelity check' : 'Used for the lesson') : d.fidelity === 'working' ? 'Being checked' : d.fidelity === 'stopped' ? 'Stopped here' : 'Not used',
+    sign: d.used ? '✓' : d.fidelity === 'working' ? '…' : d.fidelity === 'stopped' ? '■' : '✗', sc: d.used ? (D.nopass ? t.warn : t.ok) : d.fidelity === 'working' ? t.accent : t.bad,
+    meta: d.len + '% of the original length · topic words kept on purpose: ' + d.topic.join('、'), isSplit: true,
+    verdicts: [factsCard(d), levelCard(d), fidCard(d)], hasVerdicts: true, cards: [levelCard(d)], rcards: d.fidIssues.length ? [fidCard(d)] : [], hasFix: !!nxt && d.gram.length > 0, fixTitle: 'Fixed in draft ' + (d.n + 1), fix: d.gram.map((g) => g.pattern).join('、'),
+    textTitle: 'Text of draft ' + d.n, textNote: textNote(d), paras: toP(d.paras) }); };
+if (view === 'cmp') det = Object.assign({}, base, D.n1 ? { title: 'Original text', hasState: false, meta: 'At N1 the original text is the lesson text.', isFacts: false, isOrigOnly: true }
+  : { title: 'Original and final', hasState: false, meta: D.status === 'made' ? 'Changes are not marked: nearly every sentence changes.' : '', isCompare: true });
+else if (view === 'req') det = Object.assign({}, base, { title: 'Requests and tokens', hasState: false, meta: 'Per model, in this run', isReq: true });
+else if (view[0] === 'd') { const di = +view.slice(1) - 1; det = draftDet(D.drafts[di], di); }
+else if (sel.startsWith('s:')) {
+  const n = sel.slice(2), stS = D.stepState[n] || 'done', f = stS === 'done' ? reqFacts(ofStep(n), n) : [{ k: 'Uses', v: D.uses[n], lang: 'en' }];
+  if (n === 'Pick article' && stS === 'done') f.unshift({ k: 'Text', v: D.title, lang: 'ja' }, { k: 'Licence', v: D.licence, lang: 'en' }, { k: 'Originally published', v: D.published, lang: 'en' }, { k: 'Tags', v: D.tags.join(', '), lang: 'en' }, { k: 'Why this one', v: D.why, lang: 'en' });
+  f.forEach((x) => { if (x.k === 'Text' || x.k === 'Why this one') x.wide = true; });
+  if (n === 'Split' && stS === 'done') f.unshift({ k: 'Result', v: 'One part', lang: 'en' });
+  if (stS === 'skipped') f.push({ k: 'Why', v: 'A remade lesson starts from the same text, so this step does not run again.', lang: 'en', wide: true });
+  det = Object.assign({}, base, { title: n, state: ST[stS].word, sign: ST[stS].sign, sc: ST[stS].c, isFacts: true, facts: f, hasLink: n === 'Pick article' && stS === 'done', link: D.url });
+} else {
+  const [dk, s] = sel.split(':'), di = +dk.slice(1) - 1, d = D.drafts[di], state = dState(d, s), sv = ST[state];
+  const f = state === 'notreached' ? [{ k: 'Uses', v: D.uses[s], lang: 'en' }] : state === 'working' ? [{ k: 'Uses', v: D.uses[s], lang: 'en' }, { k: 'Requests', v: '1, waiting for the answer', lang: 'en' }] : reqFacts(perDraft(s, di), s, sel);
+  if (s === 'Simplify') f.push({ k: 'Length', v: d.len + '% of the original', lang: 'en' }, { k: 'Topic words kept on purpose', v: d.topic.join('、'), lang: 'ja' });
+  if (s === 'Level check' && state !== 'notreached') f.push({ k: 'Result', v: 'About ' + d.est + '. ' + d.pct + '% of the words with a JLPT level are at ' + tgt + ' or below.' + (d.gram.length ? ' Grammar above ' + tgt + ': ' + d.gram.length + '.' : ''), lang: 'en' });
+  f.forEach((x) => { if (x.k === 'Result' || x.k === 'Topic words kept on purpose') x.wide = true; });
+  det = Object.assign({}, base, { title: s + ', draft ' + d.n, state: sv.word, sign: sv.sign, sc: sv.c, isFacts: true, facts: f,
+    hasOpen: true, openLabel: 'Open draft ' + d.n + ' for all checks and its text', open: () => set({ view: 'd' + d.n }) });
+}
+if (det.facts) { det.facts = det.facts.filter((x) => x.k === 'Text').concat(det.facts.filter((x) => !x.wide), det.facts.filter((x) => x.wide && x.k !== 'Text'));
+  det.facts.forEach((x) => { x.span = x.wide ? 'span 3' : 'auto'; x.dcol = x.wide ? '1' : 'auto'; }); }
+// ----- totals -----
+const models = {}; D.reqs.forEach((r) => { const m = models[r.model] || (models[r.model] = { n: 0, s: 0, tk: 0, steps: [] }); m.n++; m.s += r.seconds; m.tk += r.tokens;
+  const st0 = r.step.replace(/ \(.*\)$/, ''); if (!m.steps.includes(st0)) m.steps.push(st0); });
+const tokTotal = D.reqs.reduce((a, r) => a + r.tokens, 0);
+const reqRows = Object.entries(models).map(([model, m]) => ({ model, steps: m.steps.join(', '), n: String(m.n), s: m.s.toFixed(1) + ' s', tk: fmt(m.tk), fw: '400' }))
+  .concat([{ model: 'Total', steps: '', n: String(D.reqs.length), s: D.secTotal + ' s', tk: fmt(tokTotal), fw: '700' }]);
+const tabs = [['pipe', 'Pipeline', '']].concat(D.drafts.map((d) => ['d' + d.n, 'Draft ' + d.n, d.used ? 'used' : d.fidelity === 'working' ? 'being checked' : d.fidelity === 'stopped' ? 'stopped' : (d.level === 'failed' ? 'level failed' : d.facts === 'failed' ? 'facts failed' : d.fidelity === 'failed' ? 'fidelity failed' : 'not used')]), [['cmp', D.n1 ? 'Original text' : 'Original and final', ''], ['req', 'Requests and tokens', '']])
+  .map(([k, label, v]) => { const on = view === k; return { label, v, vc: v === 'used' ? (D.nopass ? t.warn : t.ok) : v === 'being checked' ? t.accent : t.bad, sel: on ? 'true' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ view: k }) }; });
+const res = D.status === 'working' ? { sign: '…', text: 'Being made', c: t.accent, bg: t.selBg } : D.status === 'stopped' ? { sign: '■', text: 'Stopped: no lesson made', c: t.bad, bg: t.badBg }
+  : D.nopass ? { sign: '!', text: 'Harder than requested: no draft passed every check', c: t.warn, bg: t.warnBg } : D.n1 ? { sign: '✓', text: 'Lesson made from the original text', c: t.ok, bg: t.okBg }
+  : { sign: '✓', text: 'Lesson made from draft ' + (usedIdx + 1), c: t.ok, bg: t.okBg };
+return { target: tgt, res, isRemake: D.remake, hasErr: !!D.error, errText: D.error ? D.error.text : '', errRaw: D.error ? D.error.raw : '',
+  hasFinal: D.status === 'made', noFinal: D.status !== 'made', noFinalText: D.status === 'working' ? 'No final text yet: the lesson is still being made.' : 'No final text: the run stopped before it was made.', gH, loop, edges, labels, rows, nodes, empty, det, tabs, reqRows, isPipe: view === 'pipe',
+  stats: [{ n: String(D.drafts.length), l: D.drafts.length === 1 ? 'draft' : 'drafts' }, { n: String(D.reqs.length), l: 'requests' }, { n: D.secTotal + ' s', l: 'in requests' }, { n: fmt(tokTotal), l: 'tokens' }],
+  origParas: toP(D.orig), finParas: toP(D.fin) };
  })();
     return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }

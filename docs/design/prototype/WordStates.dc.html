@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Word card and glossary row states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+</style>
+</helmet>
+<div class="jdd" style="--ring: {{t.accent}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; ">
+
+<div style="background: {{t.bg}}; padding: 48px 64px 64px; min-height: 100vh; box-sizing: border-box">
+<h1 style="margin: 0; font-size: 34px">Word card and glossary row: every state</h1>
+<p style="margin: 6px 0 0; font-size: 17px; color: {{t.muted}}; max-width: 1100px">Save word and I know this are two separate buttons, not a choice: either, both or neither can be on, and pressing one again undoes it. I know this is offered only above the lesson’s level and for words without a level. The buttons show their name as a tooltip. A particle card has no buttons and no JLPT line.</p>
+<h2 style="margin: 36px 0 18px; font-size: 22px">Word card</h2>
+<div style="display: grid; grid-template-columns: repeat(5, 340px); gap: 32px 24px; align-items: start"><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Above the level: 逆転 (N1)</p><dc-import name="WordCard" state="above" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Saved: 決勝 (N2)</p><dc-import name="WordCard" state="saved" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Known: メダル (N2)</p><dc-import name="WordCard" state="known" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Saved and known: 握手 (N2)</p><dc-import name="WordCard" state="both" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">No JLPT level: 競泳</p><dc-import name="WordCard" state="nolevel" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">At or below the level: only Save word</p><dc-import name="WordCard" state="atlevel" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Inside a grammar phrase: link to the note</p><dc-import name="WordCard" state="grammar" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Particle: word, reading, meaning, grammar link</p><dc-import name="WordCard" state="particle" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Meaning still loading</p><dc-import name="WordCard" state="loading" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">No meaning found (a name)</p><dc-import name="WordCard" state="none" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: auto"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Very long word (a name): smaller type</p><dc-import name="WordCard" state="longword" dark="{{dark}}" hint-size="300px,300px"></dc-import></div><div style="grid-column: span 2"><p style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Long meaning: the large card</p><dc-import name="WordCard" state="long" dark="{{dark}}" hint-size="384px,300px"></dc-import></div></div>
+<h2 style="margin: 48px 0 10px; font-size: 22px">Glossary row</h2>
+<div style="display: grid; grid-template-columns: repeat(4, 432px); gap: 24px 32px; align-items: start"><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Above the level</p><dc-import name="GlossaryRow" state="above" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Saved</p><dc-import name="GlossaryRow" state="saved" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Known</p><dc-import name="GlossaryRow" state="known" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Saved and known</p><dc-import name="GlossaryRow" state="both" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">No JLPT level</p><dc-import name="GlossaryRow" state="nolevel" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Same word, two readings (1 of 2, mock)</p><dc-import name="GlossaryRow" state="dup1" dark="{{dark}}" hint-size="432px,120px"></dc-import></div><div><p style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Same word, two readings (2 of 2, mock)</p><dc-import name="GlossaryRow" state="dup2" dark="{{dark}}" hint-size="432px,120px"></dc-import></div></div>
+<h2 style="margin: 48px 0 6px; font-size: 22px">When an action fails</h2>
+<p style="margin: 0 0 16px; font-size: 16px; color: {{t.muted}}">A popup at the bottom right of the text, above the player. The card or row stays as it was.</p>
+<div style="display: flex; gap: 32px"><dc-import name="ErrorToast" action="know" word="逆転" dark="{{dark}}" hint-size="560px,170px"></dc-import><dc-import name="ErrorToast" action="save" word="保持" dark="{{dark}}" hint-size="560px,170px"></dc-import></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = (function (props) { return {}; })(props);
+  }
+
+  renderVals() {
+    const st = this.state;
+    const dark = !!this.props.dark;
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
+    const t = dark ? T.dark : T.light;
+    const set = (o) => this.setState(o);
+    const V = (() => { return {}; })();
+    return Object.assign({ t, dark }, V);
+  }
+}
+</script>
+</body>
+</html>

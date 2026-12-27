@@ -1,0 +1,1141 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "ErrorToast.dc.html": {
+   "h": 170,
+   "page": "today",
+   "title": "ErrorToast (component)",
+   "w": 560,
+   "x": 4160,
+   "y": 650
+  },
+  "GlossaryRow.dc.html": {
+   "h": 90,
+   "is_interactive": true,
+   "page": "today",
+   "title": "GlossaryRow (component)",
+   "w": 424,
+   "x": 4160,
+   "y": 440
+  },
+  "HowMade.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "How it was made (tabs: Pipeline, drafts, Original and final, Requests)",
+   "w": 1920,
+   "x": 0,
+   "y": 300
+  },
+  "HowMadeDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "Sample lesson · Pipeline, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 300
+  },
+  "HowMadeN1.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "N1: no drafts, the original is used",
+   "w": 1920,
+   "x": 0,
+   "y": 2700
+  },
+  "HowMadeNoGram.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "Grammar was not checked",
+   "w": 1920,
+   "x": 0,
+   "y": 3900
+  },
+  "HowMadeNoLesson.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "Stopped without a lesson",
+   "w": 1920,
+   "x": 0,
+   "y": 5100
+  },
+  "HowMadeNoPass.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "No draft passed every check (mock: three drafts)",
+   "w": 1920,
+   "x": 0,
+   "y": 1500
+  },
+  "HowMadePhone.dc.html": {
+   "h": 4200,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "How it was made — phone (previous design)",
+   "w": 360,
+   "x": 11400,
+   "y": 0
+  },
+  "HowMadeRemake.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "Remade lesson: first three steps skipped",
+   "w": 1920,
+   "x": 2080,
+   "y": 1500
+  },
+  "HowMadeV1.dc.html": {
+   "h": 2300,
+   "page": "archive",
+   "title": "HowMadeV1 (frozen, for phone frames)",
+   "w": 1280,
+   "x": 7360,
+   "y": 0
+  },
+  "HowMadeWorking.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "howmade",
+   "title": "Still being made",
+   "w": 1920,
+   "x": 2080,
+   "y": 2700
+  },
+  "Index.dc.html": {
+   "expand": "fill",
+   "h": 1150,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "B · Index — desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 2150
+  },
+  "IndexPhone.dc.html": {
+   "h": 2380,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "B · Index — phone 360",
+   "w": 360,
+   "x": 1360,
+   "y": 2780
+  },
+  "Lamp.dc.html": {
+   "expand": "fill",
+   "h": 1500,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "C · Lamp — desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 3420
+  },
+  "LampPhone.dc.html": {
+   "h": 2380,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "C · Lamp — phone 360",
+   "w": 360,
+   "x": 1360,
+   "y": 5280
+  },
+  "Lesson.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Read, plain: four switches",
+   "w": 1920,
+   "x": 0,
+   "y": 1880
+  },
+  "LessonRemake.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Remake lesson panel",
+   "w": 1920,
+   "x": 0,
+   "y": 3880
+  },
+  "LessonRemakeDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Remake lesson panel, dark",
+   "w": 1920,
+   "x": 0,
+   "y": 5080
+  },
+  "LessonV2.dc.html": {
+   "h": 1080,
+   "page": "archive",
+   "title": "LessonV2 (frozen; frames not yet updated use it)",
+   "w": 1920,
+   "x": 12720,
+   "y": 0
+  },
+  "LessonWhy.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Lesson details, Why?",
+   "w": 1920,
+   "x": 0,
+   "y": 1480
+  },
+  "LessonWhyKnown.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Why? when known words made it fit (about N2)",
+   "w": 1920,
+   "x": 0,
+   "y": 2680
+  },
+  "Library.dc.html": {
+   "h": 1320,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Library: done, unfinished, stopped (with a remake), outdated",
+   "w": 1920,
+   "x": 0,
+   "y": 280
+  },
+  "LibraryDark.dc.html": {
+   "h": 1320,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Library, dark",
+   "w": 1920,
+   "x": 0,
+   "y": 5380
+  },
+  "LibraryEmpty.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Library: no lessons",
+   "w": 1920,
+   "x": 0,
+   "y": 2920
+  },
+  "LibraryNoMatch.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Library: no match",
+   "w": 1920,
+   "x": 0,
+   "y": 1720
+  },
+  "LibraryPaste.dc.html": {
+   "h": 1140,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Library: paste panel open",
+   "w": 1920,
+   "x": 0,
+   "y": 4120
+  },
+  "LibraryPastePhone.dc.html": {
+   "h": 2500,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Library, paste — phone (previous design)",
+   "w": 360,
+   "x": 8720,
+   "y": 0
+  },
+  "LibraryPhone.dc.html": {
+   "h": 1900,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Library — phone (previous design)",
+   "w": 360,
+   "x": 6920,
+   "y": 0
+  },
+  "LibraryV1.dc.html": {
+   "h": 1100,
+   "page": "archive",
+   "title": "LibraryV1 (frozen, for phone frames)",
+   "w": 1280,
+   "x": 2000,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "expand": "fill",
+   "h": 1750,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "A · Paper — desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 280
+  },
+  "PaperPhone.dc.html": {
+   "h": 2380,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "A · Paper — phone 360",
+   "w": 360,
+   "x": 1360,
+   "y": 280
+  },
+  "SettingsAudioOff.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "pending",
+   "title": "Settings, voice service off",
+   "w": 1920,
+   "x": 0,
+   "y": 1480
+  },
+  "SettingsDark.dc.html": {
+   "x": 0,
+   "y": 2680,
+   "w": 1920,
+   "h": 1080,
+   "title": "Settings, dark",
+   "page": "pending",
+   "is_interactive": true
+  },
+  "SettingsPhone.dc.html": {
+   "h": 2700,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Settings — phone (previous design)",
+   "w": 360,
+   "x": 9600,
+   "y": 0
+  },
+  "SettingsV1.dc.html": {
+   "h": 1900,
+   "page": "archive",
+   "title": "SettingsV1 (frozen, for phone frames)",
+   "w": 1280,
+   "x": 5560,
+   "y": 0
+  },
+  "StateAnother.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Make another lesson",
+   "w": 1920,
+   "x": 0,
+   "y": 1480
+  },
+  "StateEmpty.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "No lesson for today yet",
+   "w": 1920,
+   "x": 0,
+   "y": 280
+  },
+  "StateFailed.dc.html": {
+   "h": 1450,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Failed",
+   "w": 1920,
+   "x": 4160,
+   "y": 4920
+  },
+  "StateFailedPhone.dc.html": {
+   "h": 1450,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Failed — phone (previous design)",
+   "w": 360,
+   "x": 14720,
+   "y": 0
+  },
+  "StateGenerating.dc.html": {
+   "h": 1620,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Being made: 11 steps, draft 2 at the level check",
+   "w": 1920,
+   "x": 2080,
+   "y": 280
+  },
+  "StateGeneratingDark.dc.html": {
+   "h": 1620,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Being made, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 3220
+  },
+  "StateGeneratingPhone.dc.html": {
+   "h": 1900,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Generating — phone (previous design)",
+   "w": 360,
+   "x": 11840,
+   "y": 0
+  },
+  "StateInterrupted.dc.html": {
+   "h": 1400,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Interrupted",
+   "w": 1920,
+   "x": 4160,
+   "y": 3400
+  },
+  "StatePaused.dc.html": {
+   "h": 1440,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Paused at the daily limit (scheduler off; with the scheduler on the second sentence changes)",
+   "w": 1920,
+   "x": 4160,
+   "y": 280
+  },
+  "StatePausedMonthly.dc.html": {
+   "h": 1440,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Paused at the monthly spending limit (new)",
+   "w": 1920,
+   "x": 4160,
+   "y": 1840
+  },
+  "StatePausedPhone.dc.html": {
+   "h": 1600,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Paused — phone (previous design)",
+   "w": 360,
+   "x": 12280,
+   "y": 0
+  },
+  "StateRemake.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "A remake being made (new)",
+   "w": 1920,
+   "x": 2080,
+   "y": 2020
+  },
+  "StateSetup.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "Setup incomplete: downloading, missing, failed, ready",
+   "w": 1920,
+   "x": 6240,
+   "y": 280
+  },
+  "StateSetupPhone.dc.html": {
+   "h": 1250,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Setup — phone (previous design)",
+   "w": 360,
+   "x": 6000,
+   "y": 4500
+  },
+  "StateUnopened.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "No lesson: 3 lessons in a row not opened (new)",
+   "w": 1920,
+   "x": 0,
+   "y": 3880
+  },
+  "StateWaiting.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "todayst",
+   "title": "A pasted text is waiting (title and part only)",
+   "w": 1920,
+   "x": 0,
+   "y": 2680
+  },
+  "StateWordlistPhone.dc.html": {
+   "h": 1400,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Setup — phone (previous design)",
+   "w": 360,
+   "x": 6440,
+   "y": 4500
+  },
+  "Status.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Previous states component (used by phone frames)",
+   "w": 1280,
+   "x": 4200,
+   "y": 0
+  },
+  "Tadoku.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "pending",
+   "title": "Tadoku Read (zoom, Pages 2-3 of 14, credits below; Finish book shows the finished state)",
+   "w": 1920,
+   "x": 2080,
+   "y": 280
+  },
+  "TadokuListen.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "pending",
+   "title": "Tadoku Listen",
+   "w": 1920,
+   "x": 2080,
+   "y": 1480
+  },
+  "TadokuListenPhone.dc.html": {
+   "h": 1200,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Tadoku Listen — phone (previous design)",
+   "w": 360,
+   "x": 7320,
+   "y": 4500
+  },
+  "TadokuPhone.dc.html": {
+   "h": 2000,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Tadoku Read — phone (previous design)",
+   "w": 360,
+   "x": 6880,
+   "y": 4500
+  },
+  "TadokuV1.dc.html": {
+   "h": 1500,
+   "page": "archive",
+   "title": "TadokuV1 (frozen, for phone frames)",
+   "w": 1280,
+   "x": 10040,
+   "y": 0
+  },
+  "TodayListenDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Listen, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 7480
+  },
+  "TodayListenFailed.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Listen, voice service not answering",
+   "w": 1920,
+   "x": 2080,
+   "y": 5080
+  },
+  "TodayListenMaking.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Listen, making audio",
+   "w": 1920,
+   "x": 2080,
+   "y": 3880
+  },
+  "TodayListenNoAudio.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Listen, no audio",
+   "w": 1920,
+   "x": 2080,
+   "y": 2680
+  },
+  "TodayListenPartial.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Listen (sentences 6 and 9 without audio)",
+   "w": 1920,
+   "x": 2080,
+   "y": 1480
+  },
+  "TodayListenPhone.dc.html": {
+   "h": 1150,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Listen — phone (previous design)",
+   "w": 360,
+   "x": 8640,
+   "y": 4500
+  },
+  "TodayLong.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Original text beside it",
+   "w": 1920,
+   "x": 2080,
+   "y": 5480
+  },
+  "TodayLongPhone.dc.html": {
+   "h": 2900,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Long Read — phone (previous design)",
+   "w": 360,
+   "x": 8200,
+   "y": 4500
+  },
+  "TodayNoAudio.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Read without audio: no player bar",
+   "w": 1920,
+   "x": 2080,
+   "y": 6280
+  },
+  "TodayNoAudioPhone.dc.html": {
+   "h": 2400,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "No audio — phone (previous design)",
+   "w": 360,
+   "x": 9080,
+   "y": 4500
+  },
+  "TodayRatePhone.dc.html": {
+   "h": 1300,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Rate — phone (previous design)",
+   "w": 360,
+   "x": 6440,
+   "y": 6020
+  },
+  "TodayReadBang.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "The ! card: voice and furigana may differ",
+   "w": 1920,
+   "x": 0,
+   "y": 5480
+  },
+  "TodayReadBottom.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Card above the player: it opens above the word",
+   "w": 1920,
+   "x": 2080,
+   "y": 3080
+  },
+  "TodayReadEdge.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Card for a word near the right edge: aligned to the word’s right side",
+   "w": 1920,
+   "x": 0,
+   "y": 4280
+  },
+  "TodayReadError.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "An action failed: error popup above the player",
+   "w": 1920,
+   "x": 2080,
+   "y": 4280
+  },
+  "TodayReadGloss.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Read, glossary open (two readings of 金 at the top)",
+   "w": 1920,
+   "x": 0,
+   "y": 6680
+  },
+  "TodayReadGlossDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Glossary, dark",
+   "w": 1920,
+   "x": 0,
+   "y": 9080
+  },
+  "TodayReadGrammarCard.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Word card inside a grammar phrase: 合わせる, link to 〜と合わせて",
+   "w": 1920,
+   "x": 0,
+   "y": 3080
+  },
+  "TodayReadN4.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "No original text available",
+   "w": 1920,
+   "x": 0,
+   "y": 7880
+  },
+  "TodayReadPhone.dc.html": {
+   "h": 2400,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Read — phone (previous design)",
+   "w": 360,
+   "x": 7760,
+   "y": 4500
+  },
+  "TodayReadWord.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Word card pinned: 逆転, above the level (Save word and I know this)",
+   "w": 1920,
+   "x": 2080,
+   "y": 1880
+  },
+  "TodayReadWordDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Word card, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 6680
+  },
+  "TodayTranslate.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Translate with feedback (Finish lesson shows the rating)",
+   "w": 1920,
+   "x": 4160,
+   "y": 1480
+  },
+  "TodayTranslateDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Translate with feedback, dark",
+   "w": 1920,
+   "x": 4160,
+   "y": 3880
+  },
+  "TodayTranslateFail.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Translate, coach failed",
+   "w": 1920,
+   "x": 4160,
+   "y": 2680
+  },
+  "TodayTranslatePhone.dc.html": {
+   "h": 2700,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Translate — phone (previous design)",
+   "w": 360,
+   "x": 6000,
+   "y": 5870
+  },
+  "TodayTranslateStart.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "lesson",
+   "title": "Translate, empty (Furigana off, side column closed)",
+   "w": 1920,
+   "x": 4160,
+   "y": 280
+  },
+  "WordCard.dc.html": {
+   "h": 320,
+   "is_interactive": true,
+   "page": "today",
+   "title": "WordCard (component)",
+   "w": 300,
+   "x": 4160,
+   "y": 0
+  },
+  "WordStates.dc.html": {
+   "h": 1760,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Word states, light",
+   "w": 1920,
+   "x": 0,
+   "y": 0
+  },
+  "WordStatesDark.dc.html": {
+   "h": 1760,
+   "is_interactive": true,
+   "page": "today",
+   "title": "Word states, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 0
+  },
+  "Words.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Words & Grammar (tabs switch; Remove shows Undo)",
+   "w": 1920,
+   "x": 2080,
+   "y": 280
+  },
+  "WordsDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Known words, dark",
+   "w": 1920,
+   "x": 2080,
+   "y": 3880
+  },
+  "WordsEmpty.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "Saved words: empty",
+   "w": 1920,
+   "x": 2080,
+   "y": 2680
+  },
+  "WordsNoMatch.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "libwords",
+   "title": "No match",
+   "w": 1920,
+   "x": 2080,
+   "y": 1480
+  },
+  "WordsPhone.dc.html": {
+   "h": 1900,
+   "is_interactive": true,
+   "page": "archive",
+   "title": "Words — phone (previous design)",
+   "w": 360,
+   "x": 9160,
+   "y": 0
+  },
+  "WordsV1.dc.html": {
+   "h": 1100,
+   "page": "archive",
+   "title": "WordsV1 (frozen, for phone frames)",
+   "w": 1280,
+   "x": 3360,
+   "y": 0
+  },
+  "SettingsScreen.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "pending",
+   "title": "Settings",
+   "w": 1920,
+   "x": 0,
+   "y": 280
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-18T01:00:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "howmade_h": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "howmade",
+   "text": "How it was made: every state (group a)",
+   "x": 0,
+   "y": 40
+  },
+  "lesson_h0": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "lesson",
+   "text": "Lesson details and Remake lesson (group d)",
+   "x": 0,
+   "y": 0
+  },
+  "lesson_h1": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "lesson",
+   "text": "Listen (group d)",
+   "x": 2080,
+   "y": 0
+  },
+  "lesson_h2": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "lesson",
+   "text": "Translate (group d)",
+   "x": 4160,
+   "y": 0
+  },
+  "libwords_h0": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "libwords",
+   "text": "Library (group c)",
+   "x": 0,
+   "y": 0
+  },
+  "libwords_h1": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "libwords",
+   "text": "Words & Grammar (group c)",
+   "x": 2080,
+   "y": 0
+  },
+  "pending_h2": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "pending",
+   "text": "Settings (group f)",
+   "x": 0,
+   "y": 0
+  },
+  "pending_h3": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "pending",
+   "text": "Tadoku (group f)",
+   "x": 2080,
+   "y": 0
+  },
+  "tA": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "archive",
+   "text": "A · Paper — chosen",
+   "x": 0,
+   "y": 0
+  },
+  "tB": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "archive",
+   "text": "B · Index — dictionary workbench",
+   "x": 0,
+   "y": 2780
+  },
+  "tC": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "archive",
+   "text": "C · Lamp — dark, sentence by sentence",
+   "x": 0,
+   "y": 5560
+  },
+  "today_h0": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "today",
+   "text": "Word card, glossary row, error popup",
+   "x": 0,
+   "y": -200
+  },
+  "today_h1": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "today",
+   "text": "Read: every state (group b)",
+   "x": 0,
+   "y": 1790
+  },
+  "todayst_h0": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "todayst",
+   "text": "Today: no lesson, make another, paste (group e)",
+   "x": 0,
+   "y": 0
+  },
+  "todayst_h1": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "todayst",
+   "text": "Today: being made (group e)",
+   "x": 2080,
+   "y": 0
+  },
+  "todayst_h2": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "todayst",
+   "text": "Today: paused, interrupted, failed (group e)",
+   "x": 4160,
+   "y": 0
+  },
+  "todayst_h3": {
+   "kind": "title1",
+   "maxW": 1720,
+   "page": "todayst",
+   "text": "Today: setup (group e)",
+   "x": 6240,
+   "y": 0
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "PaperPhone.dc.html",
+  "Index.dc.html",
+  "IndexPhone.dc.html",
+  "Lamp.dc.html",
+  "LampPhone.dc.html",
+  "TodayListenPhone.dc.html",
+  "TodayReadPhone.dc.html",
+  "TodayTranslate.dc.html",
+  "TodayTranslatePhone.dc.html",
+  "TodayRatePhone.dc.html",
+  "TodayNoAudio.dc.html",
+  "TodayNoAudioPhone.dc.html",
+  "StateGenerating.dc.html",
+  "StateGeneratingPhone.dc.html",
+  "StatePaused.dc.html",
+  "StatePausedPhone.dc.html",
+  "StateFailed.dc.html",
+  "StateFailedPhone.dc.html",
+  "StateSetup.dc.html",
+  "StateSetupPhone.dc.html",
+  "StateWordlistPhone.dc.html",
+  "Status.dc.html",
+  "Tadoku.dc.html",
+  "TadokuPhone.dc.html",
+  "TadokuListen.dc.html",
+  "TadokuListenPhone.dc.html",
+  "Library.dc.html",
+  "LibraryPhone.dc.html",
+  "LibraryPaste.dc.html",
+  "LibraryPastePhone.dc.html",
+  "Words.dc.html",
+  "WordsPhone.dc.html",
+  "SettingsScreen.dc.html",
+  "SettingsPhone.dc.html",
+  "HowMade.dc.html",
+  "HowMadePhone.dc.html",
+  "TodayLong.dc.html",
+  "TodayLongPhone.dc.html",
+  "LibraryNoMatch.dc.html",
+  "LibraryEmpty.dc.html",
+  "WordsEmpty.dc.html",
+  "SettingsAudioOff.dc.html",
+  "LibraryV1.dc.html",
+  "WordsV1.dc.html",
+  "SettingsV1.dc.html",
+  "Lesson.dc.html",
+  "TodayListenNoAudio.dc.html",
+  "TodayListenFailed.dc.html",
+  "TodayReadWord.dc.html",
+  "TodayReadEdge.dc.html",
+  "TodayReadBottom.dc.html",
+  "TodayReadN4.dc.html",
+  "TodayTranslateStart.dc.html",
+  "TodayTranslateFail.dc.html",
+  "StateEmpty.dc.html",
+  "StateAnother.dc.html",
+  "StateWaiting.dc.html",
+  "StateInterrupted.dc.html",
+  "HowMadeNoLesson.dc.html",
+  "HowMadeN1.dc.html",
+  "HowMadeV1.dc.html",
+  "TadokuV1.dc.html",
+  "WordStates.dc.html",
+  "WordStatesDark.dc.html",
+  "TodayReadGrammarCard.dc.html",
+  "TodayReadBang.dc.html",
+  "TodayReadError.dc.html",
+  "TodayReadGloss.dc.html",
+  "TodayReadWordDark.dc.html",
+  "TodayReadGlossDark.dc.html",
+  "WordCard.dc.html",
+  "GlossaryRow.dc.html",
+  "LessonV2.dc.html",
+  "HowMadeDark.dc.html",
+  "HowMadeNoPass.dc.html",
+  "HowMadeRemake.dc.html",
+  "HowMadeNoGram.dc.html",
+  "HowMadeWorking.dc.html",
+  "ErrorToast.dc.html",
+  "LibraryDark.dc.html",
+  "WordsNoMatch.dc.html",
+  "WordsDark.dc.html",
+  "LessonWhy.dc.html",
+  "LessonWhyKnown.dc.html",
+  "LessonRemake.dc.html",
+  "LessonRemakeDark.dc.html",
+  "TodayListenPartial.dc.html",
+  "TodayListenMaking.dc.html",
+  "TodayListenDark.dc.html",
+  "TodayTranslateDark.dc.html",
+  "StateUnopened.dc.html",
+  "StateRemake.dc.html",
+  "StateGeneratingDark.dc.html",
+  "StatePausedMonthly.dc.html",
+  "SettingsDark.dc.html"
+ ],
+ "pages": [
+  {
+   "id": "howmade",
+   "name": "How it was made (updated)"
+  },
+  {
+   "id": "today",
+   "name": "Read (updated)"
+  },
+  {
+   "id": "libwords",
+   "name": "Library and Words & Grammar (updated)"
+  },
+  {
+   "id": "lesson",
+   "name": "Lesson details, Listen, Translate (updated)"
+  },
+  {
+   "id": "todayst",
+   "name": "Today (updated)"
+  },
+  {
+   "id": "pending",
+   "name": "Settings and Tadoku (updated)"
+  },
+  {
+   "id": "archive",
+   "name": "Archive: phone, V1, directions (unchanged)"
+  }
+ ],
+ "title": "Japanese Daily Digest — Read step directions"
+}

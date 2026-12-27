@@ -21,87 +21,63 @@ body{margin:0}
 <nav aria-label="Main" style="display: flex; gap: 24px"><sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="{{item.href}}" aria-current="{{item.cur}}" style="text-decoration: none; color: {{item.color}}; font-weight: {{item.fw}}; padding: 10px 0 8px; border-bottom: 2px solid {{item.line}}">{{item.label}}</a></sc-for></nav>
 <button type="button" onClick="{{toggleDark}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 14px; font-weight: 400; border-width: 1px; border-color: {{t.rule}}; border-radius: 999px">{{themeLabel}}</button>
 </header>
-<main style="flex: 1 0 auto; width: 100%; max-width: 1560px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
+<main style="flex: 1 0 auto; width: 100%; max-width: 1680px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
 
-<div style="display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">Settings</h1><p style="margin: 0; color: {{t.muted}}">Changes save as you make them.</p></div>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; align-items: start">
+<div style="max-width: 1680px; margin: 0 auto">
+<div style="display: flex; align-items: baseline; gap: 16px"><h1 style="margin: 0; font-size: 38px; font-weight: 700">Settings</h1><span style="font-size: 17px; color: {{t.muted}}">Changes apply to lessons and audio made from now on.</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 22px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 24px">
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<h2 id="lvl-h" style="margin: 0; font-size: 20px; font-weight: 600">Level</h2>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Lessons are rewritten at about this level.</p>
-<div role="group" aria-labelledby="lvl-h" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{levels}}" as="l" hint-placeholder-count="4"><button type="button" aria-pressed="{{l.pressed}}" onClick="{{l.pick}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 80px; color: {{l.color}}; background: {{l.bg}}; border: 1.5px solid {{l.ring}}">{{l.label}}</button></sc-for></div>
-</section>
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<label for="voice" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px; font-size: 20px">Voice</label>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}; margin-top: 0">Used for all new audio. The player shows the voice credit.</p>
-<div style="max-width: 420px"><div style="position: relative; color: {{t.text}}"><select id="voice" lang="ja" disabled="{{audioOff}}" aria-describedby="voice-off" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer; opacity: {{voiceOp}}"><option>VOICEVOX:剣崎雌雄</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div>
-<sc-if value="{{audioOff}}" hint-placeholder-val="{{ false }}"><p id="voice-off" style="margin: 14px 0 0; display: flex; gap: 10px; align-items: flex-start; background: {{t.warnBg}}; color: {{t.text}}; border-radius: 8px; padding: 12px 14px; line-height: 1.55"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: 0 0 20px; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg><span><strong>The audio service is off</strong>, so the list of voices can’t be loaded and the voice can’t be changed. Start the audio service, then reload this page.</span></p></sc-if>
-</section>
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<fieldset style="border: 0; margin: 0; padding: 0">
-<legend style="margin: 0; font-size: 20px; font-weight: 600; padding: 0">Leave out these topics</legend>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Applies to every source except Tadoku. Articles and stories with these topics are skipped.</p>
-<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 20px; height: 20px; margin: 0; accent-color: {{t.accent}}">Sexual content</label>
-<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked style="width: 20px; height: 20px; margin: 0; accent-color: {{t.accent}}">Graphic self-harm</label>
-</fieldset>
-</section>
+
+<section aria-labelledby="lv-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px"><h2 id="lv-h" style="margin: 0; font-size: 21px; font-weight: 700">Level</h2><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">Lessons are rewritten at about this level.</p>
+<div role="radiogroup" aria-labelledby="lv-h" style="display: flex; gap: 8px; margin-top: 16px"><sc-for list="{{levels}}" as="l" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{l.on}}" onClick="{{l.pick}}" style="font: inherit; font-size: 16px; font-weight: {{l.fw}}; color: {{l.color}}; background: {{l.bg}}; border: 1.5px solid {{l.ring}}; border-radius: 8px; min-width: 72px; min-height: 44px; cursor: pointer">{{l.label}}</button></sc-for></div></section>
+
+<section aria-labelledby="vo-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px"><h2 id="vo-h" style="margin: 0; font-size: 21px; font-weight: 700">Voice</h2>
+<div style="max-width: 420px; margin-top: 14px"><label for="voice" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Voice</label><div style="position: relative; color: {{t.text}}"><select id="voice" lang="ja" disabled="{{audioOff}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer; opacity: {{voiceOp}}"><option>剣崎雌雄 (ノーマル)</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div>
+<sc-if value="{{audioOn}}" hint-placeholder-val="{{ true }}"><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}; font-size: 15px">Used for new audio. The player names the voice of each lesson.</p></sc-if>
+<sc-if value="{{audioOff}}" hint-placeholder-val="{{ false }}"><div role="alert" style="margin-top: 14px; background: {{t.warnBg}}; border-left: 4px solid {{t.warn}}; border-radius: 6px; padding: 12px 16px; font-size: 16px; line-height: 1.6"><strong>The voice service is not answering</strong>, so the list of voices could not be loaded. Your chosen voice is kept. New lessons are made without audio until it runs. Start VOICEVOX, then press Check again.<p style="margin: 8px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 14px">connect ECONNREFUSED 127.0.0.1:50021</p><button type="button" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; margin-top: 10px; min-height: 40px; font-size: 15px">Check again</button></div></sc-if>
+<p style="margin: 14px 0 0; font-size: 16px; line-height: 1.6">Credit: <span lang="ja">VOICEVOX:剣崎雌雄</span>.</p></section>
+
+<section aria-labelledby="tp-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px"><h2 id="tp-h" style="margin: 0; font-size: 21px; font-weight: 700">Leave out these topics</h2><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">An AI model reads each text before it becomes a lesson, also texts you paste. It can miss some. Tadoku books are not checked.</p>
+<div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px"><sc-for list="{{topics}}" as="tp" hint-placeholder-count="2"><label style="display: flex; align-items: center; gap: 12px; font-size: 17px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{tp.on}}" onChange="{{tp.flip}}" style="width: 20px; height: 20px; accent-color: {{t.accent}}; margin: 0">{{tp.label}}</label></sc-for></div></section>
+
 </div>
 <div style="display: flex; flex-direction: column; gap: 24px">
-<sc-if value="{{models}}" hint-placeholder-val="{{ false }}">
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 600">AI models</h2><span style="display: inline-block; font-size: 14px; line-height: 1.4; color: {{t.text}}; background: {{t.soft}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap">Optional feature</span></div>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Which model does each kind of work. Daily limits depend on the model.</p>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
-<div><label for="m-write" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Writing</label><div style="position: relative; color: {{t.text}}"><select id="m-write" aria-describedby="m-write-h" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>Gemini 3.8 Flash</option><option>Gemini 3.5 Flash-Lite</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div><p id="m-write-h" style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: {{t.muted}}">Simplify, fidelity check, translate</p></div>
-<div><label for="m-check" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Checks</label><div style="position: relative; color: {{t.text}}"><select id="m-check" aria-describedby="m-check-h" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>Gemini 3.5 Flash-Lite</option><option>Gemini 3.8 Flash</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div><p id="m-check-h" style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: {{t.muted}}">Pick article, split, fact check</p></div>
-</div>
-</section>
-</sc-if>
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<h2 style="margin: 0; font-size: 20px; font-weight: 600">AI budget today</h2>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}">Free-tier limits. Both reset at 09:00.</p>
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px"><span>Gemini 3.8 Flash <span style="color: {{t.muted}}">· main model</span></span><strong>16 of 20 requests left</strong></div>
-<div aria-hidden="true" style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 80%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 18px"><span>Gemini 3.5 Flash-Lite <span style="color: {{t.muted}}">· checks</span></span><strong>488 of 500 requests left</strong></div>
-<div aria-hidden="true" style="height: 6px; background: {{t.rule}}; border-radius: 3px; margin-top: 8px"><div style="width: 97.6%; height: 6px; background: {{t.accent}}; border-radius: 3px"></div></div>
-</section>
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px">
-<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 600">Weekly rotation</h2><span style="display: inline-block; font-size: 14px; line-height: 1.4; color: {{t.text}}; background: {{t.soft}}; border-radius: 999px; padding: 2px 10px; white-space: nowrap">Not available yet</span></div>
-<p style="margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: {{t.muted}}; margin-bottom: 0">Later you’ll be able to choose a source for each day of the week. For now, choose the source on Today when you make a lesson.</p>
-</section>
+<section aria-labelledby="sp-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px"><h2 id="sp-h" style="margin: 0; font-size: 21px; font-weight: 700">AI spending this month</h2><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">Counted by this app at list prices for the main profile. The lite profile is taken to run on Google’s free tier and adds nothing. It starts again at Fri 1 Jan, 10:00.</p>
+<div style="display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; font-size: 17px"><span>€0.00 spent</span><strong>€5.00 of €5.00 left</strong></div>
+<div aria-hidden="true" style="height: 6px; border-radius: 3px; background: {{t.rule}}; margin-top: 8px"><div style="height: 100%; width: 100%; border-radius: 3px; background: {{t.accent}}"></div></div>
+<label for="limit" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px; margin-top: 22px">Monthly limit in EUR</label>
+<div style="display: flex; gap: 12px; align-items: stretch"><input id="limit" type="text" inputmode="decimal" value="{{limit}}" onChange="{{setLimit}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; max-width: 200px"><button type="button" disabled="{{limitSame}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; min-height: 0; opacity: {{limitOp}}">Save limit</button></div>
+<p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}; font-size: 15px">A request that could go over the limit is not sent, and the lesson is paused. So a small part of the limit can stay unused.</p></section>
+
+<section aria-labelledby="rq-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px"><h2 id="rq-h" style="margin: 0; font-size: 21px; font-weight: 700">AI requests today</h2><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}">The daily limits reset at Sun 27 Dec, 10:00. Lite profile: every step uses the cheaper model, except the grammar check while its model has enough requests left.</p>
+<sc-for list="{{quota}}" as="q" hint-placeholder-count="2"><div style="margin-top: 18px"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 17px"><span>{{q.model}} <span style="color: {{t.muted}}">({{q.roles}})</span></span><strong style="white-space: nowrap">{{q.left}}</strong></div><div aria-hidden="true" style="height: 6px; border-radius: 3px; background: {{t.rule}}; margin-top: 8px"><div style="height: 100%; width: {{q.w}}; border-radius: 3px; background: {{t.accent}}"></div></div></div></sc-for></section>
+
 
 </div>
 </div>
-<section style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 28px; margin-top: 24px">
-<h2 style="margin: 0; font-size: 20px; font-weight: 600">Sources and credits</h2>
-<dl style="margin: 16px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 32px; line-height: 1.5">
-<div><dt style="font-weight: 600">JMdict</dt><dd style="margin: 0; color: {{t.muted}}">Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0</dd></div>
-<div><dt style="font-weight: 600">VOICEVOX</dt><dd style="margin: 0; color: {{t.muted}}">Voice: <span lang="ja">剣崎雌雄</span></dd></div>
-<div><dt style="font-weight: 600">Wikinews</dt><dd style="margin: 0; color: {{t.muted}}">Japanese Wikinews, CC BY 2.5</dd></div>
-<div><dt style="font-weight: 600">SCP Foundation</dt><dd style="margin: 0; color: {{t.muted}}">SCP Tales, CC BY-SA 3.0</dd></div>
-<div><dt style="font-weight: 600">Tadoku</dt><dd style="margin: 0; color: {{t.muted}}"><span lang="ja">NPO多言語多読</span>, CC BY-NC-ND 4.0</dd></div>
-</dl>
-</section>
-
+<section aria-labelledby="wr-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px; margin-top: 24px; display: flex; align-items: baseline; gap: 24px"><h2 id="wr-h" style="margin: 0; font-size: 21px; font-weight: 700; display: flex; align-items: center; gap: 12px">Weekly rotation <span style="font-size: 14px; font-weight: 600; background: {{t.soft}}; border-radius: 6px; padding: 2px 10px">Not available yet</span></h2><p style="margin: 6px 0 0; font-size: 16px; line-height: 1.6; color: {{t.muted}}; margin: 0">A source for each day of the week. For now, choose the source on the Today screen when you make a lesson.</p></section>
+<section aria-labelledby="cr-h" style="background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; padding: 24px 26px; margin-top: 24px"><h2 id="cr-h" style="margin: 0; font-size: 21px; font-weight: 700">Sources and credits</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 40px; margin-top: 16px"><div><h3 style="margin: 0 0 4px; font-size: 17px">Articles</h3><p style="margin: 0; font-size: 16px; line-height: 1.6"><a href="https://ja.wikinews.org" style="color: {{t.accent}}; text-underline-offset: 3px">Japanese Wikinews</a>, <a href="https://creativecommons.org/licenses/by/4.0/" style="color: {{t.accent}}; text-underline-offset: 3px">CC BY 4.0</a>. Each lesson names its article.</p></div><div><h3 style="margin: 0 0 4px; font-size: 17px">Stories</h3><p style="margin: 0; font-size: 16px; line-height: 1.6"><a href="http://scp-jp.wikidot.com" style="color: {{t.accent}}; text-underline-offset: 3px">SCP Foundation Japan</a>, by its authors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" style="color: {{t.accent}}; text-underline-offset: 3px">CC BY-SA 3.0</a> (some 4.0), from the <a href="#" style="color: {{t.accent}}; text-underline-offset: 3px">scp-wiki-jp</a> dataset by TeamDelta, <a href="https://creativecommons.org/licenses/by-sa/4.0/" style="color: {{t.accent}}; text-underline-offset: 3px">CC BY-SA 4.0</a>. Each lesson names its author. The adapted lessons are CC BY-SA 4.0 too.</p></div><div><h3 style="margin: 0 0 4px; font-size: 17px">Books</h3><p style="margin: 0; font-size: 16px; line-height: 1.6"><a href="https://tadoku.org/japanese/free-books/" style="color: {{t.accent}}; text-underline-offset: 3px">free Tadoku books</a> by <span lang="ja">NPO多言語多読</span>, <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" style="color: {{t.accent}}; text-underline-offset: 3px">CC BY-NC-ND 4.0</a>, shown unmodified. Each lesson names the authors.</p></div><div><h3 style="margin: 0 0 4px; font-size: 17px">Dictionary</h3><p style="margin: 0; font-size: 16px; line-height: 1.6">This app uses the <a href="https://www.edrdg.org/jmdict/j_jmdict.html" style="color: {{t.accent}}; text-underline-offset: 3px">JMdict</a> dictionary file, the property of the <a href="https://www.edrdg.org" style="color: {{t.accent}}; text-underline-offset: 3px">Electronic Dictionary Research and Development Group</a>, used under the Group’s <a href="https://www.edrdg.org/edrdg/licence.html" style="color: {{t.accent}}; text-underline-offset: 3px">licence</a> (CC BY-SA 4.0).</p></div><div><h3 style="margin: 0 0 4px; font-size: 17px">Word levels</h3><p style="margin: 0; font-size: 16px; line-height: 1.6">The JLPT word list, for example from <a href="#" style="color: {{t.accent}}; text-underline-offset: 3px">JLPT vocabulary by level</a> by Robin Pourtaud, CC BY-NC 4.0, from the lists by Jonathan Waller (tanos.co.uk).</p></div><div><h3 style="margin: 0 0 4px; font-size: 17px">Voices</h3><p style="margin: 0; font-size: 16px; line-height: 1.6"><a href="https://voicevox.hiroshiba.jp" style="color: {{t.accent}}; text-underline-offset: 3px">VOICEVOX</a>. The player names the voice of each lesson.</p></div></div></section>
+</div>
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "audioOff": {"editor": "boolean", "default": false}, "models": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "audioOff": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { level: 'N3' }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { level: 'N3', topics: { sex: true, harm: true }, limit: '5' }; })(props));
   }
 
   renderVals() {
     const st = this.state;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
-  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
     const t = dark ? T.dark : T.light;
     const set = (o) => this.setState(o);
     const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
-    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 3 ? 'page' : 'false',
+    const nav = ['Today', 'Library', 'Words & Grammar', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 3 ? 'page' : 'false',
       color: i === 3 ? t.text : t.muted, line: i === 3 ? t.accent : 'transparent', fw: i === 3 ? '700' : '400' }));
 
 const mkPager = (items, size, page, key, label, noun) => {
@@ -117,9 +93,13 @@ const mkPager = (items, size, page, key, label, noun) => {
 };
 
     const V = (() => { 
-const levels = ['N4', 'N3', 'N2', 'N1'].map((x) => { const on = st.level === x; return { label: x, pressed: on ? 'true' : 'false', pick: () => set({ level: x }), bg: on ? t.accent : 'transparent', color: on ? t.onAccent : t.text, ring: on ? t.accent : t.track }; });
-const audioOff = !!this.props.audioOff;
-return { models: !!this.props.models, levels, audioOff, voiceOp: audioOff ? '0.6' : '1' };
+const off = !!this.props.audioOff;
+return { audioOff: off, audioOn: !off, voiceOp: off ? '0.55' : '1',
+  levels: ['N4', 'N3', 'N2', 'N1'].map((l) => { const on = st.level === l; return { label: l, on: on ? 'true' : 'false', fw: on ? '700' : '400', color: on ? t.onAccent : t.text, bg: on ? t.accent : 'transparent', ring: on ? t.accent : t.track, pick: () => set({ level: l }) }; }),
+  topics: [['sex', 'Sexual content'], ['harm', 'Graphic self-harm']].map(([k, label]) => ({ label, on: !!st.topics[k], flip: () => set({ topics: { ...this.state.topics, [k]: !this.state.topics[k] } }) })),
+  limit: st.limit, setLimit: (e) => set({ limit: e.target.value }), limitSame: st.limit === '5', limitOp: st.limit === '5' ? '0.55' : '1',
+  quota: [['gemini-3.5-flash-lite', 'curator, content check, simplifier, fidelity check, translator, coach', 477, 500], ['gemini-helium', 'grammar check', 16, 20]]
+    .map(([model, roles, l, m]) => ({ model, roles, left: l + ' of ' + m + ' requests left', w: Math.round(l / m * 100) + '%' })) };
  })();
     return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }

@@ -107,11 +107,6 @@
   height: var(--control-height);
   color: var(--text);
   text-align: center;
-  appearance: textfield;
-}
-
-.goTo input::-webkit-inner-spin-button {
-  appearance: none;
 }
 
 .hidden {

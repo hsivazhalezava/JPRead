@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Words</title>
+<title>Words & Grammar</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -23,72 +23,45 @@ body{margin:0}
 </header>
 <main style="flex: 1 0 auto; width: 100%; max-width: 1680px; margin: 0 auto; padding: 32px 64px 48px; box-sizing: border-box">
 
-<div style="display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between">
-<div><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">Words</h1><p style="margin: 8px 0 0; color: {{t.muted}}">{{countLabel}}</p></div>
-<button type="button" disabled="{{empty}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{exportOp}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export CSV for Anki</button>
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">Words &amp; Grammar</h1>
+<div role="tablist" aria-label="Words and grammar" style="display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid {{t.rule}}"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="font: inherit; font-size: 17px; color: {{tb.color}}; font-weight: {{tb.fw}}; background: none; border: 0; border-bottom: 3px solid {{tb.line}}; padding: 10px 12px 9px; min-height: 48px; cursor: pointer">{{tb.label}}</button></sc-for></div>
+<div role="tabpanel">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; min-height: 44px">
+<p role="status" style="margin: 0; color: {{t.muted}}">{{countLine}}</p>
+<sc-if value="{{canExport}}" hint-placeholder-val="{{ true }}"><button type="button" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; font-size: 16px; border-width: 1px">Export CSV for Anki</button></sc-if>
 </div>
-<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
-<div style="min-height: calc(100vh - 200px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1320px; margin: 0 auto">
-<div>
-<h2 style="margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25">No saved words yet</h2>
-<p style="margin: 14px 0 0; font-size: 19px; line-height: 1.65; max-width: 520px">While you read a lesson, click a word you want to keep and choose <strong>Save word</strong>. Glossary rows have Save word too.</p>
-<p style="margin: 12px 0 28px; font-size: 17px; line-height: 1.65; color: {{t.muted}}; max-width: 520px">Saved words collect here, ready to export to Anki.</p>
-<a href="Lesson.dc.html" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Go to Today</a>
+<sc-if value="{{hasSearch}}" hint-placeholder-val="{{ true }}"><div style="margin-top: 14px; max-width: 512px"><label for="w-search" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Search</label><div style="position: relative; color: {{t.muted}}"><input id="w-search" type="search" value="{{q}}" onChange="{{setQ}}" placeholder="Word, reading or meaning" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; padding-left: 42px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div></div></sc-if>
+<sc-if value="{{showWords}}" hint-placeholder-val="{{ true }}"><table style="width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 17px; margin-top: 8px">
+<thead><tr><th scope="col" style="width: 180px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-left: 0">Word</th><th scope="col" style="width: 200px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Reading</th><th scope="col" style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Meaning</th><th scope="col" style="width: 560px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">From lesson</th><th scope="col" style="width: 140px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">{{dateLabel}}</th><th scope="col" style="width: 100px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-right: 0">Remove</th></tr></thead>
+<tbody><sc-for list="{{wordRows}}" as="r" hint-placeholder-count="6"><tr><sc-if value="{{r.live}}" hint-placeholder-val="{{ true }}"><td lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px">{{r.word}}</td><td lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px">{{r.reading}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.meaning}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px"><sc-if value="{{lessonLink}}" hint-placeholder-val="{{ true }}"><a href="Lesson.dc.html" lang="ja" title="{{lessonTitle}}" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; color: {{t.text}}; text-underline-offset: 4px; text-decoration-color: {{t.track}}">{{lessonTitle}}</a></sc-if><sc-if value="{{lessonPlain}}" hint-placeholder-val="{{ false }}"><span lang="ja" title="{{lessonTitle}} (the lesson was deleted)" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; color: {{t.muted}}">{{lessonTitle}}</span></sc-if></td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{t.muted}}; font-size: 15px">23 Dec 2026</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0"><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.word}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; min-height: 36px; padding: 0">Remove</button></td></sc-if><sc-if value="{{r.gone}}" hint-placeholder-val="{{ false }}"><td colspan="{{cols}}" style="padding: 12px 0; border-bottom: 1px solid {{t.rule}}; background: {{t.soft}}"><span style="padding-left: 12px">Removed <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{r.word}}</span>.</span> <button type="button" onClick="{{r.undo}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px">Undo</button></td></sc-if></tr></sc-for></tbody>
+</table></sc-if>
+<sc-if value="{{showGram}}" hint-placeholder-val="{{ false }}"><table style="width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 17px; margin-top: 8px">
+<thead><tr><th scope="col" style="width: 300px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-left: 0">Pattern</th><th scope="col" style="text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">From lesson</th><th scope="col" style="width: 140px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Marked</th><th scope="col" style="width: 100px; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-right: 0">Remove</th></tr></thead>
+<tbody><sc-for list="{{gramRows}}" as="r" hint-placeholder-count="3"><tr><sc-if value="{{r.live}}" hint-placeholder-val="{{ true }}"><td lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px">{{r.word}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px"><sc-if value="{{lessonLink}}" hint-placeholder-val="{{ true }}"><a href="Lesson.dc.html" lang="ja" title="{{lessonTitle}}" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; color: {{t.text}}; text-underline-offset: 4px; text-decoration-color: {{t.track}}">{{lessonTitle}}</a></sc-if><sc-if value="{{lessonPlain}}" hint-placeholder-val="{{ false }}"><span lang="ja" title="{{lessonTitle}} (the lesson was deleted)" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; color: {{t.muted}}">{{lessonTitle}}</span></sc-if></td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{t.muted}}; font-size: 15px">23 Dec 2026</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0"><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.word}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; min-height: 36px; padding: 0">Remove</button></td></sc-if><sc-if value="{{r.gone}}" hint-placeholder-val="{{ false }}"><td colspan="{{cols}}" style="padding: 12px 0; border-bottom: 1px solid {{t.rule}}; background: {{t.soft}}"><span style="padding-left: 12px">Removed <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{r.word}}</span>.</span> <button type="button" onClick="{{r.undo}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px">Undo</button></td></sc-if></tr></sc-for></tbody>
+</table></sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; border-top: 1px solid {{t.rule}}; padding: 56px 0; max-width: 760px"><h2 style="margin: 0; font-size: 28px; font-weight: 700">{{emptyTitle}}</h2><p style="margin: 10px 0 0; font-size: 18px; line-height: 1.6">{{emptyText}}</p></div></sc-if>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; border-top: 1px solid {{t.rule}}; padding: 48px 0"><h2 style="margin: 0; font-size: 26px; font-weight: 700">Nothing matches “{{q}}”</h2><p style="margin: 10px 0 20px; font-size: 17px; line-height: 1.6">Search looks at the word, its reading and its meaning.</p><button type="button" onClick="{{clearQ}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Clear search</button></div></sc-if>
 </div>
-<figure aria-hidden="true" style="margin: 0; position: relative; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; background: {{t.bg}}; padding: 190px 48px 56px">
-<p lang="ja" style="margin: 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 28px; line-height: 2; color: {{t.text}}; white-space: nowrap">新しいルールを<span style="background: {{t.selBg}}; border-bottom: 2px dotted {{t.accent}}; border-radius: 3px; padding: 0 2px">発表</span>しました。</p>
-<div style="position: absolute; left: 180px; top: 28px; width: 240px; background: {{t.card}}; border: 1px solid {{t.rule}}; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.14); padding: 16px 18px">
-<div><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 24px; font-weight: 700">発表</span> <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 14px; color: {{t.muted}}">はっぴょう</span></div>
-<div style="font-size: 15px; margin-top: 2px">announcement</div>
-<div style="margin-top: 12px; font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0; min-height: 36px; font-size: 14px; width: max-content">Save word</div>
-<span style="position: absolute; left: 70px; bottom: -8px; width: 14px; height: 14px; background: {{t.card}}; border-right: 1px solid {{t.rule}}; border-bottom: 1px solid {{t.rule}}; transform: rotate(45deg)"></span>
-</div>
-</figure>
-</div>
-</sc-if>
-<sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
-<div style="margin-top: 20px; max-width: 520px">
-<label for="w-search" style="display: block; font-size: 16px; font-weight: 600; margin: 0 0 8px">Search</label>
-<div style="position: relative; color: {{t.muted}}"><input id="w-search" type="search" value="{{q}}" onChange="{{setQ}}" placeholder="Word, reading or meaning" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; padding-left: 42px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
-</div>
-<sc-if value="{{hasUndo}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; background: {{t.soft}}; border-radius: 8px; padding: 0 0 0 14px">Removed <span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{undoWord}}</span>.<button type="button" onClick="{{undo}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center">Undo</button></p></sc-if>
-<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><div role="status" style="margin-top: 24px; padding: 20px 0; border-top: 1px solid {{t.rule}}"><p style="margin: 0 0 8px">No words match “{{q}}”.</p><button type="button" onClick="{{clearQ}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}">Clear search</button></div></sc-if>
-<sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
-<table style="width: 100%; margin-top: 20px; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 16px">
-<thead><tr><th scope="col" style="width: 12%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-left: 0">Word</th><th scope="col" style="width: 15%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Reading</th><th scope="col" style="width: 22%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Meaning</th><th scope="col" style="width: 32%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">From lesson</th><th scope="col" style="width: 9%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}">Saved</th><th scope="col" style="width: 10%; text-align: left; font-size: 14px; font-weight: 600; color: {{t.muted}}; padding: 10px 12px; border-bottom: 1px solid {{t.text}}; padding-right: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th></tr></thead>
-<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><tr><th scope="row" lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; padding-left: 0; text-align: left; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 20px; font-weight: 500">{{r.w}}</th><td lang="ja" style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif">{{r.r}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top">{{r.m}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top"><a href="Lesson.dc.html" lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 15px; color: {{t.text}}; text-underline-offset: 3px">{{r.lesson}}</a></td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; color: {{t.muted}}; white-space: nowrap">{{r.date}}</td><td style="padding: 12px; border-bottom: 1px solid {{t.rule}}; vertical-align: top; padding: 4px 0; text-align: right"><button type="button" onClick="{{r.remove}}" aria-label="Remove {{r.w}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; font-size: 15px; color: {{t.text}}">Remove</button></td></tr></sc-for></tbody>
-</table>
-<sc-if value="{{pg.show}}" hint-placeholder-val="{{ true }}"><nav aria-label="{{pg.label}}" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px">
-<span style="font-size: 15px; color: {{t.muted}}">{{pg.range}}</span>
-<div style="display: flex; gap: 6px; align-items: center">
-<button type="button" onClick="{{pg.prev}}" disabled="{{pg.atFirst}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0 14px; opacity: {{pg.prevOp}}">Previous</button>
-<sc-for list="{{pg.pages}}" as="pg" hint-placeholder-count="3"><button type="button" onClick="{{pg.go}}" aria-current="{{pg.cur}}" aria-label="Page {{pg.n}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; padding: 0; width: 44px; color: {{pg.color}}; background: {{pg.bg}}; border: 1.5px solid {{pg.ring}}">{{pg.n}}</button></sc-for>
-<button type="button" onClick="{{pg.next}}" disabled="{{pg.atLast}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0 14px; opacity: {{pg.nextOp}}">Next</button>
-</div>
-</nav></sc-if>
-</sc-if>
-<p style="margin: 28px 0 0; font-size: 15px; line-height: 1.6; color: {{t.muted}}">The CSV has three columns: word, reading and meaning. Review the words in Anki; this app has no flashcards.</p>
-</sc-if>
 
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "empty": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "tab": {"editor": "enum", "options": ["saved", "known", "gram"], "default": "saved"}, "empty": {"editor": "boolean", "default": false}, "deletedLesson": {"editor": "boolean", "default": false}, "removed": {"editor": "boolean", "default": false}, "q": {"editor": "text", "default": ""}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { gone: [], last: null, q: '', page: 0 }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { const r = {}; if (props.removed) r['saved:競泳'] = true; return { tab: props.tab || 'saved', q: props.q || '', removed: r }; })(props));
   }
 
   renderVals() {
     const st = this.state;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
-  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
     const t = dark ? T.dark : T.light;
     const set = (o) => this.setState(o);
     const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
-    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 2 ? 'page' : 'false',
+    const nav = ['Today', 'Library', 'Words & Grammar', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 2 ? 'page' : 'false',
       color: i === 2 ? t.text : t.muted, line: i === 2 ? t.accent : 'transparent', fw: i === 2 ? '700' : '400' }));
 
 const mkPager = (items, size, page, key, label, noun) => {
@@ -104,47 +77,31 @@ const mkPager = (items, size, page, key, label, noun) => {
 };
 
     const V = (() => { 
-const ALL = [
-  ['発表', 'はっぴょう', 'announcement; to announce', '東京都、公園のごみ分別ルールを変更', '18 Dec'],
-  ['担当者', 'たんとうしゃ', 'person in charge', '東京都、公園のごみ分別ルールを変更', '18 Dec'],
-  ['守る', 'まもる', 'to protect; to keep', '東京都、公園のごみ分別ルールを変更', '18 Dec'],
-  ['不気味', 'ぶきみ', 'eerie; creepy', '最後のエレベーター', '17 Dec'],
-  ['閉じ込める', 'とじこめる', 'to shut in; to trap', '最後のエレベーター', '17 Dec'],
-  ['廊下', 'ろうか', 'corridor', '夜の学校', '15 Dec'],
-  ['足音', 'あしおと', 'sound of footsteps', '夜の学校', '15 Dec'],
-  ['開催', 'かいさい', 'holding (an event)', '京都の祭り、3年ぶりに開催', '13 Dec'],
-  ['見物', 'けんぶつ', 'sightseeing; watching', '京都の祭り、3年ぶりに開催', '13 Dec'],
-  ['大雪', 'おおゆき', 'heavy snow', '札幌で大雪、電車が止まる', '11 Dec'],
-  ['運休', 'うんきゅう', 'service suspended', '札幌で大雪、電車が止まる', '11 Dec'],
-  ['影響', 'えいきょう', 'influence; effect', '札幌で大雪、電車が止まる', '11 Dec'],
-  ['発見', 'はっけん', 'discovery', '新種の深海魚を発見', '9 Dec'],
-  ['調査', 'ちょうさ', 'investigation; survey', '新種の深海魚を発見', '9 Dec'],
-  ['記録', 'きろく', 'record', '新種の深海魚を発見', '9 Dec'],
-  ['扉', 'とびら', 'door', '閉ざされた部屋', '8 Dec'],
-  ['鍵', 'かぎ', 'key; lock', '閉ざされた部屋', '8 Dec'],
-  ['避難', 'ひなん', 'evacuation', '台風10号、九州に接近', '6 Dec'],
-  ['接近', 'せっきん', 'approach', '台風10号、九州に接近', '6 Dec'],
-  ['注意', 'ちゅうい', 'caution; attention', '台風10号、九州に接近', '6 Dec'],
-  ['予報', 'よほう', 'forecast', '台風10号、九州に接近', '6 Dec'],
-  ['展示', 'てんじ', 'exhibition; display', '国立博物館で恐竜展', '4 Dec'],
-  ['化石', 'かせき', 'fossil', '国立博物館で恐竜展', '4 Dec'],
-  ['無人', 'むじん', 'unmanned; empty', '無人駅の灯り', '3 Dec'],
-  ['灯り', 'あかり', 'light; lamp', '無人駅の灯り', '3 Dec'],
-  ['終電', 'しゅうでん', 'last train', '無人駅の灯り', '3 Dec'],
-  ['選手', 'せんしゅ', 'player; athlete', '高校野球、雨で中止', '1 Dec'],
-  ['中止', 'ちゅうし', 'cancellation', '高校野球、雨で中止', '1 Dec'],
-  ['順延', 'じゅんえん', 'postponement', '高校野球、雨で中止', '1 Dec'],
-  ['観客', 'かんきゃく', 'audience; spectators', '高校野球、雨で中止', '1 Dec']
-];
+const D = {"title": "男子100m平泳ぎ：北島選手が世界新記録で金メダル、アテネ五輪に続いて2連覇 - 北京オリンピック・競泳", "saved": [{"word": "競泳", "reading": "きょうえい", "level": null, "meaning": "competitive swimming"}, {"word": "平泳ぎ", "reading": "ひらおよぎ", "level": null, "meaning": "breaststroke"}, {"word": "決勝", "reading": "けっしょう", "level": "N2", "meaning": "final (event)"}, {"word": "国家", "reading": "こっか", "level": "N2", "meaning": "national"}, {"word": "コカ", "reading": "コカ", "level": null, "meaning": "Coca (Coca-Cola)"}, {"word": "逆転", "reading": "ぎゃくてん", "level": "N1", "meaning": "comeback, reversal"}, {"word": "メダル", "reading": "メダル", "level": "N2", "meaning": "medal"}, {"word": "レース", "reading": "レース", "level": "N2", "meaning": "race"}, {"word": "保持", "reading": "ほじ", "level": "N1", "meaning": "holding (a record)"}], "known": [{"word": "メダル", "reading": "メダル", "level": "N2", "meaning": "medal"}, {"word": "握手", "reading": "あくしゅ", "level": "N2", "meaning": "handshake"}], "gram": ["〜た後", "〜ので", "〜より"]};
+const tab = st.tab;
 const empty = !!this.props.empty;
-const base = empty ? [] : ALL.map((r, i) => ({ i, w: r[0], r: r[1], m: r[2], lesson: r[3], date: r[4] })).filter((r) => !st.gone.includes(r.i));
+const del = false;
 const q = st.q.trim().toLowerCase();
-const match = base.filter((r) => !q || r.w.includes(q) || r.r.includes(q) || r.m.toLowerCase().includes(q));
-const { rows, pager } = mkPager(match.map((r) => ({ ...r, remove: () => set({ gone: [...st.gone, r.i], last: r.i }) })), 11, st.page, 'page', 'Word pages', 'words');
-return { empty, notEmpty: !empty, exportOp: empty ? '0.55' : '1', rows, pg: pager, hasRows: rows.length > 0, noMatch: !!q && match.length === 0,
-  q: st.q, setQ: (e) => set({ q: e.target.value, page: 0 }), clearQ: () => set({ q: '', page: 0 }),
-  countLabel: empty ? 'Words you save from lessons appear here.' : base.length + ' saved words',
-  hasUndo: st.last !== null, undoWord: st.last !== null ? ALL[st.last][0] : '', undo: () => set({ gone: st.gone.filter((x) => x !== st.last), last: null }) };
+const mk = (list) => list.map((w) => ({ key: w.word, word: w.word, reading: w.reading, meaning: w.meaning }));
+const src = empty ? [] : tab === 'saved' ? mk(D.saved) : tab === 'known' ? mk(D.known) : D.gram.map((p) => ({ key: p, word: p }));
+const matches = src.filter((r) => !q || [r.word, r.reading || '', r.meaning || ''].some((x) => x.toLowerCase().includes(q)));
+const rows = matches.map((r) => { const gone = !!st.removed[tab + ':' + r.key];
+  return { ...r, live: !gone, gone, remove: () => set({ removed: { ...this.state.removed, [tab + ':' + r.key]: true } }),
+    undo: () => { const m = { ...this.state.removed }; delete m[tab + ':' + r.key]; set({ removed: m }); } }; });
+const n = src.filter((r) => !st.removed[tab + ':' + r.key]).length;
+const T = { saved: ['Saved words', n + (n === 1 ? ' saved word' : ' saved words')], known: ['Known words', n + (n === 1 ? ' known word.' : ' known words.') + ' Later lessons don’t count them as hard.'],
+  gram: ['Known grammar', n + (n === 1 ? ' known pattern.' : ' known patterns.') + ' New lessons do not explain them.'] };
+const E = { saved: ['No saved words yet', 'While you read, press Save word on a word card or in the glossary. Saved words can be exported for Anki.'],
+  known: ['No known words yet', 'While you read, press I know this on a word above your level. Later lessons then don’t count it as hard.'],
+  gram: ['No known grammar yet', 'While you read, press I know this in a grammar note. New lessons then don’t explain it.'] };
+const tabs = ['saved', 'known', 'gram'].map((k) => { const on = k === tab; return { label: T[k][0], sel: on ? 'true' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ tab: k, q: '' }) }; });
+const isEmpty = src.length === 0, noMatch = !isEmpty && matches.length === 0;
+return { tabs, countLine: isEmpty ? '' : T[tab][1], canExport: tab === 'saved' && !isEmpty, hasSearch: tab !== 'gram' && !isEmpty,
+  q: st.q, setQ: (e) => set({ q: e.target.value }), clearQ: () => set({ q: '' }),
+  showWords: tab !== 'gram' && rows.length > 0, showGram: tab === 'gram' && rows.length > 0, wordRows: tab !== 'gram' ? rows : [], gramRows: tab === 'gram' ? rows : [],
+  dateLabel: tab === 'saved' ? 'Saved' : 'Marked', cols: tab === 'gram' ? '4' : '6',
+  lessonTitle: D.title, lessonLink: !del, lessonPlain: del,
+  isEmpty, emptyTitle: E[tab][0], emptyText: E[tab][1], noMatch };
  })();
     return Object.assign({ t, dark, nav, toggleDark: () => set({ dark: !dark }), themeLabel: dark ? 'Light theme' : 'Dark theme' }, V);
   }

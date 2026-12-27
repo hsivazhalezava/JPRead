@@ -32,7 +32,7 @@ it('keeps the old value and says why when saving fails', async () => {
 it('says why the voice cannot be changed without the audio service', async () => {
   answer('/settings', makeSettings({ voice: { speaker: 21, credit: null, available: [] } }));
   render(<SettingsPage />);
-  expect(await screen.findByText(/VOICEVOX\) does not answer/)).toBeVisible();
+  expect(await screen.findByText('The voice service is not answering')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Voice' })).toBeDisabled();
 
   answer('/settings', makeSettings());

@@ -1,6 +1,6 @@
 # Screens and learning flow
 
-Code: `frontend/`, with its own rules in `frontend/CLAUDE.md`. The design is in [design/HANDOFF.md](../design/HANDOFF.md); its Corrections section wins over the rest of it.
+Code: `frontend/`, with its own rules in `frontend/CLAUDE.md`. The design is in [design/HANDOFF.md](../design/HANDOFF.md); where the app differs from it on purpose is in D40.
 
 ## Daily experience
 
@@ -45,7 +45,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 
 ### D25, D27. Design direction
 
-- The direction is "A, Paper", in [design/HANDOFF.md](../design/HANDOFF.md). Its Corrections section lists where it does not match the app. The current version is from 2026-12-20 (D40).
+- The direction is "A, Paper", in [design/HANDOFF.md](../design/HANDOFF.md). The current version is v3 (D40).
 - No phone layout for now.
 - The lesson title is the original Japanese one. An English title may be added later as something the learner opens.
 - "How it was made" shows only data that is stored, with nothing estimated. Tadoku books have no such page, because no model is used.
@@ -60,12 +60,24 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 - pdf.js needs data files beside its code: without the character maps, some Japanese text in the books is missing. Vite adds them to the build from the package (`pdfBook.ts`), and the browser fetches only those that a book asks for.
 - Finish and rating stay at the end of the last step: Tadoku books have no rating, and the backend stores the steps.
 
-### D40. Second version of the design
+### D40. The design and where the app differs
 
-- The owner reviewed a new version of the design on 2026-12-20. It decides how the UI looks and behaves, also where it differs from these docs. The app still wins on facts, licences and data it does not have: see Corrections in [design/HANDOFF.md](../design/HANDOFF.md).
+- The design decides how the UI looks and behaves, also where it differs from these docs. The app wins on facts, licences and data it does not have. `design/` is kept as delivered, so that a new version can replace it. The screens are being changed to v3 one by one ([design update](../features/design-update.md)).
 - The target is a 1920 x 1080 desktop window. Library, Words & Grammar and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
 - The original text is offered at every level, not only from N3 up.
 - The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
+
+Where the app differs on purpose:
+
+- Credits come from `attribution` in the API, never a fixed text. Links without an address in the mockups have one in the app.
+- Level and rating are real radio inputs that look like buttons.
+- The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`). While zoomed pages of a book have the focus and are wider than the window, Left and Right scroll them.
+- A Tadoku book is shown with the JLPT level that Tadoku gives for it ("about N4"). Level 0 has none, so it keeps its own name.
+- The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
+- A paste is "about N sentences": the app splits the text itself.
+- Setup names the path of the JLPT word list, `data/jlpt/jlpt_vocab.csv`, and has no link to it, because the list is not published.
+- In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
+- While VOICEVOX is off, Settings shows the style number of the chosen voice, because only VOICEVOX knows its name. There is no raw error: it is enough to see that the service is off (owner, 2026-12-27).
 
 ### D16. Learning loop
 

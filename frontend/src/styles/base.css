@@ -83,6 +83,16 @@ input {
   accent-color: var(--accent);
 }
 
+/* No arrows: numbers are typed. */
+input[type='number'] {
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 rt {
   color: var(--muted);
   font-size: var(--text-furigana);

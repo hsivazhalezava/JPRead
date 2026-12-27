@@ -37,7 +37,7 @@ Always run `pnpm typecheck && pnpm lint` before committing.
 
 ## UI requirements
 
-The design is in `docs/design/HANDOFF.md`; its Corrections section wins over the rest of it.
+The design is in `docs/design/HANDOFF.md`, with mockups in `docs/design/prototype/`. Where the app differs from it on purpose is in `docs/areas/ui.md` (D40).
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota` and `paused_spending`, show when the limit resets. A spending pause can be resumed at once, because the limit may have been raised.

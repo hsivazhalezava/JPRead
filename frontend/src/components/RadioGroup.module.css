@@ -1,5 +1,6 @@
 .heading {
   font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .hint {

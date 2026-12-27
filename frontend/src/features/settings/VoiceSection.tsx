@@ -6,7 +6,6 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { Notice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
-import styles from './SettingsPage.module.css';
 
 interface VoiceSectionProps {
   voice: Settings['voice'];
@@ -31,7 +30,7 @@ export const VoiceSection = ({ voice, disabled, onSpeakerChange, onCheck }: Voic
       <Field
         label="Voice"
         heading
-        hint="Used for new audio. The player names the voice of each lesson."
+        hint={!serviceOff && 'Used for new audio. The player names the voice of each lesson.'}
       >
         {(control) => (
           <select
@@ -57,8 +56,9 @@ export const VoiceSection = ({ voice, disabled, onSpeakerChange, onCheck }: Voic
       {serviceOff && (
         <Notice tone="warn">
           <p>
-            <strong>The audio service (VOICEVOX) does not answer</strong>, so the voices cannot be
-            listed and the voice cannot be changed. Start it, then check again.
+            <strong>The voice service is not answering</strong>, so the list of voices could not be
+            loaded. Your chosen voice is kept. New lessons are made without audio until it runs.
+            Start VOICEVOX, then press Check again.
           </p>
           <Button busy={busy} onClick={check}>
             Check again
@@ -68,9 +68,8 @@ export const VoiceSection = ({ voice, disabled, onSpeakerChange, onCheck }: Voic
         </Notice>
       )}
       {voice.credit && (
-        <p className={styles.hint}>
-          Credit: <span lang="ja">{voice.credit}</span>. Check a voice&apos;s terms before
-          publishing anything made with it.
+        <p>
+          Credit: <span lang="ja">{voice.credit}</span>.
         </p>
       )}
     </Card>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glossary row</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.jdd :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+</style>
+</helmet>
+<div class="jdd" style="--ring: {{t.accent}}; color: {{t.text}}; font-family: 'Literata', Georgia, 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 16px; line-height: 1.5; ">
+
+<div style="padding: 12px 0; border-bottom: 1px solid {{t.rule}}; width: {{rw}}; box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start">
+<div style="flex: 1 1 auto; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px"><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 21px; font-weight: 600">{{w.word}}</span><span lang="ja" style="font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 15px">{{w.reading}}</span><sc-if value="{{hasSent}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 600; background: {{t.soft}}; border-radius: 6px; padding: 0 7px">in sentence {{w.sentence}}</span></sc-if></div>
+<div style="font-size: 16px; margin-top: 2px; line-height: 1.45">{{w.meaning}}<sc-if value="{{hasLevel}}" hint-placeholder-val="{{ true }}"> <span style="font-size: 14px; color: {{t.muted}}">({{w.levelText}})</span></sc-if></div>
+</div>
+<div style="flex: 0 0 auto; display: flex; gap: 6px; padding-top: 2px"><button type="button" onClick="{{doSave}}" aria-pressed="{{sv.str}}" aria-label="{{sv.label}}" title="{{sv.label}}" style="flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: {{sv.fg}}; background: {{sv.bg}}; border: 1.5px solid {{sv.ring}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="{{sv.fill}}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button><sc-if value="{{canKnow}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{doKnow}}" aria-pressed="{{kn.str}}" aria-label="{{kn.label}}" title="{{kn.label}}" style="flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: {{kn.fg}}; background: {{kn.bg}}; border: 1.5px solid {{kn.ring}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></button></sc-if></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["above", "saved", "known", "both", "nolevel", "dup1", "dup2"], "default": "above"}, "w": {"editor": null}, "width": {"editor": null}, "onSave": {"editor": null}, "onKnow": {"editor": null}, "$preview": {"width": 432, "height": 90}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = (function (props) { 
+const P = {
+  above: { word: '逆転', reading: 'ぎゃくてん', meaning: 'comeback, reversal', levelText: 'about N1', canKnow: true },
+  saved: { word: '決勝', reading: 'けっしょう', meaning: 'final (event)', levelText: 'about N2', canKnow: true, saved: true },
+  known: { word: 'メダル', reading: 'メダル', meaning: 'medal', levelText: 'about N2', canKnow: true, known: true },
+  both: { word: '握手', reading: 'あくしゅ', meaning: 'handshake', levelText: 'about N2', canKnow: true, saved: true, known: true },
+  nolevel: { word: '競泳', reading: 'きょうえい', meaning: 'competitive swimming', levelText: 'not in the JLPT word list', canKnow: true },
+  dup1: { word: '金', reading: 'きん', meaning: 'gold', levelText: '', canKnow: true, sentence: 4 },
+  dup2: { word: '金', reading: 'かね', meaning: 'money', levelText: '', canKnow: true, sentence: 10 }
+};
+const b = props.w || P[props.state || 'above'] || P.above; return { saved: !!b.saved, known: !!b.known }; })(props);
+  }
+
+  renderVals() {
+    const st = this.state;
+    const dark = !!this.props.dark;
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
+    const t = dark ? T.dark : T.light;
+    const set = (o) => this.setState(o);
+    const V = (() => { 
+const P = {
+  above: { word: '逆転', reading: 'ぎゃくてん', meaning: 'comeback, reversal', levelText: 'about N1', canKnow: true },
+  saved: { word: '決勝', reading: 'けっしょう', meaning: 'final (event)', levelText: 'about N2', canKnow: true, saved: true },
+  known: { word: 'メダル', reading: 'メダル', meaning: 'medal', levelText: 'about N2', canKnow: true, known: true },
+  both: { word: '握手', reading: 'あくしゅ', meaning: 'handshake', levelText: 'about N2', canKnow: true, saved: true, known: true },
+  nolevel: { word: '競泳', reading: 'きょうえい', meaning: 'competitive swimming', levelText: 'not in the JLPT word list', canKnow: true },
+  dup1: { word: '金', reading: 'きん', meaning: 'gold', levelText: '', canKnow: true, sentence: 4 },
+  dup2: { word: '金', reading: 'かね', meaning: 'money', levelText: '', canKnow: true, sentence: 10 }
+};
+
+const w = Object.assign({ levelText: '', sentence: 0 }, this.props.w || P[this.props.state || 'above'] || P.above);
+const ext = !!this.props.w;
+const saved = ext ? !!w.saved : st.saved, known = ext ? !!w.known : st.known;
+const tg = (on, a, b, c) => ({ on, str: on ? 'true' : 'false', label: on ? b : a, bg: on ? (c || t.accent) : 'transparent', fg: on ? t.onAccent : t.text, ring: on ? (c || t.accent) : t.track, fill: on ? 'currentColor' : 'none' });
+return { w, rw: this.props.width || '432px', hasSent: !!w.sentence, hasLevel: !!w.levelText, canKnow: !!w.canKnow,
+  sv: tg(saved, 'Save word', 'Saved'), kn: tg(known, 'I know this', 'Known', t.ok),
+  doSave: () => (this.props.onSave ? this.props.onSave() : set({ saved: !st.saved })),
+  doKnow: () => (this.props.onKnow ? this.props.onKnow() : set({ known: !st.known })) };
+ })();
+    return Object.assign({ t, dark }, V);
+  }
+}
+</script>
+</body>
+</html>

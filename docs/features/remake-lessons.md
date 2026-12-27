@@ -6,7 +6,7 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 ## Behaviour
 
 **Starting**
-- A lesson has "Make again", in its header. It opens a panel with the level, set to the lesson's own target. Any level from N4 to N1 can be chosen, also the same one. The level in Settings does not change.
+- A lesson has "Remake lesson", in its header. It opens a panel with the level, set to the lesson's own target. Any level from N4 to N1 can be chosen, also the same one. The level in Settings does not change.
 - The models are the ones a normal run would use at that moment. The panel shows them next to those the lesson was made with.
 - The panel says that the new lesson starts from the beginning, and that it uses requests, or money with `main`.
 - Not for Tadoku books, which are shown unchanged, and not for outdated lessons.
@@ -42,7 +42,7 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 - [ ] 1. Table `remakes`, and a run that starts from a saved lesson. `digest run --remake <lesson id> --level N2`
 - [ ] 2. Failing, pausing and resuming a remake, without effect on the catalog, Today or the scheduler
 - [ ] 3. API: `POST /api/runs` takes the lesson and the level. A run says which lesson it remakes, and a lesson which newer one it has
-- [ ] 4. "Make again" in the lesson, the outdated label and table, progress on Today, stopped remakes in the Library
+- [ ] 4. "Remake lesson" in the lesson, the outdated label and table, progress on Today, stopped remakes in the Library
 
 ## Acceptance criteria
 
@@ -55,5 +55,5 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 - [ ] A test: a paused remake can be resumed, also before its first checkpoint
 - [ ] A test: "Make today's lesson" and the scheduler leave a paused remake alone
 - [ ] A test: a Tadoku lesson and an outdated lesson cannot be remade
-- [ ] Tests: "Make again" works by keyboard, and shows the old and the new models
+- [ ] Tests: "Remake lesson" works by keyboard, and shows the old and the new models
 - [ ] Made by the owner: a real N3 lesson remade at N2

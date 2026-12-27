@@ -82,9 +82,9 @@ export const SettingsPage = () => {
             }
           />
           <BudgetSection settings={data} />
-          <PlannedSettings />
         </div>
       </div>
+      <PlannedSettings />
       <Credits />
     </>
   );

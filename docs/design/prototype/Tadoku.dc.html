@@ -27,7 +27,6 @@ body{margin:0}
 <div><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Today’s lesson · Tadoku · made 20 December</p><h1 lang="ja" style="margin: 4px 0 0; font-family: 'Hiragino Sans','Noto Sans JP','Yu Gothic','Meiryo',sans-serif; font-size: 32px; font-weight: 700; line-height: 1.4">[本のタイトル]</h1></div>
 <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
 <span style="border: 1.5px solid {{t.text}}; border-radius: 8px; padding: 8px 14px; font-size: 16px"><strong>Tadoku Level 2</strong> <span style="color: {{t.muted}}">· the publisher’s own scale</span></span>
-<span style="font-size: 15px; color: {{t.muted}}">Graded reader, shown as published · <span lang="ja">NPO多言語多読</span>, CC BY-NC-ND 4.0</span>
 </div>
 </div>
 <nav aria-label="Lesson steps" style="display: flex; gap: 8px; margin-top: 14px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.pick}}" aria-current="{{s.cur}}" style="font: inherit; font-size: 17px; color: {{s.color}}; font-weight: {{s.fw}}; background: none; border: 0; border-bottom: 3px solid {{s.line}}; padding: 10px 16px 9px; min-height: 48px; cursor: pointer">{{s.num}}  {{s.label}}</button></sc-for></nav>
@@ -57,20 +56,21 @@ body{margin:0}
 </sc-if>
 <sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}">
 <div style="height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 20px 64px 16px">
-<div style="flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; gap: 4px"><sc-for list="{{spread}}" as="pg" hint-placeholder-count="2"><div role="img" aria-label="Page {{pg.n}} of 12 (placeholder page image)" style="height: 100%; aspect-ratio: 1 / 1.35; background: #FFFFFF; border: 1px solid {{t.rule}}; box-shadow: 0 8px 28px rgba(0,0,0,0.10); padding: 7% 8%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6%">
+<div style="flex: 1 1 auto; min-height: 0; overflow: auto"><div style="height: {{zoomH}}; width: max-content; margin: 0 auto; display: flex; gap: 4px"><sc-for list="{{spread}}" as="pg" hint-placeholder-count="2"><div role="img" aria-label="Page {{pg.n}} of 14 (placeholder page image)" style="height: 100%; aspect-ratio: 1 / 1.35; background: #FFFFFF; border: 1px solid {{t.rule}}; box-shadow: 0 8px 28px rgba(0,0,0,0.10); padding: 7% 8%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6%">
 <svg viewBox="0 0 200 120" style="width: 100%; border-radius: 4px; background: #EEF1F5" aria-hidden="true"><circle cx="{{pg.sun}}" cy="32" r="14" fill="#E9C46A"/><path d="M0 120 L60 55 L110 120 Z" fill="#9FB8A5"/><path d="M70 120 L140 45 L200 120 Z" fill="#7E9C86"/></svg>
 <div style="display: flex; flex-direction: column; gap: 12px"><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 92%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 80%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 86%"></div><div style="height: 12px; background: #D9D9D9; border-radius: 2px; width: 44%"></div></div>
 <div style="margin-top: auto; text-align: center; font-size: 13px; color: #6B6B6B">{{pg.n}}</div>
-</div></sc-for></div>
+</div></sc-for></div></div>
 <div style="flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 16px">
-<span style="width: 320px; font-size: 15px; color: {{t.muted}}">Shown unmodified: no furigana, word lookup or translation.</span>
+<div role="group" aria-label="Zoom" style="width: 320px; display: flex; align-items: center; gap: 8px"><button type="button" onClick="{{zoomOut}}" disabled="{{zMin}}" aria-label="Zoom out" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0; width: 44px; font-size: 22px; opacity: {{zOutOp}}">−</button><span aria-live="polite" style="min-width: 56px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums">{{zoomLabel}}</span><button type="button" onClick="{{zoomIn}}" disabled="{{zMax}}" aria-label="Zoom in" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; padding: 0; width: 44px; font-size: 22px; opacity: {{zInOp}}">+</button><button type="button" onClick="{{zoomFit}}" style="font: inherit; font-size: 16px; color: {{t.accent}}; background: none; border: 0; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center">Fit to window</button></div>
 <nav aria-label="Pages" style="display: flex; align-items: center; gap: 12px">
 <button type="button" onClick="{{prevPage}}" disabled="{{atFirst}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{prevOp}}">← Previous</button>
-<label for="pg-go" style="font-size: 16px">Pages</label><div style="width: 130px"><div style="position: relative; color: {{t.text}}"><select id="pg-go" value="{{spreadLabel}}" onChange="{{goSpread}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>1</option><option>2–3</option><option>4–5</option><option>6–7</option><option>8–9</option><option>10–11</option><option>12</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div><span style="font-size: 16px">of 12</span>
+<label for="pg-go" style="font-size: 16px">Pages</label><div style="width: 130px"><div style="position: relative; color: {{t.text}}"><select id="pg-go" value="{{spreadLabel}}" onChange="{{goSpread}}" style="width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: {{t.text}}; background: {{t.card}}; border: 1px solid {{t.track}}; border-radius: 12px; padding: 12px 14px; min-height: 48px; appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer"><option>1</option><option>2-3</option><option>4-5</option><option>6-7</option><option>8-9</option><option>10-11</option><option>12-13</option><option>14</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="M6 9l6 6 6-6"/></svg></div></div><span style="font-size: 16px">of 14</span>
 <button type="button" onClick="{{nextPage}}" disabled="{{atLast}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.text}}; background: transparent; border: 1.5px solid {{t.text}}; opacity: {{nextOp}}">Next →</button>
 </nav>
 <div style="width: 320px; display: flex; justify-content: flex-end"><sc-if value="{{notFinished}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{finish}}" style="font: inherit; font-size: 16px; font-weight: 600; border-radius: 8px; padding: 0 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; color: {{t.onAccent}}; background: {{t.accent}}; border: 0">Finish book</button></sc-if><sc-if value="{{finished}}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 16px; color: {{t.text}}; background: {{t.okBg}}; border-radius: 8px; padding: 10px 14px"><strong style="color: {{t.ok}}">✓ Finished.</strong> Marked Done in your Library.</span></sc-if></div>
 </div>
+<p style="flex: 0 0 auto; margin: 10px 0 0; text-align: center; font-size: 14px; line-height: 1.6; color: {{t.muted}}"><span lang="ja">「[本のタイトル]」</span>, <span lang="ja">NPO多言語多読</span>, CC BY-NC-ND 4.0, shown unmodified: no furigana, word lookup or translation. <a href="https://tadoku.org/japanese/free-books/" style="color: {{t.accent}}">Book on tadoku.org</a>. Narration: <span lang="ja">NPO多言語多読</span>.</p>
 </div>
 </sc-if>
 </div>
@@ -87,22 +87,22 @@ body{margin:0}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "step": {"editor": "enum", "options": ["listen", "read"], "default": "read"}, "finished": {"editor": "boolean", "default": false}, "$preview": {"width": 1920, "height": 1080}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "step": {"editor": "enum", "options": ["listen", "read"], "default": "read"}, "finished": {"editor": "boolean", "default": false}, "zoom": {"editor": "number", "default": 0}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = Object.assign({ dark: null }, (function (props) { return { step: props.step || 'read', sp: 1, playing: false, pos: 72, speed: 1, finished: !!props.finished }; })(props));
+    this.state = Object.assign({ dark: null }, (function (props) { return { step: props.step || 'read', sp: 1, zoom: props.zoom || 0, playing: false, pos: 72, speed: 1, finished: !!props.finished }; })(props));
   }
 
   renderVals() {
     const st = this.state;
     const dark = st.dark === null ? !!(this.props.dark ?? false) : st.dark;
-    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8' },
-  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D' } };
+    const T = { light: { bg: '#F7F4EC', card: '#FFFDF7', soft: '#EFEADD', text: '#1F1D1A', muted: '#5E5A52', rule: '#DDD6C6', track: '#8C8577', accent: '#2F4A7A', onAccent: '#FFFFFF', hl: '#F0E4C3', selBg: '#DCE4F2', warn: '#8A4B00', warnBg: '#F6E7CF', ok: '#2E6B3A', okBg: '#E2EDDD', bad: '#A3321F', badBg: '#F7DED8', grammar: '#E4D5F0', shade: 'rgba(20,18,15,0.45)' },
+  dark: { bg: '#302C27', card: '#3A3530', soft: '#403A34', text: '#DED6C8', muted: '#C0B8AA', rule: '#514A42', track: '#9A9284', accent: '#AFC4EC', onAccent: '#26231F', hl: '#4C412B', selBg: '#3A4765', warn: '#F0BD80', warnBg: '#4D3D28', ok: '#9CD3A8', okBg: '#2F4634', bad: '#F4AA98', badBg: '#53332D', grammar: '#553F66', shade: 'rgba(20,18,15,0.6)' } };
     const t = dark ? T.dark : T.light;
     const set = (o) => this.setState(o);
     const navHref = ['Lesson.dc.html', 'Library.dc.html', 'Words.dc.html', 'Settings.dc.html'];
-    const nav = ['Today', 'Library', 'Words', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
+    const nav = ['Today', 'Library', 'Words & Grammar', 'Settings'].map((x, i) => ({ label: x, href: navHref[i], cur: i === 0 ? 'page' : 'false',
       color: i === 0 ? t.text : t.muted, line: i === 0 ? t.accent : 'transparent', fw: i === 0 ? '700' : '400' }));
 
 const mkPager = (items, size, page, key, label, noun) => {
@@ -120,7 +120,8 @@ const mkPager = (items, size, page, key, label, noun) => {
     const V = (() => { 
 const seg = (b) => ({ bg: b ? t.accent : 'transparent', color: b ? t.onAccent : t.text, fw: b ? '600' : '400', str: b ? 'true' : 'false' });
 const steps = [['listen', 'Listen'], ['read', 'Read']].map((s, i) => { const on = st.step === s[0]; return { label: s[1], num: i + 1, cur: on ? 'step' : 'false', color: on ? t.text : t.muted, fw: on ? '700' : '400', line: on ? t.accent : 'transparent', pick: () => set({ step: s[0] }) }; });
-const SP = [[1], [2, 3], [4, 5], [6, 7], [8, 9], [10, 11], [12]];
+const SP = [[1], [2, 3], [4, 5], [6, 7], [8, 9], [10, 11], [12, 13], [14]];
+const Z = [1, 1.25, 1.5, 2]; const zi = st.zoom;
 const i = st.sp;
 const mm = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 const onKey = (e) => { const tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'SELECT') return;
@@ -128,8 +129,9 @@ const onKey = (e) => { const tag = e.target && e.target.tagName; if (tag === 'IN
   else if (e.key === 'ArrowLeft') { e.preventDefault(); set({ pos: Math.max(0, this.state.pos - 10) }); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); set({ pos: Math.min(270, this.state.pos + 10) }); } };
 return { steps, isListen: st.step === 'listen', isRead: st.step === 'read', goRead: () => set({ step: 'read' }),
-  spread: SP[i].map((n) => ({ n, sun: 40 + n * 11 })), spreadLabel: SP[i].join('–'),
-  goSpread: (e) => { const k = SP.findIndex((x) => x.join('–') === e.target.value); if (k >= 0) set({ sp: k }); },
+  spread: SP[i].map((n) => ({ n, sun: 40 + n * 11 })), spreadLabel: SP[i].join('-'), zoomH: Z[zi] * 100 + '%', zoomLabel: Math.round(Z[zi] * 100) + '%', zMin: zi === 0, zMax: zi === Z.length - 1, zOutOp: zi === 0 ? '0.5' : '1', zInOp: zi === Z.length - 1 ? '0.5' : '1',
+  zoomIn: () => set({ zoom: Math.min(Z.length - 1, zi + 1) }), zoomOut: () => set({ zoom: Math.max(0, zi - 1) }), zoomFit: () => set({ zoom: 0 }),
+  goSpread: (e) => { const k = SP.findIndex((x) => x.join('-') === e.target.value); if (k >= 0) set({ sp: k }); },
   prevPage: () => set({ sp: Math.max(0, i - 1) }), nextPage: () => set({ sp: Math.min(SP.length - 1, i + 1) }),
   atFirst: i === 0, atLast: i === SP.length - 1, prevOp: i === 0 ? '0.55' : '1', nextOp: i === SP.length - 1 ? '0.55' : '1',
   playing: st.playing, notPlaying: !st.playing, playLabel: st.playing ? 'Pause' : 'Play', toggle: () => set({ playing: !st.playing }),
