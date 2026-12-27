@@ -108,7 +108,3 @@
   color: var(--text);
   text-align: center;
 }
-
-.hidden {
-  visibility: hidden;
-}

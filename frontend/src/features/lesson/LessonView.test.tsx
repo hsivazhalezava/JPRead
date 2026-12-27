@@ -71,11 +71,13 @@ it('switches the furigana in Read and in Translate on their own, off at first in
   expect(furigana('Translate')).toBeVisible();
 });
 
-it('offers to make the audio when there is none, and marks no sentence', () => {
+it('offers to make the audio only in Listen, and marks no sentence without any', async () => {
   const lesson = makeLesson({ sentences: makeSentences(false), voice_credit: null });
   const { container } = show(lesson, '/?step=read');
-  expect(screen.getByRole('button', { name: 'Generate audio' })).toBeVisible();
   expect(container.querySelector('p [aria-current]')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Player' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '1. Listen' }));
+  expect(screen.getByRole('button', { name: 'Make audio' })).toBeVisible();
 });
 
 it('still has the translations after leaving the lesson, and only in that lesson', async () => {
@@ -98,7 +100,7 @@ it('offers to finish the audio when only some sentences have it', () => {
   if (!first) throw new Error('no sentences');
   show(makeLesson({ sentences: [first, ...rest.map((s) => ({ ...s, audio_url: null }))] }));
   expect(screen.getByText('Sentence 2 has no audio.')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Generate missing audio' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Make the missing audio' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
 });
 
@@ -254,9 +256,12 @@ it('keeps making the audio when the step changes', async () => {
     http.post('*/api/lessons/run1/audio', () => new Promise<HttpResponse<null>>(() => undefined)),
   );
   show(makeLesson({ sentences: makeSentences(false) }));
-  await userEvent.click(screen.getByRole('button', { name: 'Generate audio' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Next: Read' }));
-  expect(screen.getByText('Making audio...')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Make audio' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Go to Read' }));
+  const read = screen.getByRole('region', { name: 'Read' });
+  expect(read.contains(document.activeElement)).toBe(true);
+  await userEvent.click(screen.getByRole('button', { name: '1. Listen' }));
+  expect(screen.getByRole('heading', { name: 'Making audio' })).toBeVisible();
 });
 
 it('moves the focus to the step that a Next button opens', async () => {
@@ -336,6 +341,10 @@ it('shows the lesson details on request, keeping the steps and the audio', async
   show(makeLesson());
   const audio = screen.getByTestId('audio');
   expect(screen.queryByText(/Originally published/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Show lesson details' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
   expect(screen.getByText('Published 12 March 2011')).toBeVisible();
   expect(screen.getByRole('heading', { level: 1, name: '新しい電車' })).toBeVisible();
 

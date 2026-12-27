@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { BookLesson, Lesson, TextLesson } from '../../api/types';
+import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { LessonLabels } from '../../components/LessonLabels';
 import { bookLevel, formatDate, sourceLabel, yearsBefore } from '../../utils/format';
@@ -13,26 +14,32 @@ interface LessonHeaderProps {
 
 export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
   return (
-    <HeaderLayout
-      lesson={lesson}
-      links={
-        <>
-          <LevelInfo lesson={lesson} />
-          <ButtonLink small to={makingRoute(lesson.id)} className={styles.info}>
-            How it was made
-          </ButtonLink>
-        </>
-      }
-    >
+    <HeaderLayout lesson={lesson} level={<LevelInfo lesson={lesson} />}>
       {lesson.published_on && (
-        <p className={styles.boxed}>
-          Originally published <strong>{formatDate(lesson.published_on)}</strong> (
-          {yearsBefore(lesson.published_on, lesson.lesson_date)})
+        <p>
+          Originally published <strong>{formatDate(lesson.published_on)}</strong>{' '}
+          <span className={styles.ago}>
+            ({yearsBefore(lesson.published_on, lesson.lesson_date)})
+          </span>
         </p>
       )}
+      <div className={styles.actions}>
+        <ButtonLink to={makingRoute(lesson.id)}>How it was made</ButtonLink>
+        {/* Comes with docs/features/remake-lessons.md. */}
+        <Button variant="primary" disabled title="Not built yet" className={styles.remake}>
+          <RemakeIcon />
+          Remake lesson
+        </Button>
+      </div>
     </HeaderLayout>
   );
 };
+
+const RemakeIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
+  </svg>
+);
 
 interface BookHeaderProps {
   lesson: BookLesson;
@@ -41,7 +48,7 @@ interface BookHeaderProps {
 export const BookHeader = ({ lesson }: BookHeaderProps) => {
   return (
     <HeaderLayout lesson={lesson}>
-      <p className={styles.boxed}>
+      <p>
         <strong>{bookLevel(lesson.book.level)}</strong>, the publisher&apos;s own scale
       </p>
     </HeaderLayout>
@@ -50,12 +57,13 @@ export const BookHeader = ({ lesson }: BookHeaderProps) => {
 
 interface HeaderLayoutProps {
   lesson: Lesson;
-  links?: ReactNode;
-  /** The box with the most important fact. */
+  /** Before the labels. */
+  level?: ReactNode;
+  /** At the other end: facts and actions. */
   children: ReactNode;
 }
 
-const HeaderLayout = ({ lesson, links, children }: HeaderLayoutProps) => {
+const HeaderLayout = ({ lesson, level, children }: HeaderLayoutProps) => {
   const { part, parts_total: total } = lesson;
   return (
     <header className={styles.header}>
@@ -65,12 +73,12 @@ const HeaderLayout = ({ lesson, links, children }: HeaderLayoutProps) => {
           {total > 1 && `, part ${part} of ${total}`}
         </p>
         <h1 lang="ja">{lesson.title}</h1>
-        <LessonLabels lesson={lesson} />
+        <div className={styles.level}>
+          {level}
+          <LessonLabels lesson={lesson} />
+        </div>
       </div>
-      <div className={styles.facts}>
-        {children}
-        {links && <div className={styles.links}>{links}</div>}
-      </div>
+      <div className={styles.facts}>{children}</div>
     </header>
   );
 };

@@ -3,7 +3,7 @@ import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Notice } from '../../components/Notice';
 import { count } from '../../utils/format';
-import { CloseIcon } from './PlayerIcons';
+import { CloseIcon } from '../../components/CloseIcon';
 import styles from './TranslateActions.module.css';
 import type { Coach } from './useCoach';
 

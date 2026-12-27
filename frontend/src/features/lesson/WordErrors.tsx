@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
-import { CloseIcon } from './PlayerIcons';
+import { CloseIcon } from '../../components/CloseIcon';
 import type { WordFailure, WordLists } from './useWordLists';
 import styles from './WordErrors.module.css';
 

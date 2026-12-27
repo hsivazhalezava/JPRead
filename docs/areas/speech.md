@@ -8,7 +8,7 @@ Code: `digest/speech/`.
 - Compare the engine's reading with Sudachi's. Log mismatches and show a "check reading" marker.
 - Allow pronunciation fixes in `data/readings.yaml`, applied through the engine's user dictionary.
 - Show the voice credit in the player and README, in the form `VOICEVOX:<character name>`. The voice is 剣崎雌雄; terms checked in D22.
-- If VOICEVOX is down, save the lesson without audio and offer "Generate audio" later.
+- If VOICEVOX is down, save the lesson without audio and offer "Make audio" later.
 
 ## Decisions
 

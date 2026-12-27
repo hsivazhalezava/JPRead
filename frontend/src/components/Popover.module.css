@@ -6,7 +6,7 @@
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
-  right: 0;
+  left: 0;
   z-index: 3;
   box-sizing: border-box;
   border: 1px solid var(--rule);
@@ -14,12 +14,18 @@
   background: var(--card);
   box-shadow: 0 0.5rem 2rem color-mix(in srgb, var(--shade) 18%, transparent);
   padding: var(--space-4);
-  width: 24rem;
+  width: 29.375rem;
   max-height: 50vh;
   overflow: auto;
 }
 
-.panel > :first-child {
+.close {
+  float: right;
+  margin: calc(-1 * var(--space-2));
+  margin-left: var(--space-2);
+}
+
+.close + * {
   margin-top: 0;
 }
 

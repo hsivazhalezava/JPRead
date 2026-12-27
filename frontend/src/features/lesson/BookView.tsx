@@ -29,7 +29,7 @@ export const BookView = ({ lesson }: BookViewProps) => {
       header={<BookHeader lesson={lesson} />}
       intro="Listen to the narration first. The book opens in the Read step."
       player={(layout) => <BookPlayer url={book.audio_url} layout={layout} />}
-      footer={<LessonFooter lesson={lesson} linkText="The book on tadoku.org" />}
+      footer={<LessonFooter lesson={lesson} linkText="Book on tadoku.org" />}
     >
       {(frame) => (
         <BookReader

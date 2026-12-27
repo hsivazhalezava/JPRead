@@ -5,7 +5,7 @@ import { Tab, TabBar } from '../../components/Tabs';
 import { Glossary } from './Glossary';
 import { GrammarNotes } from './GrammarNotes';
 import styles from './LessonNotes.module.css';
-import { CloseIcon } from './PlayerIcons';
+import { CloseIcon } from '../../components/CloseIcon';
 import type { KnownNotes } from './useKnownGrammar';
 import type { WordLists } from './useWordLists';
 

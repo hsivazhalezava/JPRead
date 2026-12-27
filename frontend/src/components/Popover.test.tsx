@@ -27,6 +27,18 @@ it('opens with its button, and closes with Escape or a press elsewhere', async (
   expect(screen.queryByText('An estimate.')).not.toBeInTheDocument();
 });
 
+it('closes with its close button, which gives the focus back', async () => {
+  render(
+    <Popover text="Why?">
+      <p>An estimate.</p>
+    </Popover>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Why?' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText('An estimate.')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Why?' })).toHaveFocus();
+});
+
 it('closes when the focus moves elsewhere', async () => {
   render(
     <>
@@ -37,8 +49,8 @@ it('closes when the focus moves elsewhere', async () => {
     </>,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Why?' }));
-  await userEvent.click(screen.getByText('An estimate.'));
-  await userEvent.tab();
+  await userEvent.tab(); // Close
+  expect(screen.getByText('An estimate.')).toBeVisible();
   await userEvent.tab();
   expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
   expect(screen.queryByText('An estimate.')).not.toBeInTheDocument();

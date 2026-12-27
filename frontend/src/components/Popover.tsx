@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button';
+import { CloseIcon } from './CloseIcon';
+import { IconButton } from './IconButton';
 import styles from './Popover.module.css';
 
 interface PopoverProps {
@@ -13,11 +15,17 @@ interface PopoverProps {
   children: ReactNode;
 }
 
-/** A short explanation under its button. Escape, or a press or focus elsewhere, closes it. */
+/** A short explanation under its button. Its close button, Escape, or a press or focus elsewhere
+ *  closes it. */
 export const Popover = ({ text, label, className, children }: PopoverProps) => {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -40,6 +48,7 @@ export const Popover = ({ text, label, className, children }: PopoverProps) => {
   return (
     <span ref={anchor} className={styles.anchor}>
       <Button
+        ref={button}
         small
         className={className}
         aria-label={label}
@@ -51,6 +60,11 @@ export const Popover = ({ text, label, className, children }: PopoverProps) => {
       </Button>
       {open && (
         <div id={id} className={styles.panel}>
+          <div className={styles.close}>
+            <IconButton label="Close" quiet onClick={close}>
+              <CloseIcon />
+            </IconButton>
+          </div>
           {children}
         </div>
       )}

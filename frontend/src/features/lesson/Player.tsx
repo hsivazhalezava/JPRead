@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import type { Sentence } from '../../api/types';
-import { Chip } from '../../components/Chip';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { paragraphStarts } from '../../utils/paragraphs';
 import { GoToSentence } from './GoToSentence';
 import { SkippedSentences } from './MissingAudio';
 import { PlayerFrame, type PlayerLayout } from './PlayerFrame';
-import styles from './Player.module.css';
 import { NextIcon, PreviousIcon } from './PlayerIcons';
 import { SentenceBar } from './SentenceBar';
 import type { MakeAudio } from './useMakeAudio';
@@ -110,22 +108,8 @@ export const Player = ({
         <SegmentedControl label="Play mode" options={MODES} value={mode} onChange={setMode} />
       }
       notes={
-        missing.length > 0 && (
-          <SkippedSentences
-            layout={layout}
-            makeAudio={makeAudio}
-            missing={missing}
-            current={current + 1}
-          />
-        )
-      }
-      flag={
-        // It keeps its place while it does not apply, so that nothing moves during playback.
-        sentences.some((s) => s.check_reading) && (
-          <span className={sentence?.check_reading ? undefined : styles.hidden}>
-            <Chip tone="warn">Check reading</Chip>
-          </span>
-        )
+        layout === 'large' &&
+        missing.length > 0 && <SkippedSentences makeAudio={makeAudio} missing={missing} />
       }
       credit={credit && <span lang="ja">{credit}</span>}
     />

@@ -87,7 +87,7 @@ Common problems:
 - **The lesson is paused.** The daily limit of LLM requests is used up. It resets at midnight Pacific time. Resume the lesson on Today, or on a later day under "Unfinished lessons" in Library.
 - **The monthly spending limit was reached.** Raise it in Settings and press Resume, or wait for the next month.
 - **Gemini 503.** The model is overloaded. Finished steps are saved, so try again later.
-- **No audio.** VOICEVOX was not running. Start it and press "Generate audio" in the lesson.
+- **No audio.** VOICEVOX was not running. Start it and press "Make audio" in the Listen step of the lesson.
 - **"Today" is the wrong day in Docker.** Set `TZ` in `.env`.
 - **Database errors after an update.** There are no migrations. Deleting `data/digest.sqlite` fixes it, but also deletes your lessons and today's request count.
 

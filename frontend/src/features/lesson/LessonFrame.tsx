@@ -23,13 +23,14 @@ interface LessonFrameProps {
   header: ReactNode;
   /** Above the player in Listen, where the text is hidden. */
   intro: string;
-  player: (layout: PlayerLayout) => ReactNode;
+  player: (layout: PlayerLayout, openStep: (step: LessonStep) => void) => ReactNode;
+  /** The credits. At the bottom of the window in every step. */
   footer: ReactNode;
   /** The other steps. Each renders a StepPanel with what it is given here, a book its reader. */
   children: (frame: StepPanelFrame) => ReactNode;
 }
 
-/** The screen of a lesson: header, steps, the open step, and the player under or inside it. */
+/** The screen of a lesson: header, steps, the open step, the player under or inside it, and the credits. */
 export const LessonFrame = ({
   steps,
   progress,
@@ -50,37 +51,38 @@ export const LessonFrame = ({
     setOpenedByButton(byButton);
     goTo(next);
   };
-  const end = (
-    <>
-      <div className={styles.next}>
-        <NextStep steps={steps} step={step} onStepChange={(next) => open(next, true)} />
-      </div>
-      {footer}
-    </>
+  const openStep = (next: LessonStep) => open(next, true);
+  const next = (
+    <div className={styles.next}>
+      <NextStep steps={steps} step={step} onStepChange={openStep} />
+    </div>
   );
 
   return (
     <article className={styles.frame} onPlayCapture={progress.onPlay}>
-      <div className={styles.head}>
-        {details && header}
-        <div className={styles.bar}>
-          <StepNav steps={steps} step={step} onStepChange={(next) => open(next, false)} />
-          {!details && (
-            <h1 lang="ja" className={styles.title}>
-              {title}
-            </h1>
-          )}
-          {!details && publishedOn && (
-            <span className={styles.published}>Published {formatDate(publishedOn)}</span>
-          )}
-          <Button variant="link" className={styles.toggle} onClick={() => setDetails(!details)}>
-            {details ? 'Hide lesson details' : 'Show lesson details'}
-            <ChevronIcon up={details} />
-          </Button>
-          <ButtonLink small to={newLessonRoute} className={styles.another}>
-            Make another lesson
-          </ButtonLink>
-        </div>
+      {details && <div className={styles.details}>{header}</div>}
+      <div className={styles.bar}>
+        <StepNav steps={steps} step={step} onStepChange={(next) => open(next, false)} />
+        {!details && (
+          <h1 lang="ja" title={title} className={styles.title}>
+            {title}
+          </h1>
+        )}
+        {!details && publishedOn && (
+          <span className={styles.published}>Published {formatDate(publishedOn)}</span>
+        )}
+        <Button
+          variant="link"
+          aria-expanded={details}
+          className={styles.toggle}
+          onClick={() => setDetails(!details)}
+        >
+          {details ? 'Hide lesson details' : 'Show lesson details'}
+          <ChevronIcon up={details} />
+        </Button>
+        <ButtonLink to={newLessonRoute} className={styles.another}>
+          Make another lesson
+        </ButtonLink>
       </div>
       {progress.error && (
         <div className={styles.error}>
@@ -98,15 +100,16 @@ export const LessonFrame = ({
         ) : (
           <Fragment key={step}>
             {children({
-              end,
+              next,
               focusOnOpen: openedByButton,
-              openStep: (next) => open(next, true),
+              openStep,
             })}
           </Fragment>
         )}
-        {player(listen ? 'large' : 'bar')}
-        {listen && <div>{end}</div>}
+        {player(listen ? 'large' : 'bar', openStep)}
+        {listen && next}
       </section>
+      {footer}
     </article>
   );
 };

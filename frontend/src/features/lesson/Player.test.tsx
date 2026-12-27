@@ -58,7 +58,6 @@ it('plays every sentence, then goes back to the start', async () => {
 
   fireEvent.ended(audio());
   expectSentence(2);
-  expect(screen.getByText('Check reading')).toBeVisible();
   expect(audio()).toHaveAttribute('src', '/api/audio/2.wav');
   expect(timesPlayed()).toBe(2);
 
@@ -177,7 +176,7 @@ it('goes to a typed sentence on Enter, and leaves the keys to the field', async 
 
 it('skips the sentences without audio', async () => {
   render(<Wrapper sentences={withAudio(5, 2, 4)} />);
-  expect(screen.getByText('Sentence 1 has no audio.')).toBeVisible();
+  expect(screen.getByText('Sentences 1, 3 and 5 have no audio.')).toBeVisible();
   expect(audio()).not.toHaveAttribute('src');
 
   await userEvent.click(screen.getByRole('button', { name: 'Play' }));

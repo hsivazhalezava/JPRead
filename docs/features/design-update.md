@@ -10,7 +10,7 @@ Each step is one screen, and the owner checks it in the browser before the next 
 - [x] 1. Settings
 - [x] 2. Library: tables, sections, filters, paste panel
 - [x] 3. Today: start, being made, stopped and setup
-- [ ] 4. Lesson bar, details and Listen
+- [x] 4. Lesson bar, details and Listen
 - [ ] 5. Translate
 - [ ] 6. Tadoku
 - [ ] 7. Read, Words & Grammar, "Why?" and How it was made

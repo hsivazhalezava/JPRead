@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Lesson, LessonStep, TextLesson } from '../../api/types';
+import { Source, type Lesson, type LessonStep, type TextLesson } from '../../api/types';
+import { sourceLabel } from '../../utils/format';
 import { BookView } from './BookView';
 import { LessonFooter } from './LessonFooter';
 import { LessonFrame } from './LessonFrame';
@@ -56,22 +57,30 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
       publishedOn={lesson.published_on}
       header={<LessonHeader lesson={lesson} />}
       intro="Listen first. The text is hidden until the Read step."
-      player={(layout) =>
-        hasAudio ? (
-          <Player
-            layout={layout}
-            text={lesson.text}
-            sentences={lesson.sentences}
-            current={current}
-            onCurrentChange={setCurrent}
-            credit={lesson.voice_credit}
-            makeAudio={makeAudio}
-          />
-        ) : (
-          <MissingAudio layout={layout} makeAudio={makeAudio} />
-        )
+      player={(layout, openStep) => {
+        if (hasAudio)
+          return (
+            <Player
+              layout={layout}
+              text={lesson.text}
+              sentences={lesson.sentences}
+              current={current}
+              onCurrentChange={setCurrent}
+              credit={lesson.voice_credit}
+              makeAudio={makeAudio}
+            />
+          );
+        // Nothing in the other steps, also while it is being made.
+        if (layout === 'bar') return null;
+        return <MissingAudio makeAudio={makeAudio} onRead={() => openStep('read')} />;
+      }}
+      footer={
+        <LessonFooter
+          lesson={lesson}
+          linkText={`Original ${lesson.source === Source.SCP_JP ? 'story' : 'article'} on ${sourceLabel(lesson.source)}`}
+          voice={lesson.voice_credit}
+        />
       }
-      footer={<LessonFooter lesson={lesson} linkText="Original article" />}
     >
       {(frame) =>
         progress.step === 'read' ? (

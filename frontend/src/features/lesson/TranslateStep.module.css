@@ -17,7 +17,6 @@
   padding: var(--space-4) 0;
 }
 
-/* The credits below have a line of their own. */
 .sentence:last-child {
   border-bottom: 0;
   padding-bottom: 0;

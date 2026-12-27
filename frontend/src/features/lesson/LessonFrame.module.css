@@ -6,24 +6,28 @@
   min-height: 30rem;
 }
 
-.head {
+.details {
   flex: none;
-  box-shadow: inset 0 -1px var(--rule); /* as in Tabs, so that the two lines are one */
-  padding: var(--space-2) var(--space-8) 0;
-}
-
-.head header {
-  margin: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft);
+  padding: var(--space-4) var(--space-8) var(--space-5);
 }
 
 .bar {
   display: flex;
-  align-items: baseline; /* one line of text: the steps, the title and the link */
+  flex: none;
+  align-items: center;
   gap: var(--space-5);
+  box-shadow: inset 0 -1px var(--rule); /* as in Tabs, so that the two lines are one */
+  background: var(--card); /* the same as the player bar: both control the lesson */
+  padding: 0 var(--space-8);
+  height: 3.75rem;
 }
 
-.bar nav {
+.bar nav,
+.bar nav > div {
   flex: none;
+  height: 100%;
 }
 
 .title {
@@ -48,15 +52,13 @@
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
 .another {
   flex: none;
-  align-self: center; /* not on the line of text, which is low in the bar */
-  margin-top: calc(-1 * var(--space-2)); /* counts the space above the bar too */
 }
 
 .toggle:hover {
@@ -84,7 +86,7 @@
 .listen {
   align-items: center;
   overflow: auto;
-  padding: var(--space-5) var(--space-8) var(--space-6);
+  padding: var(--space-8) var(--space-8) var(--space-6);
 }
 
 .listen > * {
@@ -94,16 +96,8 @@
   max-width: 57.5rem;
 }
 
-/* In the middle while there is room, and from the top when there is not. */
-.listen > :first-child {
-  margin-top: auto;
-}
-
-.listen > :last-child {
-  margin-bottom: auto;
-}
-
 .intro {
+  margin: 0 0 var(--space-4);
   color: var(--muted);
   text-align: center;
 }

@@ -76,7 +76,10 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 
 Where the app differs on purpose:
 
-- Credits come from `attribution` in the API, never a fixed text. Links without an address in the mockups have one in the app.
+- Credits come from `attribution` in the API, never a fixed text. `LessonFooter` only shortens it: a licence name becomes the link to the licence, and the address of the original is replaced by a short link after the text. Links without an address in the mockups have one in the app.
+- The credits are one strip at the bottom of the window, the same in every step (owner, 2026-12-27). In the mockups they are under the content, with another width in each step.
+- The lesson bar has the colour of the player bar, and the open details have a tint, so that they are not taken for one block (owner, 2026-12-27). In the mockups all of it has the page background.
+- "Remake lesson" is in the details but disabled, until [remake lessons](../features/remake-lessons.md) is built.
 - Level and rating are real radio inputs that look like buttons.
 - The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`). While zoomed pages of a book have the focus and are wider than the window, Left and Right scroll them.
 - A Tadoku book is shown with the JLPT level that Tadoku gives for it ("about N4"). Level 0 has none, so it keeps its own name.
@@ -92,6 +95,7 @@ Where the app differs on purpose:
 - The setup replaces the start texts only while the chosen source needs something, and the source can still be changed, because Tadoku books need no setup.
 - Two buttons of the mockup are left out for now, because both need an endpoint (owner, 2026-12-27). Instead of "Discard the rest of this text" there is "Paste a different text", which keeps the waiting one for later. Instead of "Try again" for a failed setup download, the screen says to restart the app.
 - While a lesson is made, "All messages" under the steps has the server's messages. The mockup has no such list.
+- If audio cannot be made, Listen says "The audio could not be made" and shows the raw error. The mockup says that the voice service is not answering, but the same error is also sent for other problems.
 - The server picks the draft for the last fidelity check. If that is not the newest draft, the app does not know which one it is until the check is done, so no draft is marked as being checked.
 - While VOICEVOX is off, Settings shows the style number of the chosen voice, because only VOICEVOX knows its name. There is no raw error: it is enough to see that the service is off (owner, 2026-12-27).
 

@@ -61,8 +61,6 @@ interface PlayerFrameProps {
   jump?: ReactNode;
   /** In the large layout, above the slider. */
   overview?: ReactNode;
-  /** About the current position, beside it. */
-  flag?: ReactNode;
   /** Messages. */
   notes?: ReactNode;
   /** Who speaks. */
@@ -83,7 +81,6 @@ export const PlayerFrame = ({
   options,
   jump,
   overview,
-  flag,
   notes,
   credit,
 }: PlayerFrameProps) => {
@@ -177,7 +174,7 @@ export const PlayerFrame = ({
             <div>
               <div className={styles.name}>{position.name}</div>
               <div className={styles.now}>
-                {position.now} <span className={styles.end}>/ {position.end}</span> {flag}
+                {position.now} <span className={styles.end}>/ {position.end}</span>
               </div>
             </div>
             {jump}
@@ -206,7 +203,6 @@ export const PlayerFrame = ({
               {position.now} / {position.end}
             </strong>
           </span>
-          {flag}
           {slider}
           {notes}
           {speeds}

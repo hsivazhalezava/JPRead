@@ -5,7 +5,7 @@ import { IconButton } from '../../components/IconButton';
 import { useGet } from '../../hooks/useGet';
 import { classNames } from '../../utils/classNames';
 import { isAbove } from '../../utils/levels';
-import { CloseIcon } from './PlayerIcons';
+import { CloseIcon } from '../../components/CloseIcon';
 import type { WordLists } from './useWordLists';
 import styles from './WordCard.module.css';
 import { WordToggles } from './WordToggles';

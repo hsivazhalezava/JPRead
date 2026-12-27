@@ -4,8 +4,8 @@ import styles from './StepPanel.module.css';
 
 /** What LessonFrame gives to every step but Listen. */
 export interface StepPanelFrame {
-  /** The Next button and the credits. */
-  end: ReactNode;
+  /** The Next button. Goes after the content. */
+  next: ReactNode;
   focusOnOpen: boolean;
   /** Open another step from inside this one, with the focus on it. */
   openStep: (step: LessonStep) => void;
@@ -32,7 +32,7 @@ export const StepPanel = ({
   asideLabel,
   children,
 }: StepPanelProps) => {
-  const { end, focusOnOpen } = frame;
+  const { next, focusOnOpen } = frame;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusOnOpen) panel.current?.focus();
@@ -45,7 +45,7 @@ export const StepPanel = ({
         <div ref={panel} tabIndex={-1} data-step-panel="" className={styles.panel}>
           <div className={wide ? undefined : styles.content}>
             {children}
-            {end}
+            {next}
           </div>
         </div>
       </div>
