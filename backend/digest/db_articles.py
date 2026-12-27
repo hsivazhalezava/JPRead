@@ -80,19 +80,22 @@ def upsert_article(
     )
 
 
-def get_article(conn: sqlite3.Connection, article_id: str) -> Article | None:
+def get_article(conn: sqlite3.Connection, article_id: str) -> Article:
     """Load an article.
 
     Args:
         conn: Database connection.
-        article_id: Article id.
+        article_id: Id of a stored article.
 
     Returns:
-        The article, or None if there is no such id.
+        The article.
+
+    Raises:
+        LookupError: If there is no such id.
     """
     row = conn.execute("SELECT * FROM articles WHERE id = ?", (article_id,)).fetchone()
     if row is None:
-        return None
+        raise LookupError(f"Article {article_id} is not stored.")
     return Article(
         id=row["id"],
         source=row["source"],

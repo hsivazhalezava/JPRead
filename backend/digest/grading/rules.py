@@ -77,7 +77,6 @@ class GradeReport(BaseModel):
     # Distinct content words without a JLPT level. Topic words are not counted.
     unlisted_share: float = 0.0
     max_unlisted_share: float = 1.0
-    next_level_words: list[str] = Field(default_factory=list)
     # Every listed word above the target, also those within the limits.
     words_above: list[HardWord] = Field(default_factory=list)
     # Above the target or unlisted, but known to the learner, so not a problem.
@@ -90,7 +89,6 @@ class GradeReport(BaseModel):
     known_grammar: list[GrammarIssue] = Field(default_factory=list)
     unlisted_words: list[str] = Field(default_factory=list)
     hard_unlisted_words: list[str] = Field(default_factory=list)  # the LLM's opinion
-    topic_words_used: list[str] = Field(default_factory=list)
     problems: list[str] = Field(default_factory=list)  # human-readable, fed back to the simplifier
     # Length never fails a draft (D23). Sent along when a draft goes back for other problems.
     length_note: str | None = None
@@ -603,12 +601,10 @@ def grade_code(
         length_band=length_band(target, char_count(source), full_length_chars),
         unlisted_share=round(unlisted / distinct, 4) if distinct else 0.0,
         max_unlisted_share=max_unlisted_share,
-        next_level_words=sorted(next_level.values()),
         words_above=_words_above(stats, target, topic_used),
         known_words=known_hard_words(stats, target),
         offending_words=hard + stretch,
         unlisted_words=sorted(stats.unlisted.values()),
-        topic_words_used=topic_used,
         warnings=sentence_warnings(draft, target)
         + kanji_warnings(draft, target, words, topic, terms, known)
         + topic_warnings(not_in_source),

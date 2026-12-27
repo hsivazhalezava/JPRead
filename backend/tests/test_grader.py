@@ -43,7 +43,7 @@ def test_two_levels_above_fails_with_specific_words(words: WordList) -> None:
     assert hard == {"報道", "抗議", "達成"}
     assert any("報道 (N1)" in p for p in report.problems)
     # 住民 and 目標 are N2: one level above N3, allowed as stretch words.
-    assert set(report.next_level_words) == {"住民", "目標"}
+    assert {w.word for w in report.words_above if w.steps == 1} == {"住民", "目標"}
 
 
 def test_too_many_next_level_words(words: WordList) -> None:
@@ -314,13 +314,14 @@ def test_too_many_unlisted_words_fail_with_the_words(words: WordList) -> None:
 def test_unlisted_topic_words_are_not_counted(words: WordList) -> None:
     report = grade_unlisted("野球。サッカー。震源。", words, topic_words=["野球"])
     assert report.passed and report.unlisted_share == 0.1
-    assert report.unlisted_words == ["サッカー", "震源"] and report.topic_words_used == ["野球"]
+    assert report.unlisted_words == ["サッカー", "震源"]
 
 
 def test_hard_topic_words_are_left_out_of_the_unlisted_share(words: WordList) -> None:
     # 2 unlisted of 20 different words. 報道 (N1) is a topic word and does not count as a 21st.
     report = grade_unlisted("野球。サッカー。報道。", words, topic_words=["報道"])
-    assert report.topic_words_used == ["報道"] and not report.offending_words
+    assert [w.word for w in report.words_above if w.topic] == ["報道"]
+    assert not report.offending_words
     assert report.unlisted_share == 0.1
 
 
@@ -346,12 +347,13 @@ def test_topic_word_the_source_does_not_use_is_graded_like_other_words(words: Wo
     draft = text_of_ratio(EASY_SENTENCE, SOURCE_TEXT, 0.7) + "抗議が続く。"  # 抗議 is N1
     brought_in = grade(draft, words, topic_words=["抗議"])
     assert not brought_in.passed and [w.word for w in brought_in.offending_words] == ["抗議"]
-    assert brought_in.topic_words_used == []
+    assert not any(w.topic for w in brought_in.words_above)
     assert "Topic words not in the source, graded like other words: 抗議" in brought_in.warnings
     from_source = grade_code(
         draft, SOURCE_TEXT + "抗議が続いた。", "N3", words, stretch_words=5, topic_words=["抗議"]
     )
-    assert from_source.passed and from_source.topic_words_used == ["抗議"]
+    assert from_source.passed
+    assert [w.word for w in from_source.words_above if w.topic] == ["抗議"]
 
 
 def test_short_source_keeps_its_length(words: WordList) -> None:

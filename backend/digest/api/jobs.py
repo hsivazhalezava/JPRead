@@ -482,18 +482,18 @@ class Setup:
 
     def run(self) -> None:
         """Download and import what is missing, if auto_download is on. Never raises."""
-        todo = [i for i in self.missing() if i != "word_list"]
-        if not todo or not self.settings.auto_download:
-            return
-        self.state = "running"
         try:
+            todo = [i for i in self.missing() if i != "word_list"]
+            if not todo or not self.settings.auto_download:
+                return
+            self.state = "running"
             for item in todo:
                 self.message = f"Downloading {item}"
                 log.info("Setup: downloading %s", item)
                 self._download(self.settings, item)
         except Exception as e:
             log.exception("Setup failed")
-            self.state, self.message = "failed", f"{self.message} failed: {e}"
+            self.state, self.message = "failed", f"{self.message or 'Setup check'} failed: {e}"
             return
         self.state, self.message = "done", None
 

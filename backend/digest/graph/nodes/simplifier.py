@@ -147,7 +147,6 @@ def simplifier(state: LessonState, deps: Deps) -> dict:
         {
             "index": len(drafts) + 1,
             "text": text,
-            "sentences": split_sentences(text),
             "length_ratio": round(length_ratio(text, source), 4),
             "topic_words": out.topic_words,
         }

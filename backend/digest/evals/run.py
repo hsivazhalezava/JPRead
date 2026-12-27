@@ -41,7 +41,7 @@ from digest.grading.wordlist import WordList
 from digest.graph.deps import Deps
 from digest.llm.budget import Budget, Reservation
 from digest.llm.caller import LLMCaller
-from digest.llm.errors import InvalidOutput, LimitReached, LLMError, Transient
+from digest.llm.errors import Blocked, InvalidOutput, LimitReached, LLMError, Transient
 from digest.llm.factory import LLMClient, build_client
 from digest.prompts import Prompt, Prompts
 from digest.runner import build_speech, build_tracer
@@ -62,7 +62,7 @@ class SavedAttempt(BaseModel):
     key: str
     prompt: str  # name@version
     update: dict | None  # state update of the node
-    error: str | None = None  # set when the output stayed invalid after the repair
+    error: str | None = None  # set when the output could not be used, also after the repair
     created_at: str
 
 
@@ -278,7 +278,7 @@ class _Evaluation:
                 input={"case": case.id},
             ):
                 update = self.eval_set.node(state, self.deps)
-        except InvalidOutput as e:
+        except (InvalidOutput, Blocked) as e:  # Blocked: the guardrail threw the answer away
             error = str(e)
         # The rest are not results of the model: the case is tried again next time.
         except (LimitReached, _RequestLimitReached) as e:

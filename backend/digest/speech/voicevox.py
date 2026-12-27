@@ -17,6 +17,11 @@ import yaml
 from pydantic import BaseModel
 
 
+def _plain(text: str) -> str:
+    """One width for all characters. The engine stores surfaces in full width."""
+    return unicodedata.normalize("NFKC", text)
+
+
 class SpeechUnavailable(Exception):
     """The engine is not running, cannot answer, or answers in a way we cannot use."""
 
@@ -171,14 +176,13 @@ class Voicevox:
         return self._version
 
     def _apply_fixes(self) -> None:
-        # The engine stores surfaces in full width, so compare them normalised.
         # Entries that are not in our file are left alone.
         stored = {
-            unicodedata.normalize("NFKC", word["surface"]): (uuid, word)
+            _plain(word["surface"]): (uuid, word)
             for uuid, word in self._json("GET", "/user_dict").items()
         }
         for fix in self.fixes:
-            uuid, word = stored.get(unicodedata.normalize("NFKC", fix.surface), (None, None))
+            uuid, word = stored.get(_plain(fix.surface), (None, None))
             if word is None:
                 self._request("POST", "/user_dict_word", params=fix.model_dump())
             elif (word["pronunciation"], word["accent_type"]) != (
@@ -235,7 +239,7 @@ class Voicevox:
     def _speak(self, text: str) -> Spoken:
         version = self._prepare()
         # A changed fix must not return the old audio, so the fixes used are part of the key.
-        fixes = [f.model_dump() for f in self.fixes if f.surface in text]
+        fixes = [f.model_dump() for f in self.fixes if _plain(f.surface) in _plain(text)]
         key = hashlib.sha256(
             json.dumps([text, self.speaker, version, fixes], ensure_ascii=False).encode()
         ).hexdigest()[:32]

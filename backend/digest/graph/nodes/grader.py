@@ -7,6 +7,7 @@ from digest.grading.grammar import distinct_patterns, is_known
 from digest.grading.levels import LEVEL_NUM, steps_above
 from digest.grading.rules import GradeReport, GrammarIssue, grade_code
 from digest.graph.deps import Deps
+from digest.graph.nodes.guardrail import facts_passed
 from digest.graph.state import GrammarCheck, LessonState
 from digest.prompts import fence
 
@@ -70,6 +71,9 @@ def grade_latest(state: LessonState, deps: Deps) -> GradeReport:
 def grader(state: LessonState, deps: Deps) -> dict:
     """Grade the latest draft: code checks, then the LLM if those pass.
 
+    The LLM is not asked about a last draft that failed the guardrail. It cannot be published, and
+    no other draft would use the answer.
+
     Args:
         state: Graph state.
         deps: Node dependencies.
@@ -86,8 +90,10 @@ def grader(state: LessonState, deps: Deps) -> dict:
     repairs_used = state.get("repairs_used", 0)
 
     report = grade_latest(state, deps)
+    number = len(state["drafts"])
+    useful = number < deps.settings.max_drafts or facts_passed(state, number - 1)
 
-    if report.passed:
+    if report.passed and useful:
         system, user = deps.prompts.grammar_check.render(
             level=level,
             unlisted="\n".join(report.unlisted_words) or "(none)",

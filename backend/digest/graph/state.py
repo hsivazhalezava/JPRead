@@ -35,7 +35,7 @@ class LessonState(TypedDict, total=False):
     parts_total: int
     source_text: str
     marked_text: str  # source_text with its ruby readings marked, see digest.text
-    drafts: list[dict]  # {"index", "text", "sentences", "length_ratio", "topic_words"}
+    drafts: list[dict]  # {"index", "text", "length_ratio", "topic_words"}
     grade_reports: list[dict]  # digest.grading.rules.GradeReport as JSON
     fact_reports: list[dict]  # digest.grading.facts.FactReport as JSON, one per draft
     fidelity_reports: list[dict]  # FidelityReport as JSON

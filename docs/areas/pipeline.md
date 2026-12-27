@@ -34,7 +34,7 @@ flowchart TD
 | Content check | LLM | Read the whole text and look for the topics the learner leaves out. If it has one, the curator picks another text, at most 3 in a run. A pasted text stops the run instead, and is kept. Skipped for SCP, for the later parts of a text, and when nothing is left out. |
 | Simplifier | LLM | Adapt the part to the level and length. It is told which hard words of the source the learner knows, to keep them. On a retry it receives the previous draft plus exact problems. |
 | Fact guardrail | Code | Numbers (and proportions) and names of the draft must appear in the source. The model cannot overrule it (D24). |
-| Level grader | Code, then LLM | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only. |
+| Level grader | Code, then LLM | Code checks vocabulary, kanji, sentence length and total length. The LLM checks grammar only, and not of a last draft that failed the fact guardrail, because it cannot be published. |
 | Fidelity checker | LLM | Wikinews: names, numbers, dates, causes and claims match the source, in meaning; whether they occur at all is the guardrail's job. SCP: plot, characters, order of events and ending match. Must quote the source and draft for each problem, and mark it major or minor. Only a major one fails the draft (D34). |
 | Translator | LLM | One call for the whole lesson: English per sentence, glossary meanings in context, and 4-6 grammar notes with an approximate JLPT level and two example sentences each. A level from the grammar check replaces the translator's. |
 | Annotate | Code | Tokenise, add readings, build furigana spans, merge the glossary, check the examples of the grammar notes. |

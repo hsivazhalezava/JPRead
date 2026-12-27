@@ -12,7 +12,7 @@ from collections.abc import Callable
 from digest import db, db_articles
 from digest.graph.deps import Deps
 from digest.graph.state import CuratorChoice, LessonState, RejectReason, StoryChoice
-from digest.models import Article, CatalogItem, Exclusion, ItemStatus, Source
+from digest.models import CatalogItem, Exclusion, ItemStatus, Source
 from digest.prompts import fence
 from digest.text import show_readings
 
@@ -53,7 +53,7 @@ def curator(state: LessonState, deps: Deps) -> dict:
     else:
         pasted = None
     if pasted is not None and pasted.status == ItemStatus.UNUSED:
-        article = _article(deps, pasted)
+        article = db_articles.get_article(deps.conn, pasted.article_id)
         deps.progress(f'curator: pasted text "{article.title}" (no LLM call)')
         return {
             "catalog_item_id": pasted.id,
@@ -64,17 +64,16 @@ def curator(state: LessonState, deps: Deps) -> dict:
     in_progress = db_articles.in_progress_item(deps.conn, source)
     if in_progress is not None:
         article = db_articles.get_article(deps.conn, in_progress.article_id)
-        if article is not None:
-            deps.progress(
-                f'curator: continuing "{article.title}" part {in_progress.parts_done + 1} '
-                f"of {in_progress.parts_total} (no LLM call)"
-            )
-            return {
-                "catalog_item_id": in_progress.id,
-                "article": article.model_dump(mode="json"),
-                "curator_reason": "Continuing a multi-part text.",
-                "part_index": in_progress.parts_done,
-            }
+        deps.progress(
+            f'curator: continuing "{article.title}" part {in_progress.parts_done + 1} '
+            f"of {in_progress.parts_total} (no LLM call)"
+        )
+        return {
+            "catalog_item_id": in_progress.id,
+            "article": article.model_dump(mode="json"),
+            "curator_reason": "Continuing a multi-part text.",
+            "part_index": in_progress.parts_done,
+        }
     return _choose_story(state, deps) if source == Source.SCP_JP else _choose_news(state, deps)
 
 
@@ -102,17 +101,10 @@ def _no_candidates(source: str, deps: Deps) -> NoCandidates:
     return NoCandidates(f"No unused {source} items left.")
 
 
-def _article(deps: Deps, item: CatalogItem) -> Article:
-    article = db_articles.get_article(deps.conn, item.article_id)
-    if article is None:
-        raise LookupError(f"Catalog item {item.id} has no article.")
-    return article
-
-
 def _chosen(
     deps: Deps, item: CatalogItem, choice: CuratorChoice | StoryChoice, repairs_used: int
 ) -> dict:
-    article = _article(deps, item)
+    article = db_articles.get_article(deps.conn, item.article_id)
     tags = [t.strip().lower() for t in choice.content_tags if t.strip()][:5]
     db_articles.set_content_tags(deps.conn, article.id, tags)
     article.content_tags = tags
@@ -219,7 +211,7 @@ def _choose_story(state: LessonState, deps: Deps) -> dict:
         if not candidates:
             raise _no_candidates(source, deps)
         ids = {c.id for c in candidates}
-        articles = {c.id: _article(deps, c) for c in candidates}
+        articles = {c.id: db_articles.get_article(deps.conn, c.article_id) for c in candidates}
         listing = "\n\n".join(
             f"id: {c.id}\ntitle: {fence(c.title)}\ntext:\n"
             + fence(show_readings(articles[c.id].text or ""))

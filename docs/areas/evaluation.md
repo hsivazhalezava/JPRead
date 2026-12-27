@@ -25,7 +25,7 @@ Code: `digest/evals/`.
 - It calls the real node functions with a state built from the case, so the prompt, schema, validators and repair are tested together.
 - Each finished case is saved in `data/evals/` (not in Git) with the model output. The key covers everything that changes the output, such as the rendered prompt, the schema and the model, so a forgotten `version:` bump cannot reuse an old result.
 - Scores are computed from the saved output, so a changed grader threshold needs no new requests. Cases are then not compared with the baseline until a new one is saved, because it holds a hash of the thresholds and the word list.
-- Output that is still invalid after the repair counts as a failed case. Outages and quota stops are not saved, so the case runs again next time. Three cases in a row without an answer stop the evaluation.
+- Output that is still invalid after the repair, or that the coach's guardrail throws away, counts as a failed case. Outages and quota stops are not saved, so the case runs again next time. Three cases in a row without an answer stop the evaluation.
 - It leaves 10 requests a day of each model unused by default, enough for one worst-case lesson.
 - `--save-baseline` writes `evals/baselines/<set>.<model>.json`: scores, the result of each case and the prompt version. No article text. No baseline is saved while attempts are missing.
 - One case is 5 to 7 points in sets this small. A changed case is repeated 3 times, and counts as changed only if most repeats agree.

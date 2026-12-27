@@ -739,6 +739,21 @@ def test_coach_answers_are_scored_by_what_the_case_expects(
     assert client.calls == [] and results(again) == results(report)
 
 
+def test_an_answer_that_the_guardrail_throws_away_is_a_failed_case(
+    evaluate: Evaluate, eval_dir: Settings
+) -> None:
+    def answer(comment: str) -> dict:
+        checked = {"is_translation": True, "meaning_ok": True, "close": True}
+        return {"feedback": [{"sentence": 2, "comment": comment, **checked}]}
+
+    write_cases(eval_dir, "coach", [coach_case("a", True), coach_case("b", True)])
+    report, _ = evaluate("coach", [answer("See https://example.com"), answer("Good.")])
+    assert results(report) == {"a": "invalid output", "b": "accepted"}
+    assert report.unfinished is None
+    _, client = evaluate("coach", [])
+    assert client.calls == []  # saved, so it is not sent again
+
+
 # --- the cases in Git ---------------------------------------------------------------------------
 
 

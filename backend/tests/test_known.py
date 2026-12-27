@@ -99,9 +99,8 @@ def test_a_known_topic_word_takes_no_place(words: WordList) -> None:
     draft = "報道の抗議の達成の野球。"
     topic = ("報道", "抗議", "達成", "野球")
     assert len(topic) == MAX_TOPIC_WORDS + 1
-    assert set(grade(draft, words, topic=topic).topic_words_used) == {"報道", "抗議", "達成"}
+    assert grade(draft, words, topic=topic).unlisted_words == ["野球"]  # the fourth has no place
     report = grade(draft, words, ("報道", "ほうどう"), topic=topic)
-    assert set(report.topic_words_used) == {"抗議", "達成", "野球"}
     assert report.offending_words == [] and report.unlisted_words == []
 
 

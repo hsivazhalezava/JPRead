@@ -310,16 +310,18 @@ def test_the_model_cannot_overrule_the_guardrail(
 ) -> None:
     add_article(conn)
     wrong = [WRONG_NUMBER, dict(WRONG_NUMBER), dict(WRONG_NUMBER)]
-    outcome, main, _, _ = run(
+    outcome, main, lite, _ = run(
         settings,
         conn,
         words,
         # Every draft is easy enough, and the model would call each one faithful.
         {"SimplifiedText": wrong, "FidelityCheck": [FAITHFUL] * 3},
-        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR] * 3},
+        {"CuratorChoice": [pick_first_candidate], "GrammarCheck": [CLEAN_GRAMMAR] * 2},
     )
     assert outcome.status == "failed" and "is faithful to the source" in outcome.error
     assert "FidelityCheck" not in [c[0] for c in main.calls]
+    # The last draft is lost already, so its grammar is not checked.
+    assert [c[0] for c in lite.calls].count("GrammarCheck") == 2
     assert db_articles.get_catalog_item(conn, "wikinews:1").status == "failed"
 
 

@@ -72,8 +72,6 @@ def content_check(state: LessonState, deps: Deps) -> dict:
     if not exclude or not _needs_check(state, deps):
         return {"left_out": False}
     article = db_articles.get_article(deps.conn, state["article"]["id"])
-    if article is None:
-        raise LookupError(f"Article {state['article']['id']} is not stored.")
 
     # Tagged already when a run that stopped here is tried again.
     found, repairs_used = (

@@ -101,6 +101,15 @@ def test_speak_applies_fixes_once_and_caches(tmp_path: Path) -> None:
         assert changed.speak("西湖です。").path != first.path
 
 
+def test_a_changed_fix_gives_new_audio_when_the_text_has_another_width(tmp_path: Path) -> None:
+    paths = set()
+    for pronunciation in ("エーアイ", "アイ"):
+        fix = ReadingFix(surface="AI", pronunciation=pronunciation)
+        with voicevox(tmp_path, Engine(), [fix]) as vv:
+            paths.add(vv.speak("ＡＩを使う。").path)
+    assert len(paths) == 2
+
+
 def test_engine_down_raises_speech_unavailable(tmp_path: Path) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused")

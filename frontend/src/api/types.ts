@@ -304,7 +304,6 @@ export interface GradeReport {
   length_band: [number, number];
   unlisted_share: number;
   max_unlisted_share: number;
-  next_level_words: string[];
   words_above: HardWord[]; // also those within the limits
   offending_words: OffendingWord[];
   offending_grammar: GrammarIssue[];
@@ -312,7 +311,6 @@ export interface GradeReport {
   known_grammar: GrammarIssue[]; // above the target, but not counted
   unlisted_words: string[];
   hard_unlisted_words: string[];
-  topic_words_used: string[];
   problems: string[];
   length_note: string | null;
   warnings: string[];

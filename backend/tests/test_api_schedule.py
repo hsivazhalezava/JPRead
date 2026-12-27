@@ -251,3 +251,15 @@ def test_setup_downloads_what_is_missing_but_never_the_word_list(
     path.write_bytes(b"")
     setup.run()
     assert downloaded == ["jmdict", "scp"] and setup.out().missing == ["scp", "word_list"]
+
+
+def test_a_failed_setup_check_is_reported_and_not_raised(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def locked(self: Setup) -> list[SetupItem]:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(Setup, "missing", locked)
+    setup = Setup(settings)
+    setup.run()
+    assert setup.state == "failed" and setup.message == "Setup check failed: database is locked"

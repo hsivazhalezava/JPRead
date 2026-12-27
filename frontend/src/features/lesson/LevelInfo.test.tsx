@@ -13,7 +13,6 @@ it('gives the reasons for the level of the draft that was used', async () => {
         makeDraft({
           index: 2,
           grade: makeGrade({
-            next_level_words: ['引き上げ'],
             words_above: [
               { word: '抗議', surface: '抗議', level: 'N1', steps: 2, topic: false },
               { word: '引き上げる', surface: '引き上げ', level: 'N2', steps: 1, topic: false },
@@ -27,7 +26,7 @@ it('gives the reasons for the level of the draft that was used', async () => {
   expect(screen.getByText('about N3')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
   expect(await screen.findByText(/94% of the words/)).toBeVisible();
-  // Each word once, and the N1 word too, although the limits allow it.
+  // The N1 word too, although the limits allow it.
   expect(screen.getByText('抗議 (N1)、引き上げ (N2)')).toBeVisible();
   expect(screen.getByText(/2 words above N3/)).toBeVisible();
   expect(screen.getByText(/not an official JLPT level/)).toBeVisible();
