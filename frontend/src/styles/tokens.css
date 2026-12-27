@@ -32,7 +32,7 @@
   --text-lg: 1.25rem;
   --text-xl: 2.125rem;
   --text-2xl: 3.5rem; /* the position in the large player */
-  --text-ja-md: 1.375rem; /* one sentence, in Translate */
+  --text-ja-md: 1.4375rem; /* one sentence, in Translate */
   --text-ja-lg: 1.625rem; /* the text, in Read */
   --text-furigana: 0.46em;
 
@@ -57,6 +57,7 @@
 
   --width-page: 70rem;
   --width-page-wide: 105rem;
+  --side-column: 30rem; /* in Read and Translate */
   --card-width: 18.75rem; /* a word card */
   --card-max-height: 17rem;
   --card-width-large: 24rem; /* with a lot in it. Also read by placeCard.ts */

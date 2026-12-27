@@ -4,6 +4,7 @@ import { Field } from '../../components/Field';
 import { FuriganaText } from '../../components/FuriganaText';
 import { Notice } from '../../components/Notice';
 import { RubyText } from '../../components/RubyText';
+import { classNames } from '../../utils/classNames';
 import styles from './TranslateStep.module.css';
 
 const MAX_LENGTH = 1000; // as in backend/digest/api/schemas.py
@@ -12,7 +13,7 @@ const VERDICTS: Record<CoachVerdict, { title: string; mark: string; tone: 'ok' |
   {
     right: { title: 'Meaning correct.', mark: '✓', tone: 'ok' },
     loose: { title: 'Meaning correct, but loose.', mark: '~', tone: 'warn' },
-    too_far: { title: 'Too far from the sentence.', mark: '!', tone: 'bad' },
+    too_far: { title: 'Too far from the sentence.', mark: '≠', tone: 'warn' },
     wrong: { title: 'Meaning changed.', mark: '!', tone: 'bad' },
   };
 
@@ -58,26 +59,26 @@ export const TranslateSentence = ({
             />
           )}
         </Field>
-        <div className={styles.below}>
-          <Button
-            variant="link"
-            aria-label={`${revealed ? 'Hide' : 'Reveal'} reference for sentence ${index}`}
-            onClick={() => onRevealedChange(!revealed)}
-          >
-            {revealed ? 'Hide' : 'Reveal'} reference
-          </Button>
-          {answer.trim() && !feedback && <span>No feedback yet</span>}
-        </div>
-        {revealed && (
-          <div className={styles.reference}>
-            <div className={styles.name}>Reference</div>
-            {sentence.en ?? 'There is none for this sentence.'}
+        {/* One button in both states, so that it keeps the focus. */}
+        <div className={classNames(revealed && styles.reference)}>
+          <div className={styles.referenceHead}>
+            {revealed && <span className={styles.name}>Reference</span>}
+            <Button
+              variant="link"
+              className={styles.toggle}
+              aria-label={`${revealed ? 'Hide' : 'Reveal'} reference for sentence ${index}`}
+              onClick={() => onRevealedChange(!revealed)}
+            >
+              {revealed ? 'Hide' : 'Reveal reference'}
+            </Button>
           </div>
-        )}
+          {revealed && (sentence.en ?? 'There is none for this sentence.')}
+        </div>
         {feedback && (
-          <Notice tone={VERDICTS[feedback.verdict].tone}>
+          <Notice tone={VERDICTS[feedback.verdict].tone} className={styles.verdict}>
             <span aria-hidden="true">{VERDICTS[feedback.verdict].mark}</span>{' '}
-            <strong>{VERDICTS[feedback.verdict].title}</strong> {feedback.comment}
+            <strong>{VERDICTS[feedback.verdict].title}</strong>{' '}
+            <span className={styles.comment}>{feedback.comment}</span>
           </Notice>
         )}
       </div>

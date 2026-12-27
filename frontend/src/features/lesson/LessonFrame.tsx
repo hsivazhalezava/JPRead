@@ -23,6 +23,8 @@ interface LessonFrameProps {
   header: ReactNode;
   /** Above the player in Listen, where the text is hidden. */
   intro: string;
+  /** Listen in the middle of the window, not at the top. */
+  centred?: boolean;
   player: (layout: PlayerLayout, openStep: (step: LessonStep) => void) => ReactNode;
   /** The credits. At the bottom of the window in every step. */
   footer: ReactNode;
@@ -38,6 +40,7 @@ export const LessonFrame = ({
   publishedOn,
   header,
   intro,
+  centred = false,
   player,
   footer,
   children,
@@ -93,7 +96,11 @@ export const LessonFrame = ({
           goes on when the step changes. */}
       <section
         aria-label={STEP_NAMES[step]}
-        className={classNames(styles.step, listen && styles.listen)}
+        className={classNames(
+          styles.step,
+          listen && styles.listen,
+          listen && centred && styles.centred,
+        )}
       >
         {listen ? (
           <p className={styles.intro}>{intro}</p>
@@ -102,7 +109,6 @@ export const LessonFrame = ({
             {children({
               next,
               focusOnOpen: openedByButton,
-              openStep,
             })}
           </Fragment>
         )}

@@ -44,7 +44,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 - Every screen has its loading, empty and error states.
 - Everything works by keyboard alone, and text contrast meets WCAG AA in both themes.
 - A verdict is always written in words, never shown by colour alone.
-- Left and Right belong to the player. Books turn pages with buttons or Page Up and Page Down.
+- Left and Right belong to the player, except while a book has the focus. There they turn the pages. Page Up and Page Down turn them from anywhere.
 - "How it was made" has no total time, because the time between start and end includes pauses.
 - Look at a changed screen in a browser at 1920 x 1080, in both themes, with real lessons. Do not make lessons or ask for coach feedback to check a screen: both use quota. Show states that are hard to reach, such as paused or failed, with mocked responses.
 
@@ -81,12 +81,16 @@ Where the app differs on purpose:
 - The lesson bar has the colour of the player bar, and the open details have a tint, so that they are not taken for one block (owner, 2026-12-27). In the mockups all of it has the page background.
 - "Remake lesson" is in the details but disabled, until [remake lessons](../features/remake-lessons.md) is built.
 - Level and rating are real radio inputs that look like buttons.
-- The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`). While zoomed pages of a book have the focus and are wider than the window, Left and Right scroll them.
+- The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`). After a click in a book, Left and Right turn its pages instead of moving the narration (owner, 2026-12-27). Zoomed pages that have the focus and are wider than the window scroll instead.
 - A Tadoku book is shown with the JLPT level that Tadoku gives for it ("about N4"). Level 0 has none, so it keeps its own name.
+- A book keeps its page list and zoom buttons from before v3, with zoom up to 200% in steps of 25% and no "Fit to window" (owner, 2026-12-27). Zoom and full screen are on the left, as in the mockup.
+- A book can be read on the full screen, which the mockup does not have. The player is not shown there, but plays on, and Space, - and + still work.
+- A book's player does not name the narrator, as the mockup does, because the API does not say who it is. The people named on the book's page are in the credits.
 - The adapted text can have fewer or more paragraphs than the original (6 of 14 lessons on 2026-12-20). They are side by side only if the number is the same. The original is not called "unchanged": the app takes it out of the page and may mark readings in it.
 - A paste is "about N sentences": the app splits the text itself.
 - Setup names the path of the JLPT word list, `data/jlpt/jlpt_vocab.csv`, and has no link to it, because the list is not published.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
+- If the coach fails, the message does not say that it did not answer, as the mockup does. The guardrail (D35) can also stop a request, so the raw error gives the reason.
 - In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
 - The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.
 - The Library tables have pages, which the mockup leaves out.

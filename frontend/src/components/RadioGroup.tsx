@@ -6,6 +6,10 @@ interface RadioGroupProps<T extends string> {
   legend: string;
   /** The legend is also the heading of its section. */
   heading?: boolean;
+  /** Says after the legend that nothing has to be picked. */
+  optional?: boolean;
+  /** Options of the same width that fill the line. */
+  fill?: boolean;
   options: readonly { value: T; label: string }[];
   value: T | null;
   disabled?: boolean;
@@ -18,6 +22,8 @@ interface RadioGroupProps<T extends string> {
 export const RadioGroup = <T extends string>({
   legend,
   heading,
+  optional = false,
+  fill = false,
   options,
   value,
   disabled = false,
@@ -28,9 +34,12 @@ export const RadioGroup = <T extends string>({
   const name = useId();
   return (
     <fieldset disabled={disabled}>
-      <legend className={classNames(heading && styles.heading)}>{legend}</legend>
+      <legend className={classNames(heading && styles.heading)}>
+        {legend}
+        {optional && <span className={styles.optional}> Optional</span>}
+      </legend>
       {hint && <p className={styles.hint}>{hint}</p>}
-      <div className={styles.options}>
+      <div className={classNames(styles.options, fill && styles.fill)}>
         {options.map((option) => (
           <label key={option.value} className={styles.option}>
             <input

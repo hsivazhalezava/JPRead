@@ -56,7 +56,7 @@ export const FinishLesson = ({ lesson, progress, summary, children }: FinishLess
       {done && children}
       {done ? (
         <ButtonLink to={AppRoute.LIBRARY} className={styles.button}>
-          Open Library
+          Back to the Library
         </ButtonLink>
       ) : (
         <Button

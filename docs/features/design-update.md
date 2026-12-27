@@ -11,8 +11,8 @@ Each step is one screen, and the owner checks it in the browser before the next 
 - [x] 2. Library: tables, sections, filters, paste panel
 - [x] 3. Today: start, being made, stopped and setup
 - [x] 4. Lesson bar, details and Listen
-- [ ] 5. Translate
-- [ ] 6. Tadoku
+- [x] 5. Translate
+- [x] 6. Tadoku
 - [ ] 7. Read, Words & Grammar, "Why?" and How it was made
 
 ## Decided

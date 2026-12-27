@@ -48,8 +48,8 @@ interface BookHeaderProps {
 export const BookHeader = ({ lesson }: BookHeaderProps) => {
   return (
     <HeaderLayout lesson={lesson}>
-      <p>
-        <strong>{bookLevel(lesson.book.level)}</strong>, the publisher&apos;s own scale
+      <p className={styles.scale}>
+        <strong>{bookLevel(lesson.book.level)}</strong>, <span>the publisher&apos;s own scale</span>
       </p>
     </HeaderLayout>
   );

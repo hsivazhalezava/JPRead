@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { BookLesson } from '../../api/types';
 import { accept, instance, makeBook, renderAt } from '../../test/helpers';
 import { LessonView } from './LessonView';
@@ -196,19 +196,77 @@ it('zooms the pages, and keeps the zoom on the next ones', async () => {
   expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
 });
 
-it('scrolls wide pages with Left and Right instead of moving the narration', async () => {
+it('turns the pages with Left and Right once the book is clicked, and moves the narration elsewhere', async () => {
   show(makeBook(), '/?step=read');
-  await userEvent.click(await screen.findByRole('button', { name: 'Zoom in' }));
+  const cover = await shown('Page 1 of 4');
   fireEvent.loadedMetadata(
     Object.defineProperty(audio(), 'duration', { value: 60, configurable: true }),
   );
-  const area = screen.getByRole('group', { name: 'Book pages' });
-  act(() => area.focus());
+  await userEvent.click(cover);
   await userEvent.keyboard('{ArrowRight}');
-  expect(audio().currentTime).toBe(10); // nothing to scroll
+  await shown('Pages 2-3 of 4');
+  // The button is disabled on the last page, but the book keeps the focus.
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await shown('Page 4 of 4');
+  await userEvent.keyboard('{ArrowLeft}');
+  await shown('Pages 2-3 of 4');
+  expect(audio().currentTime).toBe(0);
 
+  await userEvent.click(screen.getByRole('button', { name: 'Forward 10 seconds' }));
+  await userEvent.keyboard('{ArrowRight}');
+  expect(audio().currentTime).toBe(20);
+  await shown('Pages 2-3 of 4');
+});
+
+it('scrolls wide pages with Left and Right instead of turning them', async () => {
+  show(makeBook(), '/?step=read');
+  await userEvent.click(await screen.findByRole('button', { name: 'Zoom in' }));
+  const area = screen.getByRole('group', { name: 'Book pages' });
   Object.defineProperty(area, 'scrollWidth', { value: 2000 });
   Object.defineProperty(area, 'clientWidth', { value: 1600 });
+  act(() => area.focus());
   await userEvent.keyboard('{ArrowRight}');
-  expect(audio().currentTime).toBe(10);
+  await shown('Page 1 of 4');
+});
+
+it('shows the pages and their buttons on the full screen, and goes back', async () => {
+  let element: Element | null = null;
+  const change = (to: Element | null) => {
+    element = to;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    return Promise.resolve();
+  };
+  const define = (target: object, name: string, property: PropertyDescriptor) => {
+    Object.defineProperty(target, name, { configurable: true, ...property });
+    onTestFinished(() => void Reflect.deleteProperty(target, name));
+  };
+  define(document, 'fullscreenEnabled', { value: true });
+  define(document, 'fullscreenElement', { get: () => element });
+  define(document, 'exitFullscreen', { value: () => change(null) });
+  define(HTMLElement.prototype, 'requestFullscreen', {
+    value(this: HTMLElement) {
+      return change(this);
+    },
+  });
+
+  show(makeBook(), '/?step=read');
+  const pages = await shown('Page 1 of 4');
+  await userEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  const full = instance(element, HTMLElement);
+  expect(full).toContainElement(pages);
+  expect(full).toContainElement(screen.getByRole('button', { name: 'Next' }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Exit full screen' }));
+  expect(element).toBeNull();
+  expect(screen.getByRole('button', { name: 'Full screen' })).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  act(() => void change(null)); // Escape
+  expect(screen.getByRole('button', { name: 'Full screen' })).toBeVisible();
+});
+
+it('has no full screen button where the browser does not allow it', async () => {
+  show(makeBook(), '/?step=read');
+  await shown('Page 1 of 4');
+  expect(screen.queryByRole('button', { name: 'Full screen' })).not.toBeInTheDocument();
 });

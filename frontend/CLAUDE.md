@@ -71,7 +71,7 @@ Levels, credits and dates:
 - Show levels as "about N3", with the reasons, never as a certified level. Tadoku lessons use Tadoku's own level labels.
 - Every lesson shows its attribution (source, author, URL, licence, and "adapted from" when changed) and the original publication date, so an old article does not look like recent news.
 - A sources screen or section acknowledges EDRDG (JMdict).
-- Tadoku lessons: `BookReader` (two pages at a time, Page Up and Page Down, zoom) plus audio player, listen and read only. pdf.js is imported only by `pdfBook.ts`, which `usePdf` loads when a book is opened: import only types from it elsewhere. Tests mock `pdfBook.ts`, because jsdom has no canvas. Show them unmodified: no furigana, word lookup or sentence highlighting.
+- Tadoku lessons: `BookReader` (two pages at a time, Left and Right while the book has the focus, Page Up and Page Down anywhere, zoom, full screen) plus audio player, listen and read only. pdf.js is imported only by `pdfBook.ts`, which `usePdf` loads when a book is opened: import only types from it elsewhere. Tests mock `pdfBook.ts`, because jsdom has no canvas. Show them unmodified: no furigana, word lookup or sentence highlighting.
 
 ## Component conventions
 

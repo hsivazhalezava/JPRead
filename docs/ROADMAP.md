@@ -21,6 +21,7 @@ Not planned in detail yet:
 - **[Evaluation sets](features/evaluation-sets.md):** separate articles for each set, harder cases, new sets, and current reports and baselines for all of them.
 - **Check the grammar of every lesson.** Grammar is checked only in drafts that pass the word check, so a lesson published as harder than requested can have none checked. Check the chosen draft once before the translation, only for the notes and "Why?", without sending it back.
 - **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. On hold until the owner's list is finished.
+- **Hide the player in Read and Translate.** A way to collapse the player bar, for more room. The UI is still to be decided. The audio and the player's keys should go on while it is hidden.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases.
 - **Correct wrong furigana.** By hand, for names and what [word readings](features/word-readings.md) misses. `data/readings.yaml` corrects the audio only (D22).
 - **Measure the `main` profile.** Quality, cost and thinking levels are not measured (D41). Needs billing.

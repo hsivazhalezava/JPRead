@@ -48,7 +48,7 @@
 
 .aside {
   display: flex;
-  flex: 0 0 30rem;
+  flex: 0 0 var(--side-column);
   flex-direction: column;
   box-sizing: border-box;
   border-left: 1px solid var(--rule);

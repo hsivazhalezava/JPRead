@@ -6,8 +6,10 @@ import { IconButton } from '../../components/IconButton';
 import { LoadState } from '../../components/LoadState';
 import { BookPages } from './BookPages';
 import styles from './BookReader.module.css';
+import { ExitFullScreenIcon, FullScreenIcon } from './PlayerIcons';
 import { makeSpreads, spreadLabel } from './spreads';
 import type { StepPanelFrame } from './StepPanel';
+import { useFullScreen } from './useFullScreen';
 import type { LessonProgress } from './useLessonProgress';
 import { usePdf } from './usePdf';
 import { ZOOM_LEVELS } from './zoom';
@@ -46,9 +48,14 @@ export const BookReader = ({
   useEffect(() => {
     if (focusOnOpen) reader.current?.focus();
   }, [focusOnOpen]);
+  const fullScreen = useFullScreen(reader);
 
   const turn = (to: number) => {
-    if (to >= 0 && to < spreads.length) onSpreadChange(to);
+    if (to < 0 || to >= spreads.length) return;
+    onSpreadChange(to);
+    // The button for this direction is about to be disabled, and would lose the focus.
+    const atEnd = to === 0 || to === spreads.length - 1;
+    if (atEnd && document.activeElement instanceof HTMLButtonElement) reader.current?.focus();
   };
   usePageKeys(
     () => turn(spread - 1),
@@ -56,7 +63,7 @@ export const BookReader = ({
   );
 
   return (
-    <div ref={reader} tabIndex={-1} className={styles.reader}>
+    <div ref={reader} tabIndex={-1} data-own-arrows="" className={styles.reader}>
       <div className={styles.book}>
         {pdf && pages ? (
           <BookPages pdf={pdf} pages={pages} label={spreadLabel(pages, pageCount)} zoom={zoom} />
@@ -72,9 +79,24 @@ export const BookReader = ({
         )}
         <div className={styles.controls}>
           {pages && (
-            <div className={styles.tools}>
+            <>
+              <div className={styles.tools}>
+                <ZoomButtons zoom={zoom} onZoomChange={onZoomChange} />
+                {fullScreen.toggle && (
+                  <IconButton
+                    label={fullScreen.on ? 'Exit full screen' : 'Full screen'}
+                    onClick={fullScreen.toggle}
+                  >
+                    {fullScreen.on ? <ExitFullScreenIcon /> : <FullScreenIcon />}
+                  </IconButton>
+                )}
+              </div>
               <nav aria-label="Pages" className={styles.turn}>
-                <Button title="Page Up" disabled={spread === 0} onClick={() => turn(spread - 1)}>
+                <Button
+                  title="Left or Page Up"
+                  disabled={spread === 0}
+                  onClick={() => turn(spread - 1)}
+                >
                   Previous
                 </Button>
                 <Field label="Go to page" labelHidden>
@@ -93,15 +115,14 @@ export const BookReader = ({
                   )}
                 </Field>
                 <Button
-                  title="Page Down"
+                  title="Right or Page Down"
                   disabled={spread === spreads.length - 1}
                   onClick={() => turn(spread + 1)}
                 >
                   Next
                 </Button>
               </nav>
-              <ZoomButtons zoom={zoom} onZoomChange={onZoomChange} />
-            </div>
+            </>
           )}
           <div className={styles.finish}>
             <FinishBook progress={progress} />
@@ -112,13 +133,23 @@ export const BookReader = ({
   );
 };
 
-/** Page Up and Page Down anywhere on the page. Left and Right belong to the player. */
+/** Zoomed pages that are wider than the window: there Left and Right scroll. */
+const pansSideways = (target: Element): boolean => {
+  const area = target.closest('[data-pan]');
+  return area ? area.scrollWidth > area.clientWidth : false;
+};
+
+/** Page Up and Page Down anywhere on the page. Left and Right only while the book has the focus,
+ *  because elsewhere they belong to the player. */
 const usePageKeys = (back: () => void, forward: () => void): void => {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof HTMLSelectElement) return; // it has its own use for them
-    if (event.key === 'PageUp') back();
-    else if (event.key === 'PageDown') forward();
+    const { key, target } = event;
+    const arrows =
+      target instanceof Element && target.closest('[data-own-arrows]') && !pansSideways(target);
+    if (key === 'PageUp' || (arrows && key === 'ArrowLeft')) back();
+    else if (key === 'PageDown' || (arrows && key === 'ArrowRight')) forward();
     else return;
     event.preventDefault(); // also keeps them from moving the position slider
   });

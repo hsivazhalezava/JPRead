@@ -9,11 +9,9 @@ const within = (target: EventTarget | null, selector: string): boolean => {
   return target instanceof Element && target.closest(selector) !== null;
 };
 
-/** Left and Right scroll a focused area that is wider than its place, such as zoomed book pages. */
-const pansSideways = ({ key, target }: KeyboardEvent): boolean => {
-  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
-  const area = target instanceof Element && target.closest('[data-pan]');
-  return area ? area.scrollWidth > area.clientWidth : false;
+/** While a book has the focus, Left and Right turn or scroll its pages. */
+const belongsToBook = ({ key, target }: KeyboardEvent): boolean => {
+  return (key === 'ArrowLeft' || key === 'ArrowRight') && within(target, '[data-own-arrows]');
 };
 
 export interface PlayerActions {
@@ -37,7 +35,8 @@ const isShortcut = (event: KeyboardEvent): boolean => {
   return event.ctrlKey || event.metaKey || event.altKey;
 };
 
-/** Space, the arrows, - and + anywhere on the page, except where the learner types. */
+/** Space, the arrows, - and + anywhere on the page, except where the learner types. The arrows also
+ *  not in a book. */
 export const usePlayerKeys = (actions: PlayerActions): void => {
   // A clicked button keeps the focus, but Space should still play. Only for someone who moves
   // through the page with Tab does Space belong to the focused button.
@@ -52,7 +51,7 @@ export const usePlayerKeys = (actions: PlayerActions): void => {
     if (event.key === 'Tab') tabbing.current = true;
     const action = KEY_ACTIONS[event.key];
     if (!action || isShortcut(event) || within(event.target, TYPING)) return;
-    if (belongsToButton(event) || pansSideways(event)) return;
+    if (belongsToButton(event) || belongsToBook(event)) return;
     actions[action]();
     event.preventDefault();
     event.stopPropagation();

@@ -17,15 +17,17 @@ export const RateLesson = ({ rating }: RateLessonProps) => {
   const { value, rate, busy, error } = rating;
   return (
     <RadioGroup
-      legend="How hard was it? (optional)"
+      legend="How hard was it?"
+      optional
       heading
+      fill
       options={RATINGS}
       value={value}
       disabled={busy}
-      hint="This is development data for checking lesson quality. It does not change future lessons or your level."
+      hint="This is development data for checking lessons. It changes neither later lessons nor your level."
       onChange={rate}
     >
-      {value && !busy && !error && <p role="status">Your rating is saved.</p>}
+      {value && !busy && !error && <p role="status">Saved. You can change it, but not clear it.</p>}
       <ErrorText error={error} />
     </RadioGroup>
   );

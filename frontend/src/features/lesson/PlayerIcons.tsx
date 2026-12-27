@@ -14,6 +14,12 @@ export const PlayIcon = () => <Icon path="M8 5v14l11-7z" />;
 export const PauseIcon = () => <Icon path="M7 5h4v14H7zM13 5h4v14h-4z" />;
 export const PreviousIcon = () => <Icon path="M6 5h2v14H6zM20 5v14L9 12z" />;
 export const NextIcon = () => <Icon path="M16 5h2v14h-2zM4 5v14l11-7z" />;
+export const FullScreenIcon = () => (
+  <Icon path="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z" />
+);
+export const ExitFullScreenIcon = () => (
+  <Icon path="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z" />
+);
 export const ChevronIcon = ({ up }: { up: boolean }) => (
   <Icon
     path={

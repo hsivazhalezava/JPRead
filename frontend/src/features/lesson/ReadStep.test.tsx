@@ -19,7 +19,7 @@ import styles from './ReadStep.module.css';
 const show = (changes: Partial<TextLesson> = {}, current: number | null = 0, furigana = true) => {
   return render(
     <ReadStep
-      frame={{ next: null, focusOnOpen: false, openStep: vi.fn() }}
+      frame={{ next: null, focusOnOpen: false }}
       lesson={makeLesson(changes)}
       current={current}
       furigana={furigana}

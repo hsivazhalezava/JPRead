@@ -3,6 +3,12 @@
   font-weight: 700;
 }
 
+.optional {
+  color: var(--muted);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
 .hint {
   margin-top: 0;
   color: var(--muted);
@@ -25,6 +31,12 @@
   background: var(--card);
   padding: 0 var(--space-5);
   cursor: pointer;
+}
+
+.fill .option {
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0 var(--space-3);
 }
 
 /* Invisible but still there, so that the keyboard and screen readers get a real radio button. */

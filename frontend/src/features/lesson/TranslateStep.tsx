@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import type { SentenceFeedback, TextLesson } from '../../api/types';
-import { Button } from '../../components/Button';
 import { Switch } from '../../components/Switch';
 import { FinishLesson } from './FinishLesson';
 import { RateLesson } from './RateLesson';
@@ -96,15 +95,10 @@ export const TranslateStep = ({
             >
               <RateLesson rating={rating} />
             </FinishLesson>
-            {progress.done && (
-              <Button variant="link" className={styles.back} onClick={() => frame.openStep('read')}>
-                Back to the text
-              </Button>
-            )}
           </TranslateActions>
         )
       }
-      asideLabel="Translation actions"
+      asideLabel="Your translations"
     >
       <ol className={styles.list}>
         {sentences.map((sentence) => {

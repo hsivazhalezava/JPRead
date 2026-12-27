@@ -37,18 +37,18 @@ it('says when the narration cannot be loaded, and loads it again on request', as
 it('shows the position and moves with the slider and the buttons', async () => {
   show();
   expect(position()).toHaveAttribute('aria-valuetext', '0:00 of 4:51');
-  expect(screen.getByRole('button', { name: 'Back 10 s' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Back 10 seconds' })).toBeDisabled();
 
   playTo(65.4);
   expect(position()).toHaveAttribute('aria-valuetext', '1:05 of 4:51');
-  await userEvent.click(screen.getByRole('button', { name: 'Forward 10 s' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Forward 10 seconds' }));
   expect(audio().currentTime).toBeCloseTo(75.4);
 
   fireEvent.change(position(), { target: { value: '285' } });
   expect(audio().currentTime).toBe(285);
-  await userEvent.click(screen.getByRole('button', { name: 'Forward 10 s' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Forward 10 seconds' }));
   expect(audio().currentTime).toBe(291); // not past the end
-  expect(screen.getByRole('button', { name: 'Forward 10 s' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Forward 10 seconds' })).toBeDisabled();
 });
 
 it('goes back to the start when the narration ends', async () => {

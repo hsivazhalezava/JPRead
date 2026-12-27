@@ -41,13 +41,13 @@ export const BookPlayer = ({ url, layout }: BookPlayerProps) => {
       playing={playing}
       onPlayingChange={setPlaying}
       back={{
-        label: `Back ${JUMP_SECONDS} s`,
+        label: `Back ${JUMP_SECONDS} seconds`,
         icon: `-${JUMP_SECONDS}`,
         disabled: time === 0,
         onClick: () => seek(time - JUMP_SECONDS),
       }}
       forward={{
-        label: `Forward ${JUMP_SECONDS} s`,
+        label: `Forward ${JUMP_SECONDS} seconds`,
         icon: `+${JUMP_SECONDS}`,
         disabled: time >= duration,
         onClick: () => seek(time + JUMP_SECONDS),

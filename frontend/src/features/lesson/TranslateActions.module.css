@@ -32,7 +32,7 @@
 }
 
 .buttons > * {
-  flex: 1 1 auto;
+  flex: 1 1 0;
 }
 
 .ask {
@@ -40,9 +40,24 @@
 }
 
 .actions .small {
-  margin-bottom: 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.actions .small:last-child {
+  margin-bottom: 0;
+}
+
+.failed {
+  border: 1px solid var(--bad);
+  border-radius: var(--radius-md);
+  background: var(--bad-bg);
+  padding: var(--space-4);
+}
+
+.raw {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .actions .privacy {

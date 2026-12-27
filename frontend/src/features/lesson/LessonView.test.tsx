@@ -166,13 +166,16 @@ it('stores a rating and says what it is for', async () => {
   accept('put', '/lessons/run1/progress', { status: 'done', last_step: 'read' });
   show(makeLesson({ progress: DONE }), '/?step=translate');
   await openColumn('Your translations');
-  expect(screen.getByText(/development data/)).toHaveTextContent('does not change future lessons');
+  expect(screen.getByText(/development data/)).toHaveTextContent(
+    'neither later lessons nor your level',
+  );
   await userEvent.click(screen.getByRole('radio', { name: 'Too hard' }));
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Too hard' })).toBeChecked());
   expect(rated).toEqual([{ rating: 'too_hard' }]);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Back to the text' }));
-  expect(screen.getByRole('region', { name: 'Read' }).contains(document.activeElement)).toBe(true);
+  expect(screen.getByText('Saved. You can change it, but not clear it.')).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
   await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
   expect(screen.getByRole('radio', { name: 'Too hard' })).toBeChecked();
 });
@@ -194,18 +197,16 @@ it('asks for feedback on filled in sentences, without revealing the references',
   expect(screen.getByRole('button', { name: 'Get feedback' })).toBeDisabled();
   const input = screen.getByLabelText('Your translation of sentence 1');
   await userEvent.type(input, 'A company.');
-  await userEvent.click(screen.getByRole('button', { name: 'Get feedback on 1 translation' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Get feedback' }));
 
   expect(await screen.findByText('Meaning correct.')).toBeVisible();
   expect(asked).toEqual([{ translations: [{ sentence: 1, translation: 'A company.' }] }]);
   expect(screen.queryByText(/made an announcement/)).not.toBeInTheDocument();
-  // Nothing new to send. A changed translation has no feedback yet.
-  expect(screen.queryByText('No feedback yet')).not.toBeInTheDocument();
+  // Nothing new to send, until the translation changes.
   expect(screen.getByRole('button', { name: 'All translations have feedback' })).toBeDisabled();
   await userEvent.type(input, ' No.');
   expect(screen.queryByText('Meaning correct.')).not.toBeInTheDocument();
-  expect(screen.getByText('No feedback yet')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Get feedback on 1 translation' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Get feedback' })).toBeEnabled();
 });
 
 it.each<[CoachVerdict, string]>([
@@ -229,7 +230,7 @@ it('shows stored feedback again, and why a request failed', async () => {
   expect(screen.getByText(/会社 is a company/)).toBeVisible();
 
   await userEvent.type(screen.getByLabelText('Your translation of sentence 2'), 'Train.');
-  await userEvent.click(screen.getByRole('button', { name: 'Get feedback on 1 translation' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Get feedback' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('No feedback this time.');
   expect(screen.getByLabelText('Your translation of sentence 2')).toHaveValue('Train.');
 
@@ -307,6 +308,7 @@ it('hides references again, one or all', async () => {
   expect(screen.getByRole('button', { name: 'Reveal all references' })).toBeDisabled();
 
   await userEvent.click(screen.getByRole('button', { name: 'Hide reference for sentence 1' }));
+  expect(screen.getByRole('button', { name: 'Reveal reference for sentence 1' })).toHaveFocus();
   expect(screen.queryByText(/made an announcement/)).not.toBeInTheDocument();
   expect(screen.getByText(/A train/)).toBeVisible();
   await userEvent.click(hideAll);
@@ -324,7 +326,7 @@ it('counts the translated sentences, without spaces as one', async () => {
 
 it('hides the side column of Translate with its button, and shows it with the switch', async () => {
   show(makeLesson(), '/?step=translate');
-  const column = () => screen.queryByRole('complementary', { name: 'Translation actions' });
+  const column = () => screen.queryByRole('complementary', { name: 'Your translations' });
   expect(column()).not.toBeInTheDocument();
   await openColumn('Your translations');
   expect(column()).toBeVisible();

@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { LessonStep } from '../../api/types';
 import styles from './StepPanel.module.css';
 
 /** What LessonFrame gives to every step but Listen. */
@@ -7,8 +6,6 @@ export interface StepPanelFrame {
   /** The Next button. Goes after the content. */
   next: ReactNode;
   focusOnOpen: boolean;
-  /** Open another step from inside this one, with the focus on it. */
-  openStep: (step: LessonStep) => void;
 }
 
 interface StepPanelProps {

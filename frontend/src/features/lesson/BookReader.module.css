@@ -15,6 +15,12 @@
   min-height: 25rem;
 }
 
+/* Without a colour of its own, the browser's black would show through. */
+.reader:fullscreen {
+  background: var(--bg);
+  padding: var(--space-3) var(--space-5);
+}
+
 /* Inside, so that the edges of the screen do not cut it off. */
 .reader:focus-visible {
   outline-offset: -3px;
@@ -66,9 +72,8 @@
 
 .tools {
   display: flex;
-  grid-column: 2;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .zoom {
@@ -86,6 +91,7 @@
 
 .turn {
   display: flex;
+  grid-column: 2;
   align-items: center;
   gap: var(--space-3);
 }

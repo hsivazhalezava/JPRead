@@ -89,6 +89,12 @@
   padding: var(--space-8) var(--space-8) var(--space-6);
 }
 
+/* Safe: from the top if it is higher than the window. */
+.listen.centred {
+  justify-content: safe center;
+  padding-top: var(--space-6);
+}
+
 .listen > * {
   flex: none;
   box-sizing: border-box;
