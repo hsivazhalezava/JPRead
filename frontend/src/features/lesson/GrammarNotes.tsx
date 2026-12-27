@@ -72,7 +72,7 @@ export const GrammarNotes = ({
               {context && <MarkedPhrase text={context} phrase={note.phrase} furigana={furigana} />}
               <p className={styles.explanation}>
                 {note.explanation}{' '}
-                <span className={styles.muted}>In sentence {note.sentence} of the text.</span>
+                <span className={styles.muted}>Sentence {note.sentence} of the text.</span>
               </p>
               {note.examples.length > 0 && (
                 <ul aria-label="Examples" className={styles.examples}>

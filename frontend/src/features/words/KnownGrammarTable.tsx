@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import type { KnownGrammar } from '../../api/types';
-import { Button } from '../../components/Button';
 import { Pager } from '../../components/Pager';
 import { pageOf } from '../../components/pages';
 import { Table } from '../../components/Table';
 import { formatShortDate } from '../../utils/format';
 import { FromLesson } from './FromLesson';
+import { RemovableRow } from './RemovableRow';
+import type { RemovableRows } from './useRemovable';
 import styles from './WordsPage.module.css';
 
 const PAGE = 11;
 
 interface KnownGrammarTableProps {
   patterns: KnownGrammar[];
-  disabled: boolean;
-  onRemove: (pattern: KnownGrammar) => void;
+  rows: RemovableRows<KnownGrammar>;
 }
 
-export const KnownGrammarTable = ({ patterns, disabled, onRemove }: KnownGrammarTableProps) => {
+export const KnownGrammarTable = ({ patterns, rows }: KnownGrammarTableProps) => {
   const [wanted, setPage] = useState(0);
-  const { rows, page } = pageOf(patterns, wanted, PAGE);
+  const { rows: shown, page } = pageOf(patterns, wanted, PAGE);
   return (
     <>
       <Table fixed>
@@ -37,26 +37,16 @@ export const KnownGrammarTable = ({ patterns, disabled, onRemove }: KnownGrammar
           </tr>
         </thead>
         <tbody>
-          {rows.map((known) => (
-            <tr key={known.id}>
-              <th scope="row" lang="ja" className={styles.word}>
+          {shown.map((known) => (
+            <RemovableRow key={known.id} item={known} name={known.pattern} rows={rows} columns={4}>
+              <th scope="row" lang="ja" className={styles.word} title={known.pattern}>
                 {known.pattern}
               </th>
               <td className={styles.lesson}>
                 <FromLesson id={known.lesson_id} title={known.lesson_title} />
               </td>
               <td className={styles.saved}>{formatShortDate(known.known_at)}</td>
-              <td>
-                <Button
-                  variant="link"
-                  aria-label={`Remove ${known.pattern}`}
-                  disabled={disabled}
-                  onClick={() => onRemove(known)}
-                >
-                  Remove
-                </Button>
-              </td>
-            </tr>
+            </RemovableRow>
           ))}
         </tbody>
       </Table>

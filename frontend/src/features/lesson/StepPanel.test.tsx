@@ -5,7 +5,7 @@ import { StepPanel } from './StepPanel';
 it('shows the content, Next and the side column, and takes the focus if asked to', () => {
   render(
     <StepPanel
-      frame={{ next: <button>Next</button>, focusOnOpen: true }}
+      frame={{ next: <button>Next</button>, footer: null, focusOnOpen: true }}
       toolbar="Tools"
       aside="Words"
       asideLabel="Glossary"

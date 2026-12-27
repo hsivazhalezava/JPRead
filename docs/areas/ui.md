@@ -26,7 +26,7 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
 
-**Grammar in Read.** A "Grammar" switch in the toolbar, on at first, marks the phrase of each note in the text. The mark looks different from the current sentence and from the line under words. A lesson without notes has no switch. The card of a word in a marked phrase has a line that opens the note, also with the switch off.
+**Grammar in Read.** A "Highlight grammar" switch in the toolbar, on at first, marks the phrase of each note in the text. The mark looks different from the current sentence. A lesson without notes has no switch. The card of a word in a marked phrase has a line that opens the note, also with the switch off.
 
 - An open note shows its clause of the text, from comma to comma. Code finds it. If the phrase is in the sentence twice, the first one is marked.
 - "I know this" on a note adds its pattern to the known ones, and pressing it again undoes it. The note stays in the lesson and marked in the text, because only later lessons change (D43).
@@ -77,7 +77,6 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 Where the app differs on purpose:
 
 - Credits come from `attribution` in the API, never a fixed text. `LessonFooter` only shortens it: a licence name becomes the link to the licence, and the address of the original is replaced by a short link after the text. Links without an address in the mockups have one in the app.
-- The credits are one strip at the bottom of the window, the same in every step (owner, 2026-12-27). In the mockups they are under the content, with another width in each step.
 - The lesson bar has the colour of the player bar, and the open details have a tint, so that they are not taken for one block (owner, 2026-12-27). In the mockups all of it has the page background.
 - "Remake lesson" is in the details but disabled, until [remake lessons](../features/remake-lessons.md) is built.
 - Level and rating are real radio inputs that look like buttons.
@@ -90,6 +89,8 @@ Where the app differs on purpose:
 - A paste is "about N sentences": the app splits the text itself.
 - Setup names the path of the JLPT word list, `data/jlpt/jlpt_vocab.csv`, and has no link to it, because the list is not published.
 - In Translate, the count, feedback and references stay in the side column after the lesson is finished. Only the finish part at its end changes.
+- In "Why?", the note about a text that is harder for others does not say that the known words made it fit, as the mockup does. The estimate can also come from the grammar.
+- The lists in Words & Grammar have pages, and the credit for JMdict under them. The mockup has neither. Undo is where Remove was, not beside the text, and an empty list has no line above it.
 - If the coach fails, the message does not say that it did not answer, as the mockup does. The guardrail (D35) can also stop a request, so the raw error gives the reason.
 - In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
 - The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.

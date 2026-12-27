@@ -46,6 +46,14 @@ export const WordCard = ({
 }: WordCardProps) => {
   const { dictionary_form: word, reading, level } = token;
   const hard = countsAsHard(token, targetLevel, glossaryItem !== undefined);
+  const levelText = level ? `about ${level}` : hard && 'not in the word list';
+  const meaning = glossaryItem ? (
+    <MeaningText meaning={glossaryItem.meaning} source={glossaryItem.meaning_source} />
+  ) : (
+    <DictionaryMeaning word={word} reading={reading} />
+  );
+  // Without a level or a note, the meaning takes their place beside the buttons.
+  const hasFacts = Boolean(levelText) || grammarNotes.length > 0;
   const listError = wordLists.saved.error ?? wordLists.known.error;
   return (
     <span className={styles.card} data-large-card={grammarNotes.length > 0 || undefined}>
@@ -67,18 +75,11 @@ export const WordCard = ({
       <span lang="ja" className={styles.reading}>
         {reading}
       </span>
-      {glossaryItem ? (
-        <MeaningText meaning={glossaryItem.meaning} source={glossaryItem.meaning_source} />
-      ) : (
-        <DictionaryMeaning word={word} reading={reading} />
-      )}
+      {hasFacts && meaning}
       <span className={styles.foot}>
         <span className={styles.facts}>
-          {(level ?? hard) && (
-            <span className={styles.level}>
-              JLPT: {level ? `about ${level}` : 'not in the word list'}
-            </span>
-          )}
+          {!hasFacts && meaning}
+          {levelText && <span className={styles.level}>JLPT: {levelText}</span>}
           {grammarNotes.map((note) => (
             <Button
               key={note.pattern}
@@ -110,7 +111,7 @@ const DictionaryMeaning = ({ word, reading }: DictionaryMeaningProps) => {
   const query = new URLSearchParams({ word, reading });
   const { data, error } = useGet<Meaning>(`${apiPaths.meanings}?${query.toString()}`);
   if (error) return <span>{error}</span>;
-  if (!data) return <span>Looking up the meaning...</span>;
+  if (!data) return <span className={styles.muted}>Looking up the meaning...</span>;
   return <MeaningText meaning={data.meaning} source={data.meaning_source} />;
 };
 
@@ -120,7 +121,9 @@ interface MeaningTextProps {
 }
 
 const MeaningText = ({ meaning, source }: MeaningTextProps) => {
-  if (meaning === null) return <span>No meaning found in the dictionary.</span>;
+  if (meaning === null) {
+    return <span className={styles.muted}>No meaning found in the dictionary.</span>;
+  }
   return (
     <span data-large-card={meaning.length > LONG_MEANING || undefined}>
       {meaning}

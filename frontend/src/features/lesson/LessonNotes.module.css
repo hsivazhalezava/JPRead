@@ -47,6 +47,11 @@
 
 .ja {
   font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.reading {
+  font-size: var(--text-sm);
 }
 
 .muted {
@@ -100,12 +105,36 @@
 }
 
 .know {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
 
-.marked {
+.list .know {
+  font-weight: 600;
+}
+
+.know svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 0.875rem;
+}
+
+.list .known:enabled,
+.list .known:hover:enabled {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--on-accent);
+}
+
+.note .marked {
   margin: 0;
-  font-size: var(--text-ja-md);
+  font-size: var(--text-lg);
+  line-height: var(--leading-ja);
 }
 
 .examples {

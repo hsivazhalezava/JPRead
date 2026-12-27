@@ -1,63 +1,36 @@
 import { apiPaths } from '../../api/paths';
 import type { KnownGrammar } from '../../api/types';
-import { ButtonLink } from '../../components/ButtonLink';
-import { EmptyState } from '../../components/EmptyState';
 import { ErrorText } from '../../components/ErrorText';
 import { LoadState } from '../../components/LoadState';
 import { count } from '../../utils/format';
-import { AppRoute } from '../../utils/routes';
 import { KnownGrammarTable } from './KnownGrammarTable';
-import { RemovedNotice } from './RemovedNotice';
+import { NoEntries } from './NoEntries';
 import { useRemovable } from './useRemovable';
 import styles from './WordsPage.module.css';
 
 export const KnownGrammarList = () => {
-  const { data, error, reload, busy, changeError, removed, onRemove, onUndo } =
-    useRemovable<KnownGrammar>({
-      path: apiPaths.knownGrammar,
-      itemPath: apiPaths.knownPattern,
-    });
-  if (!data) return <LoadState error={error} onRetry={reload} />;
+  const { items, left, error, reload, changeError, rows } = useRemovable<KnownGrammar>({
+    path: apiPaths.knownGrammar,
+    itemPath: apiPaths.knownPattern,
+  });
+  if (!items) return <LoadState error={error} onRetry={reload} />;
+  if (items.length === 0) {
+    return (
+      <NoEntries title="No known grammar yet">
+        While you read, press <strong>I know this</strong> in a grammar note. New lessons then
+        don&apos;t explain it.
+      </NoEntries>
+    );
+  }
   return (
     <>
-      {data.length > 0 && (
-        <div className={styles.top}>
-          <span>{count(data.length, 'known pattern')}. New lessons do not explain them.</span>
-        </div>
-      )}
+      <div className={styles.top}>
+        <span role="status">
+          {count(left.length, 'known pattern')}. New lessons do not explain them.
+        </span>
+      </div>
       <ErrorText error={changeError} />
-      <RemovedNotice
-        name={removed?.pattern ?? null}
-        busy={busy}
-        onUndo={() => removed && onUndo(removed)}
-      />
-      {data.length > 0 ? (
-        <KnownGrammarTable patterns={data} disabled={busy} onRemove={onRemove} />
-      ) : (
-        <NoGrammar />
-      )}
+      <KnownGrammarTable patterns={items} rows={rows} />
     </>
-  );
-};
-
-const NoGrammar = () => {
-  const preview = (
-    <div className={styles.card}>
-      <strong lang="ja">〜によると</strong>
-      <div>according to</div>
-      <span className={styles.save}>I know this</span>
-    </div>
-  );
-  return (
-    <EmptyState title="No known grammar yet" preview={preview}>
-      <p>
-        In the Read step, open a grammar note you do not need and choose{' '}
-        <strong>I know this</strong>.
-      </p>
-      <p>New lessons do not explain the patterns in this list.</p>
-      <ButtonLink variant="primary" to={AppRoute.TODAY}>
-        Go to Today
-      </ButtonLink>
-    </EmptyState>
   );
 };

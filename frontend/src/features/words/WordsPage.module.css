@@ -16,6 +16,15 @@
   max-width: 32rem;
 }
 
+/* One line per row. The rest is in the tooltip. */
+.word,
+.line,
+.lesson {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .word {
   font-size: var(--text-lg);
 }
@@ -30,68 +39,57 @@
   white-space: nowrap;
 }
 
-.note {
+/* A little more than its content, so that a removed row is as high and Undo is where Remove was. */
+.row {
+  height: 3.625rem;
+}
+
+.removed {
+  background: var(--soft);
+}
+
+.removed > td:first-child {
+  padding-left: var(--space-3);
+}
+
+.credit {
   margin-top: var(--space-5);
   color: var(--muted);
 }
 
-/* The picture on the empty screen. */
-.card {
-  width: fit-content;
-  margin: 0 auto;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  padding: var(--space-4) var(--space-5);
+.empty {
+  padding: var(--space-6) 0;
 }
 
-.card strong {
-  font-size: var(--text-lg);
+.empty h2 {
+  margin: 0;
 }
 
-.save {
-  display: inline-block;
-  margin-top: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--accent);
-  padding: var(--space-1) var(--space-3);
-  color: var(--on-accent);
-  font-size: var(--text-sm);
+.empty p {
+  margin: var(--space-3) 0 var(--space-5);
 }
 
-.sentence {
-  margin-bottom: 0;
-  font-size: var(--text-ja-lg);
-  text-align: center;
-}
-
-.marked {
-  background: var(--selected);
-  text-decoration: underline dotted var(--accent);
-  text-underline-offset: 0.3em;
-}
-
-/* Of the table. The lesson takes the rest. */
+/* Of the tables. The meaning, or the lesson of a pattern, takes the rest. */
 .wordColumn {
-  width: 13%;
+  width: 11.25rem;
 }
 
 .patternColumn {
-  width: 35%;
+  width: 18.75rem;
 }
 
 .readingColumn {
-  width: 16%;
+  width: 12.5rem;
 }
 
-.meaningColumn {
-  width: 22%;
+.lessonColumn {
+  width: 35rem;
 }
 
 .savedColumn {
-  width: 10%;
+  width: 8.75rem;
 }
 
 .removeColumn {
-  width: 8%;
+  width: 6.25rem;
 }

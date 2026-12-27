@@ -77,22 +77,19 @@ export const ReadStep = ({
           >
             Original text beside it
           </Switch>
-          {why && (
-            <span id={whyId} className={styles.why}>
-              {why}
-            </span>
-          )}
           {lesson.grammar_notes.length > 0 && (
             <Switch checked={showGrammar} onChange={onShowGrammarChange}>
-              Grammar
+              Highlight grammar
             </Switch>
           )}
           <Switch ref={notesSwitch} checked={notes} onChange={changeNotes}>
             Glossary and grammar
           </Switch>
-          <span className={styles.hint}>
-            Point at an underlined word to look it up. Click to keep it open.
-          </span>
+          {why && (
+            <span id={whyId} className={styles.why}>
+              {why}
+            </span>
+          )}
         </>
       }
       wide

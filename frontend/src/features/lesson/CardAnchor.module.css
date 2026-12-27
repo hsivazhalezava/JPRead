@@ -15,6 +15,7 @@
   padding-top: var(--space-2);
   width: var(--card-width);
   font-size: var(--text-md);
+  letter-spacing: normal; /* the text around it has some */
   line-height: var(--leading-tight);
   white-space: normal;
 }

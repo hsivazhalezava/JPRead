@@ -35,6 +35,16 @@ it('hides the text in Listen and shows where the article comes from', async () =
   );
 });
 
+it('has the credits at the end of the content that scrolls, in every step', async () => {
+  show(makeLesson());
+  const credits = () => screen.getByText(/CC BY 4.0/);
+  expect(screen.getByRole('region', { name: 'Listen' })).toContainElement(credits());
+  for (const step of ['2. Read', '3. Translate']) {
+    await userEvent.click(screen.getByRole('button', { name: step }));
+    expect(credits().closest('[data-step-panel]')).not.toBeNull();
+  }
+});
+
 it('keeps the translations when moving between steps', async () => {
   show(makeLesson(), '/?step=translate');
   await userEvent.type(screen.getByLabelText('Your translation of sentence 1'), 'A company.');
@@ -359,7 +369,7 @@ it('shows the lesson details on request, keeping the steps and the audio', async
   expect(screen.queryByText(/Originally published/)).not.toBeInTheDocument();
 });
 
-const grammarSwitch = () => screen.queryByRole('switch', { name: 'Grammar' });
+const grammarSwitch = () => screen.queryByRole('switch', { name: 'Highlight grammar' });
 const marked = (container: HTMLElement) => {
   return [...container.querySelectorAll(`.${readStyles.grammar}`)].map((mark) => mark.textContent);
 };
@@ -369,7 +379,7 @@ it('marks the grammar in Read at first, until it is switched off', async () => {
   expect(grammarSwitch()).toBeChecked();
   expect(marked(container)).toEqual([expect.stringMatching(/^会社.*が$/)]);
 
-  await userEvent.click(screen.getByRole('switch', { name: 'Grammar' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Highlight grammar' }));
   expect(marked(container)).toEqual([]);
   await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
   await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
@@ -405,7 +415,7 @@ it('shows the level of a grammar note, if it has one', async () => {
 
 it('opens the grammar note by keyboard, also with the marks off', async () => {
   show(makeLesson(), '/?step=read');
-  await userEvent.click(screen.getByRole('switch', { name: 'Grammar' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Highlight grammar' }));
   screen.getByRole('button', { name: /^会社/ }).focus();
   await userEvent.keyboard('{Enter}');
   while (document.activeElement?.textContent !== 'Grammar: 〜が') await userEvent.tab();

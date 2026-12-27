@@ -6,14 +6,30 @@
   margin: 0 var(--space-1);
   border: 1px solid;
   border-radius: var(--radius-pill);
-  background: var(--warn-bg);
+  background: var(--bg); /* it can lie over the end of the highlight */
   width: 1.25rem;
   height: 1.25rem;
   color: var(--warn);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1;
-  vertical-align: middle;
+  /* The middle of the circle at the middle of the kanji. "middle" goes by the Latin letters, which
+     is too low. */
+  vertical-align: calc(0.38em - 0.5625rem);
   cursor: pointer;
   user-select: none;
+}
+
+.flag svg {
+  width: 100%;
+  fill: currentcolor;
+}
+
+.afterGap {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.open {
+  background: var(--warn-bg);
+}
+
+.title {
+  flex: 1;
 }

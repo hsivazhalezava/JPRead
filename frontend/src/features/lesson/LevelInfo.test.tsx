@@ -48,8 +48,8 @@ it('names the known grammar that was not counted', async () => {
   answer('/runs/run1/making', makeMaking({ drafts: [makeDraft({ grade })] }));
   render(<LevelInfo lesson={makeLesson()} />);
   await userEvent.click(screen.getByRole('button', { name: 'Why about N3?' }));
-  expect(await screen.findByText(/Grammar you know, not counted/)).toHaveTextContent(
-    'Grammar you know, not counted: 〜ざるを得ない',
+  expect(await screen.findByText(/Not counted/)).toHaveTextContent(
+    'Not counted, because you know them: 〜ざるを得ない (grammar)',
   );
 });
 
@@ -65,10 +65,11 @@ const openWhy = async (grade: Partial<GradeReport>, level = 'N3') => {
   await screen.findByRole('list');
 };
 
-it('names the known words that were not counted', async () => {
-  await openWhy({ known_words: knownWords });
-  expect(screen.getByText(/Words you know, not counted/)).toHaveTextContent(
-    'Words you know, not counted: 握手 (N2)、競泳',
+it('names the known words that were not counted, in one line with the grammar', async () => {
+  const pattern = { phrase: '食べた後', pattern: '〜た後', level: 'N4', suggestion: '' };
+  await openWhy({ known_words: knownWords, known_grammar: [pattern] });
+  expect(screen.getByText(/Not counted/)).toHaveTextContent(
+    'Not counted, because you know them: 握手 (N2)、競泳 (words), 〜た後 (grammar)',
   );
   expect(screen.queryByText(/For most learners/)).not.toBeInTheDocument();
 });

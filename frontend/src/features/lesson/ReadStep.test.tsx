@@ -19,7 +19,7 @@ import styles from './ReadStep.module.css';
 const show = (changes: Partial<TextLesson> = {}, current: number | null = 0, furigana = true) => {
   return render(
     <ReadStep
-      frame={{ next: null, focusOnOpen: false }}
+      frame={{ next: null, footer: null, focusOnOpen: false }}
       lesson={makeLesson(changes)}
       current={current}
       furigana={furigana}
@@ -78,7 +78,7 @@ it('shows the card while the focus is on the word or in the card', async () => {
   show();
   await userEvent.tab(); // Furigana
   await userEvent.tab(); // Original text
-  await userEvent.tab(); // Grammar
+  await userEvent.tab(); // Highlight grammar
   await userEvent.tab(); // Glossary and grammar
   await userEvent.tab();
   expect(word('会社')).toHaveFocus();
@@ -433,13 +433,15 @@ it('says why a word could not be saved', async () => {
 
 it('flags a doubtful reading after the sentence, and explains it on hover or click', async () => {
   const { container } = show({}, 1);
-  const flag = screen.getByRole('button', { name: 'Check reading' });
+  const flag = screen.getByRole('button', { name: /^Sentence 2: the voice may differ/ });
   expect(container.querySelector('[aria-current]')).toHaveTextContent('電車');
   expect(container.querySelector('[aria-current]')).not.toContainElement(flag);
-  expect(screen.queryByText(/The voice may read/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/the voice may read/)).not.toBeInTheDocument();
 
   await userEvent.hover(flag);
-  expect(screen.getByRole('status')).toHaveTextContent(/The voice may read a word/);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'In sentence 2, the voice may read a word differently from the furigana.',
+  );
   await userEvent.unhover(flag);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
@@ -448,6 +450,11 @@ it('flags a doubtful reading after the sentence, and explains it on hover or cli
   expect(screen.getByRole('status')).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+  await userEvent.click(flag);
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(flag).toHaveFocus();
 });
 
 const isLarge = () => screen.getByRole('status').querySelector('[data-large-card]') !== null;

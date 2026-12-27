@@ -14,6 +14,11 @@ it('keeps the card inside the panel near the right edge and near the player bar'
   expect(placeCard(word(100, 800), panel, card)).toEqual({ above: true, alignRight: false });
 });
 
+it('goes to the left from a word in the right half', () => {
+  expect(placeCard(word(660, 300), panel, card).alignRight).toBe(false);
+  expect(placeCard(word(690, 300), panel, card).alignRight).toBe(true);
+});
+
 it('takes the side with more room when the card fits on neither', () => {
   const low = { ...panel, bottom: 500 };
   expect(placeCard(word(100, 220), low, card).above).toBe(false);

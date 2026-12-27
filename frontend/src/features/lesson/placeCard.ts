@@ -8,7 +8,8 @@ type Box = Pick<DOMRect, 'left' | 'top' | 'bottom' | 'right'>;
 export interface CardPlace {
   /** Over the word, where the player bar is too near under it. */
   above: boolean;
-  /** Its right edge is at the end of the word, so that it goes to the left. */
+  /** Its right edge is at the end of the word, so that it goes to the left. For words in the right
+   *  half, and where it would not fit. */
   alignRight: boolean;
 }
 
@@ -32,8 +33,9 @@ export const cardSize = (): CardSize => {
 /** Where the card of a word fits inside the panel that scrolls. */
 export const placeCard = (word: Box, panel: Box, card: CardSize): CardPlace => {
   const below = panel.bottom - word.bottom;
+  const inRightHalf = word.left + word.right > panel.left + panel.right;
   return {
     above: below < card.height && word.top - panel.top > below,
-    alignRight: word.left + card.width > panel.right,
+    alignRight: inRightHalf || word.left + card.width > panel.right,
   };
 };

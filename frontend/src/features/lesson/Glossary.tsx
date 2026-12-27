@@ -24,7 +24,7 @@ export const Glossary = ({ items, targetLevel, wordLists }: GlossaryProps) => {
               <span lang="ja" className={styles.ja}>
                 {item.word}
               </span>{' '}
-              <span lang="ja" className={styles.muted}>
+              <span lang="ja" className={styles.reading}>
                 {item.reading}
               </span>
               <p>

@@ -1,8 +1,6 @@
 .text {
   border-radius: var(--radius-sm);
   cursor: pointer;
-  text-decoration: underline dotted var(--accent);
-  text-underline-offset: 0.3em;
 }
 
 .open {

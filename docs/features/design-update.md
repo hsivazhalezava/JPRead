@@ -13,7 +13,9 @@ Each step is one screen, and the owner checks it in the browser before the next 
 - [x] 4. Lesson bar, details and Listen
 - [x] 5. Translate
 - [x] 6. Tadoku
-- [ ] 7. Read, Words & Grammar, "Why?" and How it was made
+- [x] 7. Read and "Why?"
+- [x] 8. Words & Grammar
+- [ ] 9. How it was made
 
 ## Decided
 

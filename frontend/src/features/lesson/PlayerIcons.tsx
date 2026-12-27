@@ -20,6 +20,7 @@ export const FullScreenIcon = () => (
 export const ExitFullScreenIcon = () => (
   <Icon path="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z" />
 );
+export const ExclamationIcon = () => <Icon path="M10.75 5h2.5v9h-2.5zM10.75 16.5h2.5V19h-2.5z" />;
 export const ChevronIcon = ({ up }: { up: boolean }) => (
   <Icon
     path={

@@ -49,22 +49,37 @@ it('lists the words with their lesson, and removes one', async () => {
   expect(screen.queryByText(/JMdict/)).not.toBeInTheDocument();
 
   const undone = accept('post', '/undo', {});
-  expect(screen.getByRole('status')).toHaveTextContent('Removed 駅.');
+  expect(screen.getByRole('row', { name: /^Removed 駅\./ })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Removed 駅.');
+  const undoCell = screen.getByRole('button', { name: 'Undo' }).closest('td');
+  expect(undoCell).toBe(screen.getByRole('row', { name: /^Removed 駅/ }).lastElementChild);
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByText('2 saved words')).toBeVisible();
   expect(undone).toEqual([station]);
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove 駅' })).toHaveFocus();
 });
 
-it('puts a word back at its old place', async () => {
+it('keeps removed words in their place, each with its own Undo', async () => {
   const oldest = makeWord({ id: 1, word: '町' });
   answer('/words', [makeWord({ id: 3, word: '駅' }), makeWord({ id: 2 }), oldest]);
   server.use(http.delete('*/api/words/:id', () => new HttpResponse(null, { status: 204 })));
   accept('post', '/undo', {});
   renderAt(<WordsPage />);
   await userEvent.click(await screen.findByRole('button', { name: 'Remove 町' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByText('2 saved words')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Remove 駅' }));
+  expect(await screen.findByText('1 saved word')).toBeVisible();
+  const rows = screen.getAllByRole('row').map((row) => row.textContent);
+  expect(rows[1]).toContain('Removed 駅.');
+  expect(rows[3]).toContain('Removed 町.');
+
+  const [undoStation] = screen.getAllByRole('button', { name: 'Undo' });
+  if (!undoStation) throw new Error('no Undo');
+  await userEvent.click(undoStation);
+  expect(await screen.findByText('2 saved words')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByText('3 saved words')).toBeVisible();
   const words = screen.getAllByRole('rowheader').map((th) => th.textContent);
   expect(words).toEqual(['駅', '発表', '町']);
@@ -98,6 +113,7 @@ it('finds words by their word, reading or meaning', async () => {
   }
   await userEvent.type(search, 'xyz');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Nothing matches "Stationxyz"' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
   expect(screen.getAllByRole('rowheader')).toHaveLength(2);
 });
@@ -112,6 +128,16 @@ it('shows the words in pages, and a search starts at the first', async () => {
   expect(screen.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['語22', '語23']);
   await userEvent.type(screen.getByRole('searchbox'), '語');
   expect(screen.getAllByRole('rowheader')[0]).toHaveTextContent('語0');
+});
+
+it('keeps the last word in the list after removing it, so that it can be brought back', async () => {
+  answer('/words', [makeWord()]);
+  server.use(http.delete('*/api/words/:id', () => new HttpResponse(null, { status: 204 })));
+  renderAt(<WordsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove 発表' }));
+  expect(await screen.findByText('0 saved words')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
 });
 
 it('says how to save words when there are none', async () => {
@@ -182,14 +208,14 @@ it('lists the known grammar, removes a pattern and brings it back', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Remove 〜ため' }));
   expect(await screen.findByText(/^1 known pattern\./)).toBeVisible();
   expect(removed).toEqual(['2']);
-  expect(screen.getByRole('status')).toHaveTextContent('Removed 〜ため.');
+  expect(screen.getByRole('row', { name: /^Removed 〜ため\./ })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
 
   const undone = accept('post', '/undo', {});
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByText(/^2 known patterns\./)).toBeVisible();
   expect(undone).toEqual([pattern]);
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(screen.getByRole('button', { name: 'Remove 〜ため' })).toBeVisible();
 });
 
 it('keeps a pattern that could not be removed, and says why', async () => {

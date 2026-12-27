@@ -26,13 +26,13 @@ interface LessonFrameProps {
   /** Listen in the middle of the window, not at the top. */
   centred?: boolean;
   player: (layout: PlayerLayout, openStep: (step: LessonStep) => void) => ReactNode;
-  /** The credits. At the bottom of the window in every step. */
+  /** The credits. At the end of the content in every step, and scrolls with it. */
   footer: ReactNode;
   /** The other steps. Each renders a StepPanel with what it is given here, a book its reader. */
   children: (frame: StepPanelFrame) => ReactNode;
 }
 
-/** The screen of a lesson: header, steps, the open step, the player under or inside it, and the credits. */
+/** The screen of a lesson: header, steps, the open step, and the player under or inside it. */
 export const LessonFrame = ({
   steps,
   progress,
@@ -108,14 +108,15 @@ export const LessonFrame = ({
           <Fragment key={step}>
             {children({
               next,
+              footer,
               focusOnOpen: openedByButton,
             })}
           </Fragment>
         )}
         {player(listen ? 'large' : 'bar', openStep)}
         {listen && next}
+        {listen && footer}
       </section>
-      {footer}
     </article>
   );
 };

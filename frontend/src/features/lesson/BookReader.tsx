@@ -26,7 +26,8 @@ interface BookReaderProps {
   frame: StepPanelFrame;
 }
 
-/** The book as published, two pages at a time. The pages and controls fill the window. */
+/** The book as published, two pages at a time. The pages and controls fill the window, and the
+ *  credits are under them. */
 export const BookReader = ({
   lesson,
   progress,
@@ -36,7 +37,7 @@ export const BookReader = ({
   onZoomChange,
   frame,
 }: BookReaderProps) => {
-  const { focusOnOpen } = frame;
+  const { footer, focusOnOpen } = frame;
   const book = usePdf(lesson.book.pdf_url);
   const pdf = book.status === 'open' ? book.pdf : null;
   const pageCount = pdf?.pageCount ?? 0;
@@ -129,6 +130,7 @@ export const BookReader = ({
           </div>
         </div>
       </div>
+      {!fullScreen.on && footer}
     </div>
   );
 };

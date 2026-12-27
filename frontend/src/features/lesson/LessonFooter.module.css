@@ -1,11 +1,10 @@
 .footer {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   gap: 0 var(--space-5);
+  margin-top: var(--space-5);
   border-top: 1px solid var(--rule);
-  background: var(--card);
-  padding: var(--space-2) var(--space-8);
+  padding-top: var(--space-3);
   color: var(--muted);
   font-size: var(--text-2xs);
 }

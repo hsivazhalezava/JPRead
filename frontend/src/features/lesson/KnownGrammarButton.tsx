@@ -1,4 +1,5 @@
 import { Button } from '../../components/Button';
+import { classNames } from '../../utils/classNames';
 import styles from './LessonNotes.module.css';
 import type { KnownNotes } from './useKnownGrammar';
 
@@ -12,13 +13,15 @@ export const KnownGrammarButton = ({ pattern, knownNotes }: KnownGrammarButtonPr
   const label = known ? 'Known' : 'I know this';
   return (
     <Button
-      variant={known ? 'primary' : 'secondary'}
       small
-      className={styles.know}
+      className={classNames(styles.know, known && styles.known)}
       aria-label={`${label}: ${pattern}`}
       disabled={!knownNotes.ready}
       onClick={() => knownNotes.toggle(pattern)}
     >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4.5 12.5l5 5L19.5 7" />
+      </svg>
       {label}
     </Button>
   );

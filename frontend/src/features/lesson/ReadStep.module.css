@@ -1,11 +1,7 @@
 .why {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.hint {
-  margin-left: auto;
-  color: var(--muted);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
 }
 
@@ -38,6 +34,7 @@
 .row p[lang='ja'] {
   margin: var(--space-4) 0;
   font-size: var(--text-ja-lg);
+  letter-spacing: 0.02em;
   line-height: var(--leading-furigana); /* also the original, so that the lines match */
   white-space: pre-line;
 }

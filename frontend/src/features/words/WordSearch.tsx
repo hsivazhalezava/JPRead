@@ -23,8 +23,11 @@ export const WordSearch = <T extends WordEntry>({ words, ...table }: WordTablePr
       {found.length > 0 ? (
         <WordTable key={query} words={found} {...table} />
       ) : (
-        <section role="status">
-          <p>No words match this search.</p>
+        <section role="status" className={styles.empty}>
+          <h2>
+            Nothing matches <span lang="ja">&quot;{query.trim()}&quot;</span>
+          </h2>
+          <p>Search looks at the word, its reading and its meaning.</p>
           <Button onClick={() => setQuery('')}>Clear search</Button>
         </section>
       )}

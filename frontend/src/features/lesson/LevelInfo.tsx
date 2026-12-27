@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { apiPaths } from '../../api/paths';
 import type { GradeReport, Making, TextLesson } from '../../api/types';
 import { Chip } from '../../components/Chip';
@@ -19,7 +20,7 @@ export const LevelInfo = ({ lesson }: LevelInfoProps) => {
     : `aimed at ${lesson.target_level}`;
   return (
     <>
-      <Chip outlined>{level}</Chip>
+      <Chip>{level}</Chip>
       <Popover text="Why?" label={`Why ${level}?`} className={styles.why}>
         <p>
           <strong>An estimate, not an official JLPT level.</strong> The target was{' '}
@@ -91,18 +92,27 @@ const ReasonList = ({ grade, level }: GradeReasonsProps) => {
           Grammar of about {issue.level}: <span lang="ja">{issue.pattern}</span>
         </li>
       ))}
-      {grade.known_words.length > 0 && (
-        <li>
-          Words you know, not counted:{' '}
-          <span lang="ja">{joinWords(grade.known_words.map(withLevel))}</span>
-        </li>
-      )}
-      {grade.known_grammar.length > 0 && (
-        <li>
-          Grammar you know, not counted:{' '}
-          <span lang="ja">{joinWords(grade.known_grammar.map((issue) => issue.pattern))}</span>
-        </li>
-      )}
+      <NotCounted grade={grade} />
     </ul>
+  );
+};
+
+/** What the learner knows. */
+const NotCounted = ({ grade }: Pick<GradeReasonsProps, 'grade'>) => {
+  const groups = [
+    { kind: 'words', items: grade.known_words.map(withLevel) },
+    { kind: 'grammar', items: grade.known_grammar.map((issue) => issue.pattern) },
+  ].filter(({ items }) => items.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <li>
+      Not counted, because you know them:{' '}
+      {groups.map(({ kind, items }, i) => (
+        <Fragment key={kind}>
+          {i > 0 && ', '}
+          <span lang="ja">{joinWords(items)}</span> ({kind})
+        </Fragment>
+      ))}
+    </li>
   );
 };

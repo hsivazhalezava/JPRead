@@ -64,7 +64,7 @@ Player:
 - A lesson with some audio has the player, which skips the sentences without any.
 - Full keyboard control: play/pause, previous/next sentence, speed. Buttons get accessible names and visible focus.
 - Show the voice credit in the player as `VOICEVOX:剣崎雌雄`.
-- Show a "check reading" marker in Read where the API flags a reading mismatch. The player has none.
+- Show a "!" after a sentence in Read where the API flags a reading mismatch. The player has none.
 - A lesson without any audio shows "Make audio" instead of the player in Listen, and nothing in the other steps.
 
 Levels, credits and dates:

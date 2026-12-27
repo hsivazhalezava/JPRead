@@ -10,7 +10,7 @@ interface FromLessonProps {
 export const FromLesson = ({ id, title }: FromLessonProps) => {
   if (id === null) return '-';
   return (
-    <Link to={lessonRoute(id)} lang="ja">
+    <Link to={lessonRoute(id)} lang="ja" title={title ?? undefined}>
       {title}
     </Link>
   );

@@ -5,6 +5,8 @@ import styles from './StepPanel.module.css';
 export interface StepPanelFrame {
   /** The Next button. Goes after the content. */
   next: ReactNode;
+  /** The credits. The last thing in the part that scrolls. */
+  footer: ReactNode;
   focusOnOpen: boolean;
 }
 
@@ -29,7 +31,7 @@ export const StepPanel = ({
   asideLabel,
   children,
 }: StepPanelProps) => {
-  const { next, focusOnOpen } = frame;
+  const { next, footer, focusOnOpen } = frame;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusOnOpen) panel.current?.focus();
@@ -43,6 +45,7 @@ export const StepPanel = ({
           <div className={wide ? undefined : styles.content}>
             {children}
             {next}
+            {footer}
           </div>
         </div>
       </div>
