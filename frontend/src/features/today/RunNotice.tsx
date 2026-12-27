@@ -14,10 +14,9 @@ import { Card } from '../../components/Card';
 import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { euros, formatDateTime, resumeLabel } from '../../utils/format';
-import { currentNode } from '../../utils/pipeline';
+import { currentNode, describeStop } from '../../utils/pipeline';
 import { AppRoute, makingRoute } from '../../utils/routes';
 import { DraftChecks } from './DraftChecks';
-import { describeStop } from './runPosition';
 import { RunTitle } from './RunTitle';
 import styles from './Today.module.css';
 

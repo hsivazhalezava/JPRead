@@ -139,6 +139,8 @@ def test_how_it_was_made_shows_drafts_reports_and_llm_calls(client: ApiClient) -
         "fidelity_check",
         "translator",
     ]
+    assert [c["draft"] for c in m["llm_calls"]] == [None, None, 1, 1, 1, None]
+    assert m["max_drafts"] == 3
 
 
 def test_how_it_was_made_without_a_checkpoint(client: ApiClient, conn: sqlite3.Connection) -> None:

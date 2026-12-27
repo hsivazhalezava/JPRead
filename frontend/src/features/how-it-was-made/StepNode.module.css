@@ -1,0 +1,87 @@
+.node {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--track);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  padding: 0 var(--space-3);
+  line-height: var(--leading-tight);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.node[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent);
+}
+
+/* Outside the ring of the selected one. */
+.node[aria-pressed='true']:focus-visible {
+  outline-offset: 8px;
+}
+
+.name,
+.state {
+  font-weight: 600;
+}
+
+.state {
+  font-size: var(--text-sm);
+}
+
+.sign {
+  display: inline-block;
+  width: 1rem;
+}
+
+.model {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+
+.done,
+.passed {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.failed,
+.stopped {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.active {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.pending {
+  border-style: dashed;
+}
+
+.done .state,
+.passed .state {
+  color: var(--ok);
+}
+
+.failed .state,
+.stopped .state {
+  color: var(--bad);
+}
+
+.active .state {
+  color: var(--accent);
+}
+
+.pending .state {
+  color: var(--muted);
+}

@@ -437,6 +437,7 @@ export const makeCall = (changes: Partial<LLMCall> = {}): LLMCall => {
     input_tokens: 100,
     output_tokens: 50,
     duration_ms: 1500,
+    draft: null,
     ...changes,
   };
 };
@@ -460,6 +461,7 @@ export const makeMaking = (changes: Partial<Making> = {}): Making => {
     source_text: '元の記事。',
     next_node: null,
     drafts: [makeDraft()],
+    max_drafts: 3,
     llm_calls: [makeCall()],
     ...changes,
   };

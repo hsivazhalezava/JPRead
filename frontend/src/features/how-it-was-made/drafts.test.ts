@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { makeDraft, makeGrade } from '../../test/helpers';
-import { draftResult, fixedInNext } from './drafts';
+import { makeDraft, makeGrade, makeMaking, makeRun, RUNNING, stopped } from '../../test/helpers';
+import { draftStatus, fixedInNext, missingDraft } from './drafts';
+import { madeSteps } from './making';
 
 const hard = (word: string, level = 'N1', steps = 2, topic = false) => ({
   word,
@@ -78,17 +79,35 @@ it('does not call grammar fixed that is within the limit now', () => {
   expect(fixedInNext(first, next)).toEqual([]);
 });
 
-it('says the result of a draft in words', () => {
+const statusOf = (changes: Parameters<typeof makeMaking>[0]) => {
+  const { rows } = madeSteps(makeMaking(changes));
+  return rows.map((row) => draftStatus(row).tab);
+};
+
+it('says what became of a draft in words', () => {
   const failed = { draft: 1, passed: false, numbers: [], names: [], problems: [] };
   const grade = makeGrade({ passed: false });
-  expect(draftResult(makeDraft())).toEqual({ text: 'passed', tone: 'ok' });
-  expect(draftResult(makeDraft({ grade })).text).toBe('level failed, used');
-  expect(draftResult(makeDraft({ grade, facts: failed, chosen: false })).text).toBe(
+  const drafts = [makeDraft({ grade, facts: failed, fidelity: null, chosen: false })];
+  expect(statusOf({ drafts: [...drafts, makeDraft({ index: 2 })] })).toEqual([
     'facts, level failed',
-  );
-  const unchecked = { chosen: false, facts: null, grade: null, fidelity: null };
-  expect(draftResult(makeDraft(unchecked)).text).toBe('not checked');
-  expect(draftResult(makeDraft({ ...unchecked, grade: makeGrade() })).text).toBe(
-    'not fully checked',
+    'used',
+  ]);
+  const unchecked = [makeDraft({ chosen: false, grade: null, fidelity: null })];
+  const at = { next_node: 'grader', drafts: unchecked };
+  expect(statusOf({ ...at, run: makeRun(RUNNING) })).toEqual(['being checked']);
+  expect(statusOf({ ...at, run: makeRun(stopped('failed')) })).toEqual(['stopped']);
+  const { rows } = madeSteps(makeMaking({ drafts: [makeDraft({ grade })] }));
+  expect(rows.map((row) => draftStatus(row).text)).toEqual([
+    'Used: the easiest draft that passed the fidelity check',
+  ]);
+});
+
+it('says why a draft was not written', () => {
+  const hard = makeDraft({ chosen: false, grade: makeGrade({ passed: false }), fidelity: null });
+  const running = makeMaking({ run: makeRun(RUNNING), drafts: [hard] });
+  expect(missingDraft(2, makeMaking())).toBe('Draft 2 not needed: draft 1 passed every check.');
+  expect(missingDraft(3, running)).toBe('Draft 3: only if draft 2 fails a check.');
+  expect(missingDraft(3, { ...running, run: makeRun(stopped('failed')) })).toBe(
+    'Draft 3: not reached.',
   );
 });

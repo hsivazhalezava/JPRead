@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import type { Draft } from '../../api/types';
 import { LevelProblems } from '../../components/LevelProblems';
 import { reportVerdict, VerdictChip, type Verdict } from '../../components/VerdictChip';
-import type { PipelineNode } from '../../utils/pipeline';
+import { isReadyForFidelity, type PipelineNode } from '../../utils/pipeline';
 import styles from './DraftChecks.module.css';
-import { isReadyForFidelity } from './runPosition';
 
 interface DraftChecksProps {
   drafts: Draft[];

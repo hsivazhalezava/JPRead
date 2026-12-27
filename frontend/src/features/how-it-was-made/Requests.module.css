@@ -1,0 +1,15 @@
+.requests {
+  max-width: 77.5rem;
+}
+
+/* The numbers. */
+.requests th:nth-child(n + 3),
+.requests td:nth-child(n + 3) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.requests > p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

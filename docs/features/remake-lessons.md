@@ -57,3 +57,7 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 - [ ] A test: a Tadoku lesson and an outdated lesson cannot be remade
 - [ ] Tests: "Remake lesson" works by keyboard, and shows the old and the new models
 - [ ] Made by the owner: a real N3 lesson remade at N2
+
+## Open questions
+
+- The date of a remake: the design shows the new date, and this file keeps the date of the old lesson.

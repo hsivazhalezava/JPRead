@@ -12,19 +12,19 @@ it('has short links in place of the addresses in the credits', () => {
   const { container } = render(
     <LessonFooter
       lesson={{ attribution, url, dictionary_credit: null }}
-      linkText="Original story"
+      linkText="Original text"
       voice="VOICEVOX:x"
     />,
   );
   expect(container).toHaveTextContent(
     '"SCP-1-JP" by author, SCP Foundation Japan, CC BY-SA 3.0. Adapted for language learners; ' +
-      'this version is CC BY-SA 4.0. Original story. Voice: VOICEVOX:x.',
+      'this version is CC BY-SA 4.0. Original text. Voice: VOICEVOX:x.',
   );
   const links = screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
   expect(links).toEqual([
     ['CC BY-SA 3.0', by('3.0')],
     ['CC BY-SA 4.0', by('4.0')],
-    ['Original story', url],
+    ['Original text', url],
   ]);
 });
 

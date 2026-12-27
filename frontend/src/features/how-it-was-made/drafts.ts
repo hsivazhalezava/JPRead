@@ -1,15 +1,13 @@
-import type {
-  Draft,
-  FactReport,
-  FidelityIssue,
-  FidelityReport,
-  GradeReport,
+import {
+  RunStatus,
+  type Draft,
+  type FactReport,
+  type FidelityIssue,
+  type FidelityReport,
+  type GradeReport,
+  type Making,
 } from '../../api/types';
-
-export interface DraftResult {
-  text: string;
-  tone: 'ok' | 'bad' | 'neutral';
-}
+import type { DraftRow } from './making';
 
 /** Words that counted against a limit the draft was over, and are not in the next draft's text. */
 const removedWords = (grade: GradeReport, next: GradeReport): string[] => {
@@ -70,16 +68,80 @@ export const fixedInNext = (draft: Draft, next: Draft): string[] => {
   ];
 };
 
-/** The result of a draft in a few words, for its tab. */
-export const draftResult = ({ facts, grade, fidelity, chosen }: Draft): DraftResult => {
-  const failed = [
-    facts?.passed === false && 'facts',
-    grade?.passed === false && 'level',
-    fidelity?.passed === false && 'fidelity',
-  ].filter((name) => name !== false);
-  if (failed.length > 0) {
-    return { text: `${failed.join(', ')} failed${chosen ? ', used' : ''}`, tone: 'bad' };
+export interface DraftStatus {
+  /** In the graph, which has little room. */
+  short: string;
+  /** In the tab of the draft. */
+  tab: string;
+  text: string;
+  sign: string;
+  tone: 'ok' | 'warn' | 'bad' | 'accent' | 'neutral';
+}
+
+const passedAll = ({ facts, grade, fidelity }: Draft): boolean => {
+  return [facts, grade, fidelity].every((report) => report?.passed === true);
+};
+
+const usedStatus = (draft: Draft): DraftStatus => {
+  const used = { short: 'Used', tab: 'used' };
+  return passedAll(draft)
+    ? { ...used, text: 'Used for the lesson', sign: '✓', tone: 'ok' }
+    : {
+        ...used,
+        text: 'Used: the easiest draft that passed the fidelity check',
+        sign: '!',
+        tone: 'warn',
+      };
+};
+
+const failedChecks = ({ facts, grade, fidelity }: Draft): string[] => {
+  return [
+    ...(facts?.passed === false ? ['facts'] : []),
+    ...(grade?.passed === false ? ['level'] : []),
+    ...(fidelity?.passed === false ? ['fidelity'] : []),
+  ];
+};
+
+/** What became of a draft. */
+export const draftStatus = ({ draft, steps }: DraftRow): DraftStatus => {
+  if (draft?.chosen) return usedStatus(draft);
+  if (steps.some((step) => step.state === 'active')) {
+    return draft
+      ? {
+          short: 'Checking',
+          tab: 'being checked',
+          text: 'Being checked',
+          sign: '…',
+          tone: 'accent',
+        }
+      : { short: 'Writing', tab: '', text: 'Being written', sign: '…', tone: 'accent' };
   }
-  if (chosen) return { text: 'passed', tone: 'ok' };
-  return { text: facts || grade ? 'not fully checked' : 'not checked', tone: 'neutral' };
+  if (steps.some((step) => step.state === 'stopped')) {
+    return { short: 'Stopped', tab: 'stopped', text: 'Stopped here', sign: '■', tone: 'bad' };
+  }
+  const failed = draft ? failedChecks(draft) : [];
+  const notUsed = { short: 'Not used', text: 'Not used' };
+  return failed.length > 0
+    ? { ...notUsed, tab: `${failed.join(', ')} failed`, sign: '✗', tone: 'bad' }
+    : { ...notUsed, tab: 'not used', sign: '–', tone: 'neutral' };
+};
+
+/** What to say in place of a draft that was not written. */
+export const missingDraft = (number: number, { run, drafts }: Making): string => {
+  const used = drafts.find((draft) => draft.chosen);
+  if (used) {
+    return passedAll(used)
+      ? `Draft ${number} not needed: draft ${used.index} passed every check.`
+      : `Draft ${number}: not written.`;
+  }
+  switch (run.status) {
+    case RunStatus.READY:
+      return `Draft ${number}: nothing is stored.`;
+    case RunStatus.RUNNING:
+      return number === 1
+        ? 'Draft 1: not started yet.'
+        : `Draft ${number}: only if draft ${number - 1} fails a check.`;
+    default:
+      return `Draft ${number}: not reached.`;
+  }
 };

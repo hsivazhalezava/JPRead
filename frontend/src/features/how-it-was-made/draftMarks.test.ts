@@ -59,3 +59,11 @@ it('lists what is not in the text, but not an omission, which has no quote', () 
     missing: ['別の文'],
   });
 });
+
+it('marks a long sentence that a warning names', () => {
+  const grade = makeGrade({
+    warnings: ['Long sentence (78 characters, over 70): 電車が来た。', 'Hard words: 雨'],
+  });
+  expect(marked({ text: '電車が来た。雨。', grade })).toEqual(['[電車が来た。]', '雨。']);
+  expect(markProblems(makeDraft({ text: '雨。', grade })).missing).toEqual([]);
+});

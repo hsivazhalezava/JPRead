@@ -1,0 +1,50 @@
+.header {
+  flex: none;
+  padding: var(--space-3) 0;
+}
+
+.main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-height: 2.25rem; /* that of a small button, so that nothing moves without one */
+}
+
+.main h2 {
+  margin: 0;
+}
+
+.state {
+  font-weight: 600;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.neutral {
+  color: var(--muted);
+}
+
+.action {
+  margin-left: auto;
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

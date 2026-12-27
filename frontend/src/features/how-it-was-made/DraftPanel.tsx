@@ -1,65 +1,103 @@
-import type { Draft, GradeReport } from '../../api/types';
+import type { Draft, Making } from '../../api/types';
 import { reportVerdict, VerdictChip } from '../../components/VerdictChip';
 import { joinWords, percent } from '../../utils/format';
-import { withLevel } from '../../utils/levels';
+import { FactsCard, FidelityCard, LevelCard } from './CheckCards';
 import { markProblems } from './draftMarks';
 import styles from './DraftPanel.module.css';
-import { fixedInNext } from './drafts';
+import { draftStatus, fixedInNext } from './drafts';
+import { usesOf, type DraftRow } from './making';
+import { ViewHeader } from './ViewHeader';
 
 interface DraftPanelProps {
+  row: DraftRow;
   draft: Draft;
-  next: Draft | undefined;
-  level: string;
+  making: Making;
 }
 
-/** The text of a draft, with what its checks found beside it. */
-export const DraftPanel = ({ draft, next, level }: DraftPanelProps) => {
-  const { grade, facts, fidelity } = draft;
+/** The text of a draft and what its checks found. */
+export const DraftPanel = ({ row, draft, making }: DraftPanelProps) => {
+  const { facts, grade, fidelity } = draft;
+  const next = making.drafts.find(({ index }) => index === draft.index + 1);
+  const uses = (node: string) => {
+    const step = row.steps.find((s) => s.node === node);
+    return step ? usesOf(step) : '';
+  };
   return (
     <div className={styles.draft}>
-      <DraftText draft={draft} />
-      <aside aria-label={`Checks of draft ${draft.index}`} className={styles.checks}>
-        {draft.chosen && <p>{usedBecause(draft)}</p>}
-        <Check name="Facts" report={facts} />
-        <Check
-          name="Level"
-          report={grade}
-          detail={grade ? levelDetail(grade, level) : undefined}
-          notes={grade ? levelNotes(grade) : undefined}
-        />
-        <Check name="Fidelity" report={fidelity} />
-        {next && <Fixed draft={draft} next={next} />}
-        <p className={styles.muted}>
-          Length: {percent(draft.length_ratio)} of the original.
-          {draft.topic_words.length > 0 && (
-            <>
-              {' '}
-              Topic words kept on purpose: <span lang="ja">{joinWords(draft.topic_words)}</span>
-            </>
+      <ViewHeader
+        title={`Draft ${draft.index}`}
+        state={draftStatus(row)}
+        meta={<Meta draft={draft} />}
+      >
+        <ul aria-label="Checks" className={styles.verdicts}>
+          {[
+            { name: 'Facts', report: facts },
+            { name: 'Level', report: grade },
+            { name: 'Fidelity', report: fidelity },
+          ].map(({ name, report }) => (
+            <li key={name}>
+              <strong>{name}</strong> <VerdictChip verdict={reportVerdict(report)} />
+            </li>
+          ))}
+        </ul>
+      </ViewHeader>
+      <div className={styles.columns}>
+        {/* With tabIndex, the keyboard can scroll them. */}
+        <div role="region" aria-label="Level and facts" tabIndex={0} className={styles.column}>
+          {facts && facts.problems.length > 0 && (
+            <FactsCard facts={facts} uses={uses('guardrail')} />
           )}
-        </p>
-      </aside>
+          {grade ? (
+            <LevelCard
+              grade={grade}
+              level={making.run.target_level}
+              text={draft.text}
+              uses={uses('grader')}
+            />
+          ) : (
+            <p className={styles.muted}>No level check is stored for this draft.</p>
+          )}
+        </div>
+        <div role="region" aria-label="Text" tabIndex={0} className={styles.column}>
+          {fidelity && fidelity.issues.length > 0 && (
+            <FidelityCard fidelity={fidelity} uses={uses('fidelity')} />
+          )}
+          <DraftText draft={draft} next={next} />
+        </div>
+      </div>
     </div>
   );
 };
 
-const usedBecause = ({ grade }: Draft): string => {
-  if (grade?.passed === false) {
-    return 'Used for the lesson. No draft passed every check, but this one keeps the meaning of the original.';
-  }
-  return 'Used for the lesson.';
-};
-
-interface DraftTextProps {
+interface DraftProps {
   draft: Draft;
 }
 
-const DraftText = ({ draft }: DraftTextProps) => {
-  const { parts, missing } = markProblems(draft);
+const Meta = ({ draft: { length_ratio: length, topic_words: topic } }: DraftProps) => {
   return (
-    <div>
+    <>
+      {percent(length)} of the original length
+      {topic.length > 0 && (
+        <>
+          {' · '}topic words kept on purpose: <span lang="ja">{joinWords(topic)}</span>
+        </>
+      )}
+    </>
+  );
+};
+
+interface DraftTextProps extends DraftProps {
+  next: Draft | undefined;
+}
+
+const DraftText = ({ draft, next }: DraftTextProps) => {
+  const { parts, missing } = markProblems(draft);
+  const fixed = next ? fixedInNext(draft, next) : [];
+  return (
+    <section aria-label={`Text of draft ${draft.index}`}>
+      <h3>Text of draft {draft.index}</h3>
       {parts.some((part) => part.marked) && (
-        <p className={styles.muted}>Underlined: what the checks found.</p>
+        <p className={styles.muted}>Wavy underline: what the checks found.</p>
       )}
       {missing.length > 0 && (
         <p className={styles.muted}>
@@ -67,81 +105,14 @@ const DraftText = ({ draft }: DraftTextProps) => {
           <span lang="ja">{joinWords(missing)}</span>
         </p>
       )}
+      {next && fixed.length > 0 && (
+        <p>
+          <strong>Fixed in draft {next.index}:</strong> {fixed.join(', ')}
+        </p>
+      )}
       <p lang="ja" className={styles.text}>
         {parts.map((part, i) => (part.marked ? <mark key={i}>{part.text}</mark> : part.text))}
       </p>
-    </div>
-  );
-};
-
-const levelDetail = (grade: GradeReport, level: string): string => {
-  const about = grade.estimated_level ? `About ${grade.estimated_level}. ` : '';
-  return `${about}${percent(grade.coverage)} of the words with a JLPT level are at ${level} or below.`;
-};
-
-const levelNotes = (grade: GradeReport): string[] => {
-  const allowed = joinWords(grade.next_level_grammar.map((issue) => issue.pattern));
-  const knownWords = joinWords(grade.known_words.map(withLevel));
-  const knownGrammar = joinWords(grade.known_grammar.map((issue) => issue.pattern));
-  return [
-    ...(grade.length_note ? [grade.length_note] : []),
-    ...(allowed ? [`Grammar one level above, within the limit: ${allowed}`] : []),
-    ...(knownWords ? [`Words you know, not counted: ${knownWords}`] : []),
-    ...(knownGrammar ? [`Grammar you know, not counted: ${knownGrammar}`] : []),
-    ...grade.warnings,
-  ];
-};
-
-interface CheckProps {
-  name: string;
-  report: { passed: boolean; problems: string[] } | null; // null if none is stored
-  detail?: string | undefined;
-  notes?: string[] | undefined;
-}
-
-const Check = ({ name, report, detail, notes = [] }: CheckProps) => {
-  const problems = report?.problems ?? [];
-  return (
-    <section aria-label={name} className={styles.check}>
-      <h3>
-        {name} <VerdictChip verdict={reportVerdict(report)} />
-      </h3>
-      {detail && <p>{detail}</p>}
-      {problems.length + notes.length > 0 && (
-        <ul>
-          {problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-          {notes.map((note) => (
-            <li key={note} className={styles.muted}>
-              Note: {note}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-};
-
-interface FixedProps {
-  draft: Draft;
-  next: Draft;
-}
-
-const Fixed = ({ draft, next }: FixedProps) => {
-  const fixed = fixedInNext(draft, next);
-  return (
-    <section aria-label={`Fixed in draft ${next.index}`} className={styles.check}>
-      <h3>Fixed in draft {next.index}</h3>
-      {fixed.length > 0 ? (
-        <ul>
-          {fixed.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      ) : (
-        <p>None of the reported problems, as far as the checks show.</p>
-      )}
     </section>
   );
 };

@@ -1,107 +1,117 @@
 import { Link } from 'react-router';
-import { RunStatus, Source, type Making, type Run } from '../../api/types';
+import { RunStatus, Source, type Making } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
-import { Chip } from '../../components/Chip';
+import { Chip, type ChipTone } from '../../components/Chip';
 import { Notice } from '../../components/Notice';
-import { count, formatDateTime, runSourceLabel, seconds } from '../../utils/format';
+import { count, formatDateTime, formatNumber, runSourceLabel, seconds } from '../../utils/format';
+import { describeStop } from '../../utils/pipeline';
 import { AppRoute, lessonRoute } from '../../utils/routes';
-import { total } from './making';
+import { total, totalTokens } from './making';
 import styles from './MakingHeader.module.css';
 
 interface MakingHeaderProps {
   making: Making;
 }
 
-const summaryOf = ({ source, target_level }: Run): string => {
-  if (source === Source.TADOKU) {
-    return 'A Tadoku book is shown unmodified, so no language model was used.';
-  }
-  if (target_level === 'N1') {
-    return 'At N1 the original text is used as it is, so there are no drafts. It only gets a translation, furigana and audio.';
-  }
-  return `A model rewrites the text for ${target_level}. Code and other models then check each draft for facts, level and meaning. A draft that fails a check goes back to be rewritten, with the exact problems.`;
-};
-
 export const MakingHeader = ({ making }: MakingHeaderProps) => {
-  const { run, lesson_id: lessonId, drafts, llm_calls: calls } = making;
-  const isBook = run.source === Source.TADOKU;
+  const { run, lesson_id: lessonId } = making;
+  const { tone, text } = resultOf(making);
   const about = [runSourceLabel(run.source), `started ${formatDateTime(run.started_at)}`];
   return (
     <header className={styles.header}>
       <div className={styles.meta}>
         {lessonId && <Link to={lessonRoute(lessonId)}>Back to the lesson</Link>}
         <span>{about.join(' · ')}</span>
+        {/* This page does not follow the run. */}
+        {run.status === RunStatus.RUNNING && <Link to={AppRoute.TODAY}>Follow it on Today</Link>}
       </div>
       <div className={styles.main}>
-        <div>
-          <h1>How it was made</h1>
-          <p className={styles.summary}>{summaryOf(run)}</p>
-        </div>
-        <div className={styles.stats}>
-          {run.mode === 'lite' && !isBook && (
-            <Chip tone="dashed">lite: uses the cheaper model</Chip>
-          )}
-          {!isBook && (
-            <>
-              <Chip>{count(drafts.length, 'draft')}</Chip>
-              <Chip>{count(calls.length, 'request')}</Chip>
-              {calls.length > 0 && <Chip>{seconds(total(calls, 'duration_ms'))} in requests</Chip>}
-            </>
-          )}
-          {run.trace_url && (
-            <ButtonLink to={run.trace_url} small reloadDocument>
-              View in Langfuse
-            </ButtonLink>
-          )}
-        </div>
+        <h1>How it was made</h1>
+        <strong>
+          <Chip tone={tone}>{text}</Chip>
+        </strong>
+        {run.source !== Source.TADOKU && <Stats making={making} />}
+        {run.trace_url && (
+          <ButtonLink to={run.trace_url} small reloadDocument className={styles.trace}>
+            Trace in Langfuse
+          </ButtonLink>
+        )}
       </div>
-      <RunState run={run} />
+      <Stop making={making} />
     </header>
   );
 };
 
-interface RunStateProps {
-  run: Run;
+interface Result {
+  tone: ChipTone;
+  text: string;
 }
 
-/** Why there is no lesson. Nothing for a finished run. */
-const RunState = ({ run }: RunStateProps) => {
-  switch (run.status) {
-    case RunStatus.READY:
-      return null;
-    case RunStatus.RUNNING:
-      return (
-        <Notice>
-          This lesson is still being made. This page shows the steps so far, and{' '}
-          <Link to={AppRoute.TODAY}>Today</Link> follows it.
-        </Notice>
-      );
-    case RunStatus.PAUSED_QUOTA:
-      return (
-        <Notice tone="warn">
-          <strong>Paused.</strong> The daily AI limit was reached. There is no lesson from this run
-          yet.
-        </Notice>
-      );
-    case RunStatus.PAUSED_SPENDING:
-      return (
-        <Notice tone="warn">
-          <strong>Paused.</strong> The monthly spending limit was reached. There is no lesson from
-          this run yet.
-        </Notice>
-      );
-    case RunStatus.INTERRUPTED:
-      return (
-        <Notice tone="warn">
-          <strong>Interrupted.</strong> The app stopped while making it. There is no lesson from
-          this run yet.
-        </Notice>
-      );
-    case RunStatus.FAILED:
-      return (
-        <Notice tone="bad">
-          <strong>✗ Stopped.</strong> There is no lesson from this run. {run.error}
-        </Notice>
-      );
+const lessonResult = ({ run, drafts }: Making): Result => {
+  const used = drafts.find((draft) => draft.chosen);
+  if (used?.grade?.passed === false) {
+    return { tone: 'warn', text: '! Harder than requested: no draft passed every check' };
   }
+  if (used) return { tone: 'ok', text: `✓ Lesson made from draft ${used.index}` };
+  const unchanged = run.target_level === 'N1' && run.source !== Source.TADOKU;
+  return { tone: 'ok', text: unchanged ? '✓ Lesson made from the original text' : '✓ Lesson made' };
+};
+
+const resultOf = (making: Making): Result => {
+  switch (making.run.status) {
+    case RunStatus.READY:
+      return lessonResult(making);
+    case RunStatus.RUNNING:
+      return { tone: 'accent', text: '… Being made' };
+    case RunStatus.PAUSED_QUOTA:
+    case RunStatus.PAUSED_SPENDING:
+      return { tone: 'warn', text: '■ Paused: no lesson yet' };
+    case RunStatus.INTERRUPTED:
+      return { tone: 'warn', text: '■ Interrupted: no lesson yet' };
+    case RunStatus.FAILED:
+      return { tone: 'bad', text: '■ Stopped: no lesson made' };
+  }
+};
+
+const Stats = ({ making: { run, drafts, llm_calls: calls } }: MakingHeaderProps) => {
+  return (
+    <>
+      <Chip>{count(drafts.length, 'draft')}</Chip>
+      <Chip>{count(calls.length, 'request')}</Chip>
+      {calls.length > 0 && (
+        <>
+          <Chip>{seconds(total(calls, 'duration_ms'))} in requests</Chip>
+          <Chip>{formatNumber(totalTokens(calls))} tokens</Chip>
+        </>
+      )}
+      {run.mode === 'lite' && <Chip tone="dashed">Lite: made with the cheaper model</Chip>}
+    </>
+  );
+};
+
+const REASONS = {
+  [RunStatus.PAUSED_QUOTA]: 'the daily AI limit was reached',
+  [RunStatus.PAUSED_SPENDING]: 'the monthly spending limit was reached',
+  [RunStatus.INTERRUPTED]: 'the app was closed or restarted',
+  [RunStatus.FAILED]: null, // the error says it
+};
+
+/** Why there is no lesson. Nothing for a run that is finished or goes on. */
+const Stop = ({ making }: MakingHeaderProps) => {
+  const { run, drafts } = making;
+  if (run.status === RunStatus.READY || run.status === RunStatus.RUNNING) return null;
+  const failed = run.status === RunStatus.FAILED;
+  const where = describeStop(making);
+  const reason = REASONS[run.status];
+  return (
+    <Notice tone={failed ? 'bad' : 'warn'} className={styles.stop}>
+      <span>
+        Stopped{where && ` at ${where}`}
+        {reason && `: ${reason}`}. {failed ? 'No lesson was made.' : 'There is no lesson yet.'}
+        {drafts.length > 0 && ' The drafts and checks so far are kept.'}
+        {run.resumable && ` ${failed ? 'Try again' : 'Resume it'} from the Library.`}
+      </span>
+      {failed && run.error && <code>{run.error}</code>}
+    </Notice>
+  );
 };

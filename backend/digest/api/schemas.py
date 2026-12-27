@@ -221,6 +221,7 @@ class LLMCallOut(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     duration_ms: int | None
+    draft: int | None
 
 
 class ArticleOut(BaseModel):
@@ -243,6 +244,7 @@ class MakingOf(BaseModel):
     source_text: str | None
     next_node: str | None  # where an unfinished run is or stopped. None once the graph has ended
     drafts: list[DraftRecord]
+    max_drafts: int  # the limit now, which may have been another one for this run
     llm_calls: list[LLMCallOut]
 
 

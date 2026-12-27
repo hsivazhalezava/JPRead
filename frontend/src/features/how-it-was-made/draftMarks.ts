@@ -36,13 +36,28 @@ const numberPositions = (number: string, text: string): number[] => {
   });
 };
 
-const phrasesOf = ({ grade, facts, fidelity }: Draft): string[] => {
+const LONG_SENTENCE = /^(Long sentence \([^)]*\)): (.*)$/s; // from grading/rules.py
+
+interface LongSentence {
+  label: string;
+  sentence: string;
+}
+
+/** A warning about a long sentence, apart from the sentence. Null for any other warning, and if
+ *  the text does not have the sentence like that. */
+export const longSentence = (warning: string, text: string): LongSentence | null => {
+  const [, label, sentence] = LONG_SENTENCE.exec(warning) ?? [];
+  return label && sentence && text.includes(sentence) ? { label, sentence } : null;
+};
+
+const phrasesOf = ({ text, grade, facts, fidelity }: Draft): string[] => {
   return [
     ...(grade?.offending_words.map((word) => word.surface) ?? []),
     ...(grade?.offending_grammar.map((issue) => issue.phrase) ?? []),
     ...(facts?.names ?? []),
     ...(fidelity?.issues.map((issue) => issue.draft_quote) ?? []),
-  ].filter(Boolean); // an omission has no quote
+    ...(grade?.warnings.map((warning) => longSentence(warning, text)?.sentence ?? '') ?? []),
+  ].filter(Boolean); // an omission has no quote, and most warnings no sentence
 };
 
 const toParts = (text: string, marked: boolean[]): TextPart[] => {
@@ -56,7 +71,7 @@ const toParts = (text: string, marked: boolean[]): TextPart[] => {
   return parts;
 };
 
-/** The text of a draft, with the words and phrases that its checks found a problem with. */
+/** The text of a draft, with what its checks found. */
 export const markProblems = (draft: Draft): MarkedText => {
   const text = normalised(draft.text);
   const marked: boolean[] = [];

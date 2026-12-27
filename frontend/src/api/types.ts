@@ -381,6 +381,7 @@ export interface LLMCall {
   input_tokens: number | null;
   output_tokens: number | null;
   duration_ms: number | null;
+  draft: number | null; // that it was about. null also if that is not known
 }
 
 export interface MakingArticle {
@@ -403,6 +404,7 @@ export interface Making {
   source_text: string | null;
   next_node: string | null; // where an unfinished run is or stopped, null once the graph has ended
   drafts: Draft[];
+  max_drafts: number; // the limit now
   llm_calls: LLMCall[];
 }
 

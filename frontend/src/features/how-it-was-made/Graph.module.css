@@ -1,0 +1,198 @@
+/* The lines between the boxes are drawn by graphEdges.ts, which has the same sizes. */
+.frame {
+  container-type: inline-size;
+  min-width: 80rem; /* the names of the steps need this much */
+  max-width: 112rem;
+}
+
+/* All widths are multiples of --unit, so that the graph fits the window. */
+.graph {
+  --unit: calc(100cqw / 1792);
+
+  position: relative;
+  display: flex;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+
+.taken {
+  stroke: var(--text);
+  stroke-linecap: square; /* closes the corners */
+  stroke-width: 2;
+}
+
+.notTaken {
+  stroke: var(--track);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.back {
+  stroke: var(--bad);
+  stroke-linecap: square;
+  stroke-width: 2;
+}
+
+.takenArrow {
+  fill: var(--text);
+}
+
+.notTakenArrow {
+  fill: var(--track);
+}
+
+.backArrow {
+  fill: var(--bad);
+}
+
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-5);
+  margin: 0;
+  width: calc(196 * var(--unit));
+  padding: 0;
+  list-style: none;
+}
+
+.loop ~ .column {
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+.column > li {
+  height: 5rem;
+}
+
+.loop {
+  box-sizing: border-box;
+  margin-left: calc(64 * var(--unit));
+  border-radius: var(--radius-lg);
+  background: var(--soft);
+  padding: 0 calc(24 * var(--unit)) var(--space-5);
+}
+
+.loop h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  height: 3.5rem;
+  font-size: var(--text-md);
+}
+
+.loop h2 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Room for three drafts, also if there are fewer. */
+.rows {
+  display: grid;
+  grid-auto-rows: 5rem;
+  grid-template-rows: repeat(3, 5rem);
+  gap: var(--space-8);
+  margin: 0;
+  width: calc(1136 * var(--unit));
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-rows: 100%;
+  grid-template-columns: calc(112 * var(--unit)) repeat(4, calc(208 * var(--unit)));
+  column-gap: calc(48 * var(--unit));
+}
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1.5px solid var(--track);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  padding: 0 var(--space-2);
+  line-height: var(--leading-tight);
+  text-align: left;
+}
+
+button.draft {
+  cursor: pointer;
+}
+
+.draft span {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.draft.ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.draft.warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.ok span {
+  color: var(--ok);
+}
+
+.warn span {
+  color: var(--warn);
+}
+
+/* On the line back to Simplify, in the middle between two rows. */
+.reason {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  height: var(--space-8);
+  color: var(--bad);
+  font-size: var(--text-sm);
+}
+
+.reason span {
+  background: var(--soft);
+  padding: 0 var(--space-2);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  border: 1.5px dashed var(--track);
+  border-radius: var(--radius-lg);
+  padding: 0 var(--space-4);
+  color: var(--muted);
+}
+
+.skipped {
+  grid-row: 2;
+}
+
+.book .column {
+  flex-direction: row;
+  justify-content: start;
+  width: auto;
+}
+
+.book .column > li {
+  width: 12.25rem;
+}

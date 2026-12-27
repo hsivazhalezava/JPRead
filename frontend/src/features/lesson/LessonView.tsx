@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Source, type Lesson, type LessonStep, type TextLesson } from '../../api/types';
-import { sourceLabel } from '../../utils/format';
+import type { Lesson, LessonStep, TextLesson } from '../../api/types';
+import { originalLabel } from '../../utils/format';
 import { BookView } from './BookView';
 import { LessonFooter } from './LessonFooter';
 import { LessonFrame } from './LessonFrame';
@@ -77,7 +77,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
       footer={
         <LessonFooter
           lesson={lesson}
-          linkText={`Original ${lesson.source === Source.SCP_JP ? 'story' : 'article'} on ${sourceLabel(lesson.source)}`}
+          linkText={originalLabel(lesson.source)}
           voice={lesson.voice_credit}
         />
       }

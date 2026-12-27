@@ -71,7 +71,7 @@ from digest.grading.glossary import dictionary_meaning
 from digest.grading.grammar import same_pattern
 from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
-from digest.graph.history import draft_records, next_node, validated
+from digest.graph.history import call_drafts, draft_records, next_node, validated
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget, next_reset
 from digest.llm.errors import Blocked, LimitReached, LLMError, Transient
@@ -912,6 +912,7 @@ def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
     values = checkpoint_values(ctx.settings, run_id) or {}
     article = validated(Article, values.get("article"))
     part_index = values.get("part_index")
+    calls = [dict(r) for r in db.llm_calls_for_run(conn, run_id)]
     return MakingOf(
         run=run,
         lesson_id=run_id if db_lessons.get_lesson(conn, run_id) else None,
@@ -932,5 +933,9 @@ def making_of(run_id: str, ctx: Ctx, conn: Conn) -> MakingOf:
         source_text=values.get("source_text"),
         next_node=next_node(values),
         drafts=draft_records(values),
-        llm_calls=[LLMCallOut(**dict(r)) for r in db.llm_calls_for_run(conn, run_id)],
+        max_drafts=ctx.settings.max_drafts,
+        llm_calls=[
+            LLMCallOut(**call, draft=draft)
+            for call, draft in zip(calls, call_drafts(calls, values), strict=True)
+        ],
     )

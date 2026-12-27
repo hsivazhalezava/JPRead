@@ -17,6 +17,11 @@ export const runSourceLabel = (name: string): string => {
   return source ? sourceLabel(source) : name;
 };
 
+/** Of the link to the text a lesson was made from. */
+export const originalLabel = (source: string): string => {
+  return `Original text on ${runSourceLabel(source)}`;
+};
+
 /** Of the button that continues a stopped run. A failed one may start over. */
 export const resumeLabel = (status: UnfinishedRun['status']): string => {
   return status === RunStatus.FAILED ? 'Try again' : 'Resume';
@@ -90,6 +95,11 @@ export const euros = (amount: number): string => {
 
 export const percent = (share: number): string => {
   return `${Math.round(share * 100)}%`;
+};
+
+/** With commas: 47,600. */
+export const formatNumber = (n: number): string => {
+  return new Intl.NumberFormat('en-GB').format(n);
 };
 
 /** A time in a recording, such as 4:51. */

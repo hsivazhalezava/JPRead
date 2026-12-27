@@ -1,3 +1,7 @@
+.single {
+  max-width: 77.5rem;
+}
+
 /* Stays in view over the text. */
 .names {
   position: sticky;
@@ -12,8 +16,12 @@
 }
 
 .text {
-  margin: var(--space-4) 0;
-  font-size: var(--text-ja-md);
+  margin: var(--space-3) 0;
+  font-size: var(--text-lg);
   line-height: var(--leading-ja);
   white-space: pre-line;
+}
+
+.none {
+  color: var(--muted);
 }

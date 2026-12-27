@@ -33,7 +33,7 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | GET | `/api/runs/unfinished` | Paused and interrupted runs of any day, and runs that failed in the last 2 days |
 | GET | `/api/runs/{id}` | Run status |
 | GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |
-| GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls |
+| GET | `/api/runs/{id}/making` | "How it was made": article choice, drafts with every check's reasons, LLM calls. The draft of a call is not stored: `call_drafts` works it out from the order, and gives none if that does not add up |
 | POST | `/api/lessons/{id}/coach_feedback` | Coach feedback on one or more translations, in one LLM call. Stored with the translations, and part of the lesson from then on |
 | PUT | `/api/lessons/{id}/progress` | Last step opened, and whether the lesson is finished |
 | POST | `/api/lessons/{id}/rating` | Optional: too easy, right or too hard |

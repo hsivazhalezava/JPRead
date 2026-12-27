@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from typing import Any
+
 import pydantic
 from pydantic import BaseModel
 
 from digest.grading.facts import FactReport
 from digest.grading.rules import GradeReport
+from digest.graph.nodes.fidelity import ready_for_fidelity
 from digest.graph.state import FidelityReport
 
 
@@ -91,3 +95,40 @@ def draft_records(values: dict) -> list[DraftRecord]:
             )
         )
     return records
+
+
+def call_drafts(calls: Sequence[Mapping[str, Any]], values: dict) -> list[int | None]:
+    """The draft that each LLM request was about. llm_calls does not store it, but the order says
+    it: a draft ends with an "ok" of the simplifier, and a fidelity report with one of its check.
+
+    Args:
+        calls: The llm_calls rows of the run, in order.
+        values: Graph state, as from runner.checkpoint_values.
+
+    Returns:
+        A draft number, from 1, for each request. None for the steps that are not about a draft,
+        and for all if the answers do not add up to what is stored. That happens if the app
+        stopped between an answer and its checkpoint.
+    """
+    checked: list[int | None] = [r["draft"] for r in values.get("fidelity_reports", [])]
+    reports = len(checked)
+    if next_node(values) == "fidelity":  # its requests have no report yet
+        checked.append(len(values["drafts"]) if ready_for_fidelity(values) else None)
+    written = answered = 0
+    drafts: list[int | None] = []
+    for call in calls:
+        ok = call["outcome"] == "ok"
+        match call["node"]:
+            case "simplifier":
+                drafts.append(written + 1)
+                written += ok
+            case "grammar_check":
+                drafts.append(written)
+            case "fidelity_check":
+                drafts.append(checked[answered] if answered < len(checked) else None)
+                answered += ok
+            case _:
+                drafts.append(None)
+    if written != len(values.get("drafts", [])) or answered != reports:
+        return [None] * len(drafts)
+    return drafts

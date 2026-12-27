@@ -1,4 +1,4 @@
-import { Source, type Making, type Run } from '../api/types';
+import { Source, type Draft, type Making, type Run } from '../api/types';
 
 /** The graph's nodes that are shown as steps. */
 export type PipelineNode =
@@ -41,7 +41,7 @@ const BOOK_PIPELINE: PipelineStep[] = [
   { node: 'package', name: 'Download' },
 ];
 /** Skipped at N1, which keeps the original text. */
-const ADAPTATION: PipelineNode[] = ['simplifier', 'guardrail', 'grader', 'fidelity'];
+export const ADAPTATION: PipelineNode[] = ['simplifier', 'guardrail', 'grader', 'fidelity'];
 
 export type RunKind = Pick<Run, 'source' | 'target_level'>;
 
@@ -59,4 +59,36 @@ export const currentNode = ({ run, next_node, drafts }: Making): PipelineNode | 
   if (drafts.length === 0) return steps[0]?.node; // it stopped before anything was stored
   // The graph ends without a lesson if no draft is left that could be used.
   return drafts.some((draft) => draft.fidelity) ? 'fidelity' : 'guardrail';
+};
+
+/** Whether the draft goes on to the fidelity check. If no draft does, the last check is of the
+ *  easiest one, which the server picks. */
+export const isReadyForFidelity = ({ facts, grade, fidelity }: Draft): boolean => {
+  return facts?.passed === true && grade?.passed === true && fidelity === null;
+};
+
+/** Number of the draft that a step works on. Null if it is not about one, or not known. */
+export const draftAt = (node: PipelineNode, drafts: Draft[]): number | null => {
+  const last = drafts.at(-1);
+  switch (node) {
+    case 'simplifier':
+      return drafts.length + 1; // stored once it is written
+    case 'guardrail':
+    case 'grader':
+      return last?.index ?? null;
+    case 'fidelity':
+      return last && isReadyForFidelity(last) ? last.index : null;
+    default:
+      return null;
+  }
+};
+
+/** Where a run stopped, such as "draft 2, level check". */
+export const describeStop = (making: Making): string | null => {
+  const node = currentNode(making);
+  const step = pipelineOf(making.run).find((s) => s.node === node);
+  if (!step) return null;
+  const draft = draftAt(step.node, making.drafts);
+  if (step.node === 'simplifier') return `draft ${draft}`; // it was being written
+  return draft ? `draft ${draft}, ${step.name.toLowerCase()}` : `the step "${step.name}"`;
 };
