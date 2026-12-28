@@ -121,5 +121,6 @@ The code is under PolyForm Noncommercial 1.0.0 ([LICENSE](LICENSE)). That does n
 - Stories: [SCP Foundation Japan](http://scp-jp.wikidot.com/) by its authors, CC BY-SA 3.0 (some 4.0), from the [scp-wiki-jp](https://huggingface.co/datasets/TeamDelta/scp-wiki-jp) dataset by TeamDelta, CC BY-SA 4.0. Each lesson credits its author, and the adapted lesson is CC BY-SA 4.0. The texts in `evals/cases/simplifier_scp.yaml` are works from the wiki, credited there.
 - Books: [free Tadoku books](https://tadoku.org/japanese/free-books/) by NPO多言語多読, CC BY-NC-ND 4.0. Shown unmodified and not included in this repo. Each lesson names the authors.
 - Dictionary: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the Electronic Dictionary Research and Development Group, CC BY-SA 4.0.
+- Counter readings: the rules are adapted from [ichiran](https://github.com/tshatrov/ichiran) by Timofei Shatrov, MIT ([notice](backend/digest/grading/ichiran.LICENSE)).
 - Word levels: the JLPT word list, partly from [JLPT vocabulary by level](https://www.kaggle.com/datasets/robinpourtaud/jlpt-words-by-level) by Robin Pourtaud, CC BY-NC 4.0, from the lists by Jonathan Waller.
 - Speech: [VOICEVOX](https://voicevox.hiroshiba.jp/), default voice `VOICEVOX:剣崎雌雄`.

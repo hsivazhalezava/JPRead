@@ -21,7 +21,7 @@ Read only the area files that the work touches:
 | [level](areas/level.md) | Length, parts, level grader, JLPT word list, JMdict and glossary | D5, D13, D14, D17, D18, D19, D20, D23, D37, D44 |
 | [pipeline](areas/pipeline.md) | Graph, retries, fact and fidelity checks, untrusted text, grammar notes, coach | D21, D24, D34, D35, D43 |
 | [llm](areas/llm.md) | Models, profiles, request and spending limits, errors | D1, D2, D6, D7, D8, D12, D31, D33, D41 |
-| [speech](areas/speech.md) | VOICEVOX, readings | D22 |
+| [speech](areas/speech.md) | VOICEVOX, readings | D22, D45 |
 | [api-data](areas/api-data.md) | Endpoints, tables, saved words | |
 | [ui](areas/ui.md) | Screens, learning flow, design rules | D16, D25, D27, D39, D40 |
 | [app](areas/app.md) | Running, Docker, scheduler, Langfuse, tests, repository, code licence | D9, D10, D11, D15, D26, D28, D42 |
@@ -52,4 +52,4 @@ Areas: links to the area files it touches.
 - Each fact has one place. Link to it from elsewhere.
 - Leave out what the code or `config.yaml` already says, unless the reason is not obvious.
 - When a decision changes, rewrite its entry. Do not keep the old version beside it.
-- Code and docs refer to decisions by number, so numbers are never reused. The next free one is D45. An entry with two numbers is a merge.
+- Code and docs refer to decisions by number, so numbers are never reused. The next free one is D46. An entry with two numbers is a merge.

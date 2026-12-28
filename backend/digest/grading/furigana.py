@@ -6,6 +6,7 @@ import re
 import unicodedata
 from itertools import groupby
 
+from digest.grading.counters import counter_reading, number_reading, word_reading
 from digest.grading.numbers import parse_number
 from digest.grading.rules import token_levels
 from digest.grading.tokeniser import Token, katakana_to_hiragana, shown_reading, tokenize
@@ -14,24 +15,10 @@ from digest.models import LessonToken, RubySpan
 
 _KANJI = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff々〆ヶヵ]")
 _HIRAGANA = re.compile(r"[ぁ-ゖー]+")
-_ONES = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"]
-_HUNDREDS = {1: "ひゃく", 3: "さんびゃく", 6: "ろっぴゃく", 8: "はっぴゃく"}
-_THOUSANDS = {1: "せん", 3: "さんぜん", 8: "はっせん"}
-# Days of the month with their own reading, split into number and 日: ふつ + か.
-_DAYS = {
-    2: ("ふつ", "か"),
-    3: ("みっ", "か"),
-    4: ("よっ", "か"),
-    5: ("いつ", "か"),
-    6: ("むい", "か"),
-    7: ("なの", "か"),
-    8: ("よう", "か"),
-    9: ("ここの", "か"),
-    10: ("とお", "か"),
-    14: ("じゅうよっ", "か"),
-    20: ("はつ", "か"),
-    24: ("にじゅうよっ", "か"),
-}
+# Neighbouring digits, as in 二三日 (two or three days), which parse_number takes for 23. 一二 is
+# left out: in the texts it is 12, as in 寛政一二年.
+_DIGITS = "〇一二三四五六七八九"
+_APPROXIMATE = re.compile(rf"(?<![{_DIGITS}])(?:二三|三四|四五|五六|六七|七八|八九)(?![{_DIGITS}])")
 
 
 def ruby(surface: str, reading: str) -> list[RubySpan]:
@@ -65,29 +52,6 @@ def ruby(surface: str, reading: str) -> list[RubySpan]:
     ]
 
 
-def number_reading(n: int) -> str | None:
-    """Reading of a number when counting: 4 よん, 300 さんびゃく, 8000 はっせん.
-
-    Args:
-        n: The number.
-
-    Returns:
-        The reading in hiragana, or None outside 1 to 9999.
-    """
-    if not 0 < n < 10000:
-        return None
-    thousands, hundreds, tens, ones = n // 1000, n // 100 % 10, n // 10 % 10, n % 10
-    out = []
-    if thousands:
-        out.append(_THOUSANDS.get(thousands, f"{_ONES[thousands]}せん"))
-    if hundreds:
-        out.append(_HUNDREDS.get(hundreds, f"{_ONES[hundreds]}ひゃく"))
-    if tens:
-        out.append("じゅう" if tens == 1 else f"{_ONES[tens]}じゅう")
-    out.append(_ONES[ones])
-    return "".join(out)
-
-
 def _number(token: Token) -> int | None:
     if token.pos[1] != "数詞":
         return None
@@ -95,33 +59,8 @@ def _number(token: Token) -> int | None:
     return int(value) if value is not None and value == int(value) else None
 
 
-def _day(n: int, after_month: bool) -> tuple[str | None, str]:
-    """Number and 日 readings of a day: 2 ふつ + か, 1 after a month つい + たち, 17 じゅうしち
-    + にち."""
-    if n == 1 and after_month:
-        return "つい", "たち"
-    if n in _DAYS:
-        return _DAYS[n]
-    reading = number_reading(n)
-    if reading and n % 10 == 7:
-        reading = reading.removesuffix("なな") + "しち"
-    elif reading and n % 10 == 9:
-        reading = reading.removesuffix("きゅう") + "く"
-    return reading, "にち"
-
-
-def _people(n: int) -> tuple[str | None, str]:
-    """Number and 人 readings: 1 ひと + り, 2 ふた + り, 4 よ + にん."""
-    if n in (1, 2):
-        return ("ひと" if n == 1 else "ふた"), "り"
-    reading = number_reading(n)
-    if reading and n % 10 == 4:
-        reading = reading.removesuffix("よん") + "よ"
-    return reading, "にん"
-
-
 def _counter_readings(tokens: list[Token]) -> dict[int, str]:
-    """Readings of a number and the 日 or 人 after it, which Sudachi reads one by one.
+    """Readings of a number and the counter after it, which Sudachi reads one by one.
 
     A kanji number always gets the reading for its counter (二日 ふつ + か). A number in digits
     gets one only where the counter changes it (3日 みっ + か), because digits are otherwise
@@ -132,20 +71,39 @@ def _counter_readings(tokens: list[Token]) -> dict[int, str]:
     """
     out: dict[int, str] = {}
     for i in range(1, len(tokens)):
+        written, counter = tokens[i - 1].surface, tokens[i].surface
+        before = tokens[i - 2] if i > 1 else None
         n = _number(tokens[i - 1])
-        if n is None or (i > 1 and tokens[i - 2].pos[1] == "数詞"):
+        if n is None or (before and before.pos[1] == "数詞"):
             continue
-        if tokens[i].surface == "日":
-            number, counter = _day(n, after_month=i > 1 and tokens[i - 2].surface == "月")
-        elif tokens[i].surface == "人":
-            number, counter = _people(n)
-        else:
+        if _APPROXIMATE.search(written):
             continue
-        out[i] = counter
-        digits = re.search(r"\d", tokens[i - 1].surface) is not None
-        if number and (not digits or number != number_reading(n)):
+        if counter == "分" and tokens[i].surface_reading == "ぶん":  # a share: 三分の一
+            continue
+        if counter == "組" and before and before.surface == "年":  # a school class: 2年1組
+            continue
+        found = word_reading(written, counter) or counter_reading(
+            n, counter, after_month=before is not None and before.surface == "月"
+        )
+        if found is None:
+            continue
+        number, out[i] = found
+        if number is None:
+            continue
+        if "一千" in written:  # 一千 and 千 have the same value
+            number = number.replace("せん", "いっせん", 1)
+        digits = re.search(r"\d", written) is not None
+        if not digits or number != number_reading(n):
             out[i - 1] = number
     return out
+
+
+def _token_ruby(token: Token, fixed: str | None) -> list[RubySpan]:
+    """Furigana of a token, with the reading from _counter_readings if it has one."""
+    if token.pos[1] == "数詞" and re.search(r"\d", token.surface):
+        # Sudachi reads digits one by one: 28億 would get にはちおく.
+        return [RubySpan(text=token.surface, reading=fixed)]
+    return ruby(token.surface, fixed or token.surface_reading)
 
 
 def annotate(sentence: str, words: WordList) -> list[LessonToken]:
@@ -169,10 +127,7 @@ def annotate(sentence: str, words: WordList) -> list[LessonToken]:
             level=levels.get(id(t)),
             is_content_word=t.is_content_word,
             part_of_speech=t.part_of_speech,
-            ruby=[RubySpan(text=t.surface, reading=fixed.get(i))]
-            # Sudachi reads digits one by one: 28億 would get にはちおく.
-            if i in fixed or (t.pos[1] == "数詞" and re.search(r"\d", t.surface))
-            else ruby(t.surface, t.surface_reading),
+            ruby=_token_ruby(t, fixed.get(i)),
         )
         for i, t in enumerate(tokens)
     ]

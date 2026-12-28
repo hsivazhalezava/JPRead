@@ -4,7 +4,7 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 
 ## Next
 
-1. **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
+1. **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several. Only the rule for 何 for now: the rest waits for `onnxruntime` on Python 3.15.
 2. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
 3. **[Word forms](features/word-forms.md):** a verb or adjective is one word with its endings, and the card names the form, such as te-form or passive.
 
@@ -24,6 +24,7 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 - **Weekly rotation of sources.** A source for each day of the week. Needs the scheduler. To be decided again when there are more sources, because a week may have too few days for them. Settings has a placeholder for it (`PlannedSettings.tsx`).
 - New sources
 - Dictation exercise
+- Pitch accent on the word card. [Kanjium](https://github.com/mifunetoshiro/kanjium) (CC BY-SA 4.0) has 87% of the words in the saved lessons, by spelling and reading
 - Phone layout (D27)
 
 ## Last

@@ -19,4 +19,16 @@ Code: `digest/speech/`.
 - Part of the [剣崎雌雄 terms](https://frontier.creatia.cc/fanclubs/413/posts/4507) is for members only and was not read. The public part asks for care with anything that could trouble living people.
 - The engine's reading is compared with Sudachi's, and a difference is marked with "!" in Read. Either can be wrong: the engine misread 譲渡, Sudachi misreads some names.
 - `data/readings.yaml` corrects the audio only. There is no way to correct furigana yet.
-- Sudachi reads numbers digit by digit, so numbers in digits get no furigana. 日 and 人 have their own table (ふつか, よにん). Other counters use Sudachi's reading.
+- Sudachi reads numbers digit by digit, so numbers in digits get no furigana. Common counters have rules (D45). Other counters use Sudachi's reading.
+
+### D45. Counter readings by rules in code
+
+Sudachi reads a number and its counter one by one: 3匹 was ひき and 四時 was よんじ. `digest/grading/counters.py` reads the two together.
+
+- The rules are adapted from [ichiran](https://github.com/tshatrov/ichiran) (MIT, notice beside the file): one general rule by the first sound of the counter and the end of the number, and exceptions for single counters. Tofugu's reading tables were used only to check them, because they have no licence and cover 21 of our counters.
+- Where two readings are right, the more common one is shown: じゅっぷん, さんがい, さんわ. So some differ from ichiran, which was made to recognise words and may list a rarer reading first.
+- Digits get a reading only where the counter changes it: いっ over the 1 of 1本, nothing over the 2 of 2本.
+- 四足 is しそく (four-legged) in the stored texts, not four pairs.
+- Left to Sudachi: 二三日 (two or three days), which `parse_number` takes for 23; 分 read ぶん, as in 三分の一; 組 after 年, a school class; 対, which is たい in scores and つい for pairs.
+- Not covered: 2、3日, decimals, and counters that Sudachi takes for a name, such as 三本 on its own.
+- The "!" check still skips numbers. Comparing them was tried on 2026-12-29 and dropped: of 7,500 sentences 21 would get a new "!", 12 of them for a mistake of the voice, and none in the saved lessons.

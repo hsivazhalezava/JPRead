@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from digest.grading.furigana import annotate, number_reading, ruby
+from digest.grading.counters import number_reading
+from digest.grading.furigana import annotate, ruby
 from digest.grading.wordlist import WordList
 from digest.models import RubySpan
 
@@ -34,7 +35,7 @@ def test_unmatched_reading_covers_the_whole_word() -> None:
 @pytest.mark.parametrize(
     ("sentence", "expected"),
     [
-        ("9月1日に来た。", [("1", "つい"), ("日", "たち")]),
+        ("9月1日に来た。", [("9", "く"), ("1", "つい"), ("日", "たち")]),
         ("16日に来た。", [("日", "にち")]),
         ("10月1日に来た。", [("1", "つい"), ("日", "たち")]),
         ("3日に来た。", [("3", "みっ"), ("日", "か")]),
@@ -83,7 +84,7 @@ def test_tokens_join_up_to_the_sentence() -> None:
         (608, "ろっぴゃくはち"),
         (3000, "さんぜん"),
         (8100, "はっせんひゃく"),
-        (10000, None),
+        (10000, "いちまん"),
     ],
 )
 def test_number_reading(n: int, reading: str | None) -> None:
