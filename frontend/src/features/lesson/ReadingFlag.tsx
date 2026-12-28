@@ -46,7 +46,7 @@ export const ReadingFlag = ({
             <strong className={styles.title}>Voice and furigana may differ</strong>
             {openCard.pinned && (
               <span className={cardStyles.close}>
-                <IconButton borderless label="Close" onClick={close}>
+                <IconButton variant="quiet" size="small" label="Close" onClick={close}>
                   <CloseIcon />
                 </IconButton>
               </span>

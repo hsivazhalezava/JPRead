@@ -65,7 +65,7 @@ export const TranslateSentence = ({
             {revealed && <span className={styles.name}>Reference</span>}
             <Button
               variant="link"
-              className={styles.toggle}
+              size="small"
               aria-label={`${revealed ? 'Hide' : 'Reveal'} reference for sentence ${index}`}
               onClick={() => onRevealedChange(!revealed)}
             >

@@ -39,7 +39,7 @@ export const TranslateActions = ({
       <section>
         <div className={styles.head}>
           <h2>Your translations</h2>
-          <IconButton borderless label="Hide your translations" onClick={onClose}>
+          <IconButton variant="quiet" size="small" label="Hide your translations" onClick={onClose}>
             <CloseIcon />
           </IconButton>
         </div>

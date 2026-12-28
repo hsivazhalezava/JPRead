@@ -13,9 +13,6 @@
 }
 
 .panel {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   padding: var(--space-2) var(--space-5) var(--space-5);
 }
 
@@ -105,23 +102,11 @@
 }
 
 .know {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
 
 .list .know {
   font-weight: 600;
-}
-
-.know svg {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  width: 0.875rem;
 }
 
 .list .known:enabled,

@@ -32,7 +32,7 @@ export const MakingHeader = ({ making }: MakingHeaderProps) => {
         </strong>
         {run.source !== Source.TADOKU && <Stats making={making} />}
         {run.trace_url && (
-          <ButtonLink to={run.trace_url} small reloadDocument className={styles.trace}>
+          <ButtonLink to={run.trace_url} size="small" reloadDocument className={styles.trace}>
             Trace in Langfuse
           </ButtonLink>
         )}

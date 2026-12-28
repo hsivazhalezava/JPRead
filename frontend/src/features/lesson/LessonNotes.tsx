@@ -59,12 +59,17 @@ export const LessonNotes = ({
             </Tab>
           ))}
         </TabBar>
-        <IconButton borderless label="Hide glossary and grammar" onClick={onClose}>
+        <IconButton
+          variant="quiet"
+          size="small"
+          label="Hide glossary and grammar"
+          onClick={onClose}
+        >
           <CloseIcon />
         </IconButton>
       </div>
       {/* The key makes each tab start at the top. */}
-      <TabPanel key={open} id={id} open={open} className={styles.panel}>
+      <TabPanel key={open} id={id} open={open} scroll className={styles.panel}>
         {open === 'glossary' ? (
           <Glossary
             items={lesson.glossary}

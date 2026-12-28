@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button } from './Button';
+import { CloseIcon } from './CloseIcon';
+import { IconButton } from './IconButton';
 import styles from './SidePanel.module.css';
 
 interface SidePanelProps {
@@ -40,11 +41,9 @@ export const SidePanel = ({ title, note, open, onClose, children }: SidePanelPro
             <h2 id={titleId}>{title}</h2>
             {note && <p className={styles.note}>{note}</p>}
           </div>
-          <Button aria-label="Close" className={styles.close} onClick={onClose}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </Button>
+          <IconButton label="Close" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
         </header>
         <div className={styles.body}>{children}</div>
       </div>

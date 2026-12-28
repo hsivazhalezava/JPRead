@@ -13,13 +13,21 @@ export const KnownGrammarButton = ({ pattern, knownNotes }: KnownGrammarButtonPr
   const label = known ? 'Known' : 'I know this';
   return (
     <Button
-      small
+      size="small"
       className={classNames(styles.know, known && styles.known)}
       aria-label={`${label}: ${pattern}`}
       disabled={!knownNotes.isLoaded}
       onClick={() => knownNotes.toggle(pattern)}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M4.5 12.5l5 5L19.5 7" />
       </svg>
       {label}

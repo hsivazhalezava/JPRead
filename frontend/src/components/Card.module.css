@@ -2,7 +2,26 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   background: var(--card);
+}
+
+.warn {
+  border-left: 4px solid var(--warn);
+}
+
+.bad {
+  border-left: 4px solid var(--bad);
+}
+
+.small {
+  padding: var(--space-4);
+}
+
+.medium {
   padding: var(--space-5);
+}
+
+.large {
+  padding: var(--space-6);
 }
 
 .card > :first-child {

@@ -1,5 +1,18 @@
 .button {
+  flex: none;
+  fill: currentcolor; /* inherited, so an icon drawn with lines can set its own fill */
   cursor: pointer;
+}
+
+.button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.button > svg {
+  flex: none;
 }
 
 .button:disabled {
@@ -12,21 +25,29 @@
 }
 
 .primary,
+.danger,
 .secondary {
-  min-height: var(--control-height);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  padding: 0 var(--space-4);
-  font-weight: 600;
 }
 
 .primary {
-  background: var(--accent);
+  --fill: var(--accent);
+}
+
+.danger {
+  --fill: var(--bad);
+}
+
+.primary,
+.danger {
+  background: var(--fill);
   color: var(--on-accent);
 }
 
-.primary:hover:enabled {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+.primary:hover:enabled,
+.danger:hover:enabled {
+  background: color-mix(in srgb, var(--fill) 88%, var(--text));
 }
 
 .secondary {
@@ -40,9 +61,20 @@
 }
 
 .primary:disabled,
+.danger:disabled,
 .secondary:disabled {
   border-color: var(--rule);
   background: var(--soft);
+}
+
+.medium {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  font-weight: 600;
+}
+
+.medium > svg {
+  width: 1.125rem;
 }
 
 /* For actions that are not the point of the screen. */
@@ -53,31 +85,51 @@
   font-weight: 400;
 }
 
-/* The padding makes it easier to hit. The margin takes it back, so that it lines up with text. */
+.small > svg {
+  width: 0.875rem;
+}
+
+/* In a line of text, so of a size it takes only the font size. The padding makes it easier to hit.
+   The margin takes it back, so that it lines up with text. */
 .link {
   margin: calc(-1 * var(--space-1)) 0;
+  min-height: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   padding: var(--space-1) 0;
   color: var(--accent);
+  font-weight: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.link:has(> svg) {
+  gap: var(--space-1);
+}
+
+.link > svg {
+  width: 1.125rem;
 }
 
 .link:disabled {
   text-decoration: none;
 }
 
+.fullWidth {
+  width: 100%;
+}
+
 .anchor {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   text-decoration: none;
 }
 
 .primary.anchor:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  background: color-mix(in srgb, var(--fill) 88%, var(--text));
 }
 
 .secondary.anchor:hover {

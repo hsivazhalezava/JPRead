@@ -26,12 +26,5 @@
 }
 
 .panel {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   padding: 0 var(--space-8);
-}
-
-.panel:focus-visible {
-  outline-offset: -3px; /* the edge of the panel is cut off */
 }

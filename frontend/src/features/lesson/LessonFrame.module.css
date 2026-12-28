@@ -47,28 +47,14 @@
 }
 
 .toggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
   margin-left: auto;
   color: var(--text);
-  font-size: var(--text-sm);
   text-decoration: none;
-}
-
-.another {
-  flex: none;
 }
 
 .toggle:hover {
   color: var(--accent);
   text-decoration: underline;
-}
-
-.toggle svg {
-  width: 1.125rem;
-  fill: currentcolor;
 }
 
 .error {

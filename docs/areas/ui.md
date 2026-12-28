@@ -95,7 +95,7 @@ Where the app differs on purpose:
 - If the coach fails, the message does not say that it did not answer, as the mockup does. The guardrail (D35) can also stop a request, so the raw error gives the reason.
 - In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
 - The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.
-- The Library tables have pages, which the mockup leaves out.
+- The Library tables have pages, which the mockup leaves out. A table without a pager has no line under its last row, because the next section starts with one (owner, 2026-12-28).
 - On Today too, Try again goes on from the last finished step. If the article was the problem, the server picks another one.
 - Today says at which step a lesson failed, and shows the raw error. It does not guess a cause in words, as the mockup does.
 - The setup replaces the start texts only while the chosen source needs something, and the source can still be changed, because Tadoku books need no setup.

@@ -4,14 +4,16 @@ import styles from './Button.module.css';
 
 interface ButtonLinkProps extends Omit<LinkProps, 'className'> {
   variant?: 'primary' | 'secondary';
-  small?: boolean;
+  size?: 'small' | 'medium';
+  fullWidth?: boolean;
   className?: string;
 }
 
 /** A link that looks like a button. Give it reloadDocument for an address outside the app. */
 export const ButtonLink = ({
   variant = 'secondary',
-  small = false,
+  size = 'medium',
+  fullWidth = false,
   className,
   ...rest
 }: ButtonLinkProps) => {
@@ -20,7 +22,8 @@ export const ButtonLink = ({
       className={classNames(
         styles.button,
         styles[variant],
-        small && styles.small,
+        styles[size],
+        fullWidth && styles.fullWidth,
         styles.anchor,
         className,
       )}

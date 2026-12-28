@@ -5,10 +5,11 @@ import styles from './IconButton.module.css';
 interface IconButtonProps {
   /** Accessible name, also shown as a tooltip. */
   label: string;
-  primary?: boolean;
-  large?: boolean;
-  /** Also makes it smaller, for the close button of a card or panel. */
-  borderless?: boolean;
+  /** Quiet and danger have no border. */
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+  size?: 'small' | 'medium' | 'large';
+  /** For the player. */
+  round?: boolean;
   disabled?: boolean;
   onClick: () => void;
   /** An icon, or a very short text. */
@@ -17,9 +18,9 @@ interface IconButtonProps {
 
 export const IconButton = ({
   label,
-  primary = false,
-  large = false,
-  borderless = false,
+  variant = 'secondary',
+  size = 'medium',
+  round = false,
   disabled = false,
   onClick,
   children,
@@ -30,12 +31,7 @@ export const IconButton = ({
       aria-label={label}
       title={label}
       disabled={disabled}
-      className={classNames(
-        styles.button,
-        primary && styles.primary,
-        large && styles.large,
-        borderless && styles.quiet,
-      )}
+      className={classNames(styles.button, styles[variant], styles[size], round && styles.round)}
       onClick={onClick}
     >
       {children}

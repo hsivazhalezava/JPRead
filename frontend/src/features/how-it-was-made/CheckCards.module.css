@@ -1,6 +1,5 @@
 .card {
   margin-bottom: var(--space-4);
-  padding: var(--space-4);
 }
 
 .card header {

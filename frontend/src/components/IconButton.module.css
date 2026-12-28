@@ -4,11 +4,11 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--track);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: none;
   padding: 0;
-  width: var(--control-height);
-  height: var(--control-height);
+  width: var(--size);
+  height: var(--size);
   color: var(--text);
   font-size: var(--text-sm);
   cursor: pointer;
@@ -29,11 +29,34 @@
   fill: currentcolor;
 }
 
+.small {
+  --size: 2rem;
+}
+
+.medium {
+  --size: var(--control-height);
+}
+
+.large {
+  --size: 3.5rem;
+}
+
+/* Larger than the buttons beside it. */
+.primary.medium {
+  --size: 3.25rem;
+}
+
+.primary.large {
+  --size: 5rem;
+}
+
+.round {
+  border-radius: var(--radius-pill);
+}
+
 .primary {
   border-color: transparent;
   background: var(--accent);
-  width: 3.25rem;
-  height: 3.25rem;
   color: var(--on-accent);
 }
 
@@ -41,23 +64,25 @@
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
-.large {
-  width: 3.5rem;
-  height: 3.5rem;
-}
-
-.primary.large {
-  width: 5rem;
-  height: 5rem;
+.quiet,
+.quiet:disabled,
+.danger,
+.danger:disabled {
+  border-color: transparent;
 }
 
 .quiet {
-  border-color: transparent;
-  width: 2rem;
-  height: 2rem;
   color: var(--muted);
 }
 
 .quiet:hover:enabled {
   color: var(--text);
+}
+
+.danger:enabled {
+  color: var(--bad);
+}
+
+.danger:hover:enabled {
+  background: var(--bad-bg);
 }

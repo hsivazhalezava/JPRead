@@ -108,7 +108,7 @@ const StoppedRow = ({ lesson, disabled, onResume }: StoppedRowProps) => {
       <td className={styles.action}>
         {canContinue && (
           <Button
-            small
+            size="small"
             disabled={disabled || mustWaitForReset(run.status, hasLimitReset)}
             onClick={() => onResume(run.id)}
           >

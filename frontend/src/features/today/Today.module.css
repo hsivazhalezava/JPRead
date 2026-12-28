@@ -61,14 +61,6 @@
   color: var(--muted);
 }
 
-.stopped section.paused {
-  border-left: 4px solid var(--warn);
-}
-
-.stopped section.failed {
-  border-left: 4px solid var(--bad);
-}
-
 .headline {
   font-weight: 700;
 }

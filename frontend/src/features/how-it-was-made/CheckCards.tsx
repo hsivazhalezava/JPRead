@@ -17,7 +17,7 @@ interface CheckCardProps {
 
 const CheckCard = ({ name, uses, report, children }: CheckCardProps) => {
   return (
-    <Card aria-label={name} className={styles.card}>
+    <Card aria-label={name} padding="small" className={styles.card}>
       <header>
         <div>
           <h3>{name}</h3>

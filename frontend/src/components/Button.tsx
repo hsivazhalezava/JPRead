@@ -3,15 +3,17 @@ import { classNames } from '../utils/classNames';
 import styles from './Button.module.css';
 
 interface ButtonProps extends ComponentProps<'button'> {
-  variant?: 'primary' | 'secondary' | 'link';
-  small?: boolean;
+  variant?: 'primary' | 'secondary' | 'danger' | 'link';
+  size?: 'small' | 'medium';
+  fullWidth?: boolean;
   /** Its request is running: it cannot be pressed again. */
   busy?: boolean;
 }
 
 export const Button = ({
   variant = 'secondary',
-  small = false,
+  size = 'medium',
+  fullWidth = false,
   busy = false,
   disabled = false,
   type = 'button',
@@ -23,7 +25,13 @@ export const Button = ({
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={classNames(styles.button, styles[variant], small && styles.small, className)}
+      className={classNames(
+        styles.button,
+        styles[variant],
+        styles[size],
+        fullWidth && styles.fullWidth,
+        className,
+      )}
       {...rest}
     />
   );

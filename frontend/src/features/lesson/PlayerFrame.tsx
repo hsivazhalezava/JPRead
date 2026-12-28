@@ -125,6 +125,7 @@ export const PlayerFrame = ({
   });
 
   const large = layout === 'large';
+  const buttonSize = large ? 'large' : 'medium';
   const slider = (
     <input
       type="range"
@@ -142,20 +143,28 @@ export const PlayerFrame = ({
   );
   const buttons = (
     <div className={styles.buttons}>
-      <IconButton label={back.label} large={large} disabled={back.disabled} onClick={back.onClick}>
+      <IconButton
+        label={back.label}
+        round
+        size={buttonSize}
+        disabled={back.disabled}
+        onClick={back.onClick}
+      >
         {back.icon}
       </IconButton>
       <IconButton
         label={playing ? 'Pause' : 'Play'}
-        primary
-        large={large}
+        variant="primary"
+        round
+        size={buttonSize}
         onClick={() => onPlayingChange(!playing)}
       >
         {playing ? <PauseIcon /> : <PlayIcon />}
       </IconButton>
       <IconButton
         label={forward.label}
-        large={large}
+        round
+        size={buttonSize}
         disabled={forward.disabled}
         onClick={forward.onClick}
       >

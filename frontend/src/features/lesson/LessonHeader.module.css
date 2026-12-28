@@ -52,28 +52,6 @@
   gap: var(--space-3);
 }
 
-.remake {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.remake svg {
-  width: 1.0625rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2.2;
-}
-
 .ago {
   color: var(--muted);
-}
-
-.why {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.why[aria-expanded='true'] {
-  background: var(--selected);
 }

@@ -50,11 +50,11 @@ export const FinishLesson = ({ lesson, progress, summary, children }: FinishLess
       </div>
       {done && children}
       {done ? (
-        <ButtonLink to={AppRoute.LIBRARY} className={styles.button}>
+        <ButtonLink to={AppRoute.LIBRARY} fullWidth>
           Back to the Library
         </ButtonLink>
       ) : (
-        <Button variant="primary" className={styles.button} busy={busy} onClick={finish}>
+        <Button variant="primary" fullWidth busy={busy} onClick={finish}>
           Finish lesson
         </Button>
       )}

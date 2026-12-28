@@ -59,7 +59,7 @@ export const SetupList = ({ status, onCheck }: SetupListProps) => {
   };
   const wordList = itemState(setup, 'word_list');
   return (
-    <Card aria-label="Setup" className={styles.card}>
+    <Card aria-label="Setup" padding="none">
       <ul className={styles.items}>
         {download('jmdict')}
         <Item name="JLPT word list" state={wordList}>

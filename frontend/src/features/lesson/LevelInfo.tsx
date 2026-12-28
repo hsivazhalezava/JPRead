@@ -5,7 +5,6 @@ import { Chip } from '../../components/Chip';
 import { ErrorText } from '../../components/ErrorText';
 import { Notice } from '../../components/Notice';
 import { Popover } from '../../components/Popover';
-import styles from './LessonHeader.module.css';
 import { useGet } from '../../hooks/useGet';
 import { count, joinWords, percent } from '../../utils/format';
 import { isAbove, withLevel } from '../../utils/levels';
@@ -21,7 +20,7 @@ export const LevelInfo = ({ lesson }: LevelInfoProps) => {
   return (
     <>
       <Chip>{level}</Chip>
-      <Popover text="Why?" label={`Why ${level}?`} buttonClassName={styles.why}>
+      <Popover text="Why?" label={`Why ${level}?`}>
         <p>
           <strong>An estimate, not an official JLPT level.</strong> The target was{' '}
           {lesson.target_level}.

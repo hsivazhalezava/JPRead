@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin: var(--space-4) 0;
+  margin: var(--space-5) 0;
 }
 
 .range {
@@ -19,6 +19,6 @@
 }
 
 .page {
-  min-width: var(--control-height);
+  min-width: 2.25rem; /* the height of a small button */
   padding: 0 var(--space-2);
 }

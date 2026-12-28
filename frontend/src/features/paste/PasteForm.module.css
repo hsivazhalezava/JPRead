@@ -65,10 +65,6 @@ textarea.text {
   font-size: var(--text-md);
 }
 
-.footer button {
-  flex: none;
-}
-
 .waiting {
   display: flex;
   flex-wrap: wrap;

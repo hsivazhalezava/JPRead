@@ -64,7 +64,7 @@ export const WordCard = ({
         </strong>
         {onClose && (
           <span className={styles.close}>
-            <IconButton borderless label="Close" onClick={onClose}>
+            <IconButton variant="quiet" size="small" label="Close" onClick={onClose}>
               <CloseIcon />
             </IconButton>
           </span>

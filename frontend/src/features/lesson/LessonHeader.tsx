@@ -26,7 +26,7 @@ export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
       <div className={styles.actions}>
         <ButtonLink to={makingRoute(lesson.id)}>How it was made</ButtonLink>
         {/* Comes with docs/features/remake-lessons.md. */}
-        <Button variant="primary" disabled title="Not built yet" className={styles.remake}>
+        <Button variant="primary" disabled title="Not built yet">
           <RemakeIcon />
           Remake lesson
         </Button>
@@ -36,7 +36,7 @@ export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
 };
 
 const RemakeIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.2}>
     <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
   </svg>
 );

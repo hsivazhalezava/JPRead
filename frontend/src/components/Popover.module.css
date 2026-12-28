@@ -3,6 +3,15 @@
   display: inline-block;
 }
 
+.button {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.button[aria-expanded='true'] {
+  background: var(--selected);
+}
+
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));

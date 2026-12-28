@@ -53,10 +53,6 @@
   justify-content: space-between;
 }
 
-.toggle {
-  font-size: var(--text-sm);
-}
-
 .work > .verdict {
   border-left-width: 4px;
 }

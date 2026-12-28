@@ -64,7 +64,7 @@ const WordError = ({ failure, children }: WordErrorProps) => {
         <p>Nothing was changed. Try again, or wait a moment and try later.</p>
         <p className={styles.raw}>{failure.error}</p>
         <Button
-          small
+          size="small"
           onClick={() => {
             giveFocusBack();
             failure.retry();
@@ -74,7 +74,8 @@ const WordError = ({ failure, children }: WordErrorProps) => {
         </Button>
       </div>
       <IconButton
-        borderless
+        variant="quiet"
+        size="small"
         label="Close"
         onClick={() => {
           giveFocusBack();

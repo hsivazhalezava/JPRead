@@ -8,14 +8,13 @@ interface PopoverProps {
   text: string;
   /** Accessible name of the button, if its text alone is unclear, such as "Why?". */
   label?: string;
-  buttonClassName?: string;
   /** Mounted only while the popover is open. */
   children: ReactNode;
 }
 
 /** A short explanation that opens under its button. Escape, the close button, or a click or focus
  *  outside closes it. */
-export const Popover = ({ text, label, buttonClassName, children }: PopoverProps) => {
+export const Popover = ({ text, label, children }: PopoverProps) => {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -47,8 +46,8 @@ export const Popover = ({ text, label, buttonClassName, children }: PopoverProps
     <span ref={anchor} className={styles.anchor}>
       <Button
         ref={button}
-        small
-        className={buttonClassName}
+        size="small"
+        className={styles.button}
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -59,7 +58,7 @@ export const Popover = ({ text, label, buttonClassName, children }: PopoverProps
       {open && (
         <div id={id} className={styles.panel}>
           <div className={styles.close}>
-            <IconButton label="Close" borderless onClick={close}>
+            <IconButton variant="quiet" size="small" label="Close" onClick={close}>
               <CloseIcon />
             </IconButton>
           </div>

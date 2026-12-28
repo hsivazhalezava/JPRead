@@ -103,7 +103,7 @@ export const MakingViews = ({ making }: MakingViewsProps) => {
         />
       </div>
       {/* The key makes each tab start at the top. tabIndex lets the keyboard scroll it. */}
-      <TabPanel key={open.id} id={id} open={open.id} tabIndex={0} className={styles.panel}>
+      <TabPanel key={open.id} id={id} open={open.id} scroll tabIndex={0} className={styles.panel}>
         {open.content}
       </TabPanel>
     </>

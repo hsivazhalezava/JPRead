@@ -51,7 +51,7 @@ export const RunNotice = ({ run, errorReason, disabled, onStart }: RunNoticeProp
   return (
     <section aria-label="Unfinished lesson">
       <RunTitle run={run} title={TITLES[run.status]} article={making?.article ?? null} />
-      <Card className={failed ? styles.failed : styles.paused}>
+      <Card tone={failed ? 'bad' : 'warn'}>
         <p className={styles.headline}>{headline}</p>
         <p>{text}</p>
         {run.status === RunStatus.PAUSED_QUOTA && <RequestsLeft key={String(hasLimitReset)} />}

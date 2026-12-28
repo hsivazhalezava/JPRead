@@ -1,0 +1,10 @@
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Inside, because the edge of the panel is cut off. */
+.scroll:focus-visible {
+  outline-offset: -3px;
+}

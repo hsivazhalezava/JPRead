@@ -22,7 +22,7 @@ export const Pager = ({ label, noun, total, size, page, onPageChange }: PagerPro
         {from + 1}-{Math.min(from + size, total)} of {total} {noun}
       </span>
       <div className={styles.buttons}>
-        <Button disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+        <Button size="small" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
           Previous
         </Button>
         {pageNumbers(page, pages).map((n, i) =>
@@ -31,6 +31,7 @@ export const Pager = ({ label, noun, total, size, page, onPageChange }: PagerPro
           ) : (
             <Button
               key={n}
+              size="small"
               variant={n === page ? 'primary' : 'secondary'}
               className={styles.page}
               aria-label={`Page ${n + 1}`}
@@ -41,7 +42,7 @@ export const Pager = ({ label, noun, total, size, page, onPageChange }: PagerPro
             </Button>
           ),
         )}
-        <Button disabled={page === pages - 1} onClick={() => onPageChange(page + 1)}>
+        <Button size="small" disabled={page === pages - 1} onClick={() => onPageChange(page + 1)}>
           Next
         </Button>
       </div>

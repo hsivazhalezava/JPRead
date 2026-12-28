@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Notice } from '../../components/Notice';
-import { classNames } from '../../utils/classNames';
 import { count } from '../../utils/format';
 import styles from './MissingAudio.module.css';
 import type { MakeAudio } from './useMakeAudio';
@@ -59,7 +58,7 @@ interface AudioCardProps {
 
 const AudioCard = ({ title, onRead, onMake, failed = false, children }: AudioCardProps) => {
   return (
-    <Card aria-label="Audio" className={classNames(styles.card, failed && styles.failed)}>
+    <Card aria-label="Audio" padding="large" tone={failed ? 'bad' : 'neutral'}>
       <h2>{title}</h2>
       {children}
       <div className={styles.actions}>

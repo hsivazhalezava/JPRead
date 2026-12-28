@@ -68,6 +68,7 @@ export const LessonFrame = ({
         )}
         <Button
           variant="link"
+          size="small"
           aria-expanded={details}
           className={styles.toggle}
           onClick={() => setDetails(!details)}
@@ -75,9 +76,7 @@ export const LessonFrame = ({
           {details ? 'Hide lesson details' : 'Show lesson details'}
           <ChevronIcon up={details} />
         </Button>
-        <ButtonLink to={newLessonRoute} className={styles.another}>
-          Make another lesson
-        </ButtonLink>
+        <ButtonLink to={newLessonRoute}>Make another lesson</ButtonLink>
       </div>
       {progress.error && (
         <div className={styles.error}>

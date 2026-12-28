@@ -53,7 +53,7 @@ export const StepDetails = ({ step, making, onOpenDraft }: StepDetailsProps) => 
         state={{ sign, text: word, tone: TONES[step.state] }}
         action={
           draft ? (
-            <Button variant="primary" small onClick={() => onOpenDraft(draft.index)}>
+            <Button variant="primary" size="small" onClick={() => onOpenDraft(draft.index)}>
               Open draft {draft.index} for all checks and its text
             </Button>
           ) : (
