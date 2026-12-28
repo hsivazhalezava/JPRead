@@ -16,6 +16,12 @@ Only words of the lesson can be saved or marked as known. The spelling and readi
 
 A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる.
 
+**Deleting.** Deleting a lesson deletes its whole text (`digest/delete.py`): the lessons of all its parts, its stopped runs, and their checkpoints and files.
+
+- LLM requests and their cost stay, because the limits count them.
+- The text can be offered again, from its first part. Otherwise a pasted text is erased, and the entry of any other text stays, marked as used, because the next import would offer the text again.
+- It takes the lock of a run. Code that changes a saved lesson without that lock uses `update_lesson`, not `save_lesson`, which would bring back a lesson deleted in the meantime.
+
 **Sync.** `digest sync` brings saved lessons up to date after a change to the tokens, the furigana or the word list (`digest/sync.py`). There is no button and no automatic start, because that is rare.
 
 - It works out all words of the sentences and grammar examples again, not only missing fields. A glossary entry takes the reading and level of its word in the text. Which words are in the glossary, and their meanings, stay.
@@ -32,6 +38,7 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, profile, tracing |
 | GET | `/api/lessons/today` | Today's lesson, and the latest run for today |
 | GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
+| DELETE | `/api/lessons/{id}` | Delete the text of a lesson and everything made from it. `offer_again=true` keeps the text for new lessons. 409 while a lesson is being made |
 | POST | `/api/lessons/{id}/audio` | Generate missing audio |
 | GET | `/api/audio/{file}` | A sentence's audio |
 | GET | `/api/lessons/{id}/book.pdf` and `book.mp3` | The files of a Tadoku lesson, unchanged |

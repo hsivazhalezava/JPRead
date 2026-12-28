@@ -66,6 +66,7 @@ from digest.api.schemas import (
 )
 from digest.coach import coach_lesson
 from digest.config import STEPS, ConfigError, Level
+from digest.delete import delete_text
 from digest.export import words_csv
 from digest.grading.glossary import dictionary_meaning
 from digest.grading.grammar import same_pattern
@@ -289,6 +290,34 @@ def lesson(lesson_id: str, conn: Conn) -> LessonOut:
         HTTPException: 404 if there is no such lesson.
     """
     return lesson_out(conn, stored_lesson(conn, lesson_id))
+
+
+@router.delete("/lessons/{lesson_id}", status_code=204)
+def delete_lesson(lesson_id: str, ctx: Ctx, conn: Conn, offer_again: bool = False) -> None:
+    """Delete the text of a lesson, with the lessons of all its parts and its stopped runs. Saved
+    and known words and grammar stay.
+
+    With offer_again, new lessons can use the text again, from its first part. Without it, the
+    text does not come up again, and a pasted text is erased.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        ctx: App context.
+        conn: Database connection.
+        offer_again: Whether new lessons can use the text.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 while a lesson is being made.
+    """
+    try:
+        delete_text(ctx.settings, conn, lesson_id, offer_again=offer_again)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except RunLocked:
+        raise HTTPException(
+            409, "A lesson is being made. Delete this one when that has ended."
+        ) from None
 
 
 @router.post("/lessons/{lesson_id}/audio")

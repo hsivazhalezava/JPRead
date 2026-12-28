@@ -80,8 +80,8 @@ def regenerate_audio(
         progress: Receives progress messages, also the reason of a failure.
 
     Returns:
-        The saved lesson. None if some audio could not be made, or the lesson is a book, and the
-        stored lesson is unchanged then.
+        The saved lesson. None if some audio could not be made, the lesson is a book or it was
+        deleted meanwhile. Nothing is stored then.
     """
     if lesson.book is not None:
         progress("speech: a Tadoku book only has its own narration")
@@ -92,7 +92,9 @@ def regenerate_audio(
     if any(s.audio_path is None for s in sentences):
         return None
     updated = lesson.model_copy(update={"sentences": sentences, "voice_credit": credit})
-    db_lessons.save_lesson(conn, updated)
+    if not db_lessons.update_lesson(conn, updated):
+        progress("speech: the lesson was deleted meanwhile")
+        return None
     return updated
 
 

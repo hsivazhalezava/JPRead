@@ -191,7 +191,7 @@ def test_a_second_sync_saves_nothing(
     make_lesson(conn, words)
     list(sync_lessons(conn, words))
     saved: list[str] = []
-    monkeypatch.setattr(db_lessons, "save_lesson", lambda conn, lesson: saved.append(lesson.id))
+    monkeypatch.setattr(db_lessons, "update_lesson", lambda conn, lesson: saved.append(lesson.id))
 
     [result] = sync_lessons(conn, words)
 

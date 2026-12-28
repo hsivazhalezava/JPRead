@@ -19,6 +19,8 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 
 **The result**
 - The new lesson stands beside the old one, and the old one is outdated. Nothing is deleted: the learner deletes the one they do not want ([delete lessons](delete-lessons.md)).
+- Deleting a lesson normally deletes its whole text. If the same part has another version, only the chosen version is deleted, with its own run and files, and the text stays used.
+- Deleting a text also deletes its unfinished remakes.
 - Outdated lessons are in a collapsed table of their own at the end of the Library. They open and work as before, with a label and a link to the newer lesson.
 - If the newer lesson is deleted, the old one is no longer outdated.
 - The new lesson keeps the date of the old one, so remaking an old lesson does not make it today's.

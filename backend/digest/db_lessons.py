@@ -54,6 +54,39 @@ def save_lesson(conn: sqlite3.Connection, lesson: Lesson) -> None:
         raise LookupError(f"Lesson {lesson.id}: article {lesson.article_id} is not stored.")
 
 
+def update_lesson(conn: sqlite3.Connection, lesson: Lesson) -> bool:
+    """Replace the content of a saved lesson. Unlike save_lesson, it does not bring back a lesson
+    that was deleted in the meantime.
+
+    Args:
+        conn: Database connection.
+        lesson: The changed lesson.
+
+    Returns:
+        False if the lesson does not exist any more.
+    """
+    cursor = conn.execute(
+        "UPDATE lessons SET data = ? WHERE id = ?", (lesson.model_dump_json(), lesson.id)
+    )
+    return cursor.rowcount > 0
+
+
+def delete_lessons(conn: sqlite3.Connection, article_id: str) -> None:
+    """Delete the lessons of a text, with their progress, rating and coach feedback. Saved words,
+    known words and known grammar stay, without a lesson.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+    """
+    for table in ("lesson_progress", "lesson_ratings", "coach_feedback"):
+        conn.execute(
+            f"DELETE FROM {table} WHERE lesson_id IN (SELECT id FROM lessons WHERE article_id = ?)",
+            (article_id,),
+        )
+    conn.execute("DELETE FROM lessons WHERE article_id = ?", (article_id,))
+
+
 def get_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson | None:
     """Load a lesson.
 

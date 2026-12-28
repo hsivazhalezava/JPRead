@@ -353,6 +353,31 @@ def unfinished_runs(conn: sqlite3.Connection, *, failed_since: str) -> list[sqli
     ).fetchall()
 
 
+def runs_of_source(conn: sqlite3.Connection, source: str) -> list[sqlite3.Row]:
+    """Every run of a source, whatever its status.
+
+    Args:
+        conn: Database connection.
+        source: Source name.
+
+    Returns:
+        The run rows.
+    """
+    return conn.execute("SELECT * FROM runs WHERE source = ?", (source,)).fetchall()
+
+
+def delete_runs(conn: sqlite3.Connection, run_ids: Iterable[str]) -> None:
+    """Delete runs. Their LLM requests stay.
+
+    Args:
+        conn: Database connection.
+        run_ids: Run ids.
+    """
+    ids = [(run_id,) for run_id in run_ids]
+    conn.executemany("DELETE FROM run_models WHERE run_id = ?", ids)
+    conn.executemany("DELETE FROM runs WHERE id = ?", ids)
+
+
 def count_repairs(conn: sqlite3.Connection, run_id: str) -> int:
     """Repairs that a run got an answer to. Retries of one repair count once.
 

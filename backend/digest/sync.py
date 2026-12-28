@@ -94,7 +94,9 @@ def sync_lessons(
                 continue
             updated, changes = sync_lesson(lesson, words)
             if changes and not dry_run:
-                db_lessons.save_lesson(conn, updated)
+                still_exists = db_lessons.update_lesson(conn, updated)
+                if not still_exists:
+                    continue  # deleted in the app after this loop read it, so nothing to report
         except Exception as e:
             log.exception("Sync of lesson %s failed", lesson_id)
             yield SyncResult(lesson_id, error=f"{type(e).__name__}: {e}")

@@ -374,6 +374,56 @@ def fail_part(
     return True
 
 
+def offer_again(conn: sqlite3.Connection, article_id: str) -> None:
+    """Make a text unused, as if no lesson had been tried from it.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+    """
+    _forget_failures(conn, article_id)
+    # Without a part count, the topics left out are checked again.
+    conn.execute(
+        "UPDATE catalog_items SET status = 'unused', parts_total = NULL, parts_done = 0, "
+        "updated_at = ? WHERE article_id = ?",
+        (utcnow(), article_id),
+    )
+
+
+def never_offer_again(conn: sqlite3.Connection, article_id: str) -> None:
+    """Mark a text as used, also if it has parts without a lesson.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+    """
+    _forget_failures(conn, article_id)
+    conn.execute(
+        "UPDATE catalog_items SET status = 'used', updated_at = ? WHERE article_id = ?",
+        (utcnow(), article_id),
+    )
+
+
+def erase_article(conn: sqlite3.Connection, article_id: str) -> None:
+    """Delete a text and its catalog item. Its lessons must be deleted first.
+
+    Args:
+        conn: Database connection.
+        article_id: Article id.
+    """
+    _forget_failures(conn, article_id)
+    conn.execute("DELETE FROM catalog_items WHERE article_id = ?", (article_id,))
+    conn.execute("DELETE FROM articles WHERE id = ?", (article_id,))
+
+
+def _forget_failures(conn: sqlite3.Connection, article_id: str) -> None:
+    conn.execute(
+        "DELETE FROM part_failures "
+        "WHERE item_id IN (SELECT id FROM catalog_items WHERE article_id = ?)",
+        (article_id,),
+    )
+
+
 def replace_tadoku_books(
     conn: sqlite3.Connection, books: list[ListedBook], *, listed_at: str
 ) -> None:
