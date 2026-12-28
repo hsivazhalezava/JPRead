@@ -55,7 +55,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 
 - The direction is "A, Paper", in [design/HANDOFF.md](../design/HANDOFF.md). The current version is v3 (D40).
 - No phone layout for now.
-- The lesson title is the original Japanese one. An English title may be added later as something the learner opens.
+- The lesson title is the original Japanese one.
 - "How it was made" shows only data that is stored, with nothing estimated. Tadoku books have no such page, because no model is used.
 
 ### D39. Tokens, theme, fonts and the PDF library

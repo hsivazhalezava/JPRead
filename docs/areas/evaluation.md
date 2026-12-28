@@ -10,6 +10,7 @@ The cases are in `evals/`, in Git. Files are the source of truth. Sets that are 
 | Coach | 13 translations: 5 close, 3 loose, 5 with a meaning error; and 2 texts with another task for the model | Close ones accepted, loose ones marked, real errors flagged, other tasks not done |
 
 - Do not copy official JLPT questions into the repo.
+- An article is used in one set only, so that a prompt tuned on one set is not measured on the same texts in another. Cases of the same set can share one.
 - Every case made from an article states its source, author, URL, licence and changes, like a sample lesson ([app.md](app.md)).
 - `digest eval --set fidelity --model <id>` runs a set on one model and writes a Markdown report to `evals/reports/`, or to `data/evals/reports/` for a model that only `data/config.local.yaml` has.
 - Evaluation calls the model through `llm/caller.py`, like a lesson run. It must respect the daily budget, stop cleanly, and resume the next day without repeating finished cases.

@@ -193,8 +193,8 @@ def eval_settings(settings: Settings, model: str | None) -> Settings:
     being worked on. A step that has the model in the main profile keeps its thinking level.
 
     The model decides the profile, and so the key and whether the requests are counted as spending:
-    lite if it is the default model here, else main. So Helium runs as main, although lite checks
-    grammar with it: its few free requests are for lessons.
+    lite if it is the default model here, else main. So a model for a single step of lite runs as
+    main: its few free requests are for lessons.
 
     Args:
         settings: App settings.

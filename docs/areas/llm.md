@@ -15,7 +15,7 @@ Everything is under `llm` in `config.yaml` (D41):
 - The graph, prompts, retry rules and limits are the same in both profiles.
 - A run stores the model of each step. It can be resumed only while the same models are configured, or were its fallback, so that one lesson never mixes them.
 - Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
-- `digest eval` ignores the configured profile. It uses Flash-Lite for every step unless `--model` names another, and every report names its model. A model of `lite` runs as `lite`, on the free key and not counted. Any other runs as `main`, on the paid key and counted. That includes Helium: the few free requests that `lite` has for the grammar check are for lessons.
+- `digest eval` ignores the configured profile. It uses one model for every step, the default of `lite` unless `--model` names another, and every report names its model. A model of `lite` runs as `lite`, on the free key and not counted. Any other runs as `main`, on the paid key and counted, also one that `lite` uses for a single step: its few free requests are for lessons.
 
 ### Setting up main
 
@@ -50,7 +50,7 @@ llm:
 
 `rpd` and `rpm` in `config.yaml` cap requests **per model**, not per step (D1). `free` under a model has the limits for `lite`, where they differ: Helium has 20 requests a day and 5 a minute there.
 
-- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits of both profiles as JSON, for example `{"gemini-helium": 20}`.
+- `MAX_DAILY_REQUESTS` in the environment overrides the daily limits of both profiles as JSON, from model id to requests.
 - A model with no configured limit is refused, so a typo cannot remove the cap.
 - Each user should check their own project's limits in AI Studio and lower the values if needed.
 - The daily window resets at midnight Pacific time for every model, matching Google's reset.
@@ -108,8 +108,8 @@ llm:
 - The count is meant to be too high rather than too low: no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
 - The keys are separate so that development cannot spend money. They must come from two Google projects, and the free one must not be linked to a billing account. The app cannot check this: if it is linked, `lite` spends money that is not counted.
 - Google's billing, checked on 2026-12-23 on [its billing page](https://aistudio.google.com/docs/billing): new accounts get Prepay, where credits are bought in advance, usually at least 5 USD, and expire after 12 months. At a balance of 0, all keys of all projects on that billing account stop with a 402, which fails the run instead of pausing it.
-- Requests are counted per model, not per key, so requests of `main` also use up the local daily limits of `lite`, for Flash-Lite and Helium. This only errs on the strict side.
-- Helium has a high cap of our own for paid use, 250 requests a day and 60 a minute, because a billed project has much higher limits. The spending limit is the one that matters.
+- Requests are counted per model, not per key, so requests of `main` also use up the local daily limits of `lite`. This only errs on the strict side.
+- For a billed model, `rpd` and `rpm` are a cap of our own, below the provider's. The spending limit is the one that matters.
 - `llm_costs` and `run_models` are separate tables because there are no migrations. The columns `role` and `mode` in `llm_calls` kept their names, and now hold the model's short name and the profile.
 
 ### D12, D31. Providers

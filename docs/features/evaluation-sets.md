@@ -23,13 +23,13 @@ Evaluations use real quota. The owner runs them.
 - [ ] Simplifier: the baseline is for prompt version 8 with older grading rules, the prompt is at version 10. Versions 9 and 10 are the same for an evaluation: 10 only adds a section on known words, which evaluations never have.
 - [ ] Simplifier, SCP: the baseline is for prompt version 1, the prompt is at version 5, which is the same as 4 for an evaluation. Version 3 was accepted by the owner (D30).
 - [ ] Simplifier and Simplifier, SCP on the `main` profile: neither has been run on a paid model (D41).
-- [ ] Simplifier: 7 of its cases were replaced, so it needs a new baseline.
+- [ ] Simplifier and coach: their cases were replaced, so both need a new baseline.
 
 ## Better cases
 
 - [ ] **Sets do not share articles.** Prompts tuned on one set were measured on the same texts in another. Fidelity keeps its articles, because the owner has confirmed its pairs. Several cases of one set can share an article. A test checks that no source URL is in two sets.
   - [x] Simplifier: 7 articles replaced, each by one of the same level and difficulty
-  - [ ] Coach: all 7 articles are also in fidelity, so replace all 15 cases. Keep the mix (5 close, 3 loose, 5 with a meaning error, 2 other tasks), but make them harder. The owner reviews them. Then add coach to the test.
+  - [ ] Coach: all 15 cases replaced, on 7 new articles, with the same mix and harder errors. The test covers it. The owner still has to review the cases.
 - [ ] **Harder cases.** Fidelity and coach have full scores, so they can show that a prompt got worse, but not that it got better.
 - [ ] **Key facts in the simplifier sets.** A draft can pass with easy words and correct numbers but without the main news. Each case lists two or three facts that the draft must keep, matched in code. Only numbers, dates and names, because other facts can be reworded. After the coach cases.
 - [ ] **Stories in the fidelity set.** It has only news, but the prompt has rules of its own for SCP. They are `STORY_RULES` in `digest/graph/nodes/fidelity.py`: move them to `prompts/` first, so that a change to them gets a new prompt version.

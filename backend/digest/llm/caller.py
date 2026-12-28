@@ -28,7 +28,7 @@ type Validator[M: pydantic.BaseModel] = Callable[[M], list[str]]  # returns a li
 
 MAX_RATE_RETRIES = 3
 DEFAULT_MINUTE_WAIT = 30.0
-# Gemini answers 503 "high demand" in bursts that last tens of seconds.
+# An overloaded provider answers 503 in bursts that last tens of seconds.
 # Two retries only: each one counts against the daily cap.
 TRANSIENT_WAITS = (45.0, 90.0)
 

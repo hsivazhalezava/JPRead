@@ -5,7 +5,7 @@ Japanese Daily Digest: a local app that turns one openly licensed Japanese text 
 - `docs/README.md` is the index: read it first, then only the files the work touches. `docs/ROADMAP.md` lists the open work, `docs/features/` has a file per planned feature, and `docs/areas/` says how each part works now and why (the D entries).
 - Work on one feature at a time, one step at a time. Stop after each step, and show the acceptance criteria passing at the end. When a feature is done, move its lasting facts to `docs/areas/`, then delete its file and its roadmap line.
 - Keep each fact in one place. Check an assumption before building on it, and record the result in the area file.
-- Check current official docs for LangGraph, Langfuse, the Gemini SDK and VOICEVOX before coding against them.
+- Check current official docs for LangGraph, Langfuse, VOICEVOX and the LLM provider in use before coding against them.
 
 ## State
 
@@ -32,7 +32,7 @@ uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest sync --dry-run        # words of saved lessons, after a change to the tokens or word list; no LLM
 uv run digest budget
-uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; Flash-Lite unless --model names one from config.yaml; docs/areas/evaluation.md
+uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; the default model of lite unless --model names another; docs/areas/evaluation.md
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)
 ```
 
@@ -45,8 +45,9 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 ## Overall Conventions
 - Use common characters for our english strings, do not use obscure or japanese ones unless needed
 - Every LLM request goes through `llm/caller.py`, which reserves budget and records it in `llm_calls`. SDK retries stay off.
-- Provider code lives only in `llm/factory.py`. Gemini is the default, and `main` can use an OpenAI-compatible API (D31). No `temperature`, `top_p` or `top_k`.
-- Never switch model or provider automatically. The one exception is the grammar check of `lite`, which uses its `fallback` for a whole lesson if too few Helium requests are left when the lesson starts (D41). Models, prices and the model of each step are in `config.yaml` under `llm` (D41). `data/config.local.yaml`, not in Git, is merged over it.
+- Features, plans, code and comments do not depend on a particular model and do not name one. Models, prices, limits and the model of each step are in `config.yaml` under `llm`, and `data/config.local.yaml`, not in Git, is merged over it (D41). The models of `lite` are for development only, so do not design around their limits or quirks.
+- Provider code lives only in `llm/factory.py` (D31). No `temperature`, `top_p` or `top_k`.
+- Never switch model or provider automatically. The one exception is the grammar check of `lite`, which has a `fallback` (D41).
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
@@ -60,4 +61,4 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 
 ## LLM calls cost real quota
 
-`digest run` calls the Gemini API. `config.yaml` stays on `profile: lite` (Flash-Lite, 500 requests a day, and Helium for the grammar check, 20 a day) until the owner turns billing on. `lite` uses `API_KEY_FREE` and `main` uses `API_KEY_PAID` or `API_KEY_PAID_COMPATIBLE`, never the other one. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.
+`digest run` calls a real LLM API, with daily request limits. `config.yaml` stays on `profile: lite` until the owner turns billing on. `lite` uses `API_KEY_FREE` and `main` uses `API_KEY_PAID` or `API_KEY_PAID_COMPATIBLE`, never the other one. `profile: main` costs real money, up to the monthly limit in Settings (D41). Use the fake client in `tests/conftest.py` for tests; tests must make no real LLM or website calls and never read `.env`.
