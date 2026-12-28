@@ -7,68 +7,64 @@ import {
 } from 'react';
 import { classNames } from '../../utils/classNames';
 import styles from './CardAnchor.module.css';
-import { cardSize, placeCard, type CardPlace } from './placeCard';
+import { cardSize, placeCard, type CardPlacement } from './placeCard';
 import type { OpenCardState } from './useOpenCard';
 
 interface CardAnchorProps {
-  /** Of this card, among all cards of the text. */
-  cardKey: string;
-  card: OpenCardState;
-  /** Accessible name, if the trigger has no text that says it. */
-  label?: string;
-  /** Look of the trigger. */
-  className: (open: boolean) => string | undefined;
-  /** What is pointed at. */
-  trigger: ReactNode;
-  /** The trigger, so that a card with a close button can give the focus back. */
-  button: RefObject<HTMLSpanElement | null>;
-  /** A line can break between this and what follows. */
-  breakAfter: boolean;
-  /** The card. */
+  /** Unique among all cards of the text. */
+  cardId: string;
+  openCard: OpenCardState;
+  /** Accessible name, for a trigger without text. */
+  triggerAriaLabel?: string;
+  getTriggerClassName: (isOpen: boolean) => string | undefined;
+  triggerContent: ReactNode;
+  /** The close button of a card uses it to return the focus. */
+  triggerRef: RefObject<HTMLSpanElement | null>;
+  canLineBreak: boolean;
+  /** Content of the card. */
   children: ReactNode;
 }
 
-/**
- * Something in the text that has a card. Pointing at it or moving to it with Tab shows the card; a
- * click or Enter keeps it open.
- */
+/** A word or icon in the text that opens a card. Hovering it or moving to it with Tab shows the
+ *  card. A click or Enter keeps it open. */
 export const CardAnchor = ({
-  cardKey,
-  card,
-  label,
-  className,
-  trigger,
-  button,
-  breakAfter,
+  cardId,
+  openCard,
+  triggerAriaLabel,
+  getTriggerClassName,
+  triggerContent,
+  triggerRef,
+  canLineBreak,
   children,
 }: CardAnchorProps) => {
-  const [place, setPlace] = useState<CardPlace>({ above: false, alignRight: false });
-  const open = card.openKey === cardKey;
+  const [placement, setPlacement] = useState<CardPlacement>({ above: false, alignRight: false });
+  const isOpen = openCard.id === cardId;
 
-  // Before the card is there: drawn at the wrong side first, it can move the text under the
-  // pointer, and then it closes and opens without end.
-  const updatePlace = () => {
-    const panel = button.current?.closest('[data-step-panel]');
-    if (!button.current || !panel) return;
-    const word = button.current.getBoundingClientRect();
-    setPlace(placeCard(word, panel.getBoundingClientRect(), cardSize()));
+  // Called before the card opens. A card that opens on the wrong side can move the text under the
+  // pointer, and would then close and open in a loop.
+  const updatePlacement = () => {
+    const panel = triggerRef.current?.closest('[data-step-panel]');
+    if (!triggerRef.current || !panel) return;
+    const triggerBox = triggerRef.current.getBoundingClientRect();
+    setPlacement(placeCard(triggerBox, panel.getBoundingClientRect(), cardSize()));
   };
   const show = () => {
-    if (!open) updatePlace();
-    card.hover(cardKey, true);
+    if (!isOpen) updatePlacement();
+    openCard.hover(cardId, true);
   };
   const toggle = () => {
-    if (!open) updatePlace();
-    card.toggle(cardKey);
+    if (!isOpen) updatePlacement();
+    openCard.toggle(cardId);
   };
   const onFocus = (event: FocusEvent) => {
-    // Not after a click: coming back to the browser window would open the card again.
+    // Only for keyboard focus. After a click, returning to the browser window focuses the word
+    // again, and that would reopen its card.
     if (event.target.matches(':focus-visible')) show();
   };
   const onBlur = (event: FocusEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) card.hover(cardKey, false);
+    if (!event.currentTarget.contains(event.relatedTarget)) openCard.hover(cardId, false);
   };
-  const onButtonKeyDown = (event: KeyboardEvent) => {
+  const onTriggerKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault(); // Space would scroll, or start the player
     toggle();
@@ -77,35 +73,35 @@ export const CardAnchor = ({
   return (
     <>
       <span
-        data-word-open={open || undefined}
-        className={styles.word}
+        data-card-open={isOpen || undefined}
+        className={styles.anchor}
         onMouseEnter={show}
-        onMouseLeave={() => card.hover(cardKey, false)}
+        onMouseLeave={() => openCard.hover(cardId, false)}
         onFocus={onFocus}
         onBlur={onBlur}
         onKeyDown={(event) => {
-          // The focus may be in the card, which useOpenCard closes.
-          if (open && event.key === 'Escape') button.current?.focus();
+          // useOpenCard closes the card on Escape. The focus may be inside it and would be lost.
+          if (isOpen && event.key === 'Escape') triggerRef.current?.focus();
         }}
       >
         <span
-          ref={button}
+          ref={triggerRef}
           role="button"
           tabIndex={0}
-          aria-expanded={open}
-          aria-label={label}
-          className={className(open)}
+          aria-expanded={isOpen}
+          aria-label={triggerAriaLabel}
+          className={getTriggerClassName(isOpen)}
           onClick={toggle}
-          onKeyDown={onButtonKeyDown}
+          onKeyDown={onTriggerKeyDown}
         >
-          {trigger}
+          {triggerContent}
         </span>
-        {open && (
+        {isOpen && (
           <span
             className={classNames(
-              styles.place,
-              place.above && styles.above,
-              place.alignRight && styles.alignRight,
+              styles.card,
+              placement.above && styles.above,
+              placement.alignRight && styles.alignRight,
             )}
             lang="en"
             role="status"
@@ -114,7 +110,7 @@ export const CardAnchor = ({
           </span>
         )}
       </span>
-      {open && breakAfter && <span className={styles.lineBreak} />}
+      {isOpen && canLineBreak && <span className={styles.lineBreak} />}
     </>
   );
 };

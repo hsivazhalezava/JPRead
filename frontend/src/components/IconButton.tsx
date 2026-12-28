@@ -3,12 +3,12 @@ import { classNames } from '../utils/classNames';
 import styles from './IconButton.module.css';
 
 interface IconButtonProps {
-  /** Its accessible name, also shown as a tooltip. */
+  /** Accessible name, also shown as a tooltip. */
   label: string;
   primary?: boolean;
   large?: boolean;
-  /** Small and without a border, for a corner. */
-  quiet?: boolean;
+  /** Also makes it smaller, for the close button of a card or panel. */
+  borderless?: boolean;
   disabled?: boolean;
   onClick: () => void;
   /** An icon, or a very short text. */
@@ -19,7 +19,7 @@ export const IconButton = ({
   label,
   primary = false,
   large = false,
-  quiet = false,
+  borderless = false,
   disabled = false,
   onClick,
   children,
@@ -34,7 +34,7 @@ export const IconButton = ({
         styles.button,
         primary && styles.primary,
         large && styles.large,
-        quiet && styles.quiet,
+        borderless && styles.quiet,
       )}
       onClick={onClick}
     >

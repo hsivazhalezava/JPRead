@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { Settings } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { DateTime } from '../../components/DateTime';
 import { Field } from '../../components/Field';
 import { Meter } from '../../components/Meter';
-import { euros, formatDateTime } from '../../utils/format';
+import { euros } from '../../utils/format';
 import styles from './SettingsPage.module.css';
 
 interface SpendingSectionProps {
@@ -23,8 +24,7 @@ export const SpendingSection = ({ spending, disabled, onLimitChange }: SpendingS
       <h2>AI spending this month</h2>
       <p className={styles.hint}>
         Counted by this app at list prices for the main profile. The lite profile is taken to run on
-        Google&apos;s free tier and adds nothing. It starts again at{' '}
-        <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
+        Google&apos;s free tier and adds nothing. It starts again at <DateTime iso={resetsAt} />.
       </p>
       <div className={styles.model}>
         <span>{euros(spent)} spent</span>

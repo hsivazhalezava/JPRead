@@ -6,18 +6,17 @@ import styles from './WordToggles.module.css';
 interface WordTogglesProps {
   word: string;
   reading: string;
-  /** Offer "I know this". It makes a difference only for words that count as hard. */
-  canKnow: boolean;
+  canMarkAsKnown: boolean;
   wordLists: WordLists;
 }
 
-export const WordToggles = ({ word, reading, canKnow, wordLists }: WordTogglesProps) => {
+export const WordToggles = ({ word, reading, canMarkAsKnown, wordLists }: WordTogglesProps) => {
   return (
     <span className={styles.toggles}>
       <Toggle word={word} reading={reading} list={wordLists.saved} off="Save word" on="Saved">
         <path d="M6 3h12v18l-6-4.5L6 21z" />
       </Toggle>
-      {canKnow && (
+      {canMarkAsKnown && (
         <Toggle
           word={word}
           reading={reading}
@@ -37,12 +36,12 @@ interface ToggleProps {
   word: string;
   reading: string;
   list: WordList;
-  /** Its name while the word is not in the list. */
+  /** Label while the word is not in the list. */
   off: string;
-  /** Its name while the word is in the list. */
+  /** Label while the word is in the list. */
   on: string;
   className?: string | undefined;
-  /** Path of the icon. */
+  /** SVG path of the icon. */
   children: ReactNode;
 }
 
@@ -54,7 +53,7 @@ const Toggle = ({ word, reading, list, off, on, className, children }: TogglePro
       type="button"
       aria-label={`${label}: ${word}`}
       title={label}
-      disabled={!list.ready}
+      disabled={!list.isLoaded}
       aria-disabled={list.busy || undefined} // disabled would lose the keyboard focus
       className={classNames(styles.toggle, className, isOn && styles.on)}
       onClick={() => list.toggle(word, reading)}

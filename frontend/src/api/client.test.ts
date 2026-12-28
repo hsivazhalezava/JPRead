@@ -17,7 +17,6 @@ it('reports the reason the server gives', async () => {
   );
   await expect(get('/status')).rejects.toMatchObject({
     message: 'A run is in progress.',
-    status: 409,
   });
 });
 

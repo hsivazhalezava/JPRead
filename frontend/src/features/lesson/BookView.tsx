@@ -16,7 +16,6 @@ interface BookViewProps {
 /** A Tadoku book with its own narration, shown unmodified: no furigana, lookup or translation. */
 export const BookView = ({ lesson }: BookViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
-  // Here, so that they are kept while listening.
   const [spread, setSpread] = useState(0);
   const [zoom, setZoom] = useState(1);
   const { book } = lesson;
@@ -25,10 +24,8 @@ export const BookView = ({ lesson }: BookViewProps) => {
     <LessonFrame
       steps={STEPS}
       progress={progress}
-      title={lesson.title}
+      originalTitle={lesson.title}
       header={<BookHeader lesson={lesson} />}
-      intro="Listen to the narration first. The pages stay hidden until the Read step."
-      centred
       player={(layout) => <BookPlayer url={book.audio_url} layout={layout} />}
       footer={<LessonFooter lesson={lesson} linkText="Book on tadoku.org" />}
     >

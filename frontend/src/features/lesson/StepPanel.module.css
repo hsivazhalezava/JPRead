@@ -1,4 +1,4 @@
-/* The step fills what is left of the window. The text and the side column scroll on their own. */
+/* Fills the rest of the window. The text and the side column scroll separately. */
 .step {
   display: flex;
   flex: 1;
@@ -27,23 +27,18 @@
   min-height: 0;
   overflow: auto;
   padding: var(--space-4) var(--space-8) var(--space-6);
-  /* The current sentence and the focused control keep a distance from the player bar. */
+  /* Keeps sentences and controls that are scrolled into view away from the player bar. */
   scroll-padding-block: var(--space-7);
 }
 
-/* No space above, or the text would show over a sticky header. */
+/* With padding here, the text would show above the sticky headings. */
 .toolbar + .panel {
   padding-top: 0;
 }
 
-/* Inside, so that the edges of the screen do not cut it off. */
+/* Drawn inside, because the edges of the window would cut it off. */
 .panel:focus-visible {
   outline-offset: -3px;
-}
-
-.content {
-  margin: 0 auto;
-  max-width: var(--width-page);
 }
 
 .aside {

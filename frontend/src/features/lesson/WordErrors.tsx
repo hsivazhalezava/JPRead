@@ -9,7 +9,6 @@ interface WordErrorsProps {
   wordLists: WordLists;
 }
 
-/** Popups in the corner of the text, for words that could not be saved or marked. */
 export const WordErrors = ({ wordLists: { saved, known } }: WordErrorsProps) => {
   return (
     <div className={styles.corner}>
@@ -41,14 +40,14 @@ const japanese = ({ word }: WordFailure) => <span lang="ja">{word}</span>;
 
 interface WordErrorProps {
   failure: WordFailure;
-  /** What happened. */
   children: ReactNode;
 }
 
 const WordError = ({ failure, children }: WordErrorProps) => {
   const popup = useRef<HTMLDivElement>(null);
   const [focusedBefore] = useState(() => document.activeElement);
-  // The pressed button goes away with the popup. The word may be gone too, if its card was closed.
+  // Both buttons unmount with the popup, so the focus goes back to where it was. If that element is
+  // gone too, as in a closed card, it goes to the text.
   const giveFocusBack = () => {
     const target = focusedBefore?.isConnected
       ? focusedBefore
@@ -75,7 +74,7 @@ const WordError = ({ failure, children }: WordErrorProps) => {
         </Button>
       </div>
       <IconButton
-        quiet
+        borderless
         label="Close"
         onClick={() => {
           giveFocusBack();

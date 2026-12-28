@@ -61,7 +61,7 @@ export const RunProgress = ({ run, onEnd }: RunProgressProps) => {
               <span className={styles.state}>{STATES[step.state]}</span>
               {step.node === 'simplifier' && drafts.length > 0 && (
                 <div className={styles.drafts}>
-                  <DraftChecks drafts={drafts} at={active} />
+                  <DraftChecks drafts={drafts} currentNode={active} />
                 </div>
               )}
             </li>

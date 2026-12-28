@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { Lesson } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
@@ -6,6 +6,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { sourceLabel } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
 import styles from './FinishLesson.module.css';
+import { useFocusWhenDone } from './useFocusWhenDone';
 import type { LessonProgress } from './useLessonProgress';
 
 interface FinishLessonProps {
@@ -17,18 +18,12 @@ interface FinishLessonProps {
   children?: ReactNode;
 }
 
-/** The end of the last step. */
+/** Has the Finish button. Once the lesson is done, it shows the summary and the rating instead. */
 export const FinishLesson = ({ lesson, progress, summary, children }: FinishLessonProps) => {
   const { part, parts_total: total, source } = lesson;
-  const { done, busy, finish } = progress;
+  const { done, busy } = progress;
+  const { target, finish } = useFocusWhenDone<HTMLHeadingElement>(progress);
   const titleId = useId();
-  const title = useRef<HTMLHeadingElement>(null);
-  const pressed = useRef(false);
-  // The Finish button that was pressed is gone, so the focus moves to what replaced it.
-  useEffect(() => {
-    if (done && pressed.current) title.current?.focus();
-  }, [done]);
-
   const nextPart = part < total && (
     <p>{`The next lesson from ${sourceLabel(source)} continues this text with part ${part + 1} of ${total}.`}</p>
   );
@@ -36,7 +31,7 @@ export const FinishLesson = ({ lesson, progress, summary, children }: FinishLess
   return (
     <section aria-labelledby={titleId} className={styles.finish}>
       <div>
-        <h2 id={titleId} ref={title} tabIndex={-1}>
+        <h2 id={titleId} ref={target} tabIndex={-1}>
           {done && (
             <span aria-hidden="true" className={styles.check}>
               ✓{' '}
@@ -59,15 +54,7 @@ export const FinishLesson = ({ lesson, progress, summary, children }: FinishLess
           Back to the Library
         </ButtonLink>
       ) : (
-        <Button
-          variant="primary"
-          className={styles.button}
-          busy={busy}
-          onClick={() => {
-            pressed.current = true;
-            finish();
-          }}
-        >
+        <Button variant="primary" className={styles.button} busy={busy} onClick={finish}>
           Finish lesson
         </Button>
       )}

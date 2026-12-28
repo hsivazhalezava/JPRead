@@ -1,12 +1,12 @@
 /* nowrap: the card is placed from the box of the word, which is of no use if a line breaks it. */
-.word {
+.anchor {
   position: relative;
   white-space: nowrap;
 }
 
 /* The padding is between the word and the card, so that the pointer does not leave the word on
    its way to the card. */
-.place {
+.card {
   position: absolute;
   top: 100%;
   left: 0;
@@ -21,7 +21,7 @@
 }
 
 /* The card and its children read these. */
-.place:has([data-large-card]) {
+.card:has([data-large-card]) {
   --card-width: var(--card-width-large);
   --card-max-height: var(--card-max-height-large);
 }

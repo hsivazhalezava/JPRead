@@ -7,26 +7,25 @@ import styles from './DraftChecks.module.css';
 
 interface DraftChecksProps {
   drafts: Draft[];
-  /** The step the run is at. Undefined between two. */
-  at: PipelineNode | undefined;
-  /** It stopped there, and does not go on by itself. */
-  stopped?: boolean;
+  /** Undefined between two steps, and for a failed run. */
+  currentNode: PipelineNode | undefined;
+  isRunStopped?: boolean;
 }
 
-/** Each draft with the verdicts of its checks, and what they found. */
-export const DraftChecks = ({ drafts, at, stopped = false }: DraftChecksProps) => {
+/** The drafts of a run, each with its checks and the problems they found. */
+export const DraftChecks = ({ drafts, currentNode, isRunStopped = false }: DraftChecksProps) => {
   return (
     <ol className={styles.drafts} aria-label="Drafts">
       {drafts.map((draft, i) => {
         const { index, facts, grade, fidelity } = draft;
-        const isLast = i === drafts.length - 1; // the others have had their checks
+        const isLast = i === drafts.length - 1; // only the last draft can have checks to come
         const verdict = (node: PipelineNode, comes = true): Verdict => {
           if (!isLast || !comes) return 'none';
-          if (at === node) return stopped ? 'stopped' : 'checking';
-          return stopped ? 'none' : 'waiting';
+          if (currentNode === node) return isRunStopped ? 'stopped' : 'checking';
+          return isRunStopped ? 'none' : 'waiting';
         };
         const failed = facts?.passed === false || grade?.passed === false;
-        const fidelityComes = at === 'fidelity' ? isReadyForFidelity(draft) : !failed;
+        const fidelityComes = currentNode === 'fidelity' ? isReadyForFidelity(draft) : !failed;
         return (
           <li key={index}>
             <strong>Draft {index}</strong>
@@ -52,7 +51,7 @@ export const DraftChecks = ({ drafts, at, stopped = false }: DraftChecksProps) =
 interface CheckProps {
   name: string;
   verdict: Verdict;
-  /** What it found. */
+  /** The problems it found. */
   children: ReactNode;
 }
 

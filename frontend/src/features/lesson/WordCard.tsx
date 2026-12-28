@@ -15,7 +15,7 @@ const LONG_MEANING = 100;
 /** In characters. A longer word gets a smaller font. */
 const LONG_WORD = 6;
 
-/** Whether a word counts as hard at the lesson's level. Older lessons do not mark content words. */
+// Whether a word counts as hard at the lesson's level.
 const countsAsHard = (
   { level, is_content_word }: Token,
   target: string,
@@ -24,14 +24,12 @@ const countsAsHard = (
 
 interface WordCardProps {
   token: Token;
-  /** Of the lesson. */
   targetLevel: string;
   glossaryItem: GlossaryItem | undefined;
-  /** The notes whose phrase has this word. */
   grammarNotes: GrammarNote[];
   onOpenNote: (note: GrammarNote) => void;
   wordLists: WordLists;
-  /** Only for a card that stays open. */
+  /** Undefined if the card shows only on hover or focus. It has no close button then. */
   onClose: (() => void) | undefined;
 }
 
@@ -66,7 +64,7 @@ export const WordCard = ({
         </strong>
         {onClose && (
           <span className={styles.close}>
-            <IconButton quiet label="Close" onClick={onClose}>
+            <IconButton borderless label="Close" onClick={onClose}>
               <CloseIcon />
             </IconButton>
           </span>
@@ -91,7 +89,7 @@ export const WordCard = ({
             </Button>
           ))}
         </span>
-        <WordToggles word={word} reading={reading} canKnow={hard} wordLists={wordLists} />
+        <WordToggles word={word} reading={reading} canMarkAsKnown={hard} wordLists={wordLists} />
       </span>
       {listError && (
         <span role="alert" className={styles.error}>

@@ -11,26 +11,30 @@ interface ControlProps {
 interface FieldProps {
   label: string;
   hint?: ReactNode;
-  /** The label is also the heading of its section. */
-  heading?: boolean;
-  /** Only for screen readers: what the field is for is clear from its place on the screen. */
+  labelAsHeading?: boolean;
   labelHidden?: boolean;
-  /** Takes the height that is left in a flex column. */
-  fill?: boolean;
-  /** The input, textarea or select, with these props on it. */
+  /** Grows to fill the height left in a flex column. */
+  fillHeight?: boolean;
   children: (control: ControlProps) => ReactNode;
 }
 
-export const Field = ({ label, hint, heading, labelHidden, fill, children }: FieldProps) => {
+export const Field = ({
+  label,
+  hint,
+  labelAsHeading,
+  labelHidden,
+  fillHeight,
+  children,
+}: FieldProps) => {
   const id = useId();
   const hintId = `${id}-hint`;
   return (
-    <div className={classNames(styles.field, fill && styles.fill)}>
+    <div className={classNames(styles.field, fillHeight && styles.fill)}>
       <label
         htmlFor={id}
         className={classNames(
           styles.label,
-          heading && styles.heading,
+          labelAsHeading && styles.heading,
           labelHidden && styles.labelHidden,
         )}
       >

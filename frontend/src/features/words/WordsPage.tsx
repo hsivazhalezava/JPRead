@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { TabList } from '../../components/TabList';
+import { TabPanel } from '../../components/TabPanel';
 import { KnownGrammarList } from './KnownGrammarList';
 import { KnownWordList } from './KnownWordList';
 import { SavedWordList } from './SavedWordList';
@@ -23,14 +24,9 @@ export const WordsPage = () => {
     <>
       <PageHeader title="Words & Grammar" />
       <TabList id={id} label="Lists" tabs={TABS} open={open} onOpen={setOpen} />
-      <div
-        role="tabpanel"
-        id={`${id}-panel`}
-        aria-labelledby={`${id}-${open}`}
-        className={styles.panel}
-      >
+      <TabPanel id={id} open={open} className={styles.panel}>
         <List />
-      </div>
+      </TabPanel>
     </>
   );
 };

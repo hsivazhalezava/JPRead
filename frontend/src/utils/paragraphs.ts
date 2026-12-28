@@ -1,5 +1,5 @@
-// Paragraphs have an empty line between them. A single line break is only a new line, as in SCP
-// stories.
+// An empty line separates paragraphs. A single line break, as in SCP stories, does not start a new
+// one.
 const PARAGRAPH_BREAK = /\n\s*\n/;
 
 interface WithText {
@@ -7,8 +7,8 @@ interface WithText {
 }
 
 /**
- * What is in the text right before each sentence. The API gives the text and its sentences, but
- * not which paragraph a sentence is in. Empty for a sentence that is not in the text as it is.
+ * The characters between each sentence and the one before it. The API does not say which paragraph
+ * a sentence is in, but the line breaks in this gap do. Empty if the sentence is not in the text.
  */
 const gapsBefore = (text: string, sentences: readonly WithText[]): string[] => {
   let end = 0;
@@ -33,10 +33,9 @@ export const paragraphStarts = (text: string, sentences: readonly WithText[]): S
 
 export interface PlacedSentence<T> {
   sentence: T;
-  /** In the whole text, from 0. */
+  /** Index in the whole text, not in the paragraph. */
   position: number;
-  /** On a new line of the same paragraph. */
-  newLine: boolean;
+  startsNewLine: boolean;
 }
 
 export const sentenceParagraphs = <T extends WithText>(
@@ -49,7 +48,7 @@ export const sentenceParagraphs = <T extends WithText>(
     const gap = gaps[position] ?? '';
     const starts = startsParagraph(gap, position);
     if (starts) paragraphs.push([]);
-    paragraphs.at(-1)?.push({ sentence, position, newLine: !starts && gap.includes('\n') });
+    paragraphs.at(-1)?.push({ sentence, position, startsNewLine: !starts && gap.includes('\n') });
   });
   return paragraphs;
 };
@@ -64,8 +63,9 @@ interface ParagraphRow<L, R> {
 }
 
 /**
- * The paragraphs of two versions of a text, in rows. Simplifying can join or split paragraphs.
- * Then it is not known which belong together, and each text runs on in its own column, in one row.
+ * Puts the paragraphs of two versions of a text side by side, one pair per row. If their numbers
+ * differ, simplifying has joined or split some, and it is not known which belong together. All of
+ * them then go into a single row.
  */
 export const paragraphRows = <L, R>(left: L[], right: R[]): ParagraphRow<L, R>[] => {
   if (left.length !== right.length) return [{ left, right }];

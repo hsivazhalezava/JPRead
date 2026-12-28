@@ -13,21 +13,19 @@ const HAS_LETTERS = /\p{L}/u; // not punctuation, digits or spaces
 // Japanese that can begin a line: not punctuation, small kana or the long vowel mark.
 const CAN_START_LINE =
   /^(?![ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮー])[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
-// Marks that fill only the left half of their space.
+// These marks fill only the left half of their width, which leaves a gap after them.
 const ENDS_IN_GAP = /[。、」』）】〉》]\s*$/u;
 
 interface ReadSentenceProps {
   ref?: Ref<HTMLSpanElement>;
   sentence: Sentence;
-  /** Of the lesson. */
   targetLevel: string;
   isCurrent: boolean;
   glossary: Map<string, GlossaryItem>;
   grammarNotes: GrammarNote[];
-  /** Mark the phrases of the grammar notes. */
-  showGrammar: boolean;
+  highlightGrammar: boolean;
   onOpenNote: (note: GrammarNote) => void;
-  card: OpenCardState;
+  openCard: OpenCardState;
   wordLists: WordLists;
 }
 
@@ -38,12 +36,12 @@ export const ReadSentence = ({
   isCurrent,
   glossary,
   grammarNotes,
-  showGrammar,
+  highlightGrammar,
   onOpenNote,
-  card,
+  openCard,
   wordLists,
 }: ReadSentenceProps) => {
-  // The same spelling with another reading is another word.
+  // Words with the same spelling but different readings are different words.
   const glossaryItem = (token: Token) => {
     const item = glossary.get(token.dictionary_form);
     return item && sameReading(item.reading, token.reading) ? item : undefined;
@@ -52,15 +50,15 @@ export const ReadSentence = ({
     HAS_LETTERS.test(token.surface) ? (
       <Word
         key={position}
-        cardKey={`${sentence.index}-${position}`}
-        card={card}
+        cardId={`${sentence.index}-${position}`}
+        openCard={openCard}
         token={token}
         targetLevel={targetLevel}
         glossaryItem={glossaryItem(token)}
         grammarNotes={notes}
         onOpenNote={onOpenNote}
         wordLists={wordLists}
-        breakAfter={CAN_START_LINE.test(sentence.tokens[position + 1]?.surface ?? '')}
+        canLineBreak={CAN_START_LINE.test(sentence.tokens[position + 1]?.surface ?? '')}
       />
     ) : (
       <RubyText key={position} spans={token.ruby} />
@@ -74,22 +72,22 @@ export const ReadSentence = ({
       >
         {sentence.tokens.length === 0 && sentence.ja}
         {grammarRuns(sentence, grammarNotes).map(({ notes, tokens }) => (
-          // The same element with the switch off, so that an open card stays.
+          // Kept without the highlight too: removing the span would remount its words.
           <span
             key={tokens[0]?.position}
-            className={showGrammar && notes.length > 0 ? styles.grammar : undefined}
+            className={highlightGrammar && notes.length > 0 ? styles.grammar : undefined}
           >
             {tokens.map((token) => showToken(token, notes))}
           </span>
         ))}
       </span>
-      {/* Outside the highlight: the two colours are close. */}
+      {/* Outside the highlight of the current sentence, because their colours are similar. */}
       {sentence.check_reading && (
         <ReadingFlag
-          cardKey={`${sentence.index}-flag`}
-          card={card}
-          sentence={sentence.index}
-          afterGap={ENDS_IN_GAP.test(sentence.ja)}
+          cardId={`${sentence.index}-flag`}
+          openCard={openCard}
+          sentenceNumber={sentence.index}
+          afterPunctuation={ENDS_IN_GAP.test(sentence.ja)}
         />
       )}
     </>

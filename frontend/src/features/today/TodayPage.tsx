@@ -25,7 +25,7 @@ export const TodayPage = () => {
   const { data: today, error, reload, setData } = useGet<Today>(apiPaths.today);
   const { data: status, error: statusError, reload: checkStatus } = useAppStatus();
   const [source, setSource] = useState<RunSource>(Source.WIKINEWS);
-  const [endReason, setEndReason] = useState<string | null>(null);
+  const [errorReason, setErrorReason] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   if (!today) {
     return (
@@ -36,12 +36,12 @@ export const TodayPage = () => {
   }
 
   const onStarted = (run: Run) => {
-    setEndReason(null);
+    setErrorReason(null);
     setData({ ...today, run });
     setParams({}, { replace: true }); // the new lesson opens at its first step
   };
-  const onRunEnd = (reason: string | null) => {
-    setEndReason(reason);
+  const onRunEnd = (error: string | null) => {
+    setErrorReason(error);
     reload();
   };
   const { lesson, run } = today;
@@ -68,7 +68,7 @@ export const TodayPage = () => {
       ) : (
         <NewLesson
           today={today}
-          reason={endReason}
+          errorReason={errorReason}
           status={status}
           onCheckStatus={checkStatus}
           source={source}

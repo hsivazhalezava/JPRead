@@ -1,10 +1,7 @@
-import { useState } from 'react';
 import type { LessonStatus, LessonSummary } from '../../api/types';
 import { Chip, type ChipTone } from '../../components/Chip';
 import { LessonLabels } from '../../components/LessonLabels';
-import { Pager } from '../../components/Pager';
-import { pageOf } from '../../components/pages';
-import { Table } from '../../components/Table';
+import { PagedTable } from '../../components/PagedTable';
 import { formatShortDate, sourceLabel } from '../../utils/format';
 import { lessonRoute } from '../../utils/routes';
 import { levelOf, STATUS_NAMES } from './filters';
@@ -21,6 +18,14 @@ const STATUS_TONES: Record<LessonStatus, ChipTone> = {
   started: 'accent',
   done: 'ok',
 };
+const COLUMNS = [
+  { columnName: 'Date', className: styles.narrowColumn },
+  { columnName: 'Title' },
+  { columnName: 'Originally published', className: styles.publishedColumn },
+  { columnName: 'Source', className: styles.sourceColumn },
+  { columnName: 'Level', className: styles.levelColumn },
+  { columnName: 'Status', className: styles.narrowColumn },
+];
 
 interface LessonTableProps {
   lessons: LessonSummary[];
@@ -28,48 +33,19 @@ interface LessonTableProps {
   pagerLabel: string;
 }
 
-/** Give it the filters as key, so that other lessons start at the first page. */
+/** Pass the filters as `key`, to go back to page 1 when they change. */
 export const LessonTable = ({ lessons, pageSize, pagerLabel }: LessonTableProps) => {
-  const [wanted, setPage] = useState(0);
-  const { rows, page } = pageOf(lessons, wanted, pageSize);
   return (
-    <>
-      <Table fixed compact>
-        <thead>
-          <tr>
-            <th scope="col" className={styles.narrowColumn}>
-              Date
-            </th>
-            <th scope="col">Title</th>
-            <th scope="col" className={styles.publishedColumn}>
-              Originally published
-            </th>
-            <th scope="col" className={styles.sourceColumn}>
-              Source
-            </th>
-            <th scope="col" className={styles.levelColumn}>
-              Level
-            </th>
-            <th scope="col" className={styles.narrowColumn}>
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((lesson) => (
-            <LessonRow key={lesson.id} lesson={lesson} />
-          ))}
-        </tbody>
-      </Table>
-      <Pager
-        label={pagerLabel}
-        noun="lessons"
-        total={lessons.length}
-        size={pageSize}
-        page={page}
-        onPageChange={setPage}
-      />
-    </>
+    <PagedTable
+      columns={COLUMNS}
+      items={lessons}
+      pageSize={pageSize}
+      pagerLabel={pagerLabel}
+      noun="lessons"
+      compact
+    >
+      {(lesson) => <LessonRow key={lesson.id} lesson={lesson} />}
+    </PagedTable>
   );
 };
 

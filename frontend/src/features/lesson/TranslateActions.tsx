@@ -9,20 +9,19 @@ import type { Coach } from './useCoach';
 interface TranslateActionsProps {
   total: number;
   translated: number;
-  /** Translations without feedback. */
+  /** Number of translations without feedback. */
   waiting: number;
   coach: Pick<Coach, 'busy' | 'error'>;
   onAsk: () => void;
-  /** References that are shown. */
+  /** Number of reference translations that are shown. */
   revealed: number;
   onRevealAll: () => void;
   onHideAll: () => void;
   onClose: () => void;
-  /** The end of the lesson. */
   children: ReactNode;
 }
 
-/** The side column of Translate. */
+/** Side column of the Translate step. */
 export const TranslateActions = ({
   total,
   translated,
@@ -40,7 +39,7 @@ export const TranslateActions = ({
       <section>
         <div className={styles.head}>
           <h2>Your translations</h2>
-          <IconButton quiet label="Hide your translations" onClick={onClose}>
+          <IconButton borderless label="Hide your translations" onClick={onClose}>
             <CloseIcon />
           </IconButton>
         </div>

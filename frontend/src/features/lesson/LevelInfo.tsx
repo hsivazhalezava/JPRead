@@ -21,7 +21,7 @@ export const LevelInfo = ({ lesson }: LevelInfoProps) => {
   return (
     <>
       <Chip>{level}</Chip>
-      <Popover text="Why?" label={`Why ${level}?`} className={styles.why}>
+      <Popover text="Why?" label={`Why ${level}?`} buttonClassName={styles.why}>
         <p>
           <strong>An estimate, not an official JLPT level.</strong> The target was{' '}
           {lesson.target_level}.

@@ -7,7 +7,6 @@ import { WordToggles } from './WordToggles';
 
 interface GlossaryProps {
   items: GlossaryItem[];
-  /** Of the lesson. */
   targetLevel: string;
   wordLists: WordLists;
 }
@@ -34,11 +33,11 @@ export const Glossary = ({ items, targetLevel, wordLists }: GlossaryProps) => {
                 </span>
               </p>
             </div>
-            {/* At N1, the glossary also has words of the target level. */}
+            {/* Only words above the target level are hard. An N1 glossary has N1 words too. */}
             <WordToggles
               word={item.word}
               reading={item.reading}
-              canKnow={item.level === null || isAbove(item.level, targetLevel)}
+              canMarkAsKnown={item.level === null || isAbove(item.level, targetLevel)}
               wordLists={wordLists}
             />
           </li>

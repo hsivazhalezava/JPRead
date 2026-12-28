@@ -24,7 +24,7 @@ export const PastePanel = ({ open, onClose }: PastePanelProps) => {
         <Button variant="link" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" type="submit" busy={form.busy} disabled={!form.ready}>
+        <Button variant="primary" type="submit" busy={form.busy} disabled={!form.canSubmit}>
           Make lesson
         </Button>
       </PasteForm>

@@ -9,6 +9,7 @@ import styles from './BookReader.module.css';
 import { ExitFullScreenIcon, FullScreenIcon } from './PlayerIcons';
 import { makeSpreads, spreadLabel } from './spreads';
 import type { StepPanelFrame } from './StepPanel';
+import { useFocusWhenDone } from './useFocusWhenDone';
 import { useFullScreen } from './useFullScreen';
 import type { LessonProgress } from './useLessonProgress';
 import { usePdf } from './usePdf';
@@ -17,7 +18,7 @@ import { ZOOM_LEVELS } from './zoom';
 interface BookReaderProps {
   lesson: BookLesson;
   progress: Pick<LessonProgress, 'done' | 'finish' | 'busy'>;
-  /** The open spread, from 0. */
+  /** Index of the open spread: two facing pages, or the cover alone. */
   spread: number;
   onSpreadChange: (spread: number) => void;
   /** One of ZOOM_LEVELS. */
@@ -26,8 +27,7 @@ interface BookReaderProps {
   frame: StepPanelFrame;
 }
 
-/** The book as published, two pages at a time. The pages and controls fill the window, and the
- *  credits are under them. */
+/** Shows the PDF of a book as published two pages at a time. */
 export const BookReader = ({
   lesson,
   progress,
@@ -41,7 +41,6 @@ export const BookReader = ({
   const book = usePdf(lesson.book.pdf_url);
   const pdf = book.status === 'open' ? book.pdf : null;
   const pageCount = pdf?.pageCount ?? 0;
-  // The same arrays while the book is open: BookPages draws again when its pages change.
   const spreads = useMemo(() => makeSpreads(pageCount), [pageCount]);
   const pages = spreads[spread];
 
@@ -54,7 +53,7 @@ export const BookReader = ({
   const turn = (to: number) => {
     if (to < 0 || to >= spreads.length) return;
     onSpreadChange(to);
-    // The button for this direction is about to be disabled, and would lose the focus.
+    // At the first and last spread the pressed button is disabled, and the focus would be lost.
     const atEnd = to === 0 || to === spreads.length - 1;
     if (atEnd && document.activeElement instanceof HTMLButtonElement) reader.current?.focus();
   };
@@ -135,25 +134,25 @@ export const BookReader = ({
   );
 };
 
-/** Zoomed pages that are wider than the window: there Left and Right scroll. */
+/** Whether the target is in zoomed pages that scroll sideways. Left and Right scroll them then. */
 const pansSideways = (target: Element): boolean => {
   const area = target.closest('[data-pan]');
   return area ? area.scrollWidth > area.clientWidth : false;
 };
 
-/** Page Up and Page Down anywhere on the page. Left and Right only while the book has the focus,
- *  because elsewhere they belong to the player. */
+/** Page Up and Page Down always turn the pages. Left and Right do so only while the focus is in the
+ *  book, because the player uses them everywhere else. */
 const usePageKeys = (back: () => void, forward: () => void): void => {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (event.target instanceof HTMLSelectElement) return; // it has its own use for them
+    if (event.target instanceof HTMLSelectElement) return; // these keys change its value
     const { key, target } = event;
     const arrows =
       target instanceof Element && target.closest('[data-own-arrows]') && !pansSideways(target);
     if (key === 'PageUp' || (arrows && key === 'ArrowLeft')) back();
     else if (key === 'PageDown' || (arrows && key === 'ArrowRight')) forward();
     else return;
-    event.preventDefault(); // also keeps them from moving the position slider
+    event.preventDefault(); // or a focused position slider would move too
   });
   useEffect(() => {
     window.addEventListener('keydown', onKeyDown);
@@ -166,7 +165,7 @@ interface ZoomButtonsProps {
   onZoomChange: (zoom: number) => void;
 }
 
-/** No keys: - and + change the speed of the player. */
+/** No keyboard shortcuts, because - and + change the speed of the player. */
 const ZoomButtons = ({ zoom, onZoomChange }: ZoomButtonsProps) => {
   const smaller = ZOOM_LEVELS.findLast((level) => level < zoom);
   const larger = ZOOM_LEVELS.find((level) => level > zoom);
@@ -198,17 +197,12 @@ interface FinishBookProps {
 }
 
 const FinishBook = ({ progress }: FinishBookProps) => {
-  const { done, busy, finish } = progress;
-  const message = useRef<HTMLParagraphElement>(null);
-  const pressed = useRef(false);
-  // The button that was pressed is gone, so the focus moves to what replaced it.
-  useEffect(() => {
-    if (done && pressed.current) message.current?.focus();
-  }, [done]);
+  const { done, busy } = progress;
+  const { target, finish } = useFocusWhenDone<HTMLParagraphElement>(progress);
 
   if (done) {
     return (
-      <p ref={message} tabIndex={-1} className={styles.done}>
+      <p ref={target} tabIndex={-1} className={styles.done}>
         <strong>
           <span aria-hidden="true">✓ </span>Finished.
         </strong>{' '}
@@ -217,14 +211,7 @@ const FinishBook = ({ progress }: FinishBookProps) => {
     );
   }
   return (
-    <Button
-      variant="primary"
-      busy={busy}
-      onClick={() => {
-        pressed.current = true;
-        finish();
-      }}
-    >
+    <Button variant="primary" busy={busy} onClick={finish}>
       Finish book
     </Button>
   );

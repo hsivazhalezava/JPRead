@@ -5,19 +5,17 @@ import { IconButton } from './IconButton';
 import styles from './Popover.module.css';
 
 interface PopoverProps {
-  /** Text of the button that opens it. */
   text: string;
-  /** Accessible name of the button, if its text needs what is beside it. */
+  /** Accessible name of the button, if its text alone is unclear, such as "Why?". */
   label?: string;
-  /** Changes the look of the button, such as its colour. */
-  className?: string;
-  /** Mounted only while it is open. */
+  buttonClassName?: string;
+  /** Mounted only while the popover is open. */
   children: ReactNode;
 }
 
-/** A short explanation under its button. Its close button, Escape, or a press or focus elsewhere
- *  closes it. */
-export const Popover = ({ text, label, className, children }: PopoverProps) => {
+/** A short explanation that opens under its button. Escape, the close button, or a click or focus
+ *  outside closes it. */
+export const Popover = ({ text, label, buttonClassName, children }: PopoverProps) => {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -50,7 +48,7 @@ export const Popover = ({ text, label, className, children }: PopoverProps) => {
       <Button
         ref={button}
         small
-        className={className}
+        className={buttonClassName}
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -61,7 +59,7 @@ export const Popover = ({ text, label, className, children }: PopoverProps) => {
       {open && (
         <div id={id} className={styles.panel}>
           <div className={styles.close}>
-            <IconButton label="Close" quiet onClick={close}>
+            <IconButton label="Close" borderless onClick={close}>
               <CloseIcon />
             </IconButton>
           </div>

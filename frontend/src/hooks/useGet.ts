@@ -11,8 +11,7 @@ interface Result<T> {
 export interface GetState<T> {
   data: T | null;
   error: string | null;
-  /** The first answer for this path has not arrived yet. */
-  loading: boolean;
+  isFirstLoad: boolean;
   /** Request the same path again. The data stays until the new answer arrives, and also if the
    *  request fails. */
   reload: () => void;
@@ -60,7 +59,7 @@ export const useGet = <T>(path: string | null): GetState<T> => {
   return {
     data,
     error,
-    loading: path !== null && result.path !== path,
+    isFirstLoad: path !== null && result.path !== path,
     reload: () => setVersion((v) => v + 1),
     setData: (data) => setResult({ path, data, error: null }),
   };

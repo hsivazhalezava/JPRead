@@ -18,8 +18,7 @@ export const RateLesson = ({ rating }: RateLessonProps) => {
   return (
     <RadioGroup
       legend="How hard was it?"
-      optional
-      heading
+      isOptional
       fill
       options={RATINGS}
       value={value}

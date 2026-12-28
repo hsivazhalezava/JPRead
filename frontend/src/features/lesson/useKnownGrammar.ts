@@ -8,12 +8,11 @@ export interface KnownNotes {
   isKnown: (pattern: string) => boolean;
   /** Mark the pattern of a note as known, or undo it. */
   toggle: (pattern: string) => void;
-  /** False until the list is loaded. */
-  ready: boolean;
+  isLoaded: boolean;
   error: string | null;
 }
 
-/** Which grammar notes of a lesson the learner knows. The server compares the spellings. */
+/** Which grammar notes of a lesson the learner knows. The server matches the patterns. */
 export const useKnownGrammar = (lessonId: string): KnownNotes => {
   const path = apiPaths.lessonKnownGrammar(lessonId);
   const { data, error, setData } = useGet<KnownNote[]>(path);
@@ -27,7 +26,7 @@ export const useKnownGrammar = (lessonId: string): KnownNotes => {
     } else {
       await post<KnownGrammar>(apiPaths.knownGrammar, { lesson_id: lessonId, pattern });
     }
-    setData(await get<KnownNote[]>(path)); // other notes can match the pattern too
+    setData(await get<KnownNote[]>(path)); // the change can affect other notes too
   };
 
   return {
@@ -36,7 +35,7 @@ export const useKnownGrammar = (lessonId: string): KnownNotes => {
     toggle: (pattern) => {
       if (!busy) void run(() => change(pattern));
     },
-    ready: data !== null,
+    isLoaded: data !== null,
     error: changeError ?? error,
   };
 };

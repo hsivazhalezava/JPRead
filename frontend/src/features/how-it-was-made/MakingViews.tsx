@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { Making } from '../../api/types';
 import { TabList } from '../../components/TabList';
+import { TabPanel } from '../../components/TabPanel';
 import { Comparison } from './Comparison';
 import { DraftPanel } from './DraftPanel';
 import { draftStatus } from './drafts';
@@ -36,7 +37,7 @@ const draftViews = (making: Making, { rows }: MadeSteps): View[] => {
   });
 };
 
-/** What else is stored. A book has none of it, and a run that stopped early not all. */
+/** The tabs after the drafts. A tab is left out if the run has no data for it, as with books. */
 const otherViews = (making: Making): View[] => {
   const { run, source_text: original, llm_calls: calls } = making;
   const views: View[] = [];
@@ -63,14 +64,14 @@ interface MakingViewsProps {
 
 export const MakingViews = ({ making }: MakingViewsProps) => {
   const [wanted, setWanted] = useState(PIPELINE);
-  const [selected, setSelected] = useState<string | null>(null); // kept while another tab is open
+  const [selected, setSelected] = useState<string | null>(null);
   const id = useId();
   const made = madeSteps(making);
 
   const openDraft = (number: number) => {
     const view = draftView(number);
     setWanted(view);
-    // The button that was pressed goes away, and the focus with it.
+    // The pressed button unmounts, so the focus moves to the tab of the draft.
     document.getElementById(`${id}-${view}`)?.focus();
   };
 
@@ -101,17 +102,10 @@ export const MakingViews = ({ making }: MakingViewsProps) => {
           onOpen={setWanted}
         />
       </div>
-      {/* The key starts each view at its top. With tabIndex, the keyboard can scroll it. */}
-      <div
-        key={open.id}
-        role="tabpanel"
-        id={`${id}-panel`}
-        aria-labelledby={`${id}-${open.id}`}
-        tabIndex={0}
-        className={styles.panel}
-      >
+      {/* The key makes each tab start at the top. tabIndex lets the keyboard scroll it. */}
+      <TabPanel key={open.id} id={id} open={open.id} tabIndex={0} className={styles.panel}>
         {open.content}
-      </div>
+      </TabPanel>
     </>
   );
 };

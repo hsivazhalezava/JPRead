@@ -39,8 +39,8 @@ const isUnfinished = (run: Run | null): run is UnfinishedRun => {
 
 interface NewLessonProps {
   today: Today;
-  /** Why the last run stopped, if the stored run does not say. */
-  reason: string | null;
+  /** Error from when the run ended. Shown if the stored run has none. */
+  errorReason: string | null;
   /** Null until it is loaded. */
   status: AppStatus | null;
   onCheckStatus: () => void;
@@ -52,7 +52,7 @@ interface NewLessonProps {
 /** Starts a lesson, or continues the one that stopped. */
 export const NewLesson = ({
   today,
-  reason,
+  errorReason,
   status,
   onCheckStatus,
   source,
@@ -77,7 +77,7 @@ export const NewLesson = ({
   const stopped = isUnfinished(run) ? run : null;
   const waiting = pasteNew ? null : pasted.data;
   const usesForm = isPaste && !waiting;
-  const canStart = !busy && !pasted.loading && canMake(status, source);
+  const canStart = !busy && !pasted.isFirstLoad && canMake(status, source);
   const needsSetup = status !== null && !canMake(status, source);
   const level = settings?.level ?? null;
 
@@ -93,7 +93,7 @@ export const NewLesson = ({
         <Button
           variant={stopped ? 'secondary' : 'primary'}
           busy={busy}
-          disabled={!canStart || (usesForm && !form.ready)}
+          disabled={!canStart || (usesForm && !form.canSubmit)}
           onClick={() => {
             if (usesForm) form.makeLesson();
             else start(stopped || lesson || isPaste ? { new_run: true, source } : { source });
@@ -116,9 +116,9 @@ export const NewLesson = ({
         {waiting ? (
           <WaitingText text={waiting} onPasteNew={() => setPasteNew(true)} />
         ) : (
-          !pasted.loading && (
+          !pasted.isFirstLoad && (
             <Card>
-              <PasteForm form={form} disabled={!canStart}>
+              <PasteForm form={form} submitDisabled={!canStart}>
                 {pasted.data && (
                   <Button variant="link" onClick={() => setPasteNew(false)}>
                     Cancel
@@ -139,7 +139,7 @@ export const NewLesson = ({
       <div className={styles.stopped}>
         <RunNotice
           run={stopped}
-          reason={reason}
+          errorReason={errorReason}
           disabled={busy || !canMake(status, stopped.source)}
           onStart={start}
         />

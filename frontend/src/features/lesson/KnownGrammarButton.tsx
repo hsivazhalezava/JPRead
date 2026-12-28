@@ -16,7 +16,7 @@ export const KnownGrammarButton = ({ pattern, knownNotes }: KnownGrammarButtonPr
       small
       className={classNames(styles.know, known && styles.known)}
       aria-label={`${label}: ${pattern}`}
-      disabled={!knownNotes.ready}
+      disabled={!knownNotes.isLoaded}
       onClick={() => knownNotes.toggle(pattern)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">

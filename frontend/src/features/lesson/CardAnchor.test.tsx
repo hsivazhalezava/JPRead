@@ -7,21 +7,21 @@ import styles from './CardAnchor.module.css';
 import { useOpenCard } from './useOpenCard';
 
 interface TextProps {
-  breakAfter?: boolean;
+  canLineBreak?: boolean;
 }
 
-const Text = ({ breakAfter = false }: TextProps) => {
-  const card = useOpenCard();
-  const button = useRef<HTMLSpanElement>(null);
+const Text = ({ canLineBreak = false }: TextProps) => {
+  const openCard = useOpenCard();
+  const triggerRef = useRef<HTMLSpanElement>(null);
   return (
     <div data-step-panel="">
       <CardAnchor
-        cardKey="1"
-        card={card}
-        button={button}
-        className={() => undefined}
-        trigger="word"
-        breakAfter={breakAfter}
+        cardId="1"
+        openCard={openCard}
+        triggerRef={triggerRef}
+        getTriggerClassName={() => undefined}
+        triggerContent="word"
+        canLineBreak={canLineBreak}
       >
         meaning
       </CardAnchor>
@@ -58,7 +58,7 @@ it('puts a line break after an open word only if a line could break there', asyn
   await userEvent.hover(screen.getByRole('button', { name: 'word' }));
   const lineBreak = () => container.querySelector(`.${String(styles.lineBreak)}`);
   expect(lineBreak()).toBeNull();
-  rerender(<Text breakAfter />);
+  rerender(<Text canLineBreak />);
   expect(lineBreak()).toBeInTheDocument();
   await userEvent.unhover(screen.getByRole('button', { name: 'word' }));
   expect(lineBreak()).toBeNull();

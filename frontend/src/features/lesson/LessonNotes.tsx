@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { GrammarNote, TextLesson } from '../../api/types';
 import { IconButton } from '../../components/IconButton';
+import { TabPanel } from '../../components/TabPanel';
 import { Tab, TabBar } from '../../components/Tabs';
 import { Glossary } from './Glossary';
 import { GrammarNotes } from './GrammarNotes';
@@ -18,12 +19,12 @@ interface LessonNotesProps {
   furigana: boolean;
   tab: NotesTab;
   onTabChange: (tab: NotesTab) => void;
-  /** The grammar note to open and move to. */
+  /** Grammar note to open and scroll to, after a click in a word card. */
   noteRequest: { note: GrammarNote } | null;
   onClose: () => void;
 }
 
-/** The side column of Read. */
+/** Side column of the Read step. */
 export const LessonNotes = ({
   lesson,
   wordLists,
@@ -43,7 +44,7 @@ export const LessonNotes = ({
   return (
     <>
       <div className={styles.tabs}>
-        {/* Both tabs can be reached with Tab: Left and Right belong to the player. */}
+        {/* Not a TabList: Left and Right belong to the player here. */}
         <TabBar role="tablist" aria-label="Notes">
           {tabs.map(({ value, label, size }) => (
             <Tab
@@ -58,18 +59,12 @@ export const LessonNotes = ({
             </Tab>
           ))}
         </TabBar>
-        <IconButton quiet label="Hide glossary and grammar" onClick={onClose}>
+        <IconButton borderless label="Hide glossary and grammar" onClick={onClose}>
           <CloseIcon />
         </IconButton>
       </div>
-      {/* The key starts the other list at its top. */}
-      <div
-        key={open}
-        role="tabpanel"
-        id={`${id}-panel`}
-        aria-labelledby={`${id}-${open}`}
-        className={styles.panel}
-      >
+      {/* The key makes each tab start at the top. */}
+      <TabPanel key={open} id={id} open={open} className={styles.panel}>
         {open === 'glossary' ? (
           <Glossary
             items={lesson.glossary}
@@ -85,7 +80,7 @@ export const LessonNotes = ({
             request={noteRequest}
           />
         )}
-      </div>
+      </TabPanel>
     </>
   );
 };

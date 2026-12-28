@@ -21,7 +21,7 @@ const show = (state: Unfinished, error: string | null = null, reason: string | n
   renderAt(
     <RunNotice
       run={makeRun(state, { error })}
-      reason={reason}
+      errorReason={reason}
       disabled={false}
       onStart={onStart}
     />,

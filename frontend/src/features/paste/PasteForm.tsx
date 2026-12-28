@@ -6,7 +6,7 @@ import { count } from '../../utils/format';
 import styles from './PasteForm.module.css';
 import { UNTITLED, type PasteFormState } from './usePasteForm';
 
-// As in backend/digest/api/schemas.py and sources/paste.py.
+// Keep in sync with backend/digest/api/schemas.py and sources/paste.py.
 const MAX_TITLE = 200;
 const MAX_TEXT = 20_000;
 
@@ -20,23 +20,21 @@ const describeText = (text: string): string => {
 
 interface PasteFormProps {
   form: PasteFormState;
-  /** Something a lesson needs is missing, or a run is being started. */
-  disabled?: boolean;
-  /** Buttons, if they are not elsewhere on the screen. */
+  submitDisabled?: boolean;
   children?: ReactNode;
 }
 
-export const PasteForm = ({ form, disabled = false, children }: PasteFormProps) => {
-  const { title, setTitle, text, setText, stored, ready, busy, error, makeLesson } = form;
+export const PasteForm = ({ form, submitDisabled = false, children }: PasteFormProps) => {
+  const { title, setTitle, text, setText, isTextStored, canSubmit, busy, error, makeLesson } = form;
   return (
     <form
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready && !disabled) makeLesson();
+        if (canSubmit && !submitDisabled) makeLesson();
       }}
     >
-      <fieldset disabled={busy || stored}>
+      <fieldset disabled={busy || isTextStored}>
         <Field label="Title">
           {(control) => (
             <input
@@ -51,7 +49,7 @@ export const PasteForm = ({ form, disabled = false, children }: PasteFormProps) 
             />
           )}
         </Field>
-        <Field label="Japanese text" fill>
+        <Field label="Japanese text" fillHeight>
           {(control) => (
             <textarea
               {...control}
@@ -80,7 +78,7 @@ export const PasteForm = ({ form, disabled = false, children }: PasteFormProps) 
       </div>
       {busy && <p role="status">Starting...</p>}
       <ErrorText error={error} />
-      {error && stored && (
+      {error && isTextStored && (
         <p>
           The text is stored. Try again here, or later on the Today screen with the source Pasted
           text.

@@ -16,38 +16,30 @@ import type { LessonProgress } from './useLessonProgress';
 interface LessonFrameProps {
   steps: readonly LessonStep[];
   progress: LessonProgress;
-  /** Japanese, shown beside the steps while the header is hidden. */
-  title: string;
-  /** When the original came out, shown with the title. */
+  /** Shown beside the steps while the lesson details are hidden. */
+  originalTitle: string;
   publishedOn?: string | null;
   header: ReactNode;
-  /** Above the player in Listen, where the text is hidden. */
-  intro: string;
-  /** Listen in the middle of the window, not at the top. */
-  centred?: boolean;
   player: (layout: PlayerLayout, openStep: (step: LessonStep) => void) => ReactNode;
-  /** The credits. At the end of the content in every step, and scrolls with it. */
+  /** The credits, shown at the end of every step. */
   footer: ReactNode;
-  /** The other steps. Each renders a StepPanel with what it is given here, a book its reader. */
+  /** Renders the open step, except Listen. Pass the frame on to its StepPanel or BookReader. */
   children: (frame: StepPanelFrame) => ReactNode;
 }
 
-/** The screen of a lesson: header, steps, the open step, and the player under or inside it. */
 export const LessonFrame = ({
   steps,
   progress,
-  title,
+  originalTitle,
   publishedOn,
   header,
-  intro,
-  centred = false,
   player,
   footer,
   children,
 }: LessonFrameProps) => {
   const { step, goTo } = progress;
   const listen = step === 'listen';
-  // The button that was pressed inside a step is gone, so the focus moves to the step it opened.
+  // A button that opens the next step unmounts with its own step, so the new step takes the focus.
   const [openedByButton, setOpenedByButton] = useState(false);
   const [details, setDetails] = useState(false);
   const open = (next: LessonStep, byButton: boolean) => {
@@ -67,8 +59,8 @@ export const LessonFrame = ({
       <div className={styles.bar}>
         <StepNav steps={steps} step={step} onStepChange={(next) => open(next, false)} />
         {!details && (
-          <h1 lang="ja" title={title} className={styles.title}>
-            {title}
+          <h1 lang="ja" title={originalTitle} className={styles.title}>
+            {originalTitle}
           </h1>
         )}
         {!details && publishedOn && (
@@ -96,14 +88,10 @@ export const LessonFrame = ({
           goes on when the step changes. */}
       <section
         aria-label={STEP_NAMES[step]}
-        className={classNames(
-          styles.step,
-          listen && styles.listen,
-          listen && centred && styles.centred,
-        )}
+        className={classNames(styles.step, listen && styles.listen)}
       >
         {listen ? (
-          <p className={styles.intro}>{intro}</p>
+          <p className={styles.intro}>Listen first. The text is hidden until the Read step.</p>
         ) : (
           <Fragment key={step}>
             {children({

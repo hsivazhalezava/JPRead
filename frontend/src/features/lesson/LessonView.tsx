@@ -22,7 +22,7 @@ interface LessonViewProps {
   onLessonChange: (lesson: Lesson) => void;
 }
 
-/** A lesson with its steps. Give it the lesson id as key, so that nothing carries over to another lesson. */
+/** Pass the lesson id as `key`, so that no state carries over to another lesson. */
 export const LessonView = ({ lesson, onLessonChange }: LessonViewProps) => {
   if (lesson.book) return <BookView lesson={lesson} />;
   return <TextLessonView lesson={lesson} onLessonChange={onLessonChange} />;
@@ -36,12 +36,12 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
-  const [showGrammar, setShowGrammar] = useState(true);
-  // Off in Translate: reading the kanji is part of the exercise there.
+  const [highlightGrammar, setHighlightGrammar] = useState(true);
+  // Off at first, because reading the kanji is part of the translation exercise.
   const [translateFurigana, setTranslateFurigana] = useState(false);
   // The side columns are hidden at first, to save space.
-  const [actions, setActions] = useState(false);
-  const [notes, setNotes] = useState(false);
+  const [isTranslationsPanelOpen, setIsTranslationsPanelOpen] = useState(false);
+  const [isGlossaryOpen, setIsGlossaryOpen] = useState(false);
   const [work, setWork] = useTranslationWork(lesson.id, lesson.feedback);
   const coach = useCoach(lesson);
   const rating = useRating(lesson);
@@ -53,10 +53,9 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
     <LessonFrame
       steps={STEPS}
       progress={progress}
-      title={lesson.title}
+      originalTitle={lesson.title}
       publishedOn={lesson.published_on}
       header={<LessonHeader lesson={lesson} />}
-      intro="Listen first. The text is hidden until the Read step."
       player={(layout, openStep) => {
         if (hasAudio)
           return (
@@ -70,7 +69,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
               makeAudio={makeAudio}
             />
           );
-        // Nothing in the other steps, also while it is being made.
+        // A lesson without audio has no player bar in Read and Translate.
         if (layout === 'bar') return null;
         return <MissingAudio makeAudio={makeAudio} onRead={() => openStep('read')} />;
       }}
@@ -90,10 +89,10 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             current={hasAudio ? current : null}
             furigana={furigana}
             onFuriganaChange={setFurigana}
-            showGrammar={showGrammar}
-            onShowGrammarChange={setShowGrammar}
-            notes={notes}
-            onNotesChange={setNotes}
+            highlightGrammar={highlightGrammar}
+            onHighlightGrammarChange={setHighlightGrammar}
+            isGlossaryOpen={isGlossaryOpen}
+            onGlossaryOpenChange={setIsGlossaryOpen}
           />
         ) : (
           <TranslateStep
@@ -101,8 +100,8 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
             lesson={lesson}
             furigana={translateFurigana}
             onFuriganaChange={setTranslateFurigana}
-            actions={actions}
-            onActionsChange={setActions}
+            isTranslationsPanelOpen={isTranslationsPanelOpen}
+            onTranslationsPanelOpenChange={setIsTranslationsPanelOpen}
             work={work}
             onWorkChange={setWork}
             coach={coach}

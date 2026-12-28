@@ -17,9 +17,8 @@ interface TranslateStepProps {
   lesson: TextLesson;
   furigana: boolean;
   onFuriganaChange: (on: boolean) => void;
-  /** The side column with feedback, references and finish. */
-  actions: boolean;
-  onActionsChange: (on: boolean) => void;
+  isTranslationsPanelOpen: boolean;
+  onTranslationsPanelOpenChange: (on: boolean) => void;
   work: TranslationWork;
   onWorkChange: (work: TranslationWork) => void;
   coach: Coach;
@@ -32,15 +31,15 @@ export const TranslateStep = ({
   lesson,
   furigana,
   onFuriganaChange,
-  actions,
-  onActionsChange,
+  isTranslationsPanelOpen,
+  onTranslationsPanelOpenChange,
   work,
   onWorkChange,
   coach,
   progress,
   rating,
 }: TranslateStepProps) => {
-  const actionsSwitch = useRef<HTMLButtonElement>(null);
+  const translationsSwitch = useRef<HTMLButtonElement>(null);
   const { sentences } = lesson;
   const { answers, revealed } = work;
   const answerTo = (index: number) => answers[index] ?? '';
@@ -59,7 +58,11 @@ export const TranslateStep = ({
           <Switch checked={furigana} onChange={onFuriganaChange}>
             Furigana
           </Switch>
-          <Switch ref={actionsSwitch} checked={actions} onChange={onActionsChange}>
+          <Switch
+            ref={translationsSwitch}
+            checked={isTranslationsPanelOpen}
+            onChange={onTranslationsPanelOpenChange}
+          >
             Your translations
           </Switch>
           <span className={styles.hint}>
@@ -67,13 +70,12 @@ export const TranslateStep = ({
           </span>
         </>
       }
-      wide
       aside={
-        actions && (
+        isTranslationsPanelOpen && (
           <TranslateActions
             onClose={() => {
-              onActionsChange(false);
-              actionsSwitch.current?.focus(); // the pressed button is gone
+              onTranslationsPanelOpenChange(false);
+              translationsSwitch.current?.focus(); // the close button unmounts
             }}
             total={sentences.length}
             translated={translated.length}

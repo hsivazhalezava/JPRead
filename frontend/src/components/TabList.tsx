@@ -7,7 +7,7 @@ export interface TabItem<T extends string> {
 }
 
 interface TabListProps<T extends string> {
-  /** The panel needs the id `{id}-panel`, and aria-labelledby `{id}-{value}`. */
+  /** Prefix of the tab and panel ids. Give its TabPanel the same one. */
   id: string;
   label: string;
   tabs: readonly TabItem<T>[];
@@ -15,7 +15,7 @@ interface TabListProps<T extends string> {
   onOpen: (value: T) => void;
 }
 
-/** Where a key of a tab list leads. Undefined for any other key. */
+/** Index of the tab that the key moves to. Undefined if it is not a key for moving. */
 const keyTarget = (key: string, position: number, size: number): number | undefined => {
   switch (key) {
     case 'ArrowLeft':
@@ -31,7 +31,8 @@ const keyTarget = (key: string, position: number, size: number): number | undefi
   }
 };
 
-/** Tabs that the arrow keys, Home and End move between. Not beside a player, which uses them. */
+/** Arrow keys, Home and End move between the tabs. Do not use it on a screen with a player, which
+ *  needs the arrow keys. */
 export const TabList = <T extends string>({ id, label, tabs, open, onOpen }: TabListProps<T>) => {
   const bar = useRef<HTMLDivElement>(null);
   const position = tabs.findIndex(({ value }) => value === open);

@@ -11,13 +11,11 @@ import type { WordLists } from './useWordLists';
 
 interface ReadTextProps {
   lesson: TextLesson;
-  /** Sentence of the player, from 0. Null without audio. */
+  /** Index of the sentence in the player. Null if the lesson has no audio. */
   current: number | null;
   furigana: boolean;
-  /** Show the original text beside the adapted one. */
-  original: boolean;
-  /** Mark the phrases of the grammar notes. */
-  showGrammar: boolean;
+  showOriginal: boolean;
+  highlightGrammar: boolean;
   onOpenNote: (note: GrammarNote) => void;
   wordLists: WordLists;
 }
@@ -30,12 +28,12 @@ export const ReadText = ({
   lesson,
   current,
   furigana,
-  original,
-  showGrammar,
+  showOriginal,
+  highlightGrammar,
   onOpenNote,
   wordLists,
 }: ReadTextProps) => {
-  const card = useOpenCard();
+  const openCard = useOpenCard();
   const currentSentence = useRef<HTMLSpanElement>(null);
   const glossary = new Map(lesson.glossary.map((item) => [item.word, item]));
   const level = lesson.estimated_level;
@@ -45,8 +43,8 @@ export const ReadText = ({
   }, [current]);
 
   return (
-    <div className={classNames(styles.text, original && styles.beside)}>
-      {original && (
+    <div className={classNames(styles.text, showOriginal && styles.beside)}>
+      {showOriginal && (
         <div className={classNames(styles.row, styles.names)}>
           <span>Adapted{level && `, about ${level}`}</span>
           <span className={styles.original}>Original, {sourceLabel(lesson.source)}</span>
@@ -57,9 +55,9 @@ export const ReadText = ({
           <div>
             {row.left.map((paragraph) => (
               <FuriganaText key={paragraph[0]?.sentence.index} furigana={furigana}>
-                {paragraph.map(({ sentence, position, newLine }) => (
+                {paragraph.map(({ sentence, position, startsNewLine }) => (
                   <span key={sentence.index}>
-                    {newLine && '\n'}
+                    {startsNewLine && '\n'}
                     <ReadSentence
                       ref={position === current ? currentSentence : undefined}
                       sentence={sentence}
@@ -67,9 +65,9 @@ export const ReadText = ({
                       isCurrent={position === current}
                       glossary={glossary}
                       grammarNotes={lesson.grammar_notes}
-                      showGrammar={showGrammar}
+                      highlightGrammar={highlightGrammar}
                       onOpenNote={onOpenNote}
-                      card={card}
+                      openCard={openCard}
                       wordLists={wordLists}
                     />
                   </span>
@@ -77,7 +75,7 @@ export const ReadText = ({
               </FuriganaText>
             ))}
           </div>
-          {original && (
+          {showOriginal && (
             <div className={styles.original}>
               {row.right.map((paragraph, j) => (
                 <p key={j} lang="ja">

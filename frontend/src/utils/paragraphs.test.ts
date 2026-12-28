@@ -19,7 +19,7 @@ it('takes a single line break as a new line only', () => {
 it('groups the sentences by paragraph and keeps line breaks', () => {
   const sentences = ['雨。', '風。', '雪。'].map((ja) => ({ ja }));
   const groups = sentenceParagraphs('雨。\n風。\n\n雪。', sentences);
-  expect(groups.map((g) => g.map((s) => [s.sentence.ja, s.position, s.newLine]))).toEqual([
+  expect(groups.map((g) => g.map((s) => [s.sentence.ja, s.position, s.startsNewLine]))).toEqual([
     [
       ['雨。', 0, false],
       ['風。', 1, true],

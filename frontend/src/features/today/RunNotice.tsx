@@ -11,11 +11,13 @@ import {
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { Card } from '../../components/Card';
+import { DateTime } from '../../components/DateTime';
 import { useGet } from '../../hooks/useGet';
 import { useHasPassed } from '../../hooks/useHasPassed';
-import { euros, formatDateTime, resumeLabel } from '../../utils/format';
+import { euros, resumeLabel } from '../../utils/format';
 import { currentNode, describeStop } from '../../utils/pipeline';
 import { AppRoute, makingRoute } from '../../utils/routes';
+import { mustWaitForReset } from '../../utils/runs';
 import { DraftChecks } from './DraftChecks';
 import { RunTitle } from './RunTitle';
 import styles from './Today.module.css';
@@ -29,22 +31,22 @@ const TITLES: Record<UnfinishedRun['status'], string> = {
 
 interface RunNoticeProps {
   run: UnfinishedRun;
-  /** Why it stopped, if the stored run does not say. */
-  reason: string | null;
+  /** Error from when the run ended. Shown if the stored run has none. */
+  errorReason: string | null;
   disabled: boolean;
   onStart: (request: RunRequest) => void;
 }
 
 /** A run that stopped without a lesson, and how to continue it. */
-export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) => {
+export const RunNotice = ({ run, errorReason, disabled, onStart }: RunNoticeProps) => {
   const { data: making } = useGet<Making>(apiPaths.making(run.id));
-  const limitBack = useHasPassed(run.resets_at);
+  const hasLimitReset = useHasPassed(run.resets_at);
   const failed = run.status === RunStatus.FAILED;
-  const mustWait = run.status === RunStatus.PAUSED_QUOTA && !limitBack;
-  const mayRaise = run.status === RunStatus.PAUSED_SPENDING && !limitBack;
-  // The server decides whether a failed run goes on, or another article is picked.
+  const mustWait = mustWaitForReset(run.status, hasLimitReset);
+  const mayRaise = run.status === RunStatus.PAUSED_SPENDING && !hasLimitReset;
+  // Without an id, the server decides whether to continue the failed run or pick another article.
   const request = failed ? {} : { resume_run_id: run.id };
-  const { headline, text } = explain(run, making && describeStop(making), limitBack);
+  const { headline, text } = explain(run, making && describeStop(making), hasLimitReset);
   const drafts = making?.drafts ?? [];
   return (
     <section aria-label="Unfinished lesson">
@@ -52,9 +54,11 @@ export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) =>
       <Card className={failed ? styles.failed : styles.paused}>
         <p className={styles.headline}>{headline}</p>
         <p>{text}</p>
-        {run.status === RunStatus.PAUSED_QUOTA && <RequestsLeft key={String(limitBack)} />}
+        {run.status === RunStatus.PAUSED_QUOTA && <RequestsLeft key={String(hasLimitReset)} />}
         {mayRaise && <Spent />}
-        {failed && (run.error ?? reason) && <p className={styles.error}>{run.error ?? reason}</p>}
+        {failed && (run.error ?? errorReason) && (
+          <p className={styles.error}>{run.error ?? errorReason}</p>
+        )}
         {run.resumable && (
           <div className={styles.actions}>
             <Button
@@ -74,8 +78,12 @@ export const RunNotice = ({ run, reason, disabled, onStart }: RunNoticeProps) =>
       {making && drafts.length > 0 && (
         <>
           <h2>{failed ? 'Drafts so far' : 'Where it stopped'}</h2>
-          {/* A failed run may have ended after its last check, so no check is marked. */}
-          <DraftChecks drafts={drafts} at={failed ? undefined : currentNode(making)} stopped />
+          {/* A failed run may have ended after its last check, so none is marked as the one it stopped at. */}
+          <DraftChecks
+            drafts={drafts}
+            currentNode={failed ? undefined : currentNode(making)}
+            isRunStopped
+          />
         </>
       )}
       <p>
@@ -93,29 +101,28 @@ interface Explanation {
   text: string;
 }
 
-/** What happened, and what comes next. `where` is null until it is known. */
-const explain = (run: UnfinishedRun, where: string | null, limitBack: boolean): Explanation => {
+/** `where` is the step the run stopped at. Null if it is not known. */
+const explain = (run: UnfinishedRun, where: string | null, hasLimitReset: boolean): Explanation => {
   const at = where ? ` at ${where}` : '';
   switch (run.status) {
     case RunStatus.PAUSED_QUOTA:
       return {
-        headline: limitBack ? (
+        headline: hasLimitReset ? (
           'The daily AI limit was reached. It has reset since.'
         ) : (
           <>
-            The daily AI limit was reached. It resets at{' '}
-            <time dateTime={run.resets_at}>{formatDateTime(run.resets_at)}</time>.
+            The daily AI limit was reached. It resets at <DateTime iso={run.resets_at} />.
           </>
         ),
         text: run.resumable
-          ? `Nothing resumes by itself. ${limitBack ? 'Press' : 'After that, press'} Resume to go on.`
+          ? `Nothing resumes by itself. ${hasLimitReset ? 'Press' : 'After that, press'} Resume to go on.`
           : OTHER_MODELS,
       };
     case RunStatus.PAUSED_SPENDING:
       return {
-        headline: `The monthly spending limit was reached.${limitBack ? ' A new month has started since.' : ''}`,
+        headline: `The monthly spending limit was reached.${hasLimitReset ? ' A new month has started since.' : ''}`,
         text: run.resumable
-          ? `The lesson stopped${at}. ${limitBack ? 'Press Resume to go on.' : 'Raise the limit in Settings, then press Resume to go on at once.'}`
+          ? `The lesson stopped${at}. ${hasLimitReset ? 'Press Resume to go on.' : 'Raise the limit in Settings, then press Resume to go on at once.'}`
           : OTHER_MODELS,
       };
     case RunStatus.INTERRUPTED:
@@ -135,7 +142,7 @@ const explain = (run: UnfinishedRun, where: string | null, limitBack: boolean): 
   }
 };
 
-/** Give it a new key to count again. */
+/** Change its `key` to load the numbers again. */
 const RequestsLeft = () => {
   const { data } = useGet<Settings>(apiPaths.settings);
   const used = data?.budget.filter((b) => b.steps.length > 0) ?? [];

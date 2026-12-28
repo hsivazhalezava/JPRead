@@ -9,45 +9,44 @@ import type { WordLists } from './useWordLists';
 import { WordCard } from './WordCard';
 
 interface WordProps {
-  /** Of this word, among all words of the text. */
-  cardKey: string;
-  card: OpenCardState;
+  /** Unique among all cards of the text. */
+  cardId: string;
+  openCard: OpenCardState;
   token: Token;
-  /** Of the lesson. */
   targetLevel: string;
   glossaryItem: GlossaryItem | undefined;
-  /** The notes whose phrase has this word. */
+  /** Notes on a phrase that contains this word. */
   grammarNotes: GrammarNote[];
   onOpenNote: (note: GrammarNote) => void;
   wordLists: WordLists;
-  breakAfter: boolean;
+  canLineBreak: boolean;
 }
 
 /** A word in the text, with its card. */
 export const Word = ({
-  cardKey,
-  card,
+  cardId,
+  openCard,
   token,
   targetLevel,
   glossaryItem,
   grammarNotes,
   onOpenNote,
   wordLists,
-  breakAfter,
+  canLineBreak,
 }: WordProps) => {
-  const button = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
   const close = () => {
-    button.current?.focus(); // the close button is gone
-    card.close();
+    triggerRef.current?.focus(); // the close button unmounts with the card
+    openCard.close();
   };
   return (
     <CardAnchor
-      cardKey={cardKey}
-      card={card}
-      button={button}
-      breakAfter={breakAfter}
-      className={(open) => classNames(styles.text, open && styles.open)}
-      trigger={<RubyText spans={token.ruby} />}
+      cardId={cardId}
+      openCard={openCard}
+      triggerRef={triggerRef}
+      canLineBreak={canLineBreak}
+      getTriggerClassName={(isOpen) => classNames(styles.text, isOpen && styles.open)}
+      triggerContent={<RubyText spans={token.ruby} />}
     >
       <WordCard
         token={token}
@@ -55,11 +54,11 @@ export const Word = ({
         glossaryItem={glossaryItem}
         grammarNotes={grammarNotes}
         onOpenNote={(note) => {
-          card.close();
+          openCard.close();
           onOpenNote(note);
         }}
         wordLists={wordLists}
-        onClose={card.pinned ? close : undefined}
+        onClose={openCard.pinned ? close : undefined}
       />
     </CardAnchor>
   );

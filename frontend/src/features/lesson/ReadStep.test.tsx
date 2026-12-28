@@ -24,10 +24,10 @@ const show = (changes: Partial<TextLesson> = {}, current: number | null = 0, fur
       current={current}
       furigana={furigana}
       onFuriganaChange={vi.fn()}
-      showGrammar
-      onShowGrammarChange={vi.fn()}
-      notes
-      onNotesChange={vi.fn()}
+      highlightGrammar
+      onHighlightGrammarChange={vi.fn()}
+      isGlossaryOpen
+      onGlossaryOpenChange={vi.fn()}
     />,
   );
 };

@@ -53,7 +53,6 @@ export const SettingsPage = () => {
           <Card>
             <RadioGroup
               legend="Level"
-              heading
               options={data.levels.map((level) => ({ value: level, label: level }))}
               value={data.level}
               disabled={busy}

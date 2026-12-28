@@ -25,7 +25,7 @@ export const LibraryPage = () => {
   const [pasting, setPasting] = useState(false);
   const lessons = useGet<LessonSummary[]>(apiPaths.lessons);
   const stopped = useGet<UnfinishedLesson[]>(apiPaths.unfinishedRuns);
-  const data = stopped.loading ? null : lessons.data; // both at once, so that nothing jumps
+  const data = stopped.isFirstLoad ? null : lessons.data; // wait for both, or the page jumps
   const total = data ? data.length + (stopped.data?.length ?? 0) : 0;
   const pasteButton = <Button onClick={() => setPasting(true)}>Paste text</Button>;
 

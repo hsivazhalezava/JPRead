@@ -11,7 +11,7 @@ interface VoiceSectionProps {
   voice: Settings['voice'];
   disabled: boolean;
   onSpeakerChange: (speaker: number, name: string) => void;
-  /** Fetch the settings again. */
+  /** Loads the settings again, to see if the voice service is running. */
   onCheck: () => Promise<void>;
 }
 
@@ -29,7 +29,7 @@ export const VoiceSection = ({ voice, disabled, onSpeakerChange, onCheck }: Voic
     <Card>
       <Field
         label="Voice"
-        heading
+        labelAsHeading
         hint={!serviceOff && 'Used for new audio. The player names the voice of each lesson.'}
       >
         {(control) => (

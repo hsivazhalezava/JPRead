@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 
 interface OpenCard {
-  key: string;
+  id: string;
   pinned: boolean;
 }
 
 export interface OpenCardState {
-  openKey: string | null;
+  id: string | null;
   /** The card stays open when the pointer or the focus leaves the word. */
   pinned: boolean;
   /** Show the card only while the pointer or the focus is on the word. */
-  hover: (key: string, inside: boolean) => void;
+  hover: (id: string, inside: boolean) => void;
   /** Keep the card open, or close a kept one. */
-  toggle: (key: string) => void;
+  toggle: (id: string) => void;
   close: () => void;
 }
 
@@ -25,7 +25,7 @@ export const useOpenCard = (): OpenCardState => {
       if (event.key === 'Escape') setCard(null);
     };
     const onPointerDown = (event: PointerEvent) => {
-      const inside = event.target instanceof Element && event.target.closest('[data-word-open]');
+      const inside = event.target instanceof Element && event.target.closest('[data-card-open]');
       if (!inside) setCard(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -37,16 +37,15 @@ export const useOpenCard = (): OpenCardState => {
   }, []);
 
   return {
-    openKey: card?.key ?? null,
+    id: card?.id ?? null,
     pinned: card?.pinned ?? false,
-    hover: (key, inside) =>
+    hover: (id, inside) =>
       setCard((old) => {
         if (old?.pinned) return old;
-        if (inside) return { key, pinned: false };
-        return old?.key === key ? null : old; // another word may be open by now
+        if (inside) return { id, pinned: false };
+        return old?.id === id ? null : old; // another word may be open by now
       }),
-    toggle: (key) =>
-      setCard((old) => (old?.key === key && old.pinned ? null : { key, pinned: true })),
+    toggle: (id) => setCard((old) => (old?.id === id && old.pinned ? null : { id, pinned: true })),
     close: () => setCard(null),
   };
 };

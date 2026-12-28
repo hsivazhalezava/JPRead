@@ -11,7 +11,7 @@ it('loads, reloads and does not show the data of an older path', async () => {
   const { result, rerender } = renderHook(({ path }) => useGet<{ n: number }>(path), {
     initialProps: { path: '/a' },
   });
-  expect(result.current.loading).toBe(true);
+  expect(result.current.isFirstLoad).toBe(true);
   await waitFor(() => expect(result.current.data).toEqual({ n: 1 }));
 
   act(() => result.current.reload());
@@ -50,10 +50,10 @@ it('fetches nothing while the path is null', async () => {
   answer('/a', { n: 1 });
   const initialProps: { path: string | null } = { path: null };
   const { result, rerender } = renderHook(({ path }) => useGet(path), { initialProps });
-  expect(result.current).toMatchObject({ data: null, loading: false });
+  expect(result.current).toMatchObject({ data: null, isFirstLoad: false });
 
   rerender({ path: '/a' });
   await waitFor(() => expect(result.current.data).toEqual({ n: 1 }));
   rerender({ path: null });
-  expect(result.current).toMatchObject({ data: null, loading: false });
+  expect(result.current).toMatchObject({ data: null, isFirstLoad: false });
 });

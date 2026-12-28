@@ -1,7 +1,7 @@
 import type { Settings } from '../../api/types';
 import { Card } from '../../components/Card';
+import { DateTime } from '../../components/DateTime';
 import { Meter } from '../../components/Meter';
-import { formatDateTime } from '../../utils/format';
 import styles from './SettingsPage.module.css';
 
 interface BudgetSectionProps {
@@ -16,7 +16,7 @@ export const BudgetSection = ({ settings }: BudgetSectionProps) => {
     <Card>
       <h2>AI requests today</h2>
       <p className={styles.hint}>
-        The daily limits reset at <time dateTime={resetsAt}>{formatDateTime(resetsAt)}</time>.
+        The daily limits reset at <DateTime iso={resetsAt} />.
         {profile === 'lite' &&
           ' Lite profile: every step uses the cheaper model, except the grammar check while its model has enough requests left.'}
       </p>

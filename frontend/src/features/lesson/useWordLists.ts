@@ -19,8 +19,7 @@ export interface WordList {
   has: (word: string, reading: string) => boolean;
   /** Add the word, or remove it if the list has it. */
   toggle: (word: string, reading: string) => void;
-  /** False until the list is loaded. */
-  ready: boolean;
+  isLoaded: boolean;
   /** A change is being saved. Until then, toggle does nothing. */
   busy: boolean;
   /** Why the list could not be loaded. */
@@ -28,7 +27,7 @@ export interface WordList {
   failure: WordFailure | null;
 }
 
-/** The learner's words, as the words of a lesson need them. A word can be in both lists. */
+/** The learner's saved and known words. A word can be in both lists. */
 export interface WordLists {
   saved: WordList;
   known: WordList;
@@ -69,7 +68,7 @@ const useWordList = (
   return {
     has: (word, reading) => find({ word, reading }) !== undefined,
     toggle,
-    ready: data !== null,
+    isLoaded: data !== null,
     busy,
     error,
     failure:
