@@ -4,7 +4,6 @@ import { apiPaths } from '../../api/paths';
 import type { WordEntry } from '../../api/types';
 import { useAction } from '../../hooks/useAction';
 import { useGet } from '../../hooks/useGet';
-import { sameReading } from '../../utils/kana';
 
 /** A word that could not be added to a list, or removed from it. */
 export interface WordFailure {
@@ -48,7 +47,7 @@ const useWordList = (
   const [asked, setAsked] = useState<WordKey | null>(null);
   const words = data ?? [];
   const find = ({ word, reading }: WordKey) =>
-    words.find((w) => w.word === word && sameReading(w.reading, reading));
+    words.find((w) => w.word === word && w.reading === reading);
 
   const change = async (key: WordKey) => {
     const entry = find(key);

@@ -181,17 +181,6 @@ it('saves a word from its card and removes it from the glossary', async () => {
   expect(removed).toEqual(['7']);
 });
 
-it('shows a katakana word as saved when the text has its reading in hiragana', async () => {
-  answer('/words', [makeWord({ word: 'ユーロ', reading: 'ユーロ' })]);
-  const euro = { ...token('ユーロ', null, null), reading: 'ゆーろ' };
-  show({
-    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens: [euro] } : s)),
-    glossary: [],
-  });
-  await userEvent.click(word('ユーロ'));
-  expect(await screen.findByRole('button', { name: 'Saved: ユーロ' })).toBeVisible();
-});
-
 it('marks a word as known and undoes it by keyboard, on the card and in the glossary', async () => {
   const known = accept('post', '/known_words', makeKnownWord({ id: 5 }), 201);
   const removed: string[] = [];
@@ -251,11 +240,8 @@ it('offers "I know this" only for words that count as hard', async () => {
   expect(screen.getByRole('status')).not.toHaveTextContent('word list');
 });
 
-it('shows the part of speech after the reading, and nothing for an older lesson', async () => {
-  const tokens = [
-    { ...token('逆転', 'ぎゃくてん', 'N1'), part_of_speech: 'noun' },
-    token('保持', 'ほじ', 'N3'),
-  ];
+it('shows the part of speech after the reading', async () => {
+  const tokens = [{ ...token('逆転', 'ぎゃくてん', 'N1'), part_of_speech: 'noun' }];
   answer('/meanings', { word: '', reading: '', meaning: null, meaning_source: null });
   show({
     sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),
@@ -264,9 +250,6 @@ it('shows the part of speech after the reading, and nothing for an older lesson'
   });
   await userEvent.click(word('逆転'));
   expect(screen.getByRole('status')).toHaveTextContent('ぎゃくてん · noun');
-  await userEvent.click(word('保持'));
-  expect(screen.getByRole('status')).toHaveTextContent('ほじ');
-  expect(screen.getByRole('status')).not.toHaveTextContent('·');
 });
 
 it.each(['particle', 'auxiliary'])(
@@ -308,7 +291,10 @@ it.each(['particle', 'auxiliary'])(
 
 it('offers "I know this" at N1 only for words without a level', async () => {
   const item = { meaning: 'x', meaning_source: 'llm' } as const;
-  const tokens = [token('逆転', 'ぎゃくてん', 'N1'), token('競泳', 'きょうえい', null)];
+  const tokens = [
+    token('逆転', 'ぎゃくてん', 'N1'),
+    { ...token('競泳', 'きょうえい', null), is_content_word: true },
+  ];
   show({
     target_level: 'N1',
     sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),

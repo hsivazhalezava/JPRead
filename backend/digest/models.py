@@ -95,9 +95,9 @@ class LessonToken(BaseModel):
     dictionary_form: str
     reading: str  # reading of the dictionary form
     level: str | None  # None if the word is not in the JLPT list, or not a content word
-    # False for particles, names and numbers, which get no level. Also false in older lessons.
+    # False for particles, names and numbers, which get no level.
     is_content_word: bool = False
-    part_of_speech: str | None = None  # also None in older lessons
+    part_of_speech: str | None = None  # None for punctuation and symbols
     ruby: list[RubySpan]
 
 

@@ -16,11 +16,8 @@ const LONG_MEANING = 100;
 const LONG_WORD = 6;
 
 // Whether a word counts as hard at the lesson's level.
-const countsAsHard = (
-  { level, is_content_word }: Token,
-  target: string,
-  inGlossary: boolean,
-): boolean => (level === null ? is_content_word || inGlossary : isAbove(level, target));
+const countsAsHard = ({ level, is_content_word }: Token, target: string): boolean =>
+  level === null ? is_content_word : isAbove(level, target);
 
 interface WordCardProps {
   token: Token;
@@ -44,7 +41,7 @@ export const WordCard = ({
 }: WordCardProps) => {
   const { dictionary_form: word, reading, level, part_of_speech: partOfSpeech } = token;
   const isGrammarWord = partOfSpeech === 'particle' || partOfSpeech === 'auxiliary';
-  const hard = countsAsHard(token, targetLevel, glossaryItem !== undefined);
+  const hard = countsAsHard(token, targetLevel);
   const levelText = !isGrammarWord && (level ? `about ${level}` : hard && 'not in the word list');
   const meaning = glossaryItem ? (
     <MeaningText meaning={glossaryItem.meaning} source={glossaryItem.meaning_source} />

@@ -14,7 +14,14 @@ Saved words, known words and known grammar do not belong to a lesson. `lesson_id
 
 Only words of the lesson can be saved or marked as known. The spelling and reading must both match a word of the lesson, and the meaning comes from the lesson or JMdict, not from the request. The exception is Undo: a removed entry is put back as the list had it, so that it does not need its lesson.
 
-A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる. Older lessons have some of these in the other kana, so readings are compared without the difference.
+A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる.
+
+**Sync.** `digest sync` brings saved lessons up to date after a change to the tokens, the furigana or the word list (`digest/sync.py`). There is no button and no automatic start, because that is rare.
+
+- It works out all words of the sentences and grammar examples again, not only missing fields. A glossary entry takes the reading and level of its word in the text. Which words are in the glossary, and their meanings, stay.
+- Everything that came from a model stays. So does the estimated level, because it records how the lesson was graded.
+- So the app needs no special handling for older lessons. The exception is the defaults in `LessonToken`: a stopped run can have words without the newer fields in its checkpoint. Sync again after resuming one from before such a change.
+- Back up `data/digest.sqlite` first, because sync writes over the stored lessons.
 
 The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in Anki's `#` header lines, because Anki would import a normal header row as a card. It is for personal study. It holds single words and no article text, so it covers words from any lesson. Meanings from JMdict are CC BY-SA 4.0.
 

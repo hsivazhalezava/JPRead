@@ -1,7 +1,8 @@
-"""Command line: digest import | run | serve | speech | budget | show | eval | wordlist."""
+"""Command line: digest import | run | serve | speech | sync | budget | show | eval | wordlist."""
 
 from __future__ import annotations
 
+from collections import Counter
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -17,6 +18,7 @@ from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
 from digest.evals.sets import SetName
 from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
+from digest.grading.wordlist import WordList
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.budget import Budget
@@ -33,6 +35,7 @@ from digest.runner import (
     run_lock,
 )
 from digest.sources.archive import ImportReport
+from digest.sync import sync_lessons
 
 SHUTDOWN_SECONDS = 2  # how long the server waits for open requests when it stops
 
@@ -375,6 +378,46 @@ def speech(lesson_id: str) -> None:
             updated = regenerate_audio(conn, lesson, engine, settings.data_dir, typer.echo)
         if updated is None:
             _fail("Audio not made. The lesson is unchanged.", 1)
+
+
+def _changes_text(changes: Counter[str]) -> str:
+    return ", ".join(f"{name} {n}" for name, n in changes.most_common()) or "no changes"
+
+
+@app.command()
+def sync(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Only say what would change")] = False,
+) -> None:
+    """Update the words of saved lessons after a change to the code or word list, without an LLM.
+    \f
+
+    Args:
+        dry_run: Save nothing.
+
+    Raises:
+        typer.Exit: Code 1 if a lesson could not be updated, 2 if the configuration is invalid or
+            word data is missing.
+    """
+    settings = _settings()
+    try:
+        words = WordList.load(settings)
+    except WordDataMissing as e:
+        _fail(str(e), 2)
+    total: Counter[str] = Counter()
+    changed = failed = 0
+    with closing(db.connect(settings.db_path)) as conn:
+        for result in sync_lessons(conn, words, dry_run=dry_run):
+            if result.error:
+                failed += 1
+                typer.secho(f"{result.lesson_id}: failed, {result.error}", fg="red", err=True)
+                continue
+            typer.echo(f"{result.lesson_id}: {_changes_text(result.changes)}")
+            changed += bool(result.changes)
+            total += result.changes
+    typer.echo(f"Total: {_changes_text(total)}")
+    typer.echo(f"Lessons {'that would change' if dry_run else 'updated'}: {changed}")
+    if failed:
+        _fail(f"Lessons that failed and are unchanged: {failed}", 1)
 
 
 @app.command()

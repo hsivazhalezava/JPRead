@@ -1,7 +1,6 @@
 import type { Ref } from 'react';
 import type { GlossaryItem, GrammarNote, Sentence, Token } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
-import { sameReading } from '../../utils/kana';
 import { grammarRuns, type MarkedToken } from './grammarMarks';
 import { ReadingFlag } from './ReadingFlag';
 import styles from './ReadStep.module.css';
@@ -44,7 +43,7 @@ export const ReadSentence = ({
   // Words with the same spelling but different readings are different words.
   const glossaryItem = (token: Token) => {
     const item = glossary.get(token.dictionary_form);
-    return item && sameReading(item.reading, token.reading) ? item : undefined;
+    return item?.reading === token.reading ? item : undefined;
   };
   const showToken = ({ token, position }: MarkedToken, notes: GrammarNote[]) =>
     HAS_LETTERS.test(token.surface) ? (

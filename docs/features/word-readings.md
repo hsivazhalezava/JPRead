@@ -11,7 +11,7 @@ The 16 lessons saved by 2026-12-22 have about 10 such words each, counting repea
 - A chosen reading belongs to one place in one text: this word, in this sentence, of the draft that became the lesson. The same word can have another reading in the next sentence.
 - It is stored with that lesson only. It never becomes a rule for the word, and it is not used for other drafts, other lessons or the word list.
 - Lessons that exist already do not change.
-- `digest sync` ([sync lessons](sync-lessons.md)) works out the words again, so it must know which readings were chosen and keep them.
+- `digest sync` ([api-data](../areas/api-data.md)) works out the words again, so it must know which readings were chosen and keep them.
 
 **Finding the words**
 - Code marks a word if JMdict has its spelling in separate entries with different readings. Two readings in one entry are the same word and are not a question. Rare and outdated readings are skipped.

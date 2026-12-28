@@ -11,7 +11,7 @@ Areas: [level](../areas/level.md), [api-data](../areas/api-data.md), [ui](../are
 - Level, Save word and "I know this" belong to the dictionary form, as now.
 - The form names and their short English explanations come from a fixed table in code. No request to a model.
 - Levels, the grader, the glossary and known words still work on the separate parts, so no lesson is graded differently.
-- Older lessons get it from [sync lessons](sync-lessons.md), so build that first.
+- Older lessons get it from `digest sync` ([api-data](../areas/api-data.md)).
 
 ## What Sudachi can and cannot tell
 

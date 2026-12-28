@@ -68,6 +68,19 @@ def get_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson | None:
     return Lesson.model_validate_json(row["data"]) if row else None
 
 
+def lesson_ids(conn: sqlite3.Connection) -> list[str]:
+    """Ids of all saved lessons.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The ids, oldest lesson first.
+    """
+    rows = conn.execute("SELECT id FROM lessons ORDER BY created_at, id").fetchall()
+    return [r["id"] for r in rows]
+
+
 def list_lessons(
     conn: sqlite3.Connection, *, source: str | None = None, level: str | None = None
 ) -> list[tuple[str, Lesson]]:
