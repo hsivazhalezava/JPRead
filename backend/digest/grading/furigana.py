@@ -168,6 +168,7 @@ def annotate(sentence: str, words: WordList) -> list[LessonToken]:
             reading=shown_reading(t.dictionary_form, t.reading),
             level=levels.get(id(t)),
             is_content_word=t.is_content_word,
+            part_of_speech=t.part_of_speech,
             ruby=[RubySpan(text=t.surface, reading=fixed.get(i))]
             # Sudachi reads digits one by one: 28億 would get にはちおく.
             if i in fixed or (t.pos[1] == "数詞" and re.search(r"\d", t.surface))

@@ -42,9 +42,10 @@ export const WordCard = ({
   wordLists,
   onClose,
 }: WordCardProps) => {
-  const { dictionary_form: word, reading, level } = token;
+  const { dictionary_form: word, reading, level, part_of_speech: partOfSpeech } = token;
+  const isGrammarWord = partOfSpeech === 'particle' || partOfSpeech === 'auxiliary';
   const hard = countsAsHard(token, targetLevel, glossaryItem !== undefined);
-  const levelText = level ? `about ${level}` : hard && 'not in the word list';
+  const levelText = !isGrammarWord && (level ? `about ${level}` : hard && 'not in the word list');
   const meaning = glossaryItem ? (
     <MeaningText meaning={glossaryItem.meaning} source={glossaryItem.meaning_source} />
   ) : (
@@ -70,8 +71,18 @@ export const WordCard = ({
           </span>
         )}
       </span>
-      <span lang="ja" className={styles.reading}>
-        {reading}
+      <span>
+        {!isGrammarWord && (
+          <span lang="ja" className={styles.reading}>
+            {reading}
+          </span>
+        )}
+        {partOfSpeech && (
+          <span className={styles.muted}>
+            {!isGrammarWord && ' · '}
+            {partOfSpeech}
+          </span>
+        )}
       </span>
       {hasFacts && meaning}
       <span className={styles.foot}>
@@ -89,9 +100,11 @@ export const WordCard = ({
             </Button>
           ))}
         </span>
-        <WordToggles word={word} reading={reading} canMarkAsKnown={hard} wordLists={wordLists} />
+        {!isGrammarWord && (
+          <WordToggles word={word} reading={reading} canMarkAsKnown={hard} wordLists={wordLists} />
+        )}
       </span>
-      {listError && (
+      {!isGrammarWord && listError && (
         <span role="alert" className={styles.error}>
           {listError}
         </span>

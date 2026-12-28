@@ -104,3 +104,8 @@ def test_content_words_are_marked() -> None:
     tokens = annotate("東京で魚と心理学。", words)
     content = [(t.surface, t.level) for t in tokens if t.is_content_word]
     assert content == [("魚", "N5"), ("心理学", None)]
+
+
+def test_words_have_their_part_of_speech() -> None:
+    tokens = annotate("魚を食べた。", WordList.from_entries([]))
+    assert [t.part_of_speech for t in tokens] == ["noun", "particle", "verb", "auxiliary", None]

@@ -11,6 +11,7 @@ const makeSentence = (...words: string[]): Sentence => ({
     reading: surface,
     level: null,
     is_content_word: false,
+    part_of_speech: null,
     ruby: [{ text: surface, reading: null }],
   })),
   en: null,

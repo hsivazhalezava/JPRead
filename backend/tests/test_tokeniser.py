@@ -48,3 +48,33 @@ def test_only_a_word_in_katakana_has_a_katakana_reading(
     word: str, reading: str, shown: str
 ) -> None:
     assert shown_reading(word, reading) == shown
+
+
+@pytest.mark.parametrize(
+    ("sentence", "surface", "label"),
+    [
+        ("本を読む。", "本", "noun"),
+        ("東京へ行く。", "東京", "proper noun"),
+        ("2023年", "2023", "number"),
+        ("それは何。", "それ", "pronoun"),
+        ("本を読む。", "読む", "verb"),
+        ("美しい花", "美しい", "i-adjective"),
+        ("静かな町", "静か", "na-adjective"),
+        ("とても大きい。", "とても", "adverb"),
+        ("この本", "この", "prenominal"),
+        ("しかし、雨だ。", "しかし", "conjunction"),
+        ("ああ、そうか。", "ああ", "interjection"),
+        ("本を読む。", "を", "particle"),
+        ("本を読みます。", "ます", "auxiliary"),
+        ("雨が降りそうです。", "そう", "auxiliary"),
+        ("読めるようだ。", "よう", "auxiliary"),
+        ("お茶", "お", "prefix"),
+        ("新しさ", "さ", "suffix"),
+        ("雨だ。", "。", None),
+        ("雨だ 。", " ", None),
+        ("██だ。", "██", None),
+    ],
+)
+def test_part_of_speech(sentence: str, surface: str, label: str | None) -> None:
+    token = next(t for t in tokenize(sentence) if t.surface == surface)
+    assert token.part_of_speech == label

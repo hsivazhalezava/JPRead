@@ -132,6 +132,7 @@ export const token = (surface: string, reading: string | null, level: string | n
     reading: reading ?? surface,
     level,
     is_content_word: level !== null,
+    part_of_speech: null,
     ruby: [{ text: surface, reading }],
   };
 };

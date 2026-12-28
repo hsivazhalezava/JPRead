@@ -22,6 +22,7 @@ export interface Token {
   reading: string;
   level: string | null;
   is_content_word: boolean; // false for particles, names and numbers, and in older lessons
+  part_of_speech: string | null; // null in older lessons
   ruby: RubySpan[];
 }
 

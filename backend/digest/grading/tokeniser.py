@@ -12,6 +12,27 @@ from sudachipy import Dictionary, Morpheme, SplitMode, Tokenizer
 
 # Parts of speech that never count as content words.
 IGNORED_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "接頭辞", "接尾辞"}
+# Part of speech in English, by Sudachi's second level where it says more than the first.
+_LABELS_BY_SECOND_LEVEL = {
+    "固有名詞": "proper noun",
+    "数詞": "number",
+    "助動詞語幹": "auxiliary",  # そう and よう, which Sudachi files as noun and na-adjective
+}
+_LABELS = {
+    "名詞": "noun",
+    "代名詞": "pronoun",
+    "動詞": "verb",
+    "形容詞": "i-adjective",
+    "形状詞": "na-adjective",
+    "副詞": "adverb",
+    "連体詞": "prenominal",
+    "接続詞": "conjunction",
+    "感動詞": "interjection",
+    "助詞": "particle",
+    "助動詞": "auxiliary",
+    "接頭辞": "prefix",
+    "接尾辞": "suffix",
+}
 _KATAKANA = re.compile(r"^[ァ-ヶー・]+$")
 _LATIN_OR_DIGIT = re.compile(r"^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.,%％\-ー]+$")
 
@@ -31,6 +52,15 @@ class Token:
     parts: tuple[Token, ...] = ()  # Mode A units, used when a compound is not in the word list
     unknown: bool = False  # not in Sudachi's dictionary
     surface_reading: str = ""  # hiragana reading as written: いっ for 行っ
+
+    @property
+    def part_of_speech(self) -> str | None:
+        """The kind of word, as the word card names it.
+
+        Returns:
+            The label, or None for punctuation, symbols and spaces.
+        """
+        return _LABELS_BY_SECOND_LEVEL.get(self.pos[1]) or _LABELS.get(self.pos[0])
 
     @property
     def is_unknown_katakana(self) -> bool:

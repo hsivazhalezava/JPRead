@@ -97,6 +97,7 @@ class LessonToken(BaseModel):
     level: str | None  # None if the word is not in the JLPT list, or not a content word
     # False for particles, names and numbers, which get no level. Also false in older lessons.
     is_content_word: bool = False
+    part_of_speech: str | None = None  # also None in older lessons
     ruby: list[RubySpan]
 
 

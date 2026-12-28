@@ -251,6 +251,61 @@ it('offers "I know this" only for words that count as hard', async () => {
   expect(screen.getByRole('status')).not.toHaveTextContent('word list');
 });
 
+it('shows the part of speech after the reading, and nothing for an older lesson', async () => {
+  const tokens = [
+    { ...token('逆転', 'ぎゃくてん', 'N1'), part_of_speech: 'noun' },
+    token('保持', 'ほじ', 'N3'),
+  ];
+  answer('/meanings', { word: '', reading: '', meaning: null, meaning_source: null });
+  show({
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, tokens } : s)),
+    glossary: [],
+    grammar_notes: [],
+  });
+  await userEvent.click(word('逆転'));
+  expect(screen.getByRole('status')).toHaveTextContent('ぎゃくてん · noun');
+  await userEvent.click(word('保持'));
+  expect(screen.getByRole('status')).toHaveTextContent('ほじ');
+  expect(screen.getByRole('status')).not.toHaveTextContent('·');
+});
+
+it.each(['particle', 'auxiliary'])(
+  'shows no reading, level or word buttons for a %s, but its grammar note',
+  async (partOfSpeech) => {
+    // A level and another reading, so that their absence shows.
+    const tokens = [{ ...token('よう', 'ヨウ', 'N4'), part_of_speech: partOfSpeech }];
+    const note = {
+      sentence: 1,
+      phrase: 'よう',
+      pattern: '〜ようだ',
+      explanation: 'It seems.',
+      level: 'N4',
+      examples: [],
+    };
+    answer('/meanings', {
+      word: 'よう',
+      reading: 'ヨウ',
+      meaning: 'like',
+      meaning_source: 'jmdict',
+    });
+    show({
+      sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, ja: 'よう', tokens } : s)),
+      glossary: [],
+      grammar_notes: [note],
+    });
+    await userEvent.click(word('よう'));
+    const card = within(screen.getByRole('status'));
+    expect(await card.findByText('like')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(partOfSpeech);
+    expect(screen.getByRole('status')).not.toHaveTextContent('ヨウ');
+    expect(screen.getByRole('status')).not.toHaveTextContent('JLPT');
+    expect(
+      card.queryByRole('button', { name: /^(Save word|I know this)/ }),
+    ).not.toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Grammar: 〜ようだ' })).toBeVisible();
+  },
+);
+
 it('offers "I know this" at N1 only for words without a level', async () => {
   const item = { meaning: 'x', meaning_source: 'llm' } as const;
   const tokens = [token('逆転', 'ぎゃくてん', 'N1'), token('競泳', 'きょうえい', null)];
