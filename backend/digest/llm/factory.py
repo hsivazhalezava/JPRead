@@ -114,8 +114,7 @@ def classify_gemini_429(details: Any) -> tuple[LimitWindow, float | None]:
     """Work out from a 429 body which quota window was exhausted.
 
     Google APIs report the exhausted quota in a QuotaFailure detail whose quotaId names the
-    window (…PerMinute…, …PerDay…). Not yet confirmed against a real Gemini free-tier 429:
-    see docs/areas/llm.md D8. Anything unrecognised is "unknown".
+    window (…PerMinute…, …PerDay…). Anything unrecognised is "unknown" (docs/areas/llm.md D8).
 
     Args:
         details: Error body.
@@ -248,8 +247,6 @@ class GeminiClient:
             body = getattr(e, "details", None)
             detail = json.dumps(body, ensure_ascii=False) if body is not None else str(e)
             if code == 429:
-                # Unconfirmed format (D8). Also stored in llm_calls.error.
-                log.warning(f"Gemini 429 body: {detail}")
                 kind, retry_after = classify_gemini_429(body)
                 raise RateLimited(kind, retry_after, detail) from None
             if code is not None and (code >= 500 or code == 408):
@@ -394,7 +391,6 @@ class CompatibleClient:
 
         code = response.status_code
         if code == 429:
-            log.warning(f"LLM 429 body: {response.text}")
             # Which limit it was is not standardised, so the caller retries and then pauses (D8).
             raise RateLimited("unknown", _retry_after(response), response.text)
         if code >= 500 or code == 408:

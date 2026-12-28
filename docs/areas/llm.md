@@ -80,7 +80,6 @@ llm:
 - Count before sending, inside one SQLite transaction, so two processes cannot both take the last request or the last of the money. This depends on the journal mode (D42, [app.md](app.md)).
 - Turn off hidden client retries: `HttpRetryOptions(attempts=1)`. All retries go through our own code and are counted (D6).
 - On a 5xx, timeout or connection error: retry twice, after 45 and 90 seconds. Retries count against the daily cap.
-- Log the raw body of every 429 until its format is confirmed (D8).
 - The coach answers a waiting learner, so its waits add up to at most 30 seconds: the request fails with a message, and trying again is up to the learner.
 - On a per-minute limit (Gemini 429 with a per-minute quota id): wait for the suggested delay and retry, up to 3 times.
 - On a daily limit (our counter, or a Gemini 429 with a per-day quota id): save a checkpoint, set `paused_quota`, show when the limit resets, and resume later. The spending limit does the same with `paused_spending`.
@@ -103,7 +102,7 @@ llm:
 - `lite` checks grammar with Helium too, because Flash-Lite missed most patterns above the level: none above N3 in 34 stored drafts, although some had clear ones such as 〜に加え. The free key allows few Helium requests, so this step is the one exception to never switching models. A lesson that starts with fewer requests left than it can need (`max_drafts` + `max_repairs_per_run`, 5) uses the `fallback`, Flash-Lite. This is decided once, when the run is created, and stored with its models, so a resumed run keeps its model. If the requests run out during a lesson anyway, it pauses. Code refuses a `fallback` anywhere else.
 - The free limits of Helium are the owner's figures and are approximate. The free key does accept it: of 17 grammar checks on 2026-12-23, 12 were answered and 5 got a 503. Retries after a 503 count against the 20, and are not part of the 5 a lesson needs to start with.
 - Thinking levels are not measured yet, and the translator and grammar check have no evaluation set. In `main`, start with `medium` for the simplifier, translator and both checks. Raise a step to `high` only if evaluations show errors that it fixes, the fidelity check first.
-- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). The cost of a `main` lesson is not measured.
+- Prices were checked on 2026-12-22 on [Google's price page](https://ai.google.dev/gemini-api/docs/pricing). The first 11 `main` runs, up to 2026-12-28, cost 0.02 to 0.11 USD each at list prices, about 0.06 on average.
 - `max_output_tokens` includes thinking tokens and cuts the answer off. A request reserves all of it, so the last part of a month's limit can stay unused.
 - The app counts by itself because Google's own spend cap can react about 10 minutes late. Set one in AI Studio too, as a second line.
 - The count is meant to be too high rather than too low: no cache discount, and requests without an answer at their full reservation. A prompt that Gemini blocks has no candidates, so it counts its input only.
@@ -123,9 +122,9 @@ llm:
 - SDK retries are off, so that every attempt is counted against the daily cap. `HttpRetryOptions(attempts=1)` has to be set explicitly: without it, the async Gemini client still retries connection errors once.
 - `temperature`, `top_p` and `top_k` are never sent. Current Claude models reject them, which matters if that provider comes back.
 
-### D8. Telling per-minute and per-day 429s apart (open)
+### D8. Telling per-minute and per-day 429s apart
 
-Gemini's docs do not show how a 429 names the quota that was hit. `classify_gemini_429` assumes the usual Google format, a `QuotaFailure` whose id contains `PerMinute` or `PerDay`. No real 429 has been recorded yet (2026-12-19).
+Gemini's docs do not show how a 429 names the quota that was hit. `classify_gemini_429` assumes the usual Google format, a `QuotaFailure` whose id contains `PerMinute` or `PerDay`.
 
-- Until one is, a 429 that remains after 3 retries counts as the daily limit and pauses the run. If in doubt, the app pauses.
-- The body is stored in `llm_calls.error`. When the first one appears, check the function against it, save the redacted body as a test fixture and close this entry.
+- A 429 that remains after 3 retries counts as the daily limit and pauses the run. If in doubt, the app pauses.
+- The body is stored in `llm_calls.error`.
