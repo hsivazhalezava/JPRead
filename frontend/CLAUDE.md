@@ -41,7 +41,7 @@ The design is in `docs/design/HANDOFF.md`, with mockups in `docs/design/prototyp
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota` and `paused_spending`, show when the limit resets. A spending pause can be resumed at once, because the limit may have been raised.
-- **Library:** past lessons with New / Started / Done (D16), filter by source and level, and the form to paste text.
+- **Library:** past lessons with New / Started / Done (D16), filter by source and level, the form to paste text, and a dialog that asks before a lesson is deleted.
 - **Words & Grammar:** three tabs, saved words (remove, export CSV), known words (remove) and known grammar (remove).
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests. Weekly rotation is only a placeholder card.
 - **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).

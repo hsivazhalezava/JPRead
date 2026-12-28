@@ -19,7 +19,7 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 ## Screens
 
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** a form to paste text, and all lessons in sections that can be collapsed: Done, Unfinished (New or Started) and Stopped while being made. Search and filters apply to all of them. A lesson reopens at the last step (D16). A stopped one has Resume, or Try again after a temporary failure, and its title opens How it was made (D26)
+- **Library:** a form to paste text, and all lessons in sections that can be collapsed: Done, Unfinished (New or Started) and Stopped while being made. Search and filters apply to all of them. A lesson reopens at the last step (D16). The × of a lesson opens a dialog that asks before deleting its whole text ([api-data.md](api-data.md)). A stopped one has Resume, or Try again after a temporary failure, and its title opens How it was made (D26)
 - **Words & Grammar:** three tabs. Saved words: remove a word, export CSV. Known words: remove a word. Known grammar: remove a pattern
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows the steps as a graph with a row for each draft, what the checks found in each draft, the requests and a Langfuse link. This is the portfolio screen.
@@ -95,6 +95,7 @@ Where the app differs on purpose:
 - The lists in Words & Grammar have pages, and the credit for JMdict under them. The mockup has neither. Undo is where Remove was, not beside the text, and an empty list has no line above it.
 - If the coach fails, the message does not say that it did not answer, as the mockup does. The guardrail (D35) can also stop a request, so the raw error gives the reason.
 - In the Library, a stopped lesson shows its target level as "N3", not "~N3", because its level was not estimated. Choosing a status hides stopped lessons, which in the mockup stay.
+- In the Library, stopped lessons have no ×, which the mockup has (owner, 2026-12-28). The dialog for deleting is not in the design. While a lesson is being made, the server refuses to delete, and the dialog shows its message. The app does not keep track of that itself, because only Today follows a run, and a run can also be started from the CLI.
 - The Library says that Try again goes on from the last finished step. The mockup says it starts from the beginning, but both buttons continue from the checkpoint.
 - The Library tables have pages, which the mockup leaves out. A table without a pager has no line under its last row, because the next section starts with one (owner, 2026-12-28).
 - On Today too, Try again goes on from the last finished step. If the article was the problem, the server picks another one.

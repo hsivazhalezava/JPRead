@@ -1,0 +1,40 @@
+.title {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-lg);
+}
+
+.details p {
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.details h3 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+.details ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.offer {
+  margin: var(--space-4) 0;
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-2);
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.warning {
+  margin: var(--space-1) 0 0;
+  color: var(--bad);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

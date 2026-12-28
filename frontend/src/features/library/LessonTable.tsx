@@ -1,5 +1,7 @@
 import type { LessonStatus, LessonSummary } from '../../api/types';
 import { Chip, type ChipTone } from '../../components/Chip';
+import { CloseIcon } from '../../components/CloseIcon';
+import { IconButton } from '../../components/IconButton';
 import { LessonLabels } from '../../components/LessonLabels';
 import { PagedTable } from '../../components/PagedTable';
 import { formatShortDate, sourceLabel } from '../../utils/format';
@@ -25,16 +27,18 @@ const COLUMNS = [
   { columnName: 'Source', className: styles.sourceColumn },
   { columnName: 'Level', className: styles.levelColumn },
   { columnName: 'Status', className: styles.narrowColumn },
+  { ariaColumnName: 'Delete', className: styles.deleteColumn },
 ];
 
 interface LessonTableProps {
   lessons: LessonSummary[];
   pageSize: number;
   pagerLabel: string;
+  onDelete: (lesson: LessonSummary) => void;
 }
 
 /** Pass the filters as `key`, to go back to page 1 when they change. */
-export const LessonTable = ({ lessons, pageSize, pagerLabel }: LessonTableProps) => {
+export const LessonTable = ({ lessons, pageSize, pagerLabel, onDelete }: LessonTableProps) => {
   return (
     <PagedTable
       columns={COLUMNS}
@@ -44,16 +48,18 @@ export const LessonTable = ({ lessons, pageSize, pagerLabel }: LessonTableProps)
       noun="lessons"
       compact
     >
-      {(lesson) => <LessonRow key={lesson.id} lesson={lesson} />}
+      {(lesson) => <LessonRow key={lesson.id} lesson={lesson} onDelete={onDelete} />}
     </PagedTable>
   );
 };
 
 interface LessonRowProps {
   lesson: LessonSummary;
+  onDelete: (lesson: LessonSummary) => void;
 }
 
-const LessonRow = ({ lesson }: LessonRowProps) => {
+const LessonRow = ({ lesson, onDelete }: LessonRowProps) => {
+  const part = lesson.parts_total > 1 ? `, part ${lesson.part}` : '';
   const audioNote = AUDIO_NOTES[lesson.audio];
   return (
     <tr>
@@ -71,6 +77,16 @@ const LessonRow = ({ lesson }: LessonRowProps) => {
         <Chip outlined tone={STATUS_TONES[lesson.status]}>
           {STATUS_NAMES[lesson.status]}
         </Chip>
+      </td>
+      <td>
+        <IconButton
+          label={`Delete ${lesson.title}${part}`}
+          variant="danger"
+          size="small"
+          onClick={() => onDelete(lesson)}
+        >
+          <CloseIcon />
+        </IconButton>
       </td>
     </tr>
   );

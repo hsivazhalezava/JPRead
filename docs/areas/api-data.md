@@ -18,8 +18,11 @@ A word that is all katakana has its reading in katakana, any other word in hirag
 
 **Deleting.** Deleting a lesson deletes its whole text (`digest/delete.py`): the lessons of all its parts, its stopped runs, and their checkpoints and files.
 
-- LLM requests and their cost stay, because the limits count them.
-- The text can be offered again, from its first part. Otherwise a pasted text is erased, and the entry of any other text stays, marked as used, because the next import would offer the text again.
+- LLM requests and their cost stay, because the limits count them. So does the Langfuse trace, which is on another server.
+- Audio files are named by their content, so lessons with the same sentence share them. One that a lesson of another text uses stays.
+- A run stores its article only when its lesson is ready, so the text of a stopped run comes from its checkpoint.
+- The database rows go first, in one transaction, then the checkpoints and the files. If the app stops in between, only unused files are left, not a broken lesson.
+- The text can be offered again, from its first part, and is checked again for the topics left out (D38). Otherwise a pasted text is erased, and the entry of any other text stays, marked as used, because the next import would offer the text again.
 - It takes the lock of a run. Code that changes a saved lesson without that lock uses `update_lesson`, not `save_lesson`, which would bring back a lesson deleted in the meantime.
 
 **Sync.** `digest sync` brings saved lessons up to date after a change to the tokens, the furigana or the word list (`digest/sync.py`). There is no button and no automatic start, because that is rare.

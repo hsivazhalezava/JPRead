@@ -22,6 +22,17 @@ const read = (key: string): TranslationWork => {
   return { answers: {}, revealed: [] };
 };
 
+const translationsStorageKey = (lessonId: string) => `translations:${lessonId}`;
+
+/** For a lesson that was deleted. */
+export const forgetTranslations = (lessonId: string): void => {
+  try {
+    localStorage.removeItem(translationsStorageKey(lessonId));
+  } catch {
+    // Storage is blocked, so nothing was kept in it.
+  }
+};
+
 /**
  * The learner's work on a lesson, kept in this browser. The server has only the translations that
  * were sent to the coach. They fill the sentences this browser knows nothing about.
@@ -30,7 +41,7 @@ export const useTranslationWork = (
   lessonId: string,
   feedback: SentenceFeedback[],
 ): [TranslationWork, (work: TranslationWork) => void] => {
-  const key = `translations:${lessonId}`;
+  const key = translationsStorageKey(lessonId);
   const [work, setWork] = useState(() => {
     const stored = read(key);
     const sent = Object.fromEntries(feedback.map((f) => [f.sentence, f.translation]));

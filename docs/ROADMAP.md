@@ -5,9 +5,8 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 ## Next
 
 1. **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several.
-2. **[Delete lessons](features/delete-lessons.md):** completely, with an option to offer the text again.
-3. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
-4. **[Word forms](features/word-forms.md):** a verb or adjective is one word with its endings, and the card names the form, such as te-form or passive.
+2. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
+3. **[Word forms](features/word-forms.md):** a verb or adjective is one word with its endings, and the card names the form, such as te-form or passive.
 
 ## Improvements
 

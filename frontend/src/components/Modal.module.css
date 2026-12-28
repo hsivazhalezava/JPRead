@@ -1,0 +1,25 @@
+.modal {
+  box-sizing: border-box;
+  width: 34rem;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  padding: 0;
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+
+.modal::backdrop {
+  background: var(--scrim);
+}
+
+/* Covers the modal, see useDialog. */
+.content {
+  padding: var(--space-5) var(--space-6);
+}
+
+.content h2 {
+  margin: 0;
+}

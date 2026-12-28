@@ -49,6 +49,11 @@
   width: 22.5rem;
 }
 
+/* The button and the space before it. */
+.deleteColumn {
+  width: 2.75rem;
+}
+
 /* A failed request can say a lot. How it was made has all of it. */
 .reason {
   display: -webkit-box;

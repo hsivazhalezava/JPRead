@@ -11,6 +11,7 @@ import { useGet } from '../../hooks/useGet';
 import { count } from '../../utils/format';
 import { AppRoute } from '../../utils/routes';
 import { PastePanel } from '../paste/PastePanel';
+import { DeleteLesson } from './DeleteLesson';
 import { applyFilters, applyToStopped, isFiltered, levelsOf, NO_FILTERS } from './filters';
 import { LessonTable } from './LessonTable';
 import { LibraryFilters } from './LibraryFilters';
@@ -23,6 +24,7 @@ const UNFINISHED_PAGE = 5;
 
 export const LibraryPage = () => {
   const [pasting, setPasting] = useState(false);
+  const [toDelete, setToDelete] = useState<LessonSummary | null>(null);
   const lessons = useGet<LessonSummary[]>(apiPaths.lessons);
   const stopped = useGet<UnfinishedLesson[]>(apiPaths.unfinishedRuns);
   const data = stopped.isFirstLoad ? null : lessons.data; // wait for both, or the page jumps
@@ -34,10 +36,21 @@ export const LibraryPage = () => {
       <PageHeader title="Library" note={total > 0 && count(total, 'lesson')}>
         {pasteButton}
       </PageHeader>
+      <DeleteLesson
+        lesson={toDelete}
+        allLessons={lessons.data ?? []}
+        onClose={() => setToDelete(null)}
+        onDeleted={() => {
+          lessons.reload();
+          stopped.reload();
+        }}
+      />
       {!data && <LoadState error={lessons.error} onRetry={lessons.reload} />}
       {data && stopped.error && <ErrorText error={`Lessons that stopped: ${stopped.error}`} />}
       {data && total === 0 && <NoLessons>{pasteButton}</NoLessons>}
-      {data && total > 0 && <Lessons lessons={data} stopped={stopped.data ?? []} />}
+      {data && total > 0 && (
+        <Lessons lessons={data} stopped={stopped.data ?? []} onDelete={setToDelete} />
+      )}
       <PastePanel open={pasting} onClose={() => setPasting(false)} />
     </>
   );
@@ -80,9 +93,10 @@ const NoLessons = ({ children }: NoLessonsProps) => {
 interface LessonsProps {
   lessons: LessonSummary[];
   stopped: UnfinishedLesson[];
+  onDelete: (lesson: LessonSummary) => void;
 }
 
-const Lessons = ({ lessons, stopped }: LessonsProps) => {
+const Lessons = ({ lessons, stopped, onDelete }: LessonsProps) => {
   const [filters, setFilters] = useState(NO_FILTERS);
   const found = applyFilters(lessons, filters);
   const foundStopped = applyToStopped(stopped, filters);
@@ -106,6 +120,7 @@ const Lessons = ({ lessons, stopped }: LessonsProps) => {
             lessons={done}
             pageSize={DONE_PAGE}
             pagerLabel="Pages of done lessons"
+            onDelete={onDelete}
           />
         </LibrarySection>
       )}
@@ -116,6 +131,7 @@ const Lessons = ({ lessons, stopped }: LessonsProps) => {
             lessons={unfinished}
             pageSize={UNFINISHED_PAGE}
             pagerLabel="Pages of unfinished lessons"
+            onDelete={onDelete}
           />
         </LibrarySection>
       )}

@@ -166,6 +166,7 @@ export const makeSentences = (withAudio = true): Sentence[] => {
 export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
   return {
     id: 'run1',
+    article_id: 'wikinews:1',
     lesson_date: '2026-12-18',
     source: 'wikinews',
     title: '新しい電車',
@@ -239,6 +240,7 @@ export const makeBook = (changes: Partial<BookLesson> = {}): BookLesson => {
 export const makeSummary = (changes: Partial<LessonSummary> = {}): LessonSummary => {
   return {
     id: 'run1',
+    article_id: 'wikinews:1',
     lesson_date: '2026-12-18',
     source: 'wikinews',
     title: '新しい電車',
