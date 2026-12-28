@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import pytest
 import yaml
@@ -759,6 +760,22 @@ def test_an_answer_that_the_guardrail_throws_away_is_a_failed_case(
 
 def test_simplifier_cases_in_git_are_valid() -> None:
     assert load_simplifier_cases(REPO_ROOT / "evals" / "cases" / "simplifier.yaml")
+
+
+def test_no_article_is_in_two_sets() -> None:
+    # Otherwise a prompt tuned on one set is measured on the same texts in another.
+    # Coach is left out until its cases have articles of their own (docs/features).
+    cases = REPO_ROOT / "evals" / "cases"
+    sets = {
+        "simplifier": load_simplifier_cases(cases / "simplifier.yaml"),
+        "simplifier_scp": load_simplifier_cases(cases / "simplifier_scp.yaml"),
+        "fidelity": load_fidelity_cases(cases / "fidelity.yaml"),
+    }
+    used_in: dict[str, set[str]] = {}
+    for name, loaded in sets.items():
+        for case in loaded:
+            used_in.setdefault(unquote(case.source.url), set()).add(name)
+    assert {url: names for url, names in used_in.items() if len(names) > 1} == {}
 
 
 def test_fidelity_cases_in_git_all_pass_the_code_guardrail() -> None:
