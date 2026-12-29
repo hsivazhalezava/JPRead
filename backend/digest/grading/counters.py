@@ -37,18 +37,20 @@ _COUNTERS = {
     "か月": "かげつ", "年": "ねん", "年間": "ねんかん", "年度": "ねんど", "年代": "ねんだい",
     "周年": "しゅうねん", "世紀": "せいき", "泊": "はく", "晩": "ばん",
     # People, age and school
-    "名": "めい", "歳": "さい", "才": "さい", "代": "だい", "年生": "ねんせい", "世帯": "せたい",
+    "名": "めい", "班": "はん", "歳": "さい", "才": "さい", "代": "だい",
+    "年生": "ねんせい", "世帯": "せたい",
     # Things
     "本": "ほん", "匹": "ひき", "杯": "はい", "個": "こ", "枚": "まい", "台": "だい", "冊": "さつ",
     "足": "そく", "着": "ちゃく", "羽": "わ", "頭": "とう", "隻": "せき", "機": "き", "基": "き",
     "体": "たい", "点": "てん", "件": "けん", "通": "つう", "票": "ひょう", "種": "しゅ",
     "種類": "しゅるい", "巻": "かん", "曲": "きょく", "面": "めん", "箱": "はこ", "袋": "ふくろ",
     "皿": "さら", "組": "くみ", "束": "たば", "株": "かぶ", "口": "くち", "粒": "つぶ",
-    "切れ": "きれ", "缶": "かん", "球": "きゅう",
+    "切れ": "きれ", "缶": "かん", "球": "きゅう", "対": "つい", "層": "そう", "列": "れつ",
+    "柱": "はしら", "例": "れい", "カップ": "かっぷ",
     # Places
     "階": "かい", "軒": "けん", "戸": "こ", "棟": "むね", "丁目": "ちょうめ", "社": "しゃ",
     "校": "こう", "店舗": "てんぽ", "駅": "えき", "区": "く", "か国": "かこく", "か所": "かしょ",
-    "畳": "じょう",
+    "畳": "じょう", "部屋": "へや",
     # Order and times
     "回": "かい", "回目": "かいめ", "度": "ど", "度目": "どめ", "番": "ばん", "番目": "ばんめ",
     "号": "ごう", "位": "い", "次": "じ", "期": "き", "等": "とう", "章": "しょう", "条": "じょう",
@@ -80,8 +82,16 @@ _LAST_DIGIT = {
 }
 # Counters read ひと and ふた after 1 and 2: 一箱 ひとはこ.
 _NATIVE = frozenset(
-    ["箱", "袋", "皿", "組", "束", "株", "口", "粒", "切れ", "棟", "桁", "通り", "駅", "晩"]
-)
+    [
+        "箱", "袋", "皿", "組", "束", "株", "口", "粒", "切れ", "棟", "桁", "通り", "駅", "晩",
+        "柱", "部屋",
+    ]
+)  # fmt: skip
+# More numbers with their own reading: 三柱 みはしら.
+_OWN_NUMBERS = {
+    "柱": {3: "み", 4: "よ", 6: "む", 8: "や", 10: "と"},
+    "部屋": {10: "じゅっ"},
+}
 
 # The general rule. A number that ends in one of these places ends in っ before the first sound of
 # the counter, and は becomes ぱ: 1本 いっぽん, 6回 ろっかい.
@@ -93,7 +103,9 @@ _AFTER_N = (3, 1000, 10000)
 _VOICED = dict.fromkeys("本匹杯票軒足", _AFTER_N) | {"階": (3,)}
 _P_AFTER_FOUR = frozenset(["分", "分間", "泊", "敗"])  # 4分 よんぷん, but 4本 よんほん
 # Places where a counter does not follow the general rule: 3袋 さんふくろ, 8切れ はちきれ.
-_UNCHANGED = {"袋": _AFTER_N, "切れ": (8,)}
+_ALL_PLACES = (1, 3, 6, 8, 10, 100, 1000, 10000)
+_UNCHANGED = {"袋": _AFTER_N, "切れ": (8,), "カップ": (1, 6, 8)}
+_UNCHANGED |= {"柱": _ALL_PLACES, "部屋": _ALL_PLACES}
 _TO_P = str.maketrans(_H, "ぱぴぷぺぽ")
 _TO_VOICED = str.maketrans(_K + _S + _H, "がぎぐげござじずぜぞばびぶべぼ")
 
@@ -167,6 +179,21 @@ def _people(n: int) -> tuple[str | None, str]:
     return reading, "にん"
 
 
+def counts_things(word: str) -> bool:
+    """Whether a word after 何 is a counter, as in 何種類 (how many kinds).
+
+    駅 is one after a number (二駅 ふたえき), but 何駅 mostly asks which station, read なに.
+
+    Args:
+        word: The word as written.
+
+    Returns:
+        True if it is a counter.
+    """
+    word = _KA.sub("か", word)
+    return word != "駅" and word in _COUNTERS
+
+
 def word_reading(number: str, counter: str) -> tuple[str, str] | None:
     """Readings of a number and a counter that are another word together.
 
@@ -210,6 +237,8 @@ def counter_reading(
         return None, reading
     if n in (1, 2) and counter in _NATIVE:
         return ("ひと" if n == 1 else "ふた"), reading
+    if own := _OWN_NUMBERS.get(counter, {}).get(n):
+        return own, reading
     if n == 20 and counter in ("歳", "才"):
         return "はた", "ち"
     place = _last_place(n)

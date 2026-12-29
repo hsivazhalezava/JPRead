@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 
 from digest.graph.nodes.speech import add_audio
 from digest.models import Sentence
-from digest.speech.readings import same_reading
+from digest.speech.readings import correct_nani, nani_readings, same_reading
 from digest.speech.voicevox import (
     ReadingFix,
     SpeechUnavailable,
@@ -18,7 +19,11 @@ from digest.speech.voicevox import (
 )
 from tests.conftest import FakeSpeech
 
-QUERY = {"accent_phrases": [{"moras": [{"text": "ズ"}, {"text": "ン"}]}], "speedScale": 1.0}
+QUERY = {
+    "accent_phrases": [{"moras": [{"text": "ズ"}, {"text": "ン"}]}],
+    "kana": "ズン",
+    "speedScale": 1.0,
+}
 
 
 @pytest.mark.parametrize(
@@ -34,6 +39,30 @@ QUERY = {"accent_phrases": [{"moras": [{"text": "ズ"}, {"text": "ン"}]}], "spe
 )
 def test_same_reading(sentence: str, spoken: str, same: bool) -> None:
     assert same_reading(sentence, spoken) is same
+
+
+@pytest.mark.parametrize(
+    ("sentence", "said", "corrected"),
+    [
+        ("何ですか。", "ナ'ニデ_スカ", "ナ'ンデ_スカ"),
+        ("これは何の話？", "コレワ'/ナ'ニノ/ハナシ'？", "コレワ'/ナ'ンノ/ハナシ'？"),
+        ("何それ。", "ナンソ'レ", "ナニソ'レ"),
+        ("何が何でも行く。", "ナ'ニガ/ナ'ニデモ/イク'", "ナ'ニガ/ナ'ンデモ/イク'"),
+        ("何にもない。", "ナ'ニニモ/ナ'イ", "ナ'ンニモ/ナ'イ"),
+        ("それは何？", "ソレワ'/ナ'ン？", "ソレワ'/ナ'ニ？"),
+        # Right already.
+        ("何は何でも。", "ナ'ニワ/ナ'ンデモ", "ナ'ニワ/ナ'ンデモ"),
+        ("何人ですか。", "ナン'ニンデ_スカ", "ナン'ニンデ_スカ"),
+        # 難が sounds like a wrong 何が, so nothing is changed.
+        (
+            "難が何か、何が難か。",
+            "ナ'ンガ/ナ'ニカ、ナ'ニガ/ナ'ンカ",
+            "ナ'ンガ/ナ'ニカ、ナ'ニガ/ナ'ンカ",
+        ),
+    ],
+)
+def test_nani_is_corrected_in_the_accent_notation(sentence: str, said: str, corrected: str) -> None:
+    assert correct_nani(said, nani_readings(sentence)) == corrected
 
 
 class Engine:
@@ -99,6 +128,42 @@ def test_speak_applies_fixes_once_and_caches(tmp_path: Path) -> None:
         tmp_path, engine, [ReadingFix(surface="西湖", pronunciation="ニシコ")]
     ) as changed:
         assert changed.speak("西湖です。").path != first.path
+
+
+def test_speak_corrects_nani_before_synthesis(tmp_path: Path) -> None:
+    said = {"accent_phrases": [{"moras": [{"text": "ナ"}, {"text": "ニ"}]}], "kana": "ナ'ニデ_スカ"}
+    corrected = [{"moras": [{"text": "ナ"}, {"text": "ン"}]}]
+    synthesised = []
+
+    def engine(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        match request.url.path:
+            case "/version":
+                return httpx.Response(200, json="0.26.2")
+            case "/user_dict":
+                return httpx.Response(200, json={})
+            case "/audio_query":
+                return httpx.Response(200, json=said)
+            case "/accent_phrases":
+                assert (params["text"], params["is_kana"]) == ("ナ'ンデ_スカ", "true")
+                return httpx.Response(200, json=corrected)
+        synthesised.append(json.loads(request.content))
+        return httpx.Response(200, content=b"RIFFwav")
+
+    with Voicevox("http://engine", 3, tmp_path, [], httpx.MockTransport(engine)) as vv:
+        assert vv.speak("何ですか。").reading == "ナン"
+        assert vv.speak("何ですか。").reading == "ナン"  # from the cache
+    assert synthesised == [{"accent_phrases": corrected, "kana": "ナ'ンデ_スカ"}]
+
+
+def test_only_audio_with_nani_has_a_new_cache_key(tmp_path: Path) -> None:
+    def old_key(text: str) -> str:
+        used = json.dumps([text, 3, "0.26.2", []], ensure_ascii=False)
+        return hashlib.sha256(used.encode()).hexdigest()[:32]
+
+    with voicevox(tmp_path, Engine(), []) as vv:
+        assert vv.speak("駅だ。").path.stem == old_key("駅だ。")
+        assert vv.speak("何か。").path.stem != old_key("何か。")
 
 
 def test_a_changed_fix_gives_new_audio_when_the_text_has_another_width(tmp_path: Path) -> None:

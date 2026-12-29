@@ -19,6 +19,10 @@ _HIRAGANA = re.compile(r"[ぁ-ゖー]+")
 # left out: in the texts it is 12, as in 寛政一二年.
 _DIGITS = "〇一二三四五六七八九"
 _APPROXIMATE = re.compile(rf"(?<![{_DIGITS}])(?:二三|三四|四五|五六|六七|七八|八九)(?![{_DIGITS}])")
+# Words for a month, after which 1日 is ついたち. A list, because 1か月1日 is not a date.
+_MONTH_WORDS = frozenset(
+    ["今月", "来月", "先月", "同月", "翌月", "前月", "当月", "本月", "毎月", "正月"]
+)
 
 
 def ruby(surface: str, reading: str) -> list[RubySpan]:
@@ -59,6 +63,18 @@ def _number(token: Token) -> int | None:
     return int(value) if value is not None and value == int(value) else None
 
 
+def _is_month(token: Token | None) -> bool:
+    """Whether a date can follow: 3月 and 今月, but not 月 read つき (月1日, one day a month)."""
+    if token is None:
+        return False
+    return token.surface in _MONTH_WORDS or (token.surface, token.surface_reading) == ("月", "がつ")
+
+
+def _is_other_side(token: Token) -> bool:
+    """Whether a word after 対 is what the number is set against: 3対2, 一対多, 賛成52対反対48."""
+    return token.pos[1] == "数詞" or token.surface in ("多", "少数", "反対")
+
+
 def _counter_readings(tokens: list[Token]) -> dict[int, str]:
     """Readings of a number and the counter after it, which Sudachi reads one by one.
 
@@ -82,8 +98,12 @@ def _counter_readings(tokens: list[Token]) -> dict[int, str]:
             continue
         if counter == "組" and before and before.surface == "年":  # a school class: 2年1組
             continue
+        after = tokens[i + 1] if i + 1 < len(tokens) else None
+        if counter == "対" and after and _is_other_side(after):  # but つい in 3対の羽
+            out[i] = "たい"
+            continue
         found = word_reading(written, counter) or counter_reading(
-            n, counter, after_month=before is not None and before.surface == "月"
+            n, counter, after_month=_is_month(before)
         )
         if found is None:
             continue

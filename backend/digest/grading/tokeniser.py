@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import takewhile
 
 from sudachipy import Dictionary, Morpheme, SplitMode, Tokenizer
+
+from digest.grading.counters import counts_things
 
 # Parts of speech that never count as content words.
 IGNORED_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "接頭辞", "接尾辞"}
@@ -40,6 +42,10 @@ _LATIN_OR_DIGIT = re.compile(r"^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.,%％\-ー]+$")
 # Text blacked out on purpose in SCP works. Sudachi would take it for a word, together with the
 # full stop before it.
 _REDACTION = re.compile(r"(█+)")
+
+_NAN_BEFORE = tuple("たちつてとだぢづでどなにぬねの")
+_NAN_EXCEPTIONS = {"に": False, "じゃ": True, "ぞ": True}  # 何に, 何じゃ, 何ぞ
+_NUMBER_START = tuple("十百千万億兆")
 
 
 @dataclass(frozen=True)
@@ -195,6 +201,34 @@ def _make_token(m: Morpheme, parts: tuple[Token, ...] = ()) -> Token:
     )
 
 
+def _nani(after: Token | None) -> str:
+    """Reading of 何 as a word of its own, which Sudachi always reads なん.
+
+    Args:
+        after: The next token.
+
+    Returns:
+        なん before a particle or auxiliary in た, だ or な (何の, 何です), with a few exceptions,
+        and before a counter or number (何層, 何十人), else なに. A suffix keeps Sudachi's なん:
+        何らか.
+    """
+    if after is None:
+        return "なに"
+    kind = after.pos[0]
+    if kind in ("助詞", "助動詞"):
+        by_sound = after.surface_reading.startswith(_NAN_BEFORE)
+        nan = _NAN_EXCEPTIONS.get(after.surface, by_sound)
+    elif kind == "名詞":
+        nan = (
+            after.surface.startswith(_NUMBER_START)
+            or "助数詞可能" in after.pos
+            or counts_things(after.surface)
+        )
+    else:
+        nan = kind == "接尾辞"
+    return "なん" if nan else "なに"
+
+
 def tokenize(text: str) -> list[Token]:
     """Tokenise in Sudachi mode C. A redaction (██) is a symbol.
 
@@ -219,4 +253,9 @@ def _tokenize(text: str) -> list[Token]:
         split = m.split(SplitMode.A)
         parts = tuple(_make_token(p) for p in split) if len(split) > 1 else ()
         out.append(_make_token(m, parts))
+    for i, token in enumerate(out):
+        # Sudachi tags 何 as a number where it counts (何か月), and なん is right there.
+        if token.surface == "何" and token.pos[0] == "代名詞":
+            reading = _nani(out[i + 1] if i + 1 < len(out) else None)
+            out[i] = replace(token, reading=reading, surface_reading=reading)
     return out

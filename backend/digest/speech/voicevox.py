@@ -16,6 +16,8 @@ import httpx
 import yaml
 from pydantic import BaseModel
 
+from digest.speech.readings import correct_nani, nani_readings
+
 
 def _plain(text: str) -> str:
     """One width for all characters. The engine stores surfaces in full width."""
@@ -236,19 +238,30 @@ class Voicevox:
         with _unexpected_answer("speech"):
             return self._speak(text)
 
+    def _correct_nani(self, query: dict, nani: list[tuple[str, str]]) -> None:
+        kana = correct_nani(query["kana"], nani)
+        if kana != query["kana"]:
+            params = {"speaker": self.speaker, "text": kana, "is_kana": True}
+            query["accent_phrases"] = self._json("POST", "/accent_phrases", params=params)
+            query["kana"] = kana
+
     def _speak(self, text: str) -> Spoken:
         version = self._prepare()
         # A changed fix must not return the old audio, so the fixes used are part of the key.
         fixes = [f.model_dump() for f in self.fixes if _plain(f.surface) in _plain(text)]
-        key = hashlib.sha256(
-            json.dumps([text, self.speaker, version, fixes], ensure_ascii=False).encode()
-        ).hexdigest()[:32]
+        used = [text, self.speaker, version, fixes]
+        nani = nani_readings(text)
+        if nani:  # only then, so that all other audio keeps its key
+            used.append(nani)
+        key = hashlib.sha256(json.dumps(used, ensure_ascii=False).encode()).hexdigest()[:32]
         wav, query_file = self.audio_dir / f"{key}.wav", self.audio_dir / f"{key}.json"
         if wav.exists() and query_file.exists():
             return Spoken(wav, spoken_reading(json.loads(query_file.read_text("utf-8"))))
 
         params = {"speaker": self.speaker}
         query = self._json("POST", "/audio_query", params={**params, "text": text})
+        if nani:
+            self._correct_nani(query, nani)
         reading = spoken_reading(query)  # before synthesis: a query we cannot read is not cached
         audio = self._request("POST", "/synthesis", params=params, json=query).content
         self.audio_dir.mkdir(parents=True, exist_ok=True)

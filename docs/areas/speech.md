@@ -28,7 +28,9 @@ Sudachi reads a number and its counter one by one: 3匹 was ひき and 四時 wa
 - The rules are adapted from [ichiran](https://github.com/tshatrov/ichiran) (MIT, notice beside the file): one general rule by the first sound of the counter and the end of the number, and exceptions for single counters. Tofugu's reading tables were used only to check them, because they have no licence and cover 21 of our counters.
 - Where two readings are right, the more common one is shown: じゅっぷん, さんがい, さんわ. So some differ from ichiran, which was made to recognise words and may list a rarer reading first.
 - Digits get a reading only where the counter changes it: いっ over the 1 of 1本, nothing over the 2 of 2本.
+- Readings of 列, 柱, 部屋, 対 and カップ are from [benricho](https://www.benricho.org/kazu/kids/hatsuon.html). It gives several for some numbers: さんへや is shown, not みへや, and いちカップ, not ひとカップ. For カップ, [Tofugu](https://www.tofugu.com/japanese/japanese-counters-kappu/) also has いっカップ. 層, 班 and 例 follow the general rule, which agrees with 一層, 一班 and 一例 in JMdict. That 層 and 班 take いち, に, さん is from 音訳の部屋 ([層](https://hiramatu-hifuka.com/onyak/onyak2/josu-sa.html), [班](https://hiramatu-hifuka.com/onyak/onyak2/josu-nha.html)). No source had さんぱん for 3班.
+- 対 is つい for pairs. Before a number, 多, 少数 or 反対 it is たい, as in scores. Of 277 uses in the stored texts, 4 are wrong: 七対, a hand in mahjong, and 3 where 対 is "against", such as レベル4対汚染処理部隊.
 - 四足 is しそく (four-legged) in the stored texts, not four pairs.
-- Left to Sudachi: 二三日 (two or three days), which `parse_number` takes for 23; 分 read ぶん, as in 三分の一; 組 after 年, a school class; 対, which is たい in scores and つい for pairs.
-- Not covered: 2、3日, decimals, and counters that Sudachi takes for a name, such as 三本 on its own.
+- Left to Sudachi: 二三日 (two or three days), which `parse_number` takes for 23; 分 read ぶん, as in 三分の一; 組 after 年, a school class.
+- Not covered: 2、3日, decimals, 世代, 車両 and パターン (no source found), and counters that Sudachi takes for a name, such as 三本 on its own.
 - The "!" check still skips numbers. Comparing them was tried on 2026-12-29 and dropped: of 7,500 sentences 21 would get a new "!", 12 of them for a mistake of the voice, and none in the saved lessons.

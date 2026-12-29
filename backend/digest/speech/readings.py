@@ -1,8 +1,9 @@
-"""Compare the reading VOICEVOX uses with Sudachi's (docs/areas/speech.md)."""
+"""Compare the reading of VOICEVOX with Sudachi's, and correct it for 何 (docs/areas/speech.md)."""
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 
 from digest.grading.tokeniser import Token, tokenize
 
@@ -53,6 +54,65 @@ def _expected(tokens: list[Token]) -> str:
         else:
             parts.append(reading)
     return "".join(parts)
+
+
+def nani_readings(sentence: str) -> list[tuple[str, str]]:
+    """How each 何 of a sentence is read, for words that are only 何 (or 何に, in 何にも).
+
+    Args:
+        sentence: Japanese sentence.
+
+    Returns:
+        The katakana reading, and the first sound after it as the engine writes it: ("ナン", "デ")
+        for 何です. The sound is empty at the end and before punctuation. A 何 before Latin text
+        or digits is left out.
+    """
+    tokens = tokenize(sentence)
+    out = []
+    for i, token in enumerate(tokens):
+        if token.surface not in ("何", "何に"):
+            continue
+        reading = _katakana(token.surface_reading)
+        after = tokens[i + 1] if i + 1 < len(tokens) else None
+        if len(reading) > 2:  # ナンニ
+            sound = reading[2]
+        elif after is None or after.pos[0] in ("補助記号", "記号", "空白"):
+            sound = ""
+        elif after.pos[0] == "助詞" and after.surface in ("は", "へ"):
+            sound = {"は": "ワ", "へ": "エ"}[after.surface]
+        else:
+            sound = _katakana(after.surface_reading)[:1].translate(_SAME_SOUND)
+            if not re.fullmatch(r"[ァ-ヺ]", sound):
+                continue
+        out.append((reading[:2], sound))
+    return out
+
+
+def correct_nani(kana: str, readings: list[tuple[str, str]]) -> str:
+    """Correct how the engine says 何. It says ナニ almost everywhere, also in 何の and 何です.
+
+    A user dictionary entry is no way to do it: with a priority high enough to work, 何の話 became
+    ナンノバナシ.
+
+    Args:
+        kana: A sentence in the engine's accent notation: ナ'ニデ_スカ.
+        readings: From nani_readings.
+
+    Returns:
+        The notation with ナニ or ナン as wanted. Left as it is where another word sounds the same,
+        such as 難 in 難が, because the two cannot be told apart.
+    """
+    by_sound = defaultdict(list)
+    for reading, sound in readings:
+        by_sound[sound].append(reading)
+    for sound, wanted in by_sound.items():
+        after = rf"'?[/、]?_?{sound}" if sound else r"'?(?:$|[、？])"
+        pattern = re.compile(rf"(?:^|(?<=[/、？]))(ナ'?)[ニン](?={after})")
+        if len(pattern.findall(kana)) != len(wanted):
+            continue
+        last = iter([reading[1] for reading in wanted])
+        kana = pattern.sub(lambda m, last=last: m[1] + next(last), kana)
+    return kana
 
 
 def same_reading(sentence: str, spoken: str) -> bool:
