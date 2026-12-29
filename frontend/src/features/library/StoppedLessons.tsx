@@ -92,7 +92,9 @@ const StoppedRow = ({ lesson, disabled, onResume }: StoppedRowProps) => {
     <tr>
       <td className={styles.date}>{formatShortDate(run.lesson_date)}</td>
       {/* There is no lesson to open, so the title links to How it was made. */}
-      <TitleCell title={title} to={makingRoute(run.id)} />
+      <TitleCell title={title} to={makingRoute(run.id)}>
+        {run.is_remake && <Chip>Remake</Chip>}
+      </TitleCell>
       <td>
         <span className={styles.reason}>
           <Reason lesson={lesson} hasLimitReset={hasLimitReset} />

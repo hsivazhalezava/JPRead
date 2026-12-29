@@ -41,7 +41,7 @@ The design is in `docs/design/HANDOFF.md`, with mockups in `docs/design/prototyp
 
 Screens:
 - **Today:** the lesson in Listen, Read and Translate steps. If there is no lesson, show a "Make today's lesson" button. While it is generated, show progress from `GET /api/runs/{id}/events` (server-sent events, `EventSource`). On `paused_quota` and `paused_spending`, show when the limit resets. A spending pause can be resumed at once, because the limit may have been raised.
-- **Library:** past lessons with New / Started / Done (D16), filter by source and level, the form to paste text, and a dialog that asks before a lesson is deleted.
+- **Library:** past lessons with New / Started / Done (D16), filter by source and level, outdated and stopped lessons in tables that are collapsed at first, the form to paste text, and a dialog that asks before a lesson is deleted.
 - **Words & Grammar:** three tabs, saved words (remove, export CSV), known words (remove) and known grammar (remove).
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests. Weekly rotation is only a placeholder card.
 - **How it was made:** per lesson, each draft, the grader's reasons, the retries and a Langfuse link. This is the portfolio screen. Hide the Langfuse link when there is no trace (the app runs without Langfuse keys).
@@ -51,6 +51,7 @@ Lesson steps:
 - **Read:** furigana on/off, hover over or click a word for a small card with its reading and meaning, current sentence highlighted. The source text can be shown beside the adapted text.
 - Every step but Listen renders a `StepPanel` (a book has `BookReader` instead), with a toolbar and a side column if it needs them. Each part scrolls on its own.
 - **Translate:** one English input per sentence; the reference stays hidden until the learner presses "Reveal reference" or "Reveal all references", and can be hidden again. Feedback, references and finish are in the side column, which is hidden at first, as in Read.
+- **Remake lesson:** in the lesson details, a panel to make the lesson again (`RemakePanel`). Not for books and outdated lessons.
 - **Finish and rate:** at the end of the last step. "Finish lesson" sets Done. Rating is optional and appears after finishing: too easy / right / too hard. Say on screen that the rating is development data and does not change lessons or level. Skipping it blocks nothing. A book has "Finish book" beside its page buttons, and no rating.
 
 Text and layout:

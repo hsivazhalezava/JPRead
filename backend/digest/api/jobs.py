@@ -407,6 +407,7 @@ def run_out(
         trace_url=row["trace_url"],
         is_remake=remake is not None,
         remade_from_id=remake["lesson_id"] if remake else None,
+        remade_from_date=remake["lesson_date"] if remake else None,
         started_at=row["started_at"],
         updated_at=updated_at,
     )

@@ -20,19 +20,21 @@ const STEPS: LessonStep[] = ['listen', 'read', 'translate'];
 interface LessonViewProps {
   lesson: Lesson;
   onLessonChange: (lesson: Lesson) => void;
+  /** Shows the progress of a remake of this lesson. Gets the id of the new run. */
+  onRemakeStarted: (runId: string) => Promise<void>;
 }
 
 /** Pass the lesson id as `key`, so that no state carries over to another lesson. */
-export const LessonView = ({ lesson, onLessonChange }: LessonViewProps) => {
+export const LessonView = ({ lesson, ...actions }: LessonViewProps) => {
   if (lesson.book) return <BookView lesson={lesson} />;
-  return <TextLessonView lesson={lesson} onLessonChange={onLessonChange} />;
+  return <TextLessonView lesson={lesson} {...actions} />;
 };
 
 interface TextLessonViewProps extends LessonViewProps {
   lesson: TextLesson;
 }
 
-const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
+const TextLessonView = ({ lesson, onLessonChange, onRemakeStarted }: TextLessonViewProps) => {
   const progress = useLessonProgress(lesson, STEPS);
   const [current, setCurrent] = useState(0);
   const [furigana, setFurigana] = useState(true);
@@ -55,7 +57,7 @@ const TextLessonView = ({ lesson, onLessonChange }: TextLessonViewProps) => {
       progress={progress}
       originalTitle={lesson.title}
       publishedOn={lesson.published_on}
-      header={<LessonHeader lesson={lesson} />}
+      header={<LessonHeader lesson={lesson} onRemakeStarted={onRemakeStarted} />}
       player={(layout, openStep) => {
         if (hasAudio)
           return (

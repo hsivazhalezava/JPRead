@@ -15,7 +15,7 @@ import { LessonView } from './LessonView';
 import readStyles from './ReadStep.module.css';
 
 const show = (lesson: Lesson, url = '/') =>
-  renderAt(<LessonView lesson={lesson} onLessonChange={vi.fn()} />, url);
+  renderAt(<LessonView lesson={lesson} onLessonChange={vi.fn()} onRemakeStarted={vi.fn()} />, url);
 
 /** The side columns are hidden at first. */
 const openColumn = (name: string) => userEvent.click(screen.getByRole('switch', { name }));

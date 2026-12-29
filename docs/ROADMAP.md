@@ -4,14 +4,13 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 
 ## Next
 
-1. **[Remake lessons](features/remake-lessons.md):** the same text again, at another level or with the models used now. The old lesson stays, marked as outdated.
-2. **[Word forms](features/word-forms.md):** a verb or adjective is one word with its endings, and the card names the form, such as te-form or passive.
+1. **[Word forms](features/word-forms.md):** a verb or adjective is one word with its endings, and the card names the form, such as te-form or passive.
+2. **Hide the player in Read and Translate.** A way to collapse the player bar, for more room. The UI is still to be decided. The audio and the player's keys should go on while it is hidden.
+3. **[Check the grammar of every lesson](features/grammar-every-lesson.md):** a lesson published as harder than requested can have no grammar check. Check the chosen draft once before the translation, only for the notes and "Why?", without sending it back.
 
 ## Improvements
 
-- **Check the grammar of every lesson.** Grammar is checked only in drafts that pass the word check, so a lesson published as harder than requested can have none checked. Check the chosen draft once before the translation, only for the notes and "Why?", without sending it back.
 - **[Own grammar list](features/grammar-list.md):** optionally, the user can provide their own grammar list and skip the LLM grammar check. On hold until the owner's list is finished.
-- **Hide the player in Read and Translate.** A way to collapse the player bar, for more room. The UI is still to be decided. The audio and the player's keys should go on while it is hidden.
 - **[Evaluation sets](features/evaluation-sets.md):** separate articles for each set, harder cases, new sets, and current reports and baselines for all of them.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases. After the evaluation sets, because their cases will change.
 - **Correct wrong furigana.** By hand, for names and what [word readings](features/word-readings.md) misses. `data/readings.yaml` corrects the audio only (D22). Known cases, all without a safe rule: 宇宙人 (うちゅうにん), also ブラジル人 and 台湾人; 超能力者 (ちょうのうりょくもの); 五分五分 (ごふんごぶん); 何曜日 (なんようひ); 三碧（ぞうへき） (さんぺき); 一列 (かずなみ); 二人三脚 (ふたりさんきゃく); 一期一会 (いっきいちえ); 四六時中 (よんじゅうろくじちゅう); 七転び八起き (はちおき).

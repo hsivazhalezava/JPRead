@@ -64,7 +64,8 @@
   background: var(--selected);
 }
 
-.pending {
+.pending,
+.skipped {
   border-style: dashed;
 }
 
@@ -82,6 +83,7 @@
   color: var(--accent);
 }
 
-.pending .state {
+.pending .state,
+.skipped .state {
   color: var(--muted);
 }

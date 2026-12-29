@@ -12,6 +12,7 @@ import type {
   LessonSummary,
   LLMCall,
   Making,
+  RemakeOptions,
   Run,
   RunEvent,
   RunState,
@@ -179,6 +180,8 @@ export const makeLesson = (changes: Partial<TextLesson> = {}): TextLesson => {
     harder_than_requested: false,
     length_off_target: false,
     generated_in_dev_mode: false,
+    is_remake: false,
+    newer_id: null,
     text: '会社が発表。電車。',
     source_text: '元の記事。',
     sentences: makeSentences(),
@@ -255,6 +258,8 @@ export const makeSummary = (changes: Partial<LessonSummary> = {}): LessonSummary
     generated_in_dev_mode: false,
     audio: 'all',
     status: 'new',
+    is_remake: false,
+    newer_id: null,
     ...changes,
   };
 };
@@ -324,7 +329,19 @@ export const pausedSpending = (resets_at: string) => {
   return { ...paused(resets_at), status: 'paused_spending' } satisfies RunState;
 };
 
-type RunChanges = Partial<Pick<Run, 'id' | 'source' | 'error' | 'trace_url'>>;
+type RunChanges = Partial<
+  Pick<
+    Run,
+    | 'id'
+    | 'source'
+    | 'target_level'
+    | 'error'
+    | 'trace_url'
+    | 'is_remake'
+    | 'remade_from_id'
+    | 'remade_from_date'
+  >
+>;
 
 export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) => {
   return {
@@ -335,10 +352,38 @@ export const makeRun = <S extends RunState>(state: S, changes: RunChanges = {}) 
     mode: 'main',
     error: null,
     trace_url: null,
+    is_remake: false,
+    remade_from_id: null,
+    remade_from_date: null,
     started_at: '2026-12-18T07:00:00Z',
     updated_at: '2026-12-18T07:03:00Z',
     ...changes,
     ...state,
+  };
+};
+
+export const makeRemakeOptions = (changes: Partial<RemakeOptions> = {}): RemakeOptions => {
+  const lite = { simplifier: 'small', grammar_check: 'medium', fidelity_check: 'small' };
+  return {
+    level: 'N3',
+    levels: ['N4', 'N3', 'N2', 'N1'],
+    made_with_profile: 'lite',
+    made_with: { ...lite, translator: 'old' },
+    profile: 'lite',
+    profiles: [
+      {
+        profile: 'main',
+        models: {
+          simplifier: 'large',
+          grammar_check: 'large',
+          fidelity_check: 'large',
+          translator: 'large',
+        },
+        error: null,
+      },
+      { profile: 'lite', models: { ...lite, translator: 'small' }, error: null },
+    ],
+    ...changes,
   };
 };
 

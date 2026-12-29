@@ -101,6 +101,9 @@ it('counts and filters stopped lessons with the others', async () => {
   ]);
   renderAt(<LibraryPage />);
   expect(await screen.findByText('2 lessons')).toBeVisible();
+  expect(screen.getByText('眠い町')).not.toBeVisible(); // collapsed at first
+  await userEvent.click(screen.getByRole('heading', { name: 'Stopped while being made 1' }));
+  expect(screen.getByText('眠い町')).toBeVisible();
   const title = screen.getByRole('link', { name: '眠い町' });
   expect(title).toHaveAttribute('href', '/runs/run1');
   expect(screen.getByRole('cell', { name: 'aimed at N3' })).toHaveTextContent(/^N3$/);
@@ -122,4 +125,33 @@ it('still shows the lessons when the stopped ones cannot be loaded', async () =>
   renderAt(<LibraryPage />);
   expect(await screen.findByRole('link', { name: '新しい電車' })).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('Lessons that stopped: Busy.');
+});
+
+it('has outdated lessons in a table of their own, with the lesson that replaced them', async () => {
+  answer('/lessons', [
+    makeSummary({ id: 'new', lesson_date: '2026-12-29', is_remake: true }),
+    makeSummary({ id: 'old', title: '古い電車', status: 'done', newer_id: 'new' }),
+  ]);
+  answer('/runs/unfinished', [
+    { run: makeRun(stopped('interrupted')), title: '眠い町', can_continue: true },
+  ]);
+  renderAt(<LibraryPage />);
+  expect(await screen.findByRole('row', { name: /新しい電車/ })).toHaveTextContent('Remake');
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    'Unfinished 1',
+    'Outdated lessons 1',
+    'Stopped while being made 1',
+  ]);
+  expect(screen.getByText('古い電車')).not.toBeVisible();
+  await userEvent.click(screen.getByRole('heading', { name: 'Outdated lessons 1' }));
+  expect(screen.getByRole('link', { name: '古い電車' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'The remake of 29 Dec 2026' })).toHaveAttribute(
+    'href',
+    '/lessons/new',
+  );
+
+  // The newer lesson is still named when a filter leaves it out.
+  await userEvent.type(screen.getByRole('searchbox'), '古い');
+  expect(screen.getByText('1 of 3 lessons')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'The remake of 29 Dec 2026' })).toBeVisible();
 });

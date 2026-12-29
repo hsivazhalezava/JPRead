@@ -6,7 +6,7 @@ import styles from './SidePanel.module.css';
 
 interface SidePanelProps {
   title: string;
-  note?: string;
+  note?: ReactNode;
   open: boolean;
   onClose: () => void;
   /** Stays mounted while the panel is closed, so that typed text is not lost. */

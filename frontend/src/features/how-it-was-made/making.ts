@@ -10,6 +10,8 @@ import {
   ADAPTATION,
   currentNode,
   draftAt,
+  isSkipped,
+  modelStepOf,
   pipelineOf,
   type PipelineNode,
   type PipelineStep,
@@ -17,16 +19,10 @@ import {
 
 const OK = 'ok'; // outcome in llm_calls
 
-/** Where llm_calls has another name than the graph. */
-const CALL_NODES: Partial<Record<PipelineNode, string>> = {
-  grader: 'grammar_check',
-  fidelity: 'fidelity_check',
-};
-
 /** After the drafts. */
 const LAST_NODES: readonly PipelineNode[] = ['translator', 'annotate', 'speech', 'finalize'];
 
-export type StepState = 'done' | 'passed' | 'failed' | 'active' | 'stopped' | 'pending';
+export type StepState = 'done' | 'passed' | 'failed' | 'active' | 'stopped' | 'pending' | 'skipped';
 
 export interface MadeStep extends PipelineStep {
   id: string;
@@ -64,7 +60,7 @@ const checkReport = (node: PipelineNode, draft: Draft): { passed: boolean } | nu
 };
 
 const callsOf = (node: PipelineNode, calls: LLMCall[]): LLMCall[] => {
-  return calls.filter((call) => call.node === (CALL_NODES[node] ?? node));
+  return calls.filter((call) => call.node === modelStepOf(node));
 };
 
 /** Every step of the run. The steps of the drafts are there once for each draft. */
@@ -77,9 +73,14 @@ export const madeSteps = (making: Making): MadeSteps => {
 
   const wholeRun = steps.flatMap((step, i): MadeStep[] => {
     if (ADAPTATION.includes(step.node)) return [];
-    const passed = i < position ? 'done' : 'pending';
-    const state = i === position ? here : passed;
-    return [{ ...step, id: step.node, state, draft: null, calls: callsOf(step.node, calls) }];
+    const state = (): StepState => {
+      if (isSkipped(step.node, run)) return 'skipped';
+      if (i === position) return here;
+      return i < position ? 'done' : 'pending';
+    };
+    return [
+      { ...step, id: step.node, state: state(), draft: null, calls: callsOf(step.node, calls) },
+    ];
   });
 
   const currentDraft = current ? draftAt(current, drafts) : null;
@@ -122,7 +123,7 @@ export const firstToShow = (made: MadeSteps): MadeStep | undefined => {
   return (
     steps.find(({ state }) => state === 'active' || state === 'stopped') ??
     steps.find(({ state }) => state === 'failed') ??
-    steps[0]
+    steps.find(({ state }) => state !== 'skipped')
   );
 };
 
@@ -143,8 +144,9 @@ const USES: Partial<Record<PipelineNode, string>> = {
   package: 'tadoku.org',
 };
 
-/** Empty for a step whose model is not known, because it made no request. */
-export const usesOf = ({ node, calls }: Pick<MadeStep, 'node' | 'calls'>): string => {
+/** Empty for a skipped step, and for one whose model is not known, because it made no request. */
+export const usesOf = ({ node, state, calls }: MadeStep): string => {
+  if (state === 'skipped') return '';
   return [USES[node], ...modelsOf(calls)].filter(Boolean).join(', ');
 };
 

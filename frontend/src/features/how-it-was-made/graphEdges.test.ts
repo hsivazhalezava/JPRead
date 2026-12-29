@@ -37,3 +37,13 @@ it('goes through at N1', () => {
   const run = { ...makeRun(READY), target_level: 'N1' };
   expect(kinds({ run, drafts: [] }, 0)).toMatchObject({ enter: 'taken', exit: 'taken' });
 });
+
+it('does not go through the steps that a remake skips', () => {
+  const run = makeRun(READY, { is_remake: true });
+  expect(kinds({ run })).toMatchObject({
+    content_check: 'notTaken',
+    split: 'notTaken',
+    enter: 'taken',
+    finalize: 'taken',
+  });
+});

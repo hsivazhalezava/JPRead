@@ -7,14 +7,21 @@ interface LibrarySectionProps {
   /** How many lessons it has, on all pages. */
   total: number;
   note?: string;
+  /** At first. The learner can open and collapse it. */
+  open?: boolean;
   children: ReactNode;
 }
 
-/** Open at first. The learner can collapse it. */
-export const LibrarySection = ({ title, total, note, children }: LibrarySectionProps) => {
+export const LibrarySection = ({
+  title,
+  total,
+  note,
+  open = true,
+  children,
+}: LibrarySectionProps) => {
   return (
     <Disclosure
-      open
+      open={open}
       className={styles.section}
       summary={
         <>

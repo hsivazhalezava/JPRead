@@ -175,6 +175,7 @@ class RunOut(BaseModel):
     trace_url: str | None
     is_remake: bool
     remade_from_id: str | None  # the lesson. None also if it was deleted
+    remade_from_date: date | None  # lesson_date of that lesson
     started_at: datetime
     updated_at: datetime
 

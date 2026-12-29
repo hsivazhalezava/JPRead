@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { get } from '../../api/client';
 import { apiPaths } from '../../api/paths';
 import {
   RunStatus,
@@ -14,12 +15,13 @@ import { LoadState } from '../../components/LoadState';
 import { Page } from '../../components/Page';
 import { useGet } from '../../hooks/useGet';
 import { classNames } from '../../utils/classNames';
-import { lessonRoute, NEW_LESSON_PARAM } from '../../utils/routes';
+import { lessonRoute, NEW_LESSON_PARAM, stoppedLessonsRoute } from '../../utils/routes';
 import { LessonView } from '../lesson/LessonView';
 import { NewLesson } from './NewLesson';
 import { RunProgress } from './RunProgress';
 import styles from './Today.module.css';
 import { useAppStatus } from './useAppStatus';
+import type { OnRunEnd } from './useRunEvents';
 
 export const TodayPage = () => {
   const { data: today, error, reload, setData } = useGet<Today>(apiPaths.today);
@@ -27,6 +29,7 @@ export const TodayPage = () => {
   const [source, setSource] = useState<RunSource>(Source.WIKINEWS);
   const [errorReason, setErrorReason] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   if (!today) {
     return (
       <Page>
@@ -40,7 +43,12 @@ export const TodayPage = () => {
     setData({ ...today, run });
     setParams({}, { replace: true }); // the new lesson opens at its first step
   };
-  const onRunEnd = (error: string | null) => {
+  const onRunEnd: OnRunEnd = (error, status) => {
+    // A remake that stopped is listed only in the Library, with the reason.
+    if (today.run?.is_remake && status !== RunStatus.READY) {
+      void navigate(stoppedLessonsRoute);
+      return;
+    }
     setErrorReason(error);
     reload();
   };
@@ -54,6 +62,7 @@ export const TodayPage = () => {
         key={lesson.id}
         lesson={lesson}
         onLessonChange={(changed) => setData({ ...today, lesson: changed })}
+        onRemakeStarted={async (id) => onStarted(await get<Run>(apiPaths.run(id)))}
       />
     );
   }

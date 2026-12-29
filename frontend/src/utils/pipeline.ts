@@ -43,20 +43,41 @@ const BOOK_PIPELINE: PipelineStep[] = [
 /** Skipped at N1, which keeps the original text. */
 export const ADAPTATION: PipelineNode[] = ['simplifier', 'guardrail', 'grader', 'fidelity'];
 
-export type RunKind = Pick<Run, 'source' | 'target_level'>;
+/** Skipped in a remake, because its text is chosen already. */
+const CHOOSING: PipelineNode[] = ['curator', 'content_check', 'split'];
+
+/** Steps that the configuration and llm_calls name differently from the graph. */
+const MODEL_STEPS: Partial<Record<PipelineNode, string>> = {
+  grader: 'grammar_check',
+  fidelity: 'fidelity_check',
+};
+
+/** The name of a step where models and requests are stored by step. */
+export const modelStepOf = (node: PipelineNode): string => MODEL_STEPS[node] ?? node;
+
+export type RunKind = Pick<Run, 'source' | 'target_level' | 'is_remake'>;
 
 /** The steps a run goes through. The only place with their names. */
-export const pipelineOf = ({ source, target_level }: RunKind): PipelineStep[] => {
+export const pipelineOf = ({
+  source,
+  target_level,
+}: Pick<RunKind, 'source' | 'target_level'>): PipelineStep[] => {
   if (source === Source.TADOKU) return BOOK_PIPELINE;
   if (target_level === 'N1') return PIPELINE.filter((s) => !ADAPTATION.includes(s.node));
   return PIPELINE;
+};
+
+export const isSkipped = (node: PipelineNode, run: Pick<RunKind, 'is_remake'>): boolean => {
+  return run.is_remake && CHOOSING.includes(node);
 };
 
 /** The step an unfinished run is at, or stopped at. */
 export const currentNode = ({ run, next_node, drafts }: Making): PipelineNode | undefined => {
   const steps = pipelineOf(run);
   if (next_node && next_node !== 'reject') return steps.find((s) => s.node === next_node)?.node;
-  if (drafts.length === 0) return steps[0]?.node; // it stopped before anything was stored
+  if (drafts.length === 0) {
+    return steps.find((s) => !isSkipped(s.node, run))?.node; // it stopped before anything was stored
+  }
   // The graph ends without a lesson if no draft is left that could be used.
   return drafts.some((draft) => draft.fidelity) ? 'fidelity' : 'guardrail';
 };

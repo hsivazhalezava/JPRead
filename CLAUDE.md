@@ -28,6 +28,7 @@ uv run digest run --source scp_jp   # the curator picks one of a few short unrea
 uv run digest run --source tadoku   # next unread book from tadoku.org, no LLM calls
 uv run digest run --source paste    # the text pasted last in the app
 uv run digest run --resume <run id>
+uv run digest run --remake <lesson id> --level N2 --profile main   # both options can be left out
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest sync --dry-run        # words of saved lessons, after a change to the tokens or word list; no LLM

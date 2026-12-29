@@ -19,12 +19,18 @@ The learner chooses the source of each lesson on the Today screen. An unfinished
 ## Screens
 
 - **Today:** lesson with Listen, Read and Translate steps
-- **Library:** a form to paste text, and all lessons in sections that can be collapsed: Done, Unfinished (New or Started) and Stopped while being made. Search and filters apply to all of them. A lesson reopens at the last step (D16). The × of a lesson opens a dialog that asks before deleting its whole text ([api-data.md](api-data.md)). A stopped one has Resume, or Try again after a temporary failure, and its title opens How it was made (D26)
+- **Library:** a form to paste text, and all lessons in sections that can be collapsed: Done, Unfinished (New or Started), Outdated lessons (those that a remake replaced, with a link to it) and Stopped while being made. The last two are collapsed at first (owner, 2026-12-29). Search and filters apply to all of them. A lesson reopens at the last step (D16). The × of a lesson opens a dialog that asks before deleting its whole text ([api-data.md](api-data.md)). A stopped one has Resume, or Try again after a temporary failure, and its title opens How it was made (D26)
 - **Words & Grammar:** three tabs. Saved words: remove a word, export CSV. Known words: remove a word. Known grammar: remove a pattern
 - **Settings:** level, voice, content exclusions, monthly spending limit, remaining LLM requests
 - **How it was made:** per lesson except Tadoku books, which no model touches, shows the steps as a graph with a row for each draft, what the checks found in each draft, the requests and a Langfuse link. This is the portfolio screen.
 
 Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard control of the player. The layout is for desktop; a phone layout comes later (D27).
+
+**Remake lesson.** The button is in the lesson details, and opens a panel with the level, the profile and the models of each step, now and when the lesson was made. The rules are in [pipeline.md](pipeline.md#remakes).
+
+- A profile that cannot be used can still be selected. The panel then says why, and the remake cannot be started.
+- An outdated lesson has the label "Outdated" and a link to the newer lesson in its details, in place of the button.
+- Today shows a remake only while it runs. If it stops then, the Library opens with the stopped lessons not collapsed, because the reason is there.
 
 **Grammar in Read.** A "Highlight grammar" switch in the toolbar, on at first, marks the phrase of each note in the text. The mark looks different from the current sentence. A lesson without notes has no switch. The card of a word in a marked phrase has a line that opens the note, also with the switch off.
 
@@ -70,7 +76,7 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 
 ### D40. The design and where the app differs
 
-- The design decides how the UI looks and behaves, also where it differs from these docs. The app wins on facts, licences and data it does not have. `design/` is kept as delivered, so that a new version can replace it. All screens follow v3. What it shows of planned features, such as deleting, remaking and the scheduler, comes with those features.
+- The design decides how the UI looks and behaves, also where it differs from these docs. The app wins on facts, licences and data it does not have. `design/` is kept as delivered, so that a new version can replace it. All screens follow v3. What it shows of planned features, such as the scheduler, comes with those features.
 - The target is a 1920 x 1080 desktop window. Library, Words & Grammar and Settings use `--width-page-wide`. The lesson, Today, How it was made and Tadoku screens fill the window, and long content scrolls in its own panel.
 - The original text is offered at every level, not only from N3 up.
 - The Library loads every lesson once, and searches, filters and pages in the browser. The level filter goes by the level that is shown, not the target. A lesson without an estimated level, such as a stopped one, is found by its target. `source` and `level` of `GET /api/lessons` stay in the API but the app does not use them.
@@ -79,9 +85,11 @@ Where the app differs on purpose:
 
 - Credits come from `attribution` in the API, never a fixed text. `LessonFooter` only shortens it: a licence name becomes the link to the licence, and the address of the original is replaced by a short link after the text. That link says "Original text on ..." for every source (owner, 2026-12-27). Links without an address in the mockups have one in the app.
 - The lesson bar has the colour of the player bar, and the open details have a tint, so that they are not taken for one block (owner, 2026-12-27). In the mockups all of it has the page background.
-- "Remake lesson" is in the details but disabled, until [remake lessons](../features/remake-lessons.md) is built.
+- The remake panel is as wide as the one for pasting, because the model names do not fit the 760px of the mockup (owner, 2026-12-29). It also has the profile, which the mockup does not. Its table of models leaves out the steps that a remake skips.
+- Outdated lessons and stopped lessons are collapsed at first. In the mockup all sections are open.
+- In the graph of a remake, the skipped steps say "Skipped". Their details give the reason.
 - Level and rating are real radio inputs that look like buttons.
-- The player's keys work anywhere on the page, except where the learner types (`usePlayerKeys`). After a click in a book, Left and Right turn its pages instead of moving the narration (owner, 2026-12-27). Zoomed pages that have the focus and are wider than the window scroll instead.
+- The player's keys work anywhere on the page, except where the learner types and while a dialog is open (`usePlayerKeys`). After a click in a book, Left and Right turn its pages instead of moving the narration (owner, 2026-12-27). Zoomed pages that have the focus and are wider than the window scroll instead.
 - A Tadoku book is shown with the JLPT level that Tadoku gives for it ("about N4"). Level 0 has none, so it keeps its own name.
 - A book keeps its page list and zoom buttons from before v3, with zoom up to 200% in steps of 25% and no "Fit to window" (owner, 2026-12-27). Zoom and full screen are on the left, as in the mockup.
 - A book can be read on the full screen, which the mockup does not have. The player is not shown there, but plays on, and Space, - and + still work.

@@ -31,6 +31,7 @@ const TONES: Record<StepState, ViewState['tone']> = {
   active: 'accent',
   stopped: 'bad',
   pending: 'neutral',
+  skipped: 'neutral',
 };
 
 interface StepDetailsProps {
@@ -158,8 +159,11 @@ const resultFacts = ({ node }: MadeStep, making: Making, draft: Draft | undefine
   }
 };
 
+const SKIPPED = 'A remade lesson starts from the same text, so this step does not run again.';
+
 const requestFacts = (step: MadeStep, making: Making): Fact[] => {
   const { calls, state } = step;
+  if (state === 'skipped') return [{ name: 'Skipped', value: SKIPPED, wide: 'bottom' }];
   const uses = usesOf(step);
   const usesFacts = uses ? [{ name: 'Uses', value: uses }] : [];
   if (hasUnmatchedCalls(step, making.llm_calls)) {

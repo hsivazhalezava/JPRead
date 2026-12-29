@@ -30,6 +30,7 @@ export const MakingHeader = ({ making }: MakingHeaderProps) => {
         <strong>
           <Chip tone={tone}>{text}</Chip>
         </strong>
+        {run.is_remake && <Chip>Remake</Chip>}
         {run.source !== Source.TADOKU && <Stats making={making} />}
         {run.trace_url && (
           <ButtonLink to={run.trace_url} size="small" reloadDocument className={styles.trace}>

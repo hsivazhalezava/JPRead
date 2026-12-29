@@ -43,7 +43,7 @@ it('ends when the stream ends, not already at the final status', () => {
   source.send({ seq: 1, type: 'status', status: 'failed', error: 'Outage', resets_at: null });
   expect(onEnd).not.toHaveBeenCalled();
   source.drop(FakeEventSource.CONNECTING);
-  expect(onEnd).toHaveBeenCalledExactlyOnceWith('Outage');
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith('Outage', 'failed');
   expect(source.readyState).toBe(FakeEventSource.CLOSED);
 });
 
@@ -52,7 +52,7 @@ it('polls a run that has no stream, such as one from the CLI', async () => {
   const { onEnd, source } = start();
   source.send({ seq: 0, type: 'status', status: 'running', error: null, resets_at: null });
   source.drop(FakeEventSource.CLOSED); // 204
-  await waitFor(() => expect(onEnd).toHaveBeenCalledExactlyOnceWith(null));
+  await waitFor(() => expect(onEnd).toHaveBeenCalledExactlyOnceWith(null, 'ready'));
 });
 
 it('closes the stream when the page is left', () => {
@@ -72,4 +72,20 @@ it('shows each draft with its checks, and fetches them again as steps start', as
   source.send(node('guardrail', 'started'));
   const second = (await screen.findByText('Draft 2')).closest('li');
   expect(second).toHaveTextContent('Facts… CheckingLevelWaitingFidelityWaiting');
+});
+
+it('says which lesson is being remade, and what is skipped', () => {
+  const run = makeRun(RUNNING, {
+    is_remake: true,
+    remade_from_date: '2026-12-23',
+    target_level: 'N2',
+  });
+  render(<RunProgress run={run} onEnd={vi.fn()} />);
+  expect(screen.getByRole('heading', { name: 'Remaking the lesson' })).toBeVisible();
+  expect(
+    screen.getByText('Remake of the lesson of 23 December 2026 · Wikinews · N2'),
+  ).toBeVisible();
+  expect(screen.getByText(/the old lesson moves to Outdated lessons/)).toBeVisible();
+  expect(screen.getAllByText('Skipped in a remake')).toHaveLength(3);
+  expect(activeStep()).toHaveTextContent('SimplifyWorking...');
 });

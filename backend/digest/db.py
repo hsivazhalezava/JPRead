@@ -379,7 +379,7 @@ def runs_of_source(conn: sqlite3.Connection, source: str) -> list[sqlite3.Row]:
 
 
 def get_remake(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
-    """The remakes row of a run.
+    """The remakes row of a run, with the lesson_date of the lesson it was started from.
 
     Args:
         conn: Database connection.
@@ -388,7 +388,11 @@ def get_remake(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
     Returns:
         The row, or None if the run is not a remake.
     """
-    return conn.execute("SELECT * FROM remakes WHERE run_id = ?", (run_id,)).fetchone()
+    return conn.execute(
+        "SELECT remakes.*, lessons.lesson_date FROM remakes "
+        "LEFT JOIN lessons ON lessons.id = remakes.lesson_id WHERE run_id = ?",
+        (run_id,),
+    ).fetchone()
 
 
 def remake_ids(conn: sqlite3.Connection) -> set[str]:

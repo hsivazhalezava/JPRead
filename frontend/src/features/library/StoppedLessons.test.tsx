@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { App } from '../../App';
 import type { UnfinishedLesson } from '../../api/types';
+import { stoppedLessonsRoute } from '../../utils/routes';
 import {
   accept,
   answer,
@@ -20,7 +21,7 @@ const IN_HOURS = new Date(Date.now() + 3 * 3_600_000).toISOString();
 const show = async (lessons: UnfinishedLesson[]) => {
   answer('/lessons', []);
   answer('/runs/unfinished', lessons);
-  renderAt(<App />, '/library');
+  renderAt(<App />, stoppedLessonsRoute);
   await screen.findByText(lessons.length > 0 ? 'Newest first' : 'No lessons yet');
 };
 

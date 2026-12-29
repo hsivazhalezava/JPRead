@@ -17,6 +17,7 @@ export const apiPaths = {
   today: `${LESSONS}/today`,
   lesson,
   lessonDeletion: (id: string, offerAgain: boolean) => `${lesson(id)}?offer_again=${offerAgain}`,
+  lessonRemake: (id: string) => `${lesson(id)}/remake`,
   lessonAudio: (id: string) => `${lesson(id)}/audio`,
   lessonProgress: (id: string) => `${lesson(id)}/progress`,
   lessonRating: (id: string) => `${lesson(id)}/rating`,

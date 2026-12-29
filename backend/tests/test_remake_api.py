@@ -50,12 +50,14 @@ def test_a_lesson_is_remade_at_another_level_and_both_versions_say_so(
 
     run = client.get(f"/api/runs/{new_id}").json()
     assert (run["is_remake"], run["remade_from_id"]) == (True, old_id)
+    assert run["remade_from_date"] == YESTERDAY
     first = client.get(f"/api/runs/{old_id}").json()
     assert (first["is_remake"], first["remade_from_id"]) == (False, None)
 
     client.delete(f"/api/lessons/{old_id}")
     run = client.get(f"/api/runs/{new_id}").json()
     assert (run["is_remake"], run["remade_from_id"]) == (True, None)
+    assert run["remade_from_date"] is None
     assert client.get(f"/api/lessons/{new_id}").json()["is_remake"]
 
 

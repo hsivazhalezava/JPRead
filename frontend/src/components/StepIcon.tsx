@@ -1,13 +1,14 @@
 import { classNames } from '../utils/classNames';
 import styles from './StepIcon.module.css';
 
-export type StepIconState = 'done' | 'active' | 'stopped' | 'pending';
+export type StepIconState = 'done' | 'active' | 'stopped' | 'pending' | 'skipped';
 
 const ICONS: Record<StepIconState, string> = {
   done: '✓',
   active: '···',
   stopped: '✗',
   pending: '',
+  skipped: '–',
 };
 
 interface StepIconProps {

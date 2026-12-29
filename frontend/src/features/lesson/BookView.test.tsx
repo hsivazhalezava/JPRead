@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 const show = (lesson: BookLesson, url = '/') =>
-  renderAt(<LessonView lesson={lesson} onLessonChange={vi.fn()} />, url);
+  renderAt(<LessonView lesson={lesson} onLessonChange={vi.fn()} onRemakeStarted={vi.fn()} />, url);
 
 const audio = () => instance(screen.getByTestId('audio'), HTMLAudioElement);
 

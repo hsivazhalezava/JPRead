@@ -5,8 +5,15 @@ import styles from './LessonLabels.module.css';
 interface LessonLabelsProps {
   lesson: Pick<
     LessonSummary,
-    'part' | 'parts_total' | 'harder_than_requested' | 'length_off_target' | 'generated_in_dev_mode'
+    | 'part'
+    | 'parts_total'
+    | 'is_remake'
+    | 'harder_than_requested'
+    | 'length_off_target'
+    | 'generated_in_dev_mode'
   >;
+  /** Not for the Library, where these lessons have a table of their own. */
+  isOutdated?: boolean;
 }
 
 interface Label {
@@ -15,13 +22,15 @@ interface Label {
   applies: boolean;
 }
 
-export const LessonLabels = ({ lesson }: LessonLabelsProps) => {
+export const LessonLabels = ({ lesson, isOutdated = false }: LessonLabelsProps) => {
   const all: Label[] = [
     {
       text: `Part ${lesson.part} of ${lesson.parts_total}`,
       tone: 'neutral',
       applies: lesson.parts_total > 1,
     },
+    { text: 'Outdated', tone: 'warn', applies: isOutdated },
+    { text: 'Remake', tone: 'neutral', applies: lesson.is_remake },
     { text: 'Harder than requested', tone: 'warn', applies: lesson.harder_than_requested },
     { text: 'Length off target', tone: 'warn', applies: lesson.length_off_target },
     {

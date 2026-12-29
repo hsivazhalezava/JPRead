@@ -1,4 +1,4 @@
-import { sentBack, type DraftRow, type MadeSteps } from './making';
+import { sentBack, type DraftRow, type MadeStep, type MadeSteps } from './making';
 
 /**
  * Lines of the graph. The boxes are placed by Graph.module.css: a size that changes there must
@@ -39,6 +39,8 @@ export interface Edge {
   kind: 'taken' | 'notTaken' | 'back';
 }
 
+const wasReached = ({ state }: MadeStep): boolean => state !== 'pending' && state !== 'skipped';
+
 const taken = (is: boolean): Edge['kind'] => (is ? 'taken' : 'notTaken');
 
 const columnEdges = (
@@ -55,7 +57,7 @@ const columnEdges = (
         [x, top - gap],
         [x, top],
       ],
-      kind: taken(step.state !== 'pending'),
+      kind: taken(wasReached(step)),
     };
   });
 };
@@ -68,7 +70,7 @@ const rowEdges = ({ number, steps }: DraftRow, i: number): Edge[] => {
       [nodeX(s) - GAP, y],
       [nodeX(s), y],
     ],
-    kind: taken(step.state !== 'pending'),
+    kind: taken(wasReached(step)),
   }));
 };
 

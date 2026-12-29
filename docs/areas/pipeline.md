@@ -26,7 +26,7 @@ flowchart TD
   P --> S
 ```
 
-A remake of a saved lesson starts after the split, with the source part of that lesson.
+A remake starts after the split ([below](#remakes)).
 
 | Node | Type | Responsibility |
 |---|---|---|
@@ -47,10 +47,24 @@ Every LLM node returns a Pydantic model through structured output. Invalid outpu
 
 ## Retry rules
 - At most 3 drafts in total, shared between the grader and the fidelity checker.
+- A draft that failed the fact guardrail is still graded, so that the rewrite gets the problems of both at once. Otherwise a grammar problem would show up only one draft later (owner, 2026-12-29).
 - **Still too hard after 3 drafts:** publish the easiest draft that passed the fidelity check, with a visible "harder than requested" label. Drafts not yet fidelity-checked are checked from the easiest, until one passes (D21). Length never fails a draft; a draft outside the length range carries a `length_off_target` flag (D23).
 - **Fidelity still failing after 3 drafts:** never publish it. The run ends without a lesson, and the item is marked failed so new runs pick another article.
 - **A part of a longer text that fails** (no faithful draft, or unusable answers) is tried once more by the next run from that source. After a second failure the text is marked failed (D37).
 - Use LangGraph's SQLite checkpointer so an interrupted run resumes without repeating finished LLM calls.
+
+## Remakes
+
+A remake makes a saved lesson again from the same source part, at any level and with the models that the chosen profile uses now. Starting one is in [ui.md](ui.md), deleting in [api-data.md](api-data.md), and the profile of a resumed one in [llm.md](llm.md).
+
+- It starts from the original text, not from the simplified one, so N3 to N2 can bring back what N3 left out. Everything from the simplifier on is made again, at N1 from the translator on. It uses the known words and grammar of now.
+- The source part comes from the checkpoint of the old run. A lesson without it cannot be remade, and neither can a Tadoku book or an outdated lesson.
+- `split` must not run: it would set a used text back to in progress.
+- A remake never touches the catalog. A failed one would mark a used text as failed, and a finished one would change which unfinished text comes next. If it fails, nothing changes.
+- The new lesson has the date it is made on, so it counts as the lesson of that day. Translations, feedback and rating stay with the old one.
+- Outdated is not stored. A lesson is outdated if a newer one has the same article and part, so this stays right when any version is deleted.
+- The table `remakes` says which runs are remakes. It is needed before the first checkpoint exists, and its row stays when the old lesson is deleted, without the lesson id.
+- A stopped remake is resumed only by its id, never by "Make today's lesson" or the scheduler.
 
 ## Graph state
 

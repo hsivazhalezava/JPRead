@@ -1,37 +1,54 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BookLesson, Lesson, TextLesson } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { LessonLabels } from '../../components/LessonLabels';
 import { bookLevel, formatDate, sourceLabel, yearsBefore } from '../../utils/format';
-import { makingRoute } from '../../utils/routes';
+import { lessonRoute, makingRoute } from '../../utils/routes';
 import styles from './LessonHeader.module.css';
 import { LevelInfo } from './LevelInfo';
+import { RemakePanel } from './RemakePanel';
 
 interface LessonHeaderProps {
   lesson: TextLesson;
+  /** Gets the id of the new run. */
+  onRemakeStarted: (runId: string) => Promise<void>;
 }
 
-export const LessonHeader = ({ lesson }: LessonHeaderProps) => {
+export const LessonHeader = ({ lesson, onRemakeStarted }: LessonHeaderProps) => {
+  const [remaking, setRemaking] = useState(false);
   return (
-    <HeaderLayout lesson={lesson} level={<LevelInfo lesson={lesson} />}>
-      {lesson.published_on && (
-        <p>
-          Originally published <strong>{formatDate(lesson.published_on)}</strong>{' '}
-          <span className={styles.ago}>
-            ({yearsBefore(lesson.published_on, lesson.lesson_date)})
-          </span>
-        </p>
-      )}
-      <div className={styles.actions}>
-        <ButtonLink to={makingRoute(lesson.id)}>How it was made</ButtonLink>
-        {/* Comes with docs/features/remake-lessons.md. */}
-        <Button variant="primary" disabled title="Not built yet">
-          <RemakeIcon />
-          Remake lesson
-        </Button>
-      </div>
-    </HeaderLayout>
+    <>
+      <HeaderLayout lesson={lesson} level={<LevelInfo lesson={lesson} />}>
+        {lesson.published_on && (
+          <p>
+            Originally published <strong>{formatDate(lesson.published_on)}</strong>{' '}
+            <span className={styles.ago}>
+              ({yearsBefore(lesson.published_on, lesson.lesson_date)})
+            </span>
+          </p>
+        )}
+        <div className={styles.actions}>
+          <ButtonLink to={makingRoute(lesson.id)}>How it was made</ButtonLink>
+          {lesson.newer_id ? (
+            <ButtonLink variant="primary" to={lessonRoute(lesson.newer_id)}>
+              Open the newer lesson
+            </ButtonLink>
+          ) : (
+            <Button variant="primary" aria-haspopup="dialog" onClick={() => setRemaking(true)}>
+              <RemakeIcon />
+              Remake lesson
+            </Button>
+          )}
+        </div>
+      </HeaderLayout>
+      <RemakePanel
+        lesson={lesson}
+        open={remaking}
+        onClose={() => setRemaking(false)}
+        onStarted={onRemakeStarted}
+      />
+    </>
   );
 };
 
@@ -75,7 +92,7 @@ const HeaderLayout = ({ lesson, level, children }: HeaderLayoutProps) => {
         <h1 lang="ja">{lesson.title}</h1>
         <div className={styles.level}>
           {level}
-          <LessonLabels lesson={lesson} />
+          <LessonLabels lesson={lesson} isOutdated={lesson.newer_id !== null} />
         </div>
       </div>
       <div className={styles.facts}>{children}</div>

@@ -1,0 +1,49 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* The gap is the only space between the parts. */
+.form p,
+.form ul,
+.form fieldset {
+  margin: 0;
+}
+
+.form ul {
+  padding-left: var(--space-5);
+}
+
+/* Like the names of the choices above them. */
+.form h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.form fieldset p {
+  margin-bottom: var(--space-3);
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.form td {
+  overflow-wrap: anywhere;
+}
+
+.model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: auto;
+}

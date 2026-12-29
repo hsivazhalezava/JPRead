@@ -6,6 +6,7 @@ import {
   makeMaking,
   makeRun,
   paused,
+  READY,
   RUNNING,
   stopped,
 } from '../../test/helpers';
@@ -123,4 +124,16 @@ it('says why a draft was sent back', () => {
   // Its fidelity was checked only after the last draft.
   expect(reason(makeDraft({ grade, fidelity }))?.node).toBe('grader');
   expect(reason(makeDraft())).toBeNull();
+});
+
+it('has the steps that a remake skips as skipped, and shows another one first', () => {
+  const run = makeRun(READY, { is_remake: true });
+  expect(states({ run })).toMatchObject({
+    curator: 'skipped',
+    content_check: 'skipped',
+    split: 'skipped',
+    'simplifier-1': 'done',
+    finalize: 'done',
+  });
+  expect(firstToShow(madeSteps(makeMaking({ run })))?.id).toBe('simplifier-1');
 });

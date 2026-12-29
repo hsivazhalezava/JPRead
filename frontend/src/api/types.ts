@@ -154,6 +154,8 @@ export interface LessonSummary {
   generated_in_dev_mode: boolean;
   audio: 'all' | 'some' | 'none'; // how many sentences have audio, or the book
   status: LessonStatus;
+  is_remake: boolean;
+  newer_id: string | null; // the lesson that replaced it. null if it is not outdated
 }
 
 interface LessonInfo extends Omit<
@@ -196,6 +198,9 @@ interface RunInfo {
   mode: string;
   error: string | null;
   trace_url: string | null;
+  is_remake: boolean;
+  remade_from_id: string | null; // the lesson. null also if it was deleted
+  remade_from_date: string | null; // lesson_date of that lesson
   started_at: string;
   updated_at: string;
 }
@@ -252,6 +257,25 @@ export interface RunRequest {
   resume_run_id?: string;
   new_run?: boolean;
   source?: RunSource; // of a new run
+  remake_lesson_id?: string; // makes this lesson again, in a new run
+  level?: Level; // of a remake
+  profile?: Profile; // of a remake
+}
+
+export interface RemakeProfile {
+  profile: Profile;
+  models: Record<string, string>; // model id by step, as a remake started now would use them
+  error: string | null; // why it cannot be used
+}
+
+/** What a remake of a lesson can use, and what the lesson was made with. */
+export interface RemakeOptions {
+  level: Level; // the target of the lesson
+  levels: Level[];
+  made_with_profile: Profile;
+  made_with: Record<string, string>; // model id by step. Empty if it is not known
+  profile: Profile; // the one in use
+  profiles: RemakeProfile[];
 }
 
 export interface RunStarted {

@@ -26,3 +26,8 @@
   background: var(--bad);
   color: var(--on-accent);
 }
+
+.skipped {
+  border-style: dashed;
+  color: var(--muted);
+}

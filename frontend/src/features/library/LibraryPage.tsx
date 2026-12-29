@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { apiPaths } from '../../api/paths';
 import type { LessonSummary, UnfinishedLesson } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -9,11 +10,11 @@ import { LoadState } from '../../components/LoadState';
 import { PageHeader } from '../../components/PageHeader';
 import { useGet } from '../../hooks/useGet';
 import { count } from '../../utils/format';
-import { AppRoute } from '../../utils/routes';
+import { AppRoute, STOPPED_PARAM } from '../../utils/routes';
 import { PastePanel } from '../paste/PastePanel';
 import { DeleteLesson } from './DeleteLesson';
 import { applyFilters, applyToStopped, isFiltered, levelsOf, NO_FILTERS } from './filters';
-import { LessonTable } from './LessonTable';
+import { LessonTable, replacedBy } from './LessonTable';
 import { LibraryFilters } from './LibraryFilters';
 import styles from './LibraryPage.module.css';
 import { LibrarySection } from './LibrarySection';
@@ -21,6 +22,7 @@ import { StoppedLessons } from './StoppedLessons';
 
 const DONE_PAGE = 9;
 const UNFINISHED_PAGE = 5;
+const OUTDATED_PAGE = 5;
 
 export const LibraryPage = () => {
   const [pasting, setPasting] = useState(false);
@@ -98,10 +100,13 @@ interface LessonsProps {
 
 const Lessons = ({ lessons, stopped, onDelete }: LessonsProps) => {
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [params] = useSearchParams();
   const found = applyFilters(lessons, filters);
   const foundStopped = applyToStopped(stopped, filters);
-  const done = found.filter((lesson) => lesson.status === 'done');
-  const unfinished = found.filter((lesson) => lesson.status !== 'done');
+  const outdated = found.filter((lesson) => lesson.newer_id !== null);
+  const current = found.filter((lesson) => lesson.newer_id === null);
+  const done = current.filter((lesson) => lesson.status === 'done');
+  const unfinished = current.filter((lesson) => lesson.status !== 'done');
   const shown = found.length + foundStopped.length;
   const total = lessons.length + stopped.length;
   const key = JSON.stringify(filters);
@@ -135,11 +140,29 @@ const Lessons = ({ lessons, stopped, onDelete }: LessonsProps) => {
           />
         </LibrarySection>
       )}
+      {outdated.length > 0 && (
+        <LibrarySection
+          title="Outdated lessons"
+          total={outdated.length}
+          note="A remake replaced these lessons. They keep your translations, coach feedback and rating, and stay until you delete them."
+          open={false}
+        >
+          <LessonTable
+            key={key}
+            lessons={outdated}
+            pageSize={OUTDATED_PAGE}
+            pagerLabel="Pages of outdated lessons"
+            column={replacedBy(lessons)}
+            onDelete={onDelete}
+          />
+        </LibrarySection>
+      )}
       {foundStopped.length > 0 && (
         <LibrarySection
           title="Stopped while being made"
           total={foundStopped.length}
           note="Resume and Try again go on from the last finished step. The lesson becomes today's lesson. Failed ones are listed for two days."
+          open={params.has(STOPPED_PARAM)}
         >
           <StoppedLessons key={key} lessons={foundStopped} />
         </LibrarySection>

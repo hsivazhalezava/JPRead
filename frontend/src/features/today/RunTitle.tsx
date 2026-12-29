@@ -1,16 +1,19 @@
 import { Source, type Making, type Run } from '../../api/types';
-import { formatDay, runSourceLabel } from '../../utils/format';
+import { formatDate, formatDay, runSourceLabel } from '../../utils/format';
 import styles from './Today.module.css';
 
 interface RunTitleProps {
-  run: Pick<Run, 'lesson_date' | 'source' | 'target_level'>;
+  run: Pick<Run, 'lesson_date' | 'source' | 'target_level' | 'is_remake' | 'remade_from_date'>;
   title: string;
   /** Null until it is picked. */
   article: Making['article'];
 }
 
 export const RunTitle = ({ run, title, article }: RunTitleProps) => {
-  const about = ['Today', formatDay(run.lesson_date), runSourceLabel(run.source)];
+  const oldDate = run.remade_from_date;
+  const remake = `Remake${oldDate ? ` of the lesson of ${formatDate(oldDate)}` : ''}`;
+  const about = run.is_remake ? [remake] : ['Today', formatDay(run.lesson_date)];
+  about.push(runSourceLabel(run.source));
   if (run.source !== Source.TADOKU) about.push(run.target_level);
   return (
     <>

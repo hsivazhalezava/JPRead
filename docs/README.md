@@ -19,7 +19,7 @@ Read only the area files that the work touches:
 |---|---|---|
 | [sources](areas/sources.md) | Wikinews, SCP, Tadoku, pasted text, licences of the texts, topics left out | D3, D4, D29, D30, D36, D38 |
 | [level](areas/level.md) | Length, parts, level grader, JLPT word list, JMdict and glossary | D5, D13, D14, D17, D18, D19, D20, D23, D37, D44 |
-| [pipeline](areas/pipeline.md) | Graph, retries, fact and fidelity checks, untrusted text, grammar notes, coach | D21, D24, D34, D35, D43 |
+| [pipeline](areas/pipeline.md) | Graph, retries, remakes, fact and fidelity checks, untrusted text, grammar notes, coach | D21, D24, D34, D35, D43 |
 | [llm](areas/llm.md) | Models, profiles, request and spending limits, errors | D1, D2, D6, D7, D8, D12, D31, D33, D41 |
 | [speech](areas/speech.md) | VOICEVOX, readings | D22, D45 |
 | [api-data](areas/api-data.md) | Endpoints, tables, saved words | |

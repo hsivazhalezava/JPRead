@@ -2,9 +2,14 @@ import { expect, it } from 'vitest';
 import { node, progress } from '../../test/helpers';
 import { runSteps } from './runSteps';
 
-const states = (events: Parameters<typeof runSteps>[0], target_level = 'N3', source = 'wikinews') =>
+const states = (
+  events: Parameters<typeof runSteps>[0],
+  target_level = 'N3',
+  source = 'wikinews',
+  is_remake = false,
+) =>
   Object.fromEntries(
-    runSteps(events, { source, target_level }).map((step) => [step.node, step.state]),
+    runSteps(events, { source, target_level, is_remake }).map((step) => [step.node, step.state]),
   );
 
 it('follows the steps as they start and end, whatever the messages say', () => {
@@ -47,4 +52,19 @@ it('leaves out the adaptation at N1', () => {
 it('only picks and downloads a Tadoku book', () => {
   const events = [node('pick_book', 'done'), node('package', 'started')];
   expect(states(events, 'N3', 'tadoku')).toEqual({ pick_book: 'done', package: 'active' });
+});
+
+it('skips the steps that choose the text in a remake', () => {
+  const skipped = { curator: 'skipped', content_check: 'skipped', split: 'skipped' };
+  expect(states([], 'N3', 'wikinews', true)).toMatchObject({
+    ...skipped,
+    simplifier: 'active',
+    guardrail: 'pending',
+  });
+  expect(states([], 'N1', 'wikinews', true)).toMatchObject({ ...skipped, translator: 'active' });
+  expect(states([node('translator', 'done')], 'N3', 'wikinews', true)).toMatchObject({
+    ...skipped,
+    translator: 'done',
+    annotate: 'active',
+  });
 });

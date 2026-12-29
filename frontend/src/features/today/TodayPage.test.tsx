@@ -8,8 +8,10 @@ import {
   answer,
   FakeEventSource,
   makeLesson,
+  makeRemakeOptions,
   makeRun,
   makeStatus,
+  makeSummary,
   READY,
   renderAt,
   RUNNING,
@@ -17,6 +19,7 @@ import {
   stopped,
   instance,
 } from '../../test/helpers';
+import { App } from '../../App';
 import { TodayPage } from './TodayPage';
 
 const DATE = '2026-12-18';
@@ -276,4 +279,41 @@ it('offers the pasted text that has parts left', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Make a lesson from part 2' }));
   expect(await screen.findByRole('heading', { name: 'Making the lesson' })).toBeVisible();
   expect(started).toEqual([{ source: 'paste', new_run: true }]);
+});
+
+it("remakes today's lesson, shows the progress and opens the new one", async () => {
+  let today: Today = { date: DATE, lesson: makeLesson(), run: makeRun(READY) };
+  answer('/lessons/run1/remake', makeRemakeOptions());
+  accept('post', '/runs', { id: 'run2', resumed: false }, 202);
+  const remake = { id: 'run2', is_remake: true, remade_from_id: 'run1' };
+  answer('/runs/run2', makeRun(RUNNING, remake));
+  show(() => today, makeStatus(), '/?step=read');
+  await userEvent.click(await screen.findByRole('button', { name: 'Show lesson details' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remake lesson' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Remake at N3' }));
+  expect(await screen.findByRole('heading', { name: 'Remaking the lesson' })).toBeVisible();
+
+  const lesson = makeLesson({ id: 'run2', title: '古い駅', is_remake: true });
+  today = { date: DATE, lesson, run: makeRun(READY, remake) };
+  const source = await openStream();
+  source.send({ seq: 1, type: 'status', status: 'ready', error: null, resets_at: null });
+  source.drop(FakeEventSource.CONNECTING);
+  expect(await screen.findByRole('heading', { name: '古い駅' })).toBeVisible();
+});
+
+it('opens the stopped lessons in the Library when a remake stops', async () => {
+  const remake = { is_remake: true, error: 'The model is overloaded.' };
+  answer('/lessons/today', { date: DATE, lesson: null, run: makeRun(RUNNING, remake) });
+  answer('/status', makeStatus());
+  answer('/lessons', [makeSummary()]);
+  answer('/runs/unfinished', [
+    { run: makeRun(stopped('failed'), remake), title: '古い駅', can_continue: true },
+  ]);
+  renderAt(<App />);
+  const source = await openStream();
+  source.send({ seq: 1, type: 'status', status: 'failed', error: 'Outage', resets_at: null });
+  source.drop(FakeEventSource.CONNECTING);
+  expect(await screen.findByText('The model is overloaded.')).toBeVisible();
+  expect(screen.getByRole('row', { name: /古い駅 Remake/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });

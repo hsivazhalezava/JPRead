@@ -12,5 +12,6 @@ export const STEP_STATES: Record<StepState, StateWords> = {
   failed: { sign: '✗', word: 'Failed' },
   active: { sign: '…', word: 'Working' },
   stopped: { sign: '■', word: 'Stopped here' },
+  skipped: { sign: '–', word: 'Skipped' },
   pending: { sign: '○', word: 'Not reached' },
 };

@@ -193,3 +193,18 @@ it('skips the sentences without audio', async () => {
   fireEvent.ended(audio());
   expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
 });
+
+it('leaves the keys to an open dialog', () => {
+  render(
+    <>
+      <Wrapper />
+      <dialog open>
+        <button>Cancel</button>
+      </dialog>
+    </>,
+  );
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: ' ' });
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+  expect(timesPlayed()).toBe(0);
+  expectSentence(1);
+});

@@ -32,12 +32,15 @@ const KEY_ACTIONS: Record<string, keyof PlayerActions> = {
   '=': 'faster',
 };
 
+/** The player is behind it then, and the keys are for the dialog. */
+const isDialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
+
 const isShortcut = (event: KeyboardEvent): boolean => {
   return event.ctrlKey || event.metaKey || event.altKey;
 };
 
-/** Space, the arrows, - and + anywhere on the page, except where the learner types. The arrows also
- *  not in a book. */
+/** Space, the arrows, - and + anywhere on the page, except where the learner types and while
+ *  a dialog is open. The arrows also not in a book. */
 export const usePlayerKeys = (actions: PlayerActions): void => {
   // A clicked button keeps the focus, but Space should still play. Only for someone who moves
   // through the page with Tab does Space belong to the focused button.
@@ -52,7 +55,7 @@ export const usePlayerKeys = (actions: PlayerActions): void => {
     if (event.key === 'Tab') tabbing.current = true;
     const action = KEY_ACTIONS[event.key];
     if (!action || isShortcut(event) || within(event.target, TYPING)) return;
-    if (belongsToButton(event) || belongsToBook(event)) return;
+    if (isDialogOpen() || belongsToButton(event) || belongsToBook(event)) return;
     actions[action]();
     event.preventDefault();
     event.stopPropagation();
