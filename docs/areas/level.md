@@ -65,7 +65,7 @@ There is no official list, so levels are estimates. The learner supplies the lis
 
 - Many ordinary words (サッカー, 容疑者) have no JLPT level, so a single one must not fail a draft. A share of the distinct content words may be unlisted (`max_unlisted_share`). The model's opinion of them is only a warning.
 - Words are counted once each, not per occurrence. In an article about an arrest, 容疑者 alone was almost half of the unlisted share.
-- Not counted: proper nouns, katakana words Sudachi does not know (mostly foreign names), SCP terms, and topic words with their parts.
+- Not counted: hiragana in brackets after kanji, as in 真摯（しんし） and 彼（ら）, proper nouns, katakana words Sudachi does not know (mostly foreign names), SCP terms, and topic words with their parts.
 - The feedback says how many words to replace, and to keep names. Given only a list, the model replaced nearly everything: 厚生労働省 became 国の役所.
 
 Rejected:

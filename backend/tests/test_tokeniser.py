@@ -78,6 +78,23 @@ def test_reading_of_nani(text: str, reading: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("選手（アメリカ）が", ["選手"]),
+        ("選手（男子）が", ["選手", "男子"]),
+        ("真摯（しんし）な人", ["真摯", "人"]),
+        ("真摯(しんし)な人", ["真摯", "人"]),
+        ("彼（ら）の一生懸命（いっしょうけんめい）", ["彼", "一生懸命"]),
+        ("ここ（いえ）の人", ["ここ", "いえ", "人"]),  # not after kanji
+    ],
+)
+def test_brackets_are_not_part_of_the_word_before(text: str, words: list[str]) -> None:
+    tokens = tokenize(text)
+    assert "".join(t.surface for t in tokens) == text
+    assert [t.surface for t in tokens if t.is_content_word] == words
+
+
+@pytest.mark.parametrize(
     ("word", "reading", "shown"),
     [
         ("ヘリコプター", "へりこぷたー", "ヘリコプター"),

@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import takewhile
 
-from sudachipy import Dictionary, Morpheme, SplitMode, Tokenizer
+from sudachipy import Config, Dictionary, Morpheme, SplitMode, Tokenizer
 
 from digest.grading.counters import counts_things
 
@@ -42,6 +42,20 @@ _LATIN_OR_DIGIT = re.compile(r"^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.,%％\-ー]+$")
 # Text blacked out on purpose in SCP works. Sudachi would take it for a word, together with the
 # full stop before it.
 _REDACTION = re.compile(r"(█+)")
+# Hiragana in brackets after kanji: a reading, 真摯（しんし）, or a note, 彼（ら）.
+_KANA_IN_BRACKETS = re.compile(r"(?<=[一-鿿々〆ヶ][（(])[ぁ-ゖー]+(?=[）)])")
+_SYMBOL = ("補助記号", "一般")
+
+# Sudachi's default plugins for the input, without IgnoreYomigana: that one joins up to 4 kana in
+# brackets to the word before, also a note, so that 選手（アメリカ） was one word.
+_INPUT_PLUGINS = [
+    {"class": "com.worksap.nlp.sudachi.DefaultInputTextPlugin"},
+    {
+        "class": "com.worksap.nlp.sudachi.ProlongedSoundMarkPlugin",
+        "prolongedSoundMarks": ["ー", "-", "⁓", "〜", "〰"],
+        "replacementSymbol": "ー",
+    },
+]
 
 _NAN_BEFORE = tuple("たちつてとだぢづでどなにぬねの")
 _NAN_EXCEPTIONS = {"に": False, "じゃ": True, "ぞ": True}  # 何に, 何じゃ, 何ぞ
@@ -122,7 +136,7 @@ def shown_reading(word: str, reading: str) -> str:
 
 @lru_cache(maxsize=1)
 def _dictionary() -> Dictionary:
-    return Dictionary(dict="core")
+    return Dictionary(config=Config(system="core", inputTextPlugin=_INPUT_PLUGINS))
 
 
 _per_thread = threading.local()
@@ -229,8 +243,26 @@ def _nani(after: Token | None) -> str:
     return "なん" if nan else "なに"
 
 
+def _kana_in_brackets_as_symbols(text: str, tokens: list[Token]) -> list[Token]:
+    """Make hiragana in brackets after kanji one symbol, so that it does not count as a word."""
+    kana_at = {m.start(): m[0] for m in _KANA_IN_BRACKETS.finditer(text)}
+    out = []
+    position = 0
+    kana_end = 0
+    for token in tokens:
+        if position in kana_at:
+            kana = kana_at[position]
+            kana_end = position + len(kana)
+            out.append(Token(kana, kana, kana, kana, _SYMBOL, surface_reading=kana))
+        elif position >= kana_end:
+            out.append(token)
+        position += len(token.surface)
+    return out
+
+
 def tokenize(text: str) -> list[Token]:
-    """Tokenise in Sudachi mode C. A redaction (██) is a symbol.
+    """Tokenise in Sudachi mode C. A redaction (██) is a symbol, and so is hiragana in brackets
+    after kanji: 真摯（しんし）.
 
     Args:
         text: Japanese text.
@@ -241,7 +273,7 @@ def tokenize(text: str) -> list[Token]:
     out = []
     for i, part in enumerate(_REDACTION.split(text)):
         if i % 2:
-            out.append(Token(part, part, part, "", ("補助記号", "一般")))
+            out.append(Token(part, part, part, "", _SYMBOL))
         elif part:
             out += _tokenize(part)
     return out
@@ -258,4 +290,4 @@ def _tokenize(text: str) -> list[Token]:
         if token.surface == "何" and token.pos[0] == "代名詞":
             reading = _nani(out[i + 1] if i + 1 < len(out) else None)
             out[i] = replace(token, reading=reading, surface_reading=reading)
-    return out
+    return _kana_in_brackets_as_symbols(text, out)

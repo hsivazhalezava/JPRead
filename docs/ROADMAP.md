@@ -14,12 +14,13 @@ Open work only. How to work with this list is in [README.md](README.md). Items w
 - **Hide the player in Read and Translate.** A way to collapse the player bar, for more room. The UI is still to be decided. The audio and the player's keys should go on while it is hidden.
 - **[Evaluation sets](features/evaluation-sets.md):** separate articles for each set, harder cases, new sets, and current reports and baselines for all of them.
 - **[Langfuse sync](features/langfuse-sync.md):** prompts and evaluation cases. After the evaluation sets, because their cases will change.
-- **Correct wrong furigana.** By hand, for names and what [word readings](features/word-readings.md) misses. `data/readings.yaml` corrects the audio only (D22). Known cases, all without a safe rule: 宇宙人 (うちゅうにん), also ブラジル人 and 台湾人; 超能力者 (ちょうのうりょくもの); 五分五分 (ごふんごふん); 何曜日 (なんようひ); 三碧（ぞうへき） (さんぺき).
+- **Correct wrong furigana.** By hand, for names and what [word readings](features/word-readings.md) misses. `data/readings.yaml` corrects the audio only (D22). Known cases, all without a safe rule: 宇宙人 (うちゅうにん), also ブラジル人 and 台湾人; 超能力者 (ちょうのうりょくもの); 五分五分 (ごふんごぶん); 何曜日 (なんようひ); 三碧（ぞうへき） (さんぺき); 一列 (かずなみ); 二人三脚 (ふたりさんきゃく); 一期一会 (いっきいちえ); 四六時中 (よんじゅうろくじちゅう); 七転び八起き (はちおき).
+- **More number readings by rule.** Wrong now: 四つ, 六つ and 八つ (よんつ, むいつ, ようつ), 何時に (いつに), 一日中 (いちにちちゅう), 二、三日 (に、みっか). In the audio only: 一部屋 (いちへや), 三分の一 (さんぷんのいち), 月1日 (つきついたち). The "!" does not show wrong numbers in the audio (D45).
 - **[Private texts use main](features/private-main.md):** pasted texts, and later private sources, never go to the free tier. Until then, the owner makes `main` active before using a private text. Needed before any new private source.
 
 ## Later
 
-- **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several. 何 and 1日 are done. Readings in brackets can be done at any time, the rest waits for `onnxruntime` on Python 3.15.
+- **[Word readings](features/word-readings.md):** the reading that fits the sentence, for words such as 市場 that have several. 何 and 1日 are done, and brackets are no longer part of the word before them. The readings an author gives in brackets can be done at any time, the rest waits for `onnxruntime` on Python 3.15.
 - **[Scheduler](features/scheduler.md):** today's lesson is made by itself once a day, from a random source. Until then, lessons are made by hand.
 - **Weekly rotation of sources.** A source for each day of the week. Needs the scheduler. To be decided again when there are more sources, because a week may have too few days for them. Settings has a placeholder for it (`PlannedSettings.tsx`).
 - New sources

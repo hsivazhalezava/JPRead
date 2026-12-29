@@ -42,7 +42,9 @@ def _expected(tokens: list[Token]) -> str:
         number = t.pos[1] == "数詞"
         counter = after_number and (t.pos[0] == "接尾辞" or "助数詞可能" in t.pos)
         after_number = number
-        if t.pos[0] in ("補助記号", "記号", "空白"):
+        silent = t.pos[0] in ("補助記号", "記号", "空白")
+        # The voice says hiragana in brackets, which the tokeniser makes a symbol.
+        if silent and not re.fullmatch(r"[ぁ-ゖー]+", t.surface):
             continue
         reading = _katakana(t.surface_reading)
         if number or counter or not re.fullmatch(r"[ァ-ヺー]+", reading):

@@ -50,6 +50,7 @@ Langfuse is optional and not part of the repo: set the address and keys of your 
 - Never switch model or provider automatically. The one exception is the grammar check of `lite`, which has a `fallback` (D41).
 - Graph state is plain JSON, not Pydantic objects, so old checkpoints still resume.
 - Code is synchronous on purpose
+- When updating `sudachipy`, compare `inputTextPlugin` in its `resources/sudachi.json` with `_INPUT_PLUGINS` in `digest/grading/tokeniser.py`. Our list replaces the default one, so a new or changed default plugin does not reach us by itself. Only `IgnoreYomiganaPlugin` is left out on purpose.
 - Prompts are in `prompts/`. Bump `version:` when you change one; it tags the traces. A new delimiter tag for untrusted text must be added to `_DELIMITER_TAGS` in `digest/prompts.py`.
 - Never start `digest eval` on your own, also not in Docker, a script or a subagent. The owner runs it, or asks for it in the conversation. `.claude/settings.json` makes Claude Code ask first.
 - A prompt change is accepted only after its evaluation set was compared with the baseline in `evals/baselines/`. Say which set is needed and leave the run to the owner.
