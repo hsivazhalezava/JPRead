@@ -3,11 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { BookPlayer } from './BookPlayer';
+import type { PlayerLayout } from './PlayerFrame';
 
 const audio = () => instance(screen.getByTestId('audio'), HTMLAudioElement);
 
-const show = (duration = 291) => {
-  render(<BookPlayer url="/book.mp3" layout="large" />);
+const show = (duration = 291, layout: PlayerLayout = 'large') => {
+  render(<BookPlayer url="/book.mp3" layout={layout} />);
   Object.defineProperty(audio(), 'duration', { value: duration });
   fireEvent.loadedMetadata(audio());
 };
@@ -32,6 +33,14 @@ it('says when the narration cannot be loaded, and loads it again on request', as
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(vi.mocked(HTMLMediaElement.prototype).load.mock.calls).toHaveLength(1);
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('shows the hidden bar when the narration cannot be loaded', () => {
+  show(291, 'bar');
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+  fireEvent.error(audio());
+  expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+  expect(position()).toBeVisible();
 });
 
 it('shows the position and moves with the slider and the buttons', async () => {

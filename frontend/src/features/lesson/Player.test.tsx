@@ -142,6 +142,7 @@ it('keeps the same audio, its speed and its mode when the layout changes', async
   await userEvent.click(screen.getByRole('button', { name: 'Play' }));
 
   rerender(<Wrapper layout="bar" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
   expect(audio()).toBe(before);
   expect(timesPlayed()).toBe(1);
   expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
@@ -151,6 +152,68 @@ it('keeps the same audio, its speed and its mode when the layout changes', async
     'true',
   );
   expect(screen.queryByLabelText('Go to sentence')).not.toBeInTheDocument();
+});
+
+it('hides the bar at first, and shows and hides it with one button', async () => {
+  render(<Wrapper layout="bar" />);
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+
+  const toggle = screen.getByRole('button', { name: 'Show player' });
+  toggle.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('slider', { name: 'Position' })).toBeVisible();
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAccessibleName('Hide player');
+
+  await userEvent.keyboard('{Enter}');
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+  expect(toggle).toHaveFocus();
+});
+
+it('has no button to hide the large player', () => {
+  render(<Wrapper />);
+  expect(screen.queryByRole('button', { name: 'Hide player' })).not.toBeInTheDocument();
+});
+
+it('goes on playing while the bar is hidden, also to the next sentence', async () => {
+  render(<Wrapper layout="bar" />);
+  const before = audio();
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
+  await userEvent.click(screen.getByRole('button', { name: '1.25x' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+  const pause = vi.mocked(HTMLMediaElement.prototype).pause.mock.calls.length;
+
+  await userEvent.click(screen.getByRole('button', { name: 'Hide player' }));
+  expect(audio()).toBe(before);
+  expect(timesPlayed()).toBe(1);
+  expect(vi.mocked(HTMLMediaElement.prototype).pause.mock.calls).toHaveLength(pause);
+  fireEvent.ended(audio());
+  expect(audio()).toHaveAttribute('src', '/api/audio/2.wav');
+  expect(audio().playbackRate).toBe(1.25);
+  expect(timesPlayed()).toBe(2);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
+  expectSentence(2);
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
+it('works from the keyboard while the bar is hidden', async () => {
+  render(<Wrapper layout="bar" />);
+  await userEvent.keyboard(' ');
+  expect(timesPlayed()).toBe(1);
+  await userEvent.keyboard('{ArrowRight}');
+  expect(audio()).toHaveAttribute('src', '/api/audio/2.wav');
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(audio()).toHaveAttribute('src', '/api/audio/1.wav');
+  await userEvent.keyboard('-');
+  expect(audio().playbackRate).toBe(0.75);
+  await userEvent.keyboard('++');
+  expect(audio().playbackRate).toBe(1.25);
+
+  await userEvent.keyboard(' ');
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
 });
 
 it('goes to a typed sentence on Enter, and leaves the keys to the field', async () => {

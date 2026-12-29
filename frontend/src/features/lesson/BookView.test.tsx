@@ -212,6 +212,7 @@ it('turns the pages with Left and Right once the book is clicked, and moves the 
   await shown('Pages 2-3 of 4');
   expect(audio().currentTime).toBe(0);
 
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
   await userEvent.click(screen.getByRole('button', { name: 'Forward 10 seconds' }));
   await userEvent.keyboard('{ArrowRight}');
   expect(audio().currentTime).toBe(20);

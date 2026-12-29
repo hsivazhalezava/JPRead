@@ -12,10 +12,10 @@ import { IconButton } from '../../components/IconButton';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { classNames } from '../../utils/classNames';
 import styles from './Player.module.css';
-import { PauseIcon, PlayIcon } from './PlayerIcons';
+import { ChevronIcon, PauseIcon, PlayIcon, SoundIcon } from './PlayerIcons';
 import { SPEEDS, usePlayerKeys } from './usePlayerKeys';
 
-/** A card in Listen, a bar at the bottom in the other steps. */
+/** A card in Listen. In the other steps a bar at the bottom, or only the button that shows it. */
 export type PlayerLayout = 'large' | 'bar';
 
 const SPEED_OPTIONS = SPEEDS.map((value) => ({ value, label: `${value}x` }));
@@ -87,6 +87,7 @@ export const PlayerFrame = ({
   const audio = useRef<HTMLAudioElement>(null);
   useImperativeHandle<HTMLAudioElement | null, HTMLAudioElement | null>(ref, () => audio.current);
   const [speed, setSpeed] = useState(1);
+  const [barOpen, setBarOpen] = useState(false);
   const { src } = audioProps;
 
   useEffect(() => {
@@ -125,6 +126,8 @@ export const PlayerFrame = ({
   });
 
   const large = layout === 'large';
+  // A message, such as an error, always shows the bar.
+  const collapsed = !large && !barOpen && !notes;
   const buttonSize = large ? 'large' : 'medium';
   const slider = (
     <input
@@ -175,9 +178,22 @@ export const PlayerFrame = ({
 
   // The audio element comes first in both layouts, so it stays the same one.
   return (
-    <section className={large ? styles.large : styles.bar} aria-label="Player">
+    <section
+      className={large ? styles.large : collapsed ? styles.collapsed : styles.bar}
+      aria-label="Player"
+    >
       <audio ref={audio} preload="auto" data-testid="audio" {...audioProps} />
-      {large ? (
+      {!large && !notes && (
+        <div className={styles.toggle}>
+          <IconButton
+            label={barOpen ? 'Hide player' : 'Show player'}
+            onClick={() => setBarOpen(!barOpen)}
+          >
+            {barOpen ? <ChevronIcon up={false} /> : <SoundIcon />}
+          </IconButton>
+        </div>
+      )}
+      {large && (
         <>
           <div className={styles.row}>
             <div>
@@ -203,7 +219,8 @@ export const PlayerFrame = ({
             <span>Space: play or pause. Left and Right: {arrows}. - and +: speed.</span>
           </div>
         </>
-      ) : (
+      )}
+      {!large && !collapsed && (
         <>
           {buttons}
           <span className={styles.position}>

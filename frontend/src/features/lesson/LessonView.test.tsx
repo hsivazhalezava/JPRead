@@ -194,6 +194,7 @@ it('leaves the arrow keys to the rating, not to the player', async () => {
   const rated = accept('post', '/lessons/run1/rating', { rating: 'right' });
   show(makeLesson({ rating: 'too_easy', progress: DONE }), '/?step=translate');
   await openColumn('Your translations');
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
   screen.getByRole('radio', { name: 'Too easy' }).focus();
   await userEvent.keyboard('{ArrowRight}');
   await expect.poll(() => rated).toEqual([{ rating: 'right' }]);
@@ -256,10 +257,33 @@ it('keeps playing when the step changes', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Play' }));
   await userEvent.click(screen.getByRole('button', { name: 'Next: Read' }));
   expect(screen.getByTestId('audio')).toBe(audio);
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
   expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: '1. Listen' }));
   expect(screen.getByTestId('audio')).toBe(audio);
   expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
+it('keeps the player bar open or hidden when the step changes', async () => {
+  show(makeLesson(), '/?step=read');
+  await userEvent.click(screen.getByRole('button', { name: 'Show player' }));
+  await userEvent.click(screen.getByRole('button', { name: '3. Translate' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Hide player' }));
+  await userEvent.click(screen.getByRole('button', { name: '1. Listen' }));
+  expect(screen.getByRole('slider', { name: 'Position' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: '2. Read' }));
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+});
+
+it('marks the current sentence in Read while the player is hidden', async () => {
+  const { container } = show(makeLesson(), '/?step=read');
+  const marked = () => container.querySelector('p [aria-current]')?.textContent;
+  const first = marked();
+  expect(first).toBeTruthy();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(marked()).toBeTruthy();
+  expect(marked()).not.toBe(first);
+  expect(screen.getByRole('button', { name: 'Show player' })).toBeVisible();
 });
 
 it('keeps making the audio when the step changes', async () => {

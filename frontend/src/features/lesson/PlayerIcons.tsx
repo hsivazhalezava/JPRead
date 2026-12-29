@@ -14,6 +14,9 @@ export const PlayIcon = () => <Icon path="M8 5v14l11-7z" />;
 export const PauseIcon = () => <Icon path="M7 5h4v14H7zM13 5h4v14h-4z" />;
 export const PreviousIcon = () => <Icon path="M6 5h2v14H6zM20 5v14L9 12z" />;
 export const NextIcon = () => <Icon path="M16 5h2v14h-2zM4 5v14l11-7z" />;
+export const SoundIcon = () => (
+  <Icon path="M3 9v6h4l5 5V4L7 9zM14 7.5v9a5 5 0 0 0 0-9zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" />
+);
 export const FullScreenIcon = () => (
   <Icon path="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z" />
 );

@@ -61,7 +61,7 @@ Text and layout:
 
 Player:
 - Every source uses the same controls, `PlayerFrame`. `Player` moves by sentence, `BookPlayer` (Tadoku, one recording) by 10 seconds.
-- `PlayerFrame` has two layouts, a card in Listen and a bar in the other steps. `LessonFrame` keeps the player at the same place in the tree in both, so that the audio goes on when the step changes. Do not give it a key or wrap it in only one of them.
+- `PlayerFrame` has two layouts, a card in Listen and a bar in the other steps. The bar is hidden behind a button until it is opened, but the audio and the keys go on. `LessonFrame` keeps the player at the same place in the tree in both, so that the audio goes on when the step changes. Do not give it a key or wrap it in only one of them.
 - A lesson with some audio has the player, which skips the sentences without any.
 - Full keyboard control: play/pause, previous/next sentence, speed. Buttons get accessible names and visible focus.
 - Show the voice credit in the player as `VOICEVOX:剣崎雌雄`.

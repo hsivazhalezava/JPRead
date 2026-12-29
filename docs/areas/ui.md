@@ -90,6 +90,7 @@ Where the app differs on purpose:
 - In the graph of a remake, the skipped steps say "Skipped". Their details give the reason.
 - Level and rating are real radio inputs that look like buttons.
 - The player's keys work anywhere on the page, except where the learner types and while a dialog is open (`usePlayerKeys`). After a click in a book, Left and Right turn its pages instead of moving the narration (owner, 2026-12-27). Zoomed pages that have the focus and are wider than the window scroll instead.
+- The player bar is hidden at first in Read and Translate, also for a book, for more room (owner, 2026-12-29). The mockup always shows it. A button in the left margin, where it covers no text, shows and hides it. The choice lasts while the lesson is open. A narration that cannot be loaded brings the bar back, so that its message is seen.
 - A Tadoku book is shown with the JLPT level that Tadoku gives for it ("about N4"). Level 0 has none, so it keeps its own name.
 - A book keeps its page list and zoom buttons from before v3, with zoom up to 200% in steps of 25% and no "Fit to window" (owner, 2026-12-27). Zoom and full screen are on the left, as in the mockup.
 - A book can be read on the full screen, which the mockup does not have. The player is not shown there, but plays on, and Space, - and + still work.
