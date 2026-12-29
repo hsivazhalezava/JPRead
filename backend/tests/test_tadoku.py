@@ -366,7 +366,9 @@ def test_no_path_in_the_graph_leads_from_a_book_to_the_simplifier(settings: Sett
         todo += [e.target for e in edges if e.source == node and e.target not in reached]
     assert reached == {"pick_book", "package", "__end__"}
     # The other sources do reach it, so the walk works.
-    assert {e.target for e in edges if e.source == START} == {"curator", "pick_book"}
+    # A remake starts at one of the last three. A book cannot be remade (test_remake.py).
+    starts = {"curator", "pick_book", "simplifier", "translator", "finalize"}
+    assert {e.target for e in edges if e.source == START} == starts
     assert any(e.target == "simplifier" for e in edges)
 
 

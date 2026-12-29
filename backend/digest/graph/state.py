@@ -25,6 +25,7 @@ class LessonState(TypedDict, total=False):
     source: str
     target_level: Literal["N5", "N4", "N3", "N2", "N1"]
     mode: str
+    remake: bool  # makes a saved lesson again. Missing in other runs
     catalog_item_id: str | None  # None after a text was left out, until the next choice
     article: dict | None  # digest.models.Article as JSON. None like catalog_item_id
     book: dict  # digest.sources.tadoku.TadokuBook as JSON, only for Tadoku

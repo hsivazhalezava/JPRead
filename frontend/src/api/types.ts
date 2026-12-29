@@ -139,7 +139,7 @@ export interface KnownNote {
 
 export interface LessonSummary {
   id: string;
-  article_id: string; // the same for all parts of one text
+  article_id: string; // the same for all parts of one text, and for all versions of a part
   lesson_date: string;
   source: Source;
   title: string;

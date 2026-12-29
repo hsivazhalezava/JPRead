@@ -254,6 +254,24 @@ class Settings:
         """
         return {name: self.step(name).spec.model for name in RUN_STEPS}
 
+    def with_profile(self, profile: Profile) -> Settings:
+        """These settings with another profile in use.
+
+        Args:
+            profile: The profile.
+
+        Returns:
+            The changed settings.
+
+        Raises:
+            ConfigError: If the profile has no models.
+        """
+        if profile not in self.profiles:
+            raise ConfigError(
+                f"The {profile} profile is not set up. Add it to {self.data_dir}/config.local.yaml."
+            )
+        return replace(self, profile=profile)
+
     def with_fallback(self) -> Settings:
         """These settings with the fallback in place of the model it is for.
 

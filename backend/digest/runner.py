@@ -8,7 +8,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing, contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -55,6 +55,10 @@ class RunLocked(Exception):
 
 class ResumeError(Exception):
     """The run cannot be resumed. The message says why."""
+
+
+class RemakeError(Exception):
+    """The lesson cannot be made again. The message says why."""
 
 
 LOCK_WAIT_SECONDS = 2.0
@@ -176,6 +180,7 @@ class _Run:
     lesson_date: str  # ISO date
     target_level: str
     has_checkpoint: bool = False  # continues from it, instead of from the beginning
+    first_state: dict = field(default_factory=dict)  # what a remake takes from the old run
 
     @property
     def config(self) -> dict:
@@ -190,6 +195,7 @@ def run_lesson(
     lesson_date: date,
     target_level: str,
     resume_run_id: str | None = None,
+    remake_lesson_id: str | None = None,
     progress: Callable[[str], None] = print,
     on_node: Callable[[str, NodeState], None] = lambda name, state: None,
     clients: dict[str, LLMClient] | None = None,
@@ -199,7 +205,8 @@ def run_lesson(
     checkpoint_conn: sqlite3.Connection | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> RunOutcome:
-    """Start a new run, or resume an unfinished one from its last checkpoint.
+    """Start a new run, make a saved lesson again, or resume an unfinished run from its last
+    checkpoint.
 
     The optional arguments after on_node replace the real dependencies in tests. Those that
     are given are not closed here; those built here are.
@@ -207,13 +214,15 @@ def run_lesson(
     Args:
         settings: Settings.
         conn: App database connection.
-        source: Source name. Taken from the stored run when resuming.
+        source: Source name. Taken from the stored run when resuming, and from the lesson in a
+            remake.
         lesson_date: Lesson date. A resumed run moves to it, so that a lesson finished a day
             later is that day's lesson.
         target_level: Target JLPT level. Taken from the stored run when resuming.
         resume_run_id: Run to continue instead of creating a new one. It starts from the
             beginning if it has no checkpoint yet: the server creates the run first, and a
             process can stop before the first checkpoint.
+        remake_lesson_id: Lesson to make again from the same source text, in a new run.
         progress: Receives progress messages.
         on_node: Called when a graph node starts and when it is done.
         clients: LLM clients by short name of the model.
@@ -230,6 +239,7 @@ def run_lesson(
     Raises:
         ResumeError: If resume_run_id does not exist, was started with other models, or is
             for a part that another run has finished since, or ended without a faithful draft.
+        RemakeError: If the lesson cannot be made again. No run is created then.
         WordDataMissing: If words is not given and JMdict or the JLPT list is missing.
     """
     if resume_run_id:
@@ -240,6 +250,9 @@ def run_lesson(
         # None for a book, which goes on whatever the models are.
         settings = _settings_of_run(settings, conn, run.id) or settings
     else:
+        if remake_lesson_id:
+            lesson_to_remake(conn, remake_lesson_id)
+            source = db_lessons.lesson_source(conn, remake_lesson_id)
         settings = settings_for_new_run(settings, conn)
         run = _Run(new_run_id(), source, lesson_date.isoformat(), target_level)
 
@@ -301,6 +314,8 @@ def run_lesson(
                 lesson_date=run.lesson_date,
             )
         else:
+            if remake_lesson_id:
+                run = replace(run, first_state=_source_part(graph, remake_lesson_id))
             db.create_run(
                 conn,
                 run_id=run.id,
@@ -309,6 +324,7 @@ def run_lesson(
                 target_level=run.target_level,
                 mode=settings.profile,
                 models=settings.run_models(),
+                remake_of=remake_lesson_id,
             )
         progress(f"Run {run.id}")
         return _traced_run(deps, graph, run)
@@ -407,6 +423,51 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sq
     return row
 
 
+def lesson_to_remake(conn: sqlite3.Connection, lesson_id: str) -> Lesson:
+    """Load a lesson that is to be made again.
+
+    Args:
+        conn: App database connection.
+        lesson_id: Lesson id.
+
+    Returns:
+        The lesson.
+
+    Raises:
+        RemakeError: If there is no such lesson, it is a book, or a newer one replaced it.
+    """
+    lesson = db_lessons.get_lesson(conn, lesson_id)
+    if lesson is None:
+        raise RemakeError(f"No lesson {lesson_id}.")
+    if lesson.book is not None:
+        raise RemakeError("A Tadoku book is shown unchanged, so it cannot be remade.")
+    if newer := db_lessons.newer_lesson(conn, lesson_id):
+        raise RemakeError(f"Lesson {lesson_id} is outdated. Remake the newer one, {newer}.")
+    return lesson
+
+
+# What split and the steps before it leave in the state.
+_SOURCE_PART = (
+    "catalog_item_id",
+    "article",
+    "part_index",
+    "parts_total",
+    "source_text",
+    "marked_text",
+)
+
+
+def _source_part(graph: CompiledStateGraph, lesson_id: str) -> dict:
+    """First state of a remake: the source part of the lesson, from the checkpoint of its run."""
+    values = graph.get_state({"configurable": {"thread_id": lesson_id}}).values
+    if missing := [key for key in _SOURCE_PART if key not in values]:
+        raise RemakeError(
+            f"The source text of lesson {lesson_id} is not in its checkpoint "
+            f"(missing: {', '.join(missing)}), so it cannot be remade."
+        )
+    return {"remake": True} | {key: values[key] for key in _SOURCE_PART}
+
+
 def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: _Run) -> None:
     """Stop if the run ended for good, or before spending requests on a part that a newer run
     has already finished."""
@@ -485,6 +546,7 @@ def _invoke(deps: Deps, graph: CompiledStateGraph, run: _Run, trace_url: str | N
             "grade_reports": [],
             "repairs_used": 0,
             "status": RunStatus.RUNNING.value,
+            **run.first_state,
         }
     try:
         final = graph.invoke(graph_input, run.config)

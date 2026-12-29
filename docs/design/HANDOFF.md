@@ -445,7 +445,6 @@ These values stand in for real data and shouldn't be taken as real.
 ## Still open
 
 - **Delete lessons:** only the small red × exists. Restore, the "Deleted" list and the rule that a lesson being remade can't be deleted are not designed yet.
-- **Remake dates:** the remake is a new lesson, and the old one moves to Outdated lessons. Which date the new lesson shows (the new date, or the old lesson's date) is not decided. The design shows the new date (26 Dec).
 - **Scheduler:** that opening one of the unopened lessons, or making one, starts the daily lessons again is an assumption. So is the wording of the "scheduler on" paused text.
 - **Tadoku book title:** needed.
 - **"~N3":** whether "~N3" should replace "about N3" outside the Library tables.

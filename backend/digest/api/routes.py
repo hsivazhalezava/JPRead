@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from digest import db, db_articles, db_lessons
+from digest import db, db_articles, db_lessons, delete
 from digest.api.jobs import article_failed, run_out, unfinished_runs
 from digest.api.route_helpers import (
     Conn,
@@ -66,7 +66,6 @@ from digest.api.schemas import (
 )
 from digest.coach import coach_lesson
 from digest.config import STEPS, ConfigError, Level
-from digest.delete import delete_text
 from digest.export import words_csv
 from digest.grading.glossary import dictionary_meaning
 from digest.grading.grammar import same_pattern
@@ -294,11 +293,12 @@ def lesson(lesson_id: str, conn: Conn) -> LessonOut:
 
 @router.delete("/lessons/{lesson_id}", status_code=204)
 def delete_lesson(lesson_id: str, ctx: Ctx, conn: Conn, offer_again: bool = False) -> None:
-    """Delete the text of a lesson, with the lessons of all its parts and its stopped runs. Saved
-    and known words and grammar stay.
+    """Delete a lesson. Saved and known words and grammar stay.
 
-    With offer_again, new lessons can use the text again, from its first part. Without it, the
-    text does not come up again, and a pasted text is erased.
+    If the same part has another version, only this one is deleted, with its unfinished remakes, and
+    offer_again has no effect. Otherwise the whole text is deleted, with the lessons of all its
+    parts and its stopped runs. With offer_again, new lessons can then use the text again, from its
+    first part. Without it, the text does not come up again, and a pasted text is erased.
     \f
 
     Args:
@@ -311,7 +311,7 @@ def delete_lesson(lesson_id: str, ctx: Ctx, conn: Conn, offer_again: bool = Fals
         HTTPException: 404 if there is no such lesson, 409 while a lesson is being made.
     """
     try:
-        delete_text(ctx.settings, conn, lesson_id, offer_again=offer_again)
+        delete.delete_lesson(ctx.settings, conn, lesson_id, offer_again=offer_again)
     except LookupError as e:
         raise HTTPException(404, str(e)) from None
     except RunLocked:

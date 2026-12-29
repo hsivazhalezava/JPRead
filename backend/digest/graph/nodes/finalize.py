@@ -38,7 +38,7 @@ def _attribution(article: Article, adapted: bool) -> str:
 
 
 def finalize(state: LessonState, deps: Deps) -> dict:
-    """Save the lesson, update the catalog and record scores.
+    """Save the lesson, update the catalog and record scores. A remake does not change the catalog.
 
     Args:
         state: Graph state.
@@ -92,9 +92,14 @@ def finalize(state: LessonState, deps: Deps) -> dict:
     )
     # The lesson first: a crash in between must not mark the part done without a lesson.
     db_lessons.save_lesson(deps.conn, lesson)
-    db_articles.finish_part(
-        deps.conn, state["catalog_item_id"], parts_done=lesson.part, parts_total=lesson.parts_total
-    )
+    # Its part is finished already. Even a new updated_at could change which text is continued next.
+    if not state.get("remake"):
+        db_articles.finish_part(
+            deps.conn,
+            state["catalog_item_id"],
+            parts_done=lesson.part,
+            parts_total=lesson.parts_total,
+        )
 
     if report:
         deps.tracer.score(deps.trace, "level_pass", 1.0 if report.passed else 0.0)
@@ -112,12 +117,16 @@ def finalize(state: LessonState, deps: Deps) -> dict:
 
 
 def give_up_part(state: LessonState, deps: Deps) -> None:
-    """Record that this run made no lesson from its part, and say what new runs will do.
+    """Record that this run made no lesson from its part, and say what new runs will do. A failed
+    remake is not recorded, because the part has a lesson.
 
     Args:
         state: Graph state.
         deps: Node dependencies.
     """
+    if state.get("remake"):
+        deps.progress("The lesson it was started from stays as it is.")
+        return
     part = state.get("part_index", 0)
     given_up = db_articles.fail_part(
         deps.conn,

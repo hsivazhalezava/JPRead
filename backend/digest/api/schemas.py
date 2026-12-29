@@ -122,7 +122,7 @@ class MeaningOut(BaseModel):
 
 class LessonSummary(BaseModel):
     id: str
-    article_id: str  # lessons with the same one are parts of one text and are deleted together
+    article_id: str  # the same for all parts of one text, and for all versions of a part
     lesson_date: date
     source: Source
     title: str

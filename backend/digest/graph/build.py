@@ -5,6 +5,8 @@ curator -> content_check -> split -> simplifier -> guardrail -> grader -> fideli
 back to the curator. Guardrail, grader and fidelity send a draft back to the simplifier, and reject
 ends a run in which no draft is faithful to the source.
 
+A remake of a saved lesson starts after split, with the source part of that lesson.
+
 Tadoku books may not be changed, so they have a path of their own: pick_book -> package.
 """
 
@@ -80,7 +82,8 @@ def _summary(update: dict) -> dict:
 
 
 def route_source(state: LessonState) -> str:
-    """Keep Tadoku books away from every step that reads or changes text.
+    """Keep Tadoku books away from every step that reads or changes text, and start a remake after
+    split, because its text is chosen already.
 
     Args:
         state: Graph state.
@@ -88,6 +91,8 @@ def route_source(state: LessonState) -> str:
     Returns:
         Name of the first node.
     """
+    if state.get("remake"):
+        return route_after_split(state)
     return "pick_book" if state["source"] == Source.TADOKU else "curator"
 
 
@@ -193,12 +198,13 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver | None = None) -> 
         ("finalize", finalize),
     ):
         g.add_node(name, _traced(name, fn, deps))
-    g.add_conditional_edges(START, route_source, ["curator", "pick_book"])
+    after_split = ["simplifier", "translator", "finalize"]
+    g.add_conditional_edges(START, route_source, ["curator", "pick_book", *after_split])
     g.add_edge("pick_book", "package")
     g.add_edge("package", END)
     g.add_edge("curator", "content_check")
     g.add_conditional_edges("content_check", route_after_content_check, ["curator", "split"])
-    g.add_conditional_edges("split", route_after_split, ["simplifier", "translator", "finalize"])
+    g.add_conditional_edges("split", route_after_split, after_split)
     g.add_edge("simplifier", "guardrail")
     g.add_edge("guardrail", "grader")
     g.add_conditional_edges(

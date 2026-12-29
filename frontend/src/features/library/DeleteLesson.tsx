@@ -26,7 +26,10 @@ export const DeleteLesson = ({ lesson, allLessons, onClose, onDeleted }: DeleteL
   const [deleted, setDeleted] = useState<LessonSummary | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const deletedNote = useRef<HTMLDivElement>(null);
-  const lessons = allLessons.filter((l) => l.article_id === lesson?.article_id);
+  const ofText = allLessons.filter((l) => l.article_id === lesson?.article_id);
+  // As on the server: while its part has another version, a lesson is deleted alone.
+  const hasOtherVersion = ofText.some((l) => l.part === lesson?.part && l.id !== lesson.id);
+  const lessons = lesson && hasOtherVersion ? [lesson] : ofText;
 
   // The button that opened the dialog goes with its row, and the keyboard focus with it.
   useEffect(() => {
@@ -50,6 +53,7 @@ export const DeleteLesson = ({ lesson, allLessons, onClose, onDeleted }: DeleteL
           <Question
             lesson={lesson}
             lessons={lessons}
+            hasOtherVersion={hasOtherVersion}
             cancelButton={cancelButton}
             onCancel={onClose}
             onDeleted={() => {
@@ -66,14 +70,22 @@ export const DeleteLesson = ({ lesson, allLessons, onClose, onDeleted }: DeleteL
 
 interface QuestionProps {
   lesson: LessonSummary;
-  /** All lessons of its text, this one too. They are deleted together. */
+  /** The lessons that are deleted: all of its text, or only this one if it has another version. */
   lessons: LessonSummary[];
+  hasOtherVersion: boolean;
   cancelButton: RefObject<HTMLButtonElement | null>;
   onCancel: () => void;
   onDeleted: () => void;
 }
 
-const Question = ({ lesson, lessons, cancelButton, onCancel, onDeleted }: QuestionProps) => {
+const Question = ({
+  lesson,
+  lessons,
+  hasOtherVersion,
+  cancelButton,
+  onCancel,
+  onDeleted,
+}: QuestionProps) => {
   const [offerAgain, setOfferAgain] = useState(false);
   const { busy, error, run } = useAction();
 
@@ -89,14 +101,22 @@ const Question = ({ lesson, lessons, cancelButton, onCancel, onDeleted }: Questi
       <p lang="ja" className={styles.title}>
         {lesson.title}
       </p>
-      <DeletionDetails lesson={lesson} lessons={lessons} />
+      <DeletionDetails lesson={lesson} lessons={lessons} hasOtherVersion={hasOtherVersion} />
       <div className={styles.offer}>
-        <Switch checked={offerAgain} onChange={setOfferAgain} describedBy="text-after-deletion">
-          Offer this {lesson.source === Source.TADOKU ? 'book' : 'text'} again
-        </Switch>
-        <p id="text-after-deletion" className={styles.note}>
-          {textAfterDeletion(lesson, lessons, offerAgain)}
-        </p>
+        {hasOtherVersion ? (
+          <p className={styles.note}>
+            Only this version is deleted. The text has another one, which stays.
+          </p>
+        ) : (
+          <>
+            <Switch checked={offerAgain} onChange={setOfferAgain} describedBy="text-after-deletion">
+              Offer this {lesson.source === Source.TADOKU ? 'book' : 'text'} again
+            </Switch>
+            <p id="text-after-deletion" className={styles.note}>
+              {textAfterDeletion(lesson, lessons, offerAgain)}
+            </p>
+          </>
+        )}
         <p className={styles.warning}>This cannot be undone.</p>
       </div>
       <ErrorText error={error} />

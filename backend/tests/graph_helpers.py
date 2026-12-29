@@ -38,6 +38,8 @@ def run(
     level: str = "N3",
     source: str = "wikinews",
     resume: str | None = None,
+    remake: str | None = None,
+    day: date = date(2026, 12, 17),
     cp: sqlite3.Connection | None = None,
     speech: FakeSpeech | None = None,
     tracer: Tracer | None = None,
@@ -56,6 +58,8 @@ def run(
         level: Target level.
         source: Source of a new run.
         resume: Run id to resume.
+        remake: Id of a lesson to make again.
+        day: Lesson date.
         cp: Checkpoint connection. In memory by default.
         speech: Speech engine. Down by default.
         tracer: Tracer. A no-op one by default.
@@ -89,9 +93,10 @@ def run(
             settings,
             conn,
             source=source,
-            lesson_date=date(2026, 12, 17),
+            lesson_date=day,
             target_level=level,
             resume_run_id=resume,
+            remake_lesson_id=remake,
             progress=messages.append,
             clients={"main": main, "lite": lite},
             tracer=tracer or Tracer(),

@@ -114,6 +114,13 @@ CREATE TABLE IF NOT EXISTS lessons (
     created_at    TEXT NOT NULL
 );
 
+-- Runs that make a saved lesson again. lesson_id is the lesson they started from. It is cleared if
+-- that lesson is deleted, and the run is still a remake.
+CREATE TABLE IF NOT EXISTS remakes (
+    run_id     TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    lesson_id  TEXT REFERENCES lessons(id) ON DELETE SET NULL
+);
+
 -- A part of a text that ended without a lesson. The part is tried again, up to a limit.
 CREATE TABLE IF NOT EXISTS part_failures (
     item_id     TEXT NOT NULL REFERENCES catalog_items(id),
@@ -231,6 +238,7 @@ def create_run(
     target_level: str,
     mode: str,
     models: dict[str, str],
+    remake_of: str | None = None,
 ) -> None:
     """Record a new run with status "running".
 
@@ -242,6 +250,7 @@ def create_run(
         target_level: Target JLPT level.
         mode: Profile.
         models: Model id by step.
+        remake_of: Id of the lesson this run makes again.
     """
     now = utcnow()
     conn.execute(
@@ -255,6 +264,8 @@ def create_run(
     conn.execute(
         "INSERT INTO run_models (run_id, models) VALUES (?, ?)", (run_id, json.dumps(models))
     )
+    if remake_of:
+        conn.execute("INSERT INTO remakes (run_id, lesson_id) VALUES (?, ?)", (run_id, remake_of))
 
 
 def run_models(conn: sqlite3.Connection, run_id: str) -> dict[str, str] | None:
@@ -364,6 +375,24 @@ def runs_of_source(conn: sqlite3.Connection, source: str) -> list[sqlite3.Row]:
         The run rows.
     """
     return conn.execute("SELECT * FROM runs WHERE source = ?", (source,)).fetchall()
+
+
+def unfinished_remakes(conn: sqlite3.Connection, lesson_ids: Iterable[str]) -> set[str]:
+    """Remakes started from one of these lessons that have not made a lesson.
+
+    Args:
+        conn: Database connection.
+        lesson_ids: Lesson ids.
+
+    Returns:
+        The run ids.
+    """
+    rows = conn.execute(
+        "SELECT run_id FROM remakes WHERE lesson_id IN (SELECT value FROM json_each(?)) "
+        "AND run_id NOT IN (SELECT id FROM lessons)",
+        (json.dumps(list(lesson_ids)),),
+    ).fetchall()
+    return {row["run_id"] for row in rows}
 
 
 def delete_runs(conn: sqlite3.Connection, run_ids: Iterable[str]) -> None:

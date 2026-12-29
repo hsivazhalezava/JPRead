@@ -105,6 +105,30 @@ it('lists the lessons of all parts, also those a filter hides, and removes them 
   expect(sent).toEqual(['/api/lessons/b?offer_again=false']);
 });
 
+it('deletes one of two versions alone, and says that the other one stays', async () => {
+  localStorage.setItem('translations:old', '{}');
+  localStorage.setItem('translations:new', '{}');
+  const sent = acceptDelete();
+  const old = makeSummary({ ...LONG, id: 'old', part: 1 });
+  const partTwo = makeSummary({ ...LONG, id: 'two', part: 2 });
+  const remake = makeSummary({ ...LONG, id: 'new', part: 1, lesson_date: '2026-12-29' });
+  await openLibrary(remake, old, partTwo);
+  const row = screen.getByRole('row', { name: /29 Dec 2026/ });
+  await userEvent.click(within(row).getByRole('button', { name: 'Delete 長い話, part 1' }));
+  const dialog = screen.getByRole('dialog', { name: 'Delete this lesson?' });
+  expect(dialog).toHaveTextContent('Only this version is deleted.');
+  expect(dialog).toHaveTextContent('Remakes started from this lesson');
+  expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('list', { name: 'Lessons of this text' })).toBeNull();
+
+  answer('/lessons', [old, partTwo]);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete lesson' }));
+  await screen.findByText(/^Deleted:/);
+  expect(sent).toEqual(['/api/lessons/new?offer_again=false']);
+  expect(localStorage.getItem('translations:new')).toBeNull();
+  expect(localStorage.getItem('translations:old')).toBe('{}');
+});
+
 it('offers the text again only if asked to, each time anew', async () => {
   const sent = acceptDelete();
   await openLibrary(makeSummary({ ...LONG, part: 1 }));

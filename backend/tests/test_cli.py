@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 
@@ -10,7 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from digest import cli, db, db_articles, db_lessons
-from digest.config import Settings
+from digest.config import Profile, Settings
 from digest.grading.wordlist import WordList
 from digest.models import Lesson, Sentence
 from digest.runner import RunOutcome
@@ -38,6 +40,9 @@ def test_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
         (["run", "--source", "wikivoyage"], "is not one of"),
         (["run", "--date", "17-12-2026"], "--date must be a date"),
         (["run", "--resume", "typo"], "No run typo"),
+        (["run", "--remake", "typo"], "No lesson typo"),
+        (["run", "--remake", "a", "--resume", "b"], "either --remake or --resume"),
+        (["run", "--profile", "lite"], "--profile is only for --remake"),
         (["run"], "digest wordlist fetch"),  # JMdict not downloaded yet
         (["import", "wikinews", "--dump-date", "20200101"], "No pinned Wikinews dump"),
     ],
@@ -136,6 +141,55 @@ def saved_lesson(settings: Settings) -> str:
         )
         db_lessons.save_lesson(conn, lesson)
     return lesson.id
+
+
+def test_a_remake_takes_the_level_of_its_lesson_and_can_use_another_profile(
+    make_settings: Callable[..., Settings],
+    conn: sqlite3.Connection,
+    saved_lesson: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli, "load_settings", lambda: make_settings(LLM_PROFILE="lite"))
+    db.set_setting(conn, "level", "N4")
+    runs: list[tuple] = []
+
+    def fake_run(settings: Settings, *args: object, **kwargs: object) -> RunOutcome:
+        key = settings.api_key("gemini")
+        runs.append((kwargs["remake_lesson_id"], kwargs["target_level"], settings.profile, key))
+        return RunOutcome("r1", "ready", None, None)
+
+    monkeypatch.setattr(cli, "run_lesson", fake_run)
+    remake = ["run", "--remake", saved_lesson]
+    for args in (remake, [*remake, "--level", "N2", "--profile", "main"]):
+        assert CliRunner().invoke(cli.app, args).exit_code == 0
+
+    assert runs == [
+        (saved_lesson, "N3", "lite", "test-free"),
+        (saved_lesson, "N2", "main", "test-paid"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("missing", "message"),
+    [("models", "main profile is not set up"), ("key", "API_KEY_PAID is not set")],
+)
+def test_a_remake_with_a_profile_that_is_not_ready_is_refused_before_it_starts(
+    make_settings: Callable[..., Settings],
+    conn: sqlite3.Connection,
+    saved_lesson: str,
+    monkeypatch: pytest.MonkeyPatch,
+    missing: str,
+    message: str,
+) -> None:
+    settings = make_settings(LLM_PROFILE="lite", API_KEY_PAID="")
+    if missing == "models":
+        settings = replace(settings, profiles={Profile.LITE: settings.profiles[Profile.LITE]})
+    monkeypatch.setattr(cli, "load_settings", lambda: settings)
+
+    result = CliRunner().invoke(cli.app, ["run", "--remake", saved_lesson, "--profile", "main"])
+
+    assert result.exit_code == 2 and message in result.stderr
+    assert conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 0
 
 
 def test_speech_command_adds_the_missing_audio_in_the_chosen_voice(

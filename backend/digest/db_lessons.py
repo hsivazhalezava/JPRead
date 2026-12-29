@@ -4,6 +4,7 @@ grammar."""
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from typing import NamedTuple
 
 from digest.db import utcnow
@@ -71,20 +72,18 @@ def update_lesson(conn: sqlite3.Connection, lesson: Lesson) -> bool:
     return cursor.rowcount > 0
 
 
-def delete_lessons(conn: sqlite3.Connection, article_id: str) -> None:
-    """Delete the lessons of a text, with their progress, rating and coach feedback. Saved words,
+def delete_lessons(conn: sqlite3.Connection, lesson_ids: Iterable[str]) -> None:
+    """Delete lessons, with their progress, rating and coach feedback. Saved words,
     known words and known grammar stay, without a lesson.
 
     Args:
         conn: Database connection.
-        article_id: Article id.
+        lesson_ids: Lesson ids.
     """
+    ids = [(lesson_id,) for lesson_id in lesson_ids]
     for table in ("lesson_progress", "lesson_ratings", "coach_feedback"):
-        conn.execute(
-            f"DELETE FROM {table} WHERE lesson_id IN (SELECT id FROM lessons WHERE article_id = ?)",
-            (article_id,),
-        )
-    conn.execute("DELETE FROM lessons WHERE article_id = ?", (article_id,))
+        conn.executemany(f"DELETE FROM {table} WHERE lesson_id = ?", ids)
+    conn.executemany("DELETE FROM lessons WHERE id = ?", ids)
 
 
 def get_lesson(conn: sqlite3.Connection, lesson_id: str) -> Lesson | None:
@@ -150,6 +149,30 @@ def lesson_source(conn: sqlite3.Connection, lesson_id: str) -> str | None:
     """
     row = conn.execute("SELECT source FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
     return row["source"] if row else None
+
+
+def newer_lesson(conn: sqlite3.Connection, lesson_id: str) -> str | None:
+    """The newest lesson made from the same part of the same text after this one.
+
+    Args:
+        conn: Database connection.
+        lesson_id: Lesson id.
+
+    Returns:
+        Its id, or None if this lesson is not outdated.
+    """
+    # created_at has whole seconds, so rowid decides between lessons of the same second.
+    row = conn.execute(
+        """
+        SELECT newer.id FROM lessons old JOIN lessons newer
+            ON newer.article_id = old.article_id AND newer.part = old.part
+            AND (newer.created_at, newer.rowid) > (old.created_at, old.rowid)
+        WHERE old.id = ?
+        ORDER BY newer.created_at DESC, newer.rowid DESC LIMIT 1
+        """,
+        (lesson_id,),
+    ).fetchone()
+    return row["id"] if row else None
 
 
 def save_progress(

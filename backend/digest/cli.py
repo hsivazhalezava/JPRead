@@ -12,7 +12,7 @@ import httpx
 import typer
 
 from digest import db, db_articles, db_lessons
-from digest.config import STEPS, ConfigError, Settings, load_settings
+from digest.config import STEPS, ConfigError, Profile, Settings, load_settings
 from digest.evals.report import report_path
 from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
 from digest.evals.sets import SetName
@@ -25,11 +25,13 @@ from digest.llm.budget import Budget
 from digest.llm.errors import Fatal, LimitReached
 from digest.models import DEFAULT_SOURCE, Book, Lesson, RubySpan, RunSource, RunStatus
 from digest.runner import (
+    RemakeError,
     ResumeError,
     RunLocked,
     RunOutcome,
     build_speech,
     checkpoint_values,
+    lesson_to_remake,
     needs_llm,
     run_lesson,
     run_lock,
@@ -167,24 +169,48 @@ def run(
         str | None, typer.Option("--date", help="Lesson date, YYYY-MM-DD (default today)")
     ] = None,
     resume: Annotated[str | None, typer.Option(help="Resume an unfinished run id")] = None,
+    remake: Annotated[
+        str | None, typer.Option(help="Make a saved lesson again, by its lesson id")
+    ] = None,
+    profile: Annotated[
+        Profile | None, typer.Option(help="Profile of a remake (default: the one in use)")
+    ] = None,
 ) -> None:
     """Generate today's lesson: adapted text, translation, glossary and audio, or a Tadoku book.
     \f
 
     Args:
-        source: Where the lesson comes from. A resumed run keeps its own.
-        level: Target JLPT level. Defaults to the one set in the app, then config.yaml.
+        source: Where the lesson comes from. A resumed run and a remake keep their own.
+        level: Target JLPT level. Defaults to the one set in the app, then config.yaml. For a
+            remake, to the target of the lesson.
         lesson_date: ISO date of the lesson. Defaults to today.
         resume: Id of a paused, failed or interrupted run to continue.
+        remake: Id of a lesson to make again from the same source text.
+        profile: Profile that a remake uses. Defaults to the one in use.
 
     Raises:
         typer.Exit: Code 2 on bad arguments, configuration or missing word data, 1 if the
             run is locked or failed, 3 if it paused at a limit.
     """
     settings = _settings()
+    if remake and resume:
+        _fail("Use either --remake or --resume.", 2)
+    if profile:
+        if not remake:
+            _fail("--profile is only for --remake. Other runs use the one in config.yaml.", 2)
+        try:
+            settings = settings.with_profile(profile)
+        except ConfigError as e:
+            _fail(f"Configuration error: {e}", 2)
     with closing(db.connect(settings.db_path)) as conn:
         if resume and (row := db.get_run(conn, resume)):
             source = row["source"]
+        if remake:
+            try:
+                level = level or lesson_to_remake(conn, remake).target_level
+            except RemakeError as e:
+                _fail(str(e), 2)
+            source = db_lessons.lesson_source(conn, remake) or source
         level = level or db.target_level(conn, settings.default_level)
         if level not in LENGTH_BANDS:
             _fail(
@@ -204,11 +230,12 @@ def run(
                     lesson_date=day,
                     target_level=level,
                     resume_run_id=resume,
+                    remake_lesson_id=remake,
                     progress=typer.echo,
                 )
         except RunLocked as e:
             _fail(str(e), 1)
-        except (ResumeError, WordDataMissing) as e:
+        except (ResumeError, RemakeError, WordDataMissing) as e:
             _fail(str(e), 2)
 
     if outcome.paused:

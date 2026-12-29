@@ -1,4 +1,4 @@
-"""Deleting a text with everything made from it."""
+"""Deleting a lesson, or its whole text, with everything made from it."""
 
 from __future__ import annotations
 
@@ -8,10 +8,11 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from digest import db, db_articles, db_lessons
 from digest.config import Settings
-from digest.delete import delete_text
+from digest.delete import delete_lesson
 from digest.grading.wordlist import WordList
 from digest.graph.nodes.speech import regenerate_audio
 from digest.llm.errors import RateLimited
@@ -41,7 +42,9 @@ MakeRun = Callable[..., tuple[str, Lesson | None]]
 def make_run(settings: Settings, conn: sqlite3.Connection, words: WordList) -> MakeRun:
     """Run the next lesson of a source, with audio and with the checkpoints in their real file."""
 
-    def make(source: str = "wikinews", *, stopped: bool = False) -> tuple[str, Lesson | None]:
+    def make(
+        source: str = "wikinews", *, stopped: bool = False, remake: str | None = None
+    ) -> tuple[str, Lesson | None]:
         with closing(connect_checkpoints(settings.checkpoint_path)) as cp:
             outcome, *_ = run(
                 settings,
@@ -53,6 +56,7 @@ def make_run(settings: Settings, conn: sqlite3.Connection, words: WordList) -> M
                     "GrammarCheck": [CLEAN_GRAMMAR] * 3,
                 },
                 source=source,
+                remake=remake,
                 cp=cp,
                 speech=FakeSpeech(settings.audio_dir),
             )
@@ -120,14 +124,14 @@ def test_checkpoints_and_files_are_deleted_but_not_those_of_another_lesson(
     sentences[-1].audio_path = own.relative_to(settings.data_dir).as_posix()
     db_lessons.update_lesson(conn, first.model_copy(update={"sentences": sentences}))
 
-    delete_text(settings, conn, first_id, offer_again=False)
+    delete_lesson(settings, conn, first_id, offer_again=False)
 
     assert not own.exists() and not own.with_suffix(".json").exists()
     assert shared.exists() and shared.with_suffix(".json").exists()
     assert checkpoint_values(settings, first_id) is None
     assert checkpoint_values(settings, second_id) is not None
 
-    delete_text(settings, conn, second_id, offer_again=False)
+    delete_lesson(settings, conn, second_id, offer_again=False)
     assert list(settings.audio_dir.iterdir()) == []
 
 
@@ -169,7 +173,7 @@ def test_one_part_deletes_the_lessons_and_stopped_runs_of_the_whole_text(
     stopped_id, _ = make_run(stopped=True)
     assert [(x.part, x.parts_total) for x in (first, second)] == [(1, 3), (2, 3)]
 
-    delete_text(settings, conn, first_id, offer_again=offer_again)
+    delete_lesson(settings, conn, first_id, offer_again=offer_again)
 
     assert db_lessons.lesson_ids(conn) == [other_id]
     for run_id in (first_id, second_id, stopped_id):
@@ -187,7 +191,7 @@ def test_without_the_option_a_text_and_its_remaining_parts_are_not_offered_again
     lesson_id, _ = make_run()
     assert db_articles.in_progress_item(conn, "wikinews") is not None
 
-    delete_text(settings, conn, lesson_id, offer_again=False)
+    delete_lesson(settings, conn, lesson_id, offer_again=False)
     add_article(conn, text=THREE_PARTS)  # imported again
 
     assert db_articles.get_catalog_item(conn, article.id).status == "used"
@@ -205,7 +209,7 @@ def test_with_the_option_a_text_starts_again_and_its_topics_are_checked_again(
     db_articles.fail_part(conn, article.id, 2, run_id="x", max_failures=1)
     db.set_setting(conn, "exclude", ["graphic_self_harm"])
 
-    delete_text(settings, conn, lesson_id, offer_again=True)
+    delete_lesson(settings, conn, lesson_id, offer_again=True)
 
     assert conn.execute("SELECT COUNT(*) FROM part_failures").fetchone()[0] == 0
     new_id, new = make_run()
@@ -221,7 +225,7 @@ def test_a_pasted_text_is_erased_unless_it_is_offered_again(
     stopped_id, _ = make_run("paste", stopped=True)
     lesson_id, _ = make_run("paste")
 
-    delete_text(settings, conn, lesson_id, offer_again=offer_again)
+    delete_lesson(settings, conn, lesson_id, offer_again=offer_again)
 
     assert checkpoint_values(settings, stopped_id) is None
     if offer_again:
@@ -229,6 +233,121 @@ def test_a_pasted_text_is_erased_unless_it_is_offered_again(
         assert rows_with(conn, "私の日記") == {"articles", "catalog_items"}
     else:
         assert rows_with(conn, "私の日記") == rows_with(conn, article.id) == set()
+
+
+# --- versions of one part -----------------------------------------------------------------------
+
+
+def catalog_status(conn: sqlite3.Connection) -> str:
+    """Status of the only text."""
+    return db_articles.get_catalog_item(conn, "wikinews:1").status
+
+
+@pytest.mark.parametrize("delete_old", [True, False])
+def test_deleting_one_version_leaves_the_other_and_the_text(
+    settings: Settings, conn: sqlite3.Connection, make_run: MakeRun, delete_old: bool
+) -> None:
+    add_article(conn)
+    old_id, old = make_run()
+    new_id, new = make_run(remake=old_id)
+    gone, kept, kept_lesson = (old_id, new_id, new) if delete_old else (new_id, old_id, old)
+    for lesson_id in (old_id, new_id):
+        db_lessons.save_progress(conn, lesson_id, step="read", finished=False)
+
+    # Has no effect while the text has a lesson.
+    delete_lesson(settings, conn, gone, offer_again=True)
+
+    assert db_lessons.lesson_ids(conn) == [kept]
+    assert db_lessons.get_lesson(conn, kept) == kept_lesson
+    assert set(db_lessons.lessons_progress(conn)) == {kept}
+    assert db_lessons.newer_lesson(conn, kept) is None
+    assert db.get_run(conn, gone) is None and db.get_run(conn, kept) is not None
+    assert checkpoint_values(settings, gone) is None
+    assert checkpoint_values(settings, kept) is not None
+    # Both have the same sentences here, so also the same audio.
+    assert all((settings.data_dir / s.audio_path).exists() for s in kept_lesson.sentences)
+    assert catalog_status(conn) == "used"
+    remakes = [tuple(row) for row in conn.execute("SELECT * FROM remakes")]
+    assert remakes == ([(new_id, None)] if delete_old else [])
+    # The one that is left can be remade.
+    assert make_run(remake=kept)[1].source_text == old.source_text
+
+
+def test_of_three_versions_the_first_stays_outdated_without_the_middle_one(
+    settings: Settings, conn: sqlite3.Connection, make_run: MakeRun
+) -> None:
+    add_article(conn)
+    first, _ = make_run()
+    second, _ = make_run(remake=first)
+    third, _ = make_run(remake=second)
+
+    delete_lesson(settings, conn, second, offer_again=False)
+    assert db_lessons.newer_lesson(conn, first) == third
+
+    delete_lesson(settings, conn, third, offer_again=False)
+    assert db_lessons.newer_lesson(conn, first) is None
+
+
+@pytest.mark.parametrize(("offer_again", "status"), [(False, "used"), (True, "unused")])
+def test_the_last_version_decides_what_happens_to_the_text(
+    settings: Settings, conn: sqlite3.Connection, make_run: MakeRun, offer_again: bool, status: str
+) -> None:
+    add_article(conn)
+    old_id, _ = make_run()
+    new_id, _ = make_run(remake=old_id)
+    delete_lesson(settings, conn, old_id, offer_again=offer_again)
+    assert catalog_status(conn) == "used"
+
+    delete_lesson(settings, conn, new_id, offer_again=offer_again)
+
+    assert catalog_status(conn) == status
+    assert rows_with(conn, new_id) == rows_with(conn, old_id) == {"llm_calls"}
+
+
+@pytest.mark.parametrize("has_checkpoint", [True, False])
+@pytest.mark.parametrize("other_version", [True, False])
+def test_a_lesson_takes_its_unfinished_remakes_with_it(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    make_run: MakeRun,
+    other_version: bool,
+    has_checkpoint: bool,
+) -> None:
+    add_article(conn)
+    old_id, _ = make_run()
+    stopped, _ = make_run(remake=old_id, stopped=True)
+    new_id = make_run(remake=old_id)[0] if other_version else None
+    if not has_checkpoint:  # the process ended right after the run was stored
+        with closing(connect_checkpoints(settings.checkpoint_path)) as cp:
+            SqliteSaver(cp).delete_thread(stopped)
+
+    if new_id:  # the stopped one was not started from it
+        later, _ = make_run(remake=new_id, stopped=True)
+        delete_lesson(settings, conn, new_id, offer_again=False)
+        assert db.get_run(conn, later) is None and db.get_run(conn, stopped) is not None
+    delete_lesson(settings, conn, old_id, offer_again=False)
+
+    assert db.get_run(conn, stopped) is None
+    assert checkpoint_values(settings, stopped) is None
+    assert conn.execute("SELECT COUNT(*) FROM remakes").fetchone()[0] == 0
+
+
+def test_the_only_version_of_a_part_still_takes_the_whole_text(
+    settings: Settings, conn: sqlite3.Connection, make_run: MakeRun
+) -> None:
+    add_article(conn, text=THREE_PARTS)
+    first, _ = make_run()
+    again, _ = make_run(remake=first)
+    second, lesson = make_run()
+    assert lesson.part == 2
+
+    delete_lesson(settings, conn, first, offer_again=False)
+    assert set(db_lessons.lesson_ids(conn)) == {again, second}
+    assert catalog_status(conn) == "in_progress"
+
+    delete_lesson(settings, conn, second, offer_again=False)
+    assert db_lessons.lesson_ids(conn) == []
+    assert catalog_status(conn) == "used"
 
 
 def test_a_failure_halfway_deletes_nothing(
@@ -245,7 +364,7 @@ def test_a_failure_halfway_deletes_nothing(
 
     monkeypatch.setattr(db_articles, "never_offer_again", fail)
     with pytest.raises(sqlite3.OperationalError):
-        delete_text(settings, conn, lesson_id, offer_again=False)
+        delete_lesson(settings, conn, lesson_id, offer_again=False)
 
     assert db_lessons.get_lesson(conn, lesson_id) == lesson
     assert checkpoint_values(settings, lesson_id) is not None
@@ -263,7 +382,7 @@ def test_audio_or_sync_that_ends_after_the_delete_does_not_bring_the_lesson_back
     lesson_id, lesson = make_run()
     stale = [s.model_copy(update={"tokens": []}) for s in lesson.sentences]
     stale_lesson = lesson.model_copy(update={"sentences": stale})
-    delete_text(settings, conn, lesson_id, offer_again=False)
+    delete_lesson(settings, conn, lesson_id, offer_again=False)
 
     messages: list[str] = []
     engine = FakeSpeech(settings.audio_dir)
@@ -285,7 +404,7 @@ def test_deleting_is_refused_while_a_lesson_is_being_made(
     with run_lock(lock):
         r = client.delete(f"/api/lessons/{lesson_id}")
         with pytest.raises(RunLocked):
-            delete_text(client.settings, conn, lesson_id, offer_again=True)
+            delete_lesson(client.settings, conn, lesson_id, offer_again=True)
 
     assert r.status_code == 409 and "being made" in r.json()["detail"]
     assert client.get(f"/api/lessons/{lesson_id}").status_code == 200
