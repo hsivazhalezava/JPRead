@@ -12,7 +12,6 @@ import pytest
 from digest import db, db_lessons
 from digest.config import ModelLimits, Profile, Settings, StepModel
 from digest.grading.wordlist import WordList
-from digest.models import Book, Lesson
 from digest.runner import RemakeError, RunOutcome
 from tests.conftest import (
     CLEAN_GRAMMAR,
@@ -261,9 +260,7 @@ def test_an_outdated_or_unknown_lesson_cannot_be_remade(
 def test_a_book_cannot_be_remade(conn: sqlite3.Connection, make: Make) -> None:
     add_article(conn)
     lesson = make()[0].result
-    book = Book(level=2, pdf_path="a.pdf", audio_path="a.mp3")
-    as_book: Lesson = lesson.model_copy(update={"book": book, "target_level": None})
-    db_lessons.update_lesson(conn, as_book)
+    conn.execute("UPDATE lessons SET source = 'tadoku' WHERE id = ?", (lesson.id,))
 
     refused(conn, make, lesson.id, "shown unchanged")
 

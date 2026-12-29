@@ -169,6 +169,38 @@ def test_a_remake_takes_the_level_of_its_lesson_and_can_use_another_profile(
     ]
 
 
+def test_a_resumed_remake_uses_the_profile_it_was_started_with(
+    make_settings: Callable[..., Settings],
+    conn: sqlite3.Connection,
+    saved_lesson: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    active = make_settings(LLM_PROFILE="lite")
+    main = active.with_profile(Profile.MAIN)
+    for run_id, remake_of in (("remake", saved_lesson), ("normal", None)):
+        db.create_run(
+            conn,
+            run_id=run_id,
+            source="wikinews",
+            lesson_date="2026-12-17",
+            target_level="N2",
+            mode="main",
+            models=main.run_models(),
+            remake_of=remake_of,
+        )
+    monkeypatch.setattr(cli, "load_settings", lambda: active)
+    profiles: list[str] = []
+
+    def fake_run(settings: Settings, *args: object, **kwargs: object) -> RunOutcome:
+        profiles.append(settings.profile)
+        return RunOutcome("r1", "ready", None, None)
+
+    monkeypatch.setattr(cli, "run_lesson", fake_run)
+    for run_id in ("remake", "normal"):  # run_lesson refuses the normal one
+        assert CliRunner().invoke(cli.app, ["run", "--resume", run_id]).exit_code == 0
+    assert profiles == ["main", "lite"]
+
+
 @pytest.mark.parametrize(
     ("missing", "message"),
     [("models", "main profile is not set up"), ("key", "API_KEY_PAID is not set")],

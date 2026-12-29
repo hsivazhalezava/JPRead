@@ -24,7 +24,7 @@ from digest.api.schemas import (
     SetupState,
     UnfinishedRun,
 )
-from digest.config import Settings
+from digest.config import Profile, Settings
 from digest.grading.jmdict import jmdict_path
 from digest.grading.wordlist import WordList, require_word_data
 from digest.graph.deps import NodeState
@@ -33,6 +33,7 @@ from digest.models import DEFAULT_SOURCE, ItemStatus, RunStatus, Source
 from digest.runner import (
     ResumeError,
     can_continue_with,
+    check_remake,
     checkpoint_values,
     lock_held,
     needs_llm,
@@ -41,6 +42,7 @@ from digest.runner import (
     run_lesson,
     run_lock,
     settings_for_new_run,
+    settings_of_run,
 )
 
 log = logging.getLogger(__name__)
@@ -162,13 +164,21 @@ class RunManager:
         lesson_date: date,
         resume_run_id: str | None = None,
         source: str = DEFAULT_SOURCE,
+        remake_lesson_id: str | None = None,
+        level: str | None = None,
+        profile: Profile | None = None,
     ) -> str:
         """Start a new run, or resume one, on a background thread.
 
         Args:
             lesson_date: Lesson date. A resumed run moves to it.
             resume_run_id: Run to resume instead.
-            source: Source of a new run. A resumed run keeps its own.
+            source: Source of a new run. A resumed run keeps its own, and a remake that of its
+                lesson.
+            remake_lesson_id: Lesson to make again, in a new run.
+            level: Target level of a new run. Defaults to that of the lesson in a remake, and else
+                to the one set in the app.
+            profile: Profile of a new run. Defaults to the one in use.
 
         Returns:
             The run id. Its row is in the runs table already.
@@ -178,21 +188,28 @@ class RunManager:
             WordDataMissing: If the word data is missing.
             RunLocked: If a run is in progress here or in the CLI.
             LookupError: If resume_run_id does not exist.
+            RemakeError: If the lesson cannot be made again.
         """
+        settings = self.settings.with_profile(profile) if profile else self.settings
         if resume_run_id is not None:
             with closing(db.connect(self.settings.db_path)) as conn:
                 row = db.get_run(conn, resume_run_id)
-            if row is None:
-                raise LookupError(f"No run {resume_run_id}.")
+                if row is None:
+                    raise LookupError(f"No run {resume_run_id}.")
+                settings = settings_of_run(settings, conn, row) or settings
             source = row["source"]
         if needs_llm(source):
-            self.settings.require_llm()
+            settings.require_llm()
             self._check_words()  # loaded on the run's thread: it can take seconds the first time
         stack = ExitStack()
         stack.enter_context(run_lock(self.settings.data_dir / "run.lock"))
         try:
             with closing(db.connect(self.settings.db_path)) as conn:
-                level = db.target_level(conn, self.settings.default_level)
+                if remake_lesson_id is not None:
+                    lesson = check_remake(settings, conn, remake_lesson_id)
+                    level = level or lesson.target_level
+                    source = db_lessons.lesson_source(conn, remake_lesson_id)
+                level = level or db.target_level(conn, self.settings.default_level)
                 if resume_run_id is None:
                     # Stored before the thread starts, so no failure there can lose the run.
                     run_id = new_run_id()
@@ -202,8 +219,9 @@ class RunManager:
                         source=source,
                         lesson_date=lesson_date.isoformat(),
                         target_level=level,
-                        mode=self.settings.profile,
-                        models=settings_for_new_run(self.settings, conn).run_models(),
+                        mode=settings.profile,
+                        models=settings_for_new_run(settings, conn).run_models(),
+                        remake_of=remake_lesson_id,
                     )
                 else:
                     run_id = resume_run_id
@@ -325,8 +343,11 @@ def article_failed(settings: Settings, conn: sqlite3.Connection, run_id: str) ->
         run_id: Run id.
 
     Returns:
-        True if it was. Resuming the run would try the same article again.
+        True if it was. Resuming the run would try the same article again. False for a remake: its
+        part has a lesson, also if a later part was given up on.
     """
+    if db.get_remake(conn, run_id):
+        return False
     item_id = (checkpoint_values(settings, run_id) or {}).get("catalog_item_id")
     item = db_articles.get_catalog_item(conn, item_id) if item_id else None
     return item is not None and item.status == ItemStatus.FAILED
@@ -371,6 +392,7 @@ def run_out(
     else:
         resumable = False
     updated_at = datetime.fromisoformat(row["updated_at"])
+    remake = db.get_remake(conn, row["id"])
     return RunOut(
         id=row["id"],
         source=row["source"],
@@ -383,9 +405,36 @@ def run_out(
         resumable=resumable,
         resets_at=_RESETS[status](updated_at) if status in _RESETS else None,
         trace_url=row["trace_url"],
+        is_remake=remake is not None,
+        remade_from_id=remake["lesson_id"] if remake else None,
         started_at=row["started_at"],
         updated_at=updated_at,
     )
+
+
+def run_of_day(
+    settings: Settings, conn: sqlite3.Connection, day: date, manager: RunManager
+) -> RunOut | None:
+    """The run that Today shows, and that a new start and the scheduler look at: the most recently
+    updated one of the day.
+
+    A remake that stopped is skipped. It waits in the Library, and must not be resumed in place of
+    today's lesson.
+
+    Args:
+        settings: Settings.
+        conn: Database connection.
+        day: Lesson date.
+        manager: Run manager.
+
+    Returns:
+        The run, or None if there is none.
+    """
+    for row in db.runs_for_date(conn, day.isoformat()):
+        run = run_out(settings, conn, row, manager)
+        if run.status in (RunStatus.RUNNING, RunStatus.READY) or not run.is_remake:
+            return run
+    return None
 
 
 def unfinished_runs(
@@ -400,7 +449,7 @@ def unfinished_runs(
         now: Current time. Failed runs are listed for FAILED_SHOWN_FOR, and kept after that.
 
     Returns:
-        The runs, the one that changed last first. Left out are the run in progress, and runs
+        The runs, most recently updated first. Left out are the run in progress, and runs
         whose part another run has finished, because they cannot continue.
     """
     failed_since = (now - FAILED_SHOWN_FOR).isoformat(timespec="seconds")
@@ -408,13 +457,16 @@ def unfinished_runs(
     for row in db.unfinished_runs(conn, failed_since=failed_since):
         run = run_out(settings, conn, row, manager)
         values = checkpoint_values(settings, run.id) or {}
+        title = (values.get("article") or {}).get("title")
+        if title is None and run.remade_from_id:  # it stopped before its first checkpoint
+            title = db_lessons.get_lesson(conn, run.remade_from_id).title
         finished = part_finished(conn, values)
         if run.status == RunStatus.RUNNING or (run.status != RunStatus.FAILED and finished):
             continue
         found.append(
             UnfinishedRun(
                 run=run,
-                title=(values.get("article") or {}).get("title"),
+                title=title,
                 can_continue=run.resumable
                 and not finished
                 and not article_failed(settings, conn, run.id),
@@ -512,10 +564,10 @@ class Setup:
 
 class Scheduler:
     """Only when app.schedule is on (it is off by default): on start, and then every
-    schedule_minutes, makes sure today's lesson exists (docs/areas/app.md). It resumes an
+    schedule_minutes, makes sure today's lesson exists. It resumes an
     interrupted run, or one paused at a limit once that has reset, also from an earlier day.
     If there is none, it starts a new run. A failed run is left for the learner to retry, so a
-    broken article or an outage does not use up the day's requests."""
+    broken article or an outage does not use up the day's requests, and so is a remake."""
 
     def __init__(
         self,
@@ -583,13 +635,14 @@ class Scheduler:
         with closing(db.connect(self.settings.db_path)) as conn:
             if db_lessons.latest_lesson_for_date(conn, day.isoformat()):
                 return None
-            row = db.latest_run_for_date(conn, day.isoformat())
-            if row and run_out(self.settings, conn, row, self.manager).status in (
-                RunStatus.FAILED,
-                RunStatus.RUNNING,
-            ):
+            run = run_of_day(self.settings, conn, day, self.manager)
+            if run and run.status in (RunStatus.FAILED, RunStatus.RUNNING):
                 return None
-            unfinished = unfinished_runs(self.settings, conn, self.manager, self.now())
+            unfinished = [
+                u
+                for u in unfinished_runs(self.settings, conn, self.manager, self.now())
+                if not u.run.is_remake
+            ]
         resumable = (u.run for u in unfinished if u.run.resumable)
         waiting = next((r for r in resumable if r.status != RunStatus.FAILED), None)
         if waiting and waiting.resets_at and self.now() < waiting.resets_at:

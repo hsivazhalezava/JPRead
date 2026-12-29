@@ -16,7 +16,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from digest import db, db_articles, db_lessons
-from digest.config import RUN_STEPS, Settings
+from digest.config import RUN_STEPS, ConfigError, Profile, Settings
 from digest.grading.known import KnownWords
 from digest.grading.terms import load_terms
 from digest.grading.wordlist import WordList
@@ -145,6 +145,11 @@ def connect_checkpoints(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _thread(run_id: str) -> dict:
+    """LangGraph config of a run."""
+    return {"configurable": {"thread_id": run_id}}
+
+
 def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
     """Graph state at a run's last checkpoint.
 
@@ -158,7 +163,7 @@ def checkpoint_values(settings: Settings, run_id: str) -> dict | None:
     if not settings.checkpoint_path.exists():
         return None
     with closing(connect_checkpoints(settings.checkpoint_path)) as cconn:
-        checkpoint = SqliteSaver(cconn).get({"configurable": {"thread_id": run_id}})
+        checkpoint = SqliteSaver(cconn).get(_thread(run_id))
     return checkpoint["channel_values"] if checkpoint else None
 
 
@@ -184,7 +189,7 @@ class _Run:
 
     @property
     def config(self) -> dict:
-        return {"configurable": {"thread_id": self.id}}
+        return _thread(self.id)
 
 
 def run_lesson(
@@ -248,7 +253,7 @@ def run_lesson(
             return RunOutcome(resume_run_id, RunStatus.READY, None, row["trace_url"])
         run = _Run(row["id"], row["source"], lesson_date.isoformat(), row["target_level"])
         # None for a book, which goes on whatever the models are.
-        settings = _settings_of_run(settings, conn, run.id) or settings
+        settings = settings_of_run(settings, conn, row) or settings
     else:
         if remake_lesson_id:
             lesson_to_remake(conn, remake_lesson_id)
@@ -306,6 +311,8 @@ def run_lesson(
             run = replace(run, has_checkpoint=snapshot.created_at is not None)
             saved = snapshot.values.get("repairs_used", 0)
             deps.lost_repairs = max(0, db.count_repairs(conn, run.id) - saved)
+            if not run.has_checkpoint and (remake := db.get_remake(conn, run.id)):
+                run = replace(run, first_state=_first_state(graph, remake["lesson_id"]))
             db.update_run(
                 conn,
                 run.id,
@@ -315,7 +322,7 @@ def run_lesson(
             )
         else:
             if remake_lesson_id:
-                run = replace(run, first_state=_source_part(graph, remake_lesson_id))
+                run = replace(run, first_state=_first_state(graph, remake_lesson_id))
             db.create_run(
                 conn,
                 run_id=run.id,
@@ -387,9 +394,26 @@ def settings_for_new_run(settings: Settings, conn: sqlite3.Connection) -> Settin
     return settings
 
 
-def _settings_of_run(settings: Settings, conn: sqlite3.Connection, run_id: str) -> Settings | None:
-    """The settings with the models a run was started with, or None if they changed since."""
-    stored = db.run_models(conn, run_id)
+def settings_of_run(
+    settings: Settings, conn: sqlite3.Connection, row: sqlite3.Row
+) -> Settings | None:
+    """The settings a stored run goes on with. A remake keeps the profile chosen for it, whatever is
+    active now.
+
+    Args:
+        settings: Settings.
+        conn: App database connection.
+        row: Row of the runs table.
+
+    Returns:
+        The settings with the models the run was started with, or None if they changed since.
+    """
+    if db.get_remake(conn, row["id"]):
+        try:
+            settings = settings.with_profile(Profile(row["mode"]))
+        except ConfigError:
+            return None
+    stored = db.run_models(conn, row["id"])
     options = (settings, settings.with_fallback())
     return next((s for s in options if s.run_models() == stored), None)
 
@@ -408,7 +432,7 @@ def can_continue_with(settings: Settings, conn: sqlite3.Connection, row: sqlite3
     """
     if not needs_llm(row["source"]):
         return True
-    return _settings_of_run(settings, conn, row["id"]) is not None
+    return settings_of_run(settings, conn, row) is not None
 
 
 def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sqlite3.Row:
@@ -416,6 +440,11 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sq
     if row is None:
         raise ResumeError(f"No run {run_id}.")
     if row["status"] != RunStatus.READY and not can_continue_with(settings, conn, row):
+        if db.get_remake(conn, run_id):
+            raise ResumeError(
+                f"The models of the {row['mode']} profile were changed after remake {run_id} was "
+                "started. Set them back to resume it, or remake the lesson again."
+            )
         raise ResumeError(
             f"Run {run_id} was started with other models (profile {row['mode']}, now "
             f"{settings.profile}). Set them back in config.yaml to resume it, or start a new run."
@@ -424,7 +453,7 @@ def _stored_run(conn: sqlite3.Connection, run_id: str, settings: Settings) -> sq
 
 
 def lesson_to_remake(conn: sqlite3.Connection, lesson_id: str) -> Lesson:
-    """Load a lesson that is to be made again.
+    """Load a lesson that is to be made again. Its source text is not checked, see check_remake.
 
     Args:
         conn: App database connection.
@@ -439,10 +468,29 @@ def lesson_to_remake(conn: sqlite3.Connection, lesson_id: str) -> Lesson:
     lesson = db_lessons.get_lesson(conn, lesson_id)
     if lesson is None:
         raise RemakeError(f"No lesson {lesson_id}.")
-    if lesson.book is not None:
+    if db_lessons.lesson_source(conn, lesson_id) == Source.TADOKU:
         raise RemakeError("A Tadoku book is shown unchanged, so it cannot be remade.")
     if newer := db_lessons.newer_lesson(conn, lesson_id):
         raise RemakeError(f"Lesson {lesson_id} is outdated. Remake the newer one, {newer}.")
+    return lesson
+
+
+def check_remake(settings: Settings, conn: sqlite3.Connection, lesson_id: str) -> Lesson:
+    """Check everything a remake needs from its lesson, before a run is created.
+
+    Args:
+        settings: Settings.
+        conn: App database connection.
+        lesson_id: Lesson id.
+
+    Returns:
+        The lesson.
+
+    Raises:
+        RemakeError: As in lesson_to_remake, or if the source text is not in the checkpoint.
+    """
+    lesson = lesson_to_remake(conn, lesson_id)
+    _source_part(checkpoint_values(settings, lesson_id) or {}, lesson_id)
     return lesson
 
 
@@ -457,15 +505,19 @@ _SOURCE_PART = (
 )
 
 
-def _source_part(graph: CompiledStateGraph, lesson_id: str) -> dict:
-    """First state of a remake: the source part of the lesson, from the checkpoint of its run."""
-    values = graph.get_state({"configurable": {"thread_id": lesson_id}}).values
+def _source_part(values: dict, lesson_id: str) -> dict:
+    """The source part of a lesson, from the graph state of the run that made it."""
     if missing := [key for key in _SOURCE_PART if key not in values]:
         raise RemakeError(
             f"The source text of lesson {lesson_id} is not in its checkpoint "
             f"(missing: {', '.join(missing)}), so it cannot be remade."
         )
-    return {"remake": True} | {key: values[key] for key in _SOURCE_PART}
+    return {key: values[key] for key in _SOURCE_PART}
+
+
+def _first_state(graph: CompiledStateGraph, lesson_id: str) -> dict:
+    """What a remake of a lesson starts with."""
+    return {"remake": True} | _source_part(graph.get_state(_thread(lesson_id)).values, lesson_id)
 
 
 def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: _Run) -> None:
@@ -484,15 +536,18 @@ def _check_can_resume(conn: sqlite3.Connection, graph: CompiledStateGraph, run: 
 
 
 def part_finished(conn: sqlite3.Connection, values: dict) -> bool:
-    """Whether the part a run works on is finished already.
+    """Whether another run has finished the part a run works on, so that it has nothing left to do.
 
     Args:
         conn: App database connection.
         values: Graph state, as from checkpoint_values.
 
     Returns:
-        True if it is. False also when the run has no article yet.
+        True if it has. False also when the run has no article yet, and for a remake, whose part
+        was finished before it started.
     """
+    if values.get("remake"):
+        return False
     item_id = values.get("catalog_item_id")
     item = db_articles.get_catalog_item(conn, item_id) if item_id else None
     return item is not None and (

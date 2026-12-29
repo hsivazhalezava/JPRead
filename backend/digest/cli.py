@@ -35,6 +35,7 @@ from digest.runner import (
     needs_llm,
     run_lesson,
     run_lock,
+    settings_of_run,
 )
 from digest.sources.archive import ImportReport
 from digest.sync import sync_lessons
@@ -205,12 +206,14 @@ def run(
     with closing(db.connect(settings.db_path)) as conn:
         if resume and (row := db.get_run(conn, resume)):
             source = row["source"]
+            settings = settings_of_run(settings, conn, row) or settings
         if remake:
             try:
-                level = level or lesson_to_remake(conn, remake).target_level
+                lesson = lesson_to_remake(conn, remake)
             except RemakeError as e:
                 _fail(str(e), 2)
-            source = db_lessons.lesson_source(conn, remake) or source
+            level = level or lesson.target_level
+            source = db_lessons.lesson_source(conn, remake)
         level = level or db.target_level(conn, settings.default_level)
         if level not in LENGTH_BANDS:
             _fail(

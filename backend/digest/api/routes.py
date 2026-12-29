@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from digest import db, db_articles, db_lessons, delete
-from digest.api.jobs import article_failed, run_out, unfinished_runs
+from digest.api.jobs import article_failed, run_of_day, run_out, unfinished_runs
 from digest.api.route_helpers import (
     Conn,
     Ctx,
@@ -51,6 +51,8 @@ from digest.api.schemas import (
     PasteIn,
     ProgressIn,
     RatingIn,
+    RemakeOptions,
+    RemakeProfile,
     RunEvent,
     RunOut,
     RunRequest,
@@ -65,7 +67,7 @@ from digest.api.schemas import (
     WordIn,
 )
 from digest.coach import coach_lesson
-from digest.config import STEPS, ConfigError, Level
+from digest.config import RUN_STEPS, STEPS, ConfigError, Level, Profile
 from digest.export import words_csv
 from digest.grading.glossary import dictionary_meaning
 from digest.grading.grammar import same_pattern
@@ -87,7 +89,13 @@ from digest.models import (
     SavedWord,
     SentenceFeedback,
 )
-from digest.runner import RunLocked, checkpoint_values
+from digest.runner import (
+    RemakeError,
+    RunLocked,
+    check_remake,
+    checkpoint_values,
+    settings_for_new_run,
+)
 from digest.sources import paste
 from digest.speech.voicevox import SpeechUnavailable
 from digest.tracing import TraceHandle
@@ -237,11 +245,16 @@ def today(ctx: Ctx, conn: Conn) -> TodayOut:
     lesson = db_lessons.latest_lesson_for_date(conn, day.isoformat())
     # A run resumed from an earlier day gets today's date only once its word list is loaded.
     active = ctx.manager.active
-    row = db.get_run(conn, active) if active else db.latest_run_for_date(conn, day.isoformat())
+    row = db.get_run(conn, active) if active else None
+    run = (
+        run_out(ctx.settings, conn, row, ctx.manager)
+        if row
+        else run_of_day(ctx.settings, conn, day, ctx.manager)
+    )
     return TodayOut(
         date=day,
         lesson=lesson_out(conn, lesson) if lesson else None,
-        run=run_out(ctx.settings, conn, row, ctx.manager) if row else None,
+        run=run,
     )
 
 
@@ -261,6 +274,8 @@ def lessons(
         One summary per lesson.
     """
     progress = db_lessons.lessons_progress(conn)
+    newer = db_lessons.newer_lessons(conn)
+    remakes = db.remake_ids(conn)
     return [
         LessonSummary(
             **lesson.model_dump(include=set(LessonSummary.model_fields)),
@@ -268,6 +283,8 @@ def lessons(
             book_level=lesson.book.level if lesson.book else None,
             audio=audio_state(lesson),
             status=progress.get(lesson.id, Progress()).status,
+            is_remake=lesson.id in remakes,
+            newer_id=newer.get(lesson.id),
         )
         for src, lesson in db_lessons.list_lessons(conn, source=source, level=level)
     ]
@@ -289,6 +306,55 @@ def lesson(lesson_id: str, conn: Conn) -> LessonOut:
         HTTPException: 404 if there is no such lesson.
     """
     return lesson_out(conn, stored_lesson(conn, lesson_id))
+
+
+# A remake starts after these, because its text is chosen already.
+_REMAKE_STEPS = [step for step in RUN_STEPS if step not in ("curator", "content_check")]
+
+
+@router.get("/lessons/{lesson_id}/remake")
+def remake_options(lesson_id: str, ctx: Ctx, conn: Conn) -> RemakeOptions:
+    """The levels and profiles a lesson can be remade with, and the models it was made with.
+    \f
+
+    Args:
+        lesson_id: Lesson id.
+        ctx: App context.
+        conn: Database connection.
+
+    Returns:
+        The options.
+
+    Raises:
+        HTTPException: 404 if there is no such lesson, 409 if it cannot be remade.
+    """
+    stored_lesson(conn, lesson_id)
+    try:
+        lesson = check_remake(ctx.settings, conn, lesson_id)
+    except RemakeError as e:
+        raise HTTPException(409, str(e)) from None
+
+    def of_remake(models: dict[str, str]) -> dict[str, str]:
+        return {step: models[step] for step in _REMAKE_STEPS if step in models}
+
+    profiles = []
+    for profile in Profile:
+        models, error = {}, None
+        try:
+            settings = ctx.settings.with_profile(profile)
+            models = of_remake(settings_for_new_run(settings, conn).run_models())
+            settings.require_llm()
+        except ConfigError as e:
+            error = str(e)
+        profiles.append(RemakeProfile(profile=profile, models=models, error=error))
+    return RemakeOptions(
+        level=lesson.target_level,
+        levels=list(LENGTH_BANDS),
+        made_with_profile=run_row(conn, lesson_id)["mode"],
+        made_with=of_remake(db.run_models(conn, lesson_id) or {}),
+        profile=ctx.settings.profile,
+        profiles=profiles,
+    )
 
 
 @router.delete("/lessons/{lesson_id}", status_code=204)
@@ -807,7 +873,7 @@ def paste_text(body: PasteIn, conn: Conn) -> PastedOut:
 
 @router.post("/runs", status_code=202)
 def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
-    """Start or resume a run. See RunRequest.
+    """Start or resume a run, or remake a lesson. See RunRequest.
     \f
 
     Args:
@@ -819,29 +885,36 @@ def start_run(body: RunRequest, ctx: Ctx, conn: Conn) -> RunStarted:
         The run id, and whether it was resumed.
 
     Raises:
-        HTTPException: 404 for an unknown run. 409 if a run is in progress, or the configuration
-            or word data is not ready.
+        HTTPException: 404 for an unknown run or lesson. 409 if a run is in progress, the lesson
+            cannot be remade, or the configuration or word data is not ready.
     """
     day = body.lesson_date or ctx.today()
     resume, source = body.resume_run_id, body.source
-    if resume is None and not body.new_run:
-        row = db.latest_run_for_date(conn, day.isoformat())
-        if row and source is None and row["status"] != RunStatus.READY:
-            source = row["source"]
+    if body.remake_lesson_id is not None:
+        stored_lesson(conn, body.remake_lesson_id)
+    elif resume is None and not body.new_run:
+        run = run_of_day(ctx.settings, conn, day, ctx.manager)
+        if run and source is None and run.status != RunStatus.READY:
+            source = run.source
         if (
-            row
-            and row["source"] == source
-            and run_out(ctx.settings, conn, row, ctx.manager).resumable
-            and not article_failed(ctx.settings, conn, row["id"])
+            run
+            and run.source == source
+            and run.resumable
+            and not article_failed(ctx.settings, conn, run.id)
         ):
-            resume = row["id"]
+            resume = run.id
     try:
         run_id = ctx.manager.start(
-            lesson_date=day, resume_run_id=resume, source=source or DEFAULT_SOURCE
+            lesson_date=day,
+            resume_run_id=resume,
+            source=source or DEFAULT_SOURCE,
+            remake_lesson_id=body.remake_lesson_id,
+            level=body.level,
+            profile=body.profile,
         )
     except LookupError as e:
         raise HTTPException(404, str(e)) from None
-    except RunLocked as e:
+    except (RunLocked, RemakeError) as e:
         raise HTTPException(409, str(e)) from None
     except ConfigError as e:
         raise HTTPException(409, f"Configuration error: {e}") from None
@@ -861,7 +934,7 @@ def get_unfinished(ctx: Ctx, conn: Conn) -> list[UnfinishedRun]:
         conn: Database connection.
 
     Returns:
-        The runs, the one that changed last first.
+        The runs, most recently updated first.
     """
     return unfinished_runs(ctx.settings, conn, ctx.manager, datetime.now(UTC))
 

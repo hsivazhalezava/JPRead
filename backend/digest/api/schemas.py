@@ -49,6 +49,8 @@ class LessonOut(Lesson):
     progress: Progress
     rating: Rating | None
     feedback: list[SentenceFeedback]  # on the translations sent to the coach
+    is_remake: bool
+    newer_id: str | None  # the lesson that replaced it. None if it is not outdated
 
 
 class ProgressIn(BaseModel):
@@ -137,6 +139,26 @@ class LessonSummary(BaseModel):
     generated_in_dev_mode: bool
     audio: AudioState
     status: LessonStatus
+    is_remake: bool
+    newer_id: str | None  # as in LessonOut
+
+
+class RemakeProfile(BaseModel):
+    profile: Profile
+    models: dict[str, str]  # model id by step, as a remake started now would use them
+    error: str | None  # why it cannot be used
+
+
+class RemakeOptions(BaseModel):
+    """What a remake of a lesson can use, and what the lesson was made with. The steps are those
+    that a remake runs."""
+
+    level: Level  # the target of the lesson
+    levels: list[Level]
+    made_with_profile: Profile
+    made_with: dict[str, str]  # model id by step
+    profile: Profile  # the one in use
+    profiles: list[RemakeProfile]
 
 
 class RunOut(BaseModel):
@@ -151,6 +173,8 @@ class RunOut(BaseModel):
     resumable: bool  # POST /api/runs with this id continues from the last checkpoint
     resets_at: datetime | None  # when the limit that paused it resets
     trace_url: str | None
+    is_remake: bool
+    remade_from_id: str | None  # the lesson. None also if it was deleted
     started_at: datetime
     updated_at: datetime
 
@@ -172,19 +196,30 @@ class RunRequest(BaseModel):
 
     With resume_run_id, that run continues. With new_run, a new run starts, at the level set
     now. Otherwise the latest run for the date continues if it can, and a new run starts if it
-    cannot or if its article was given up on.
+    cannot or if its article was given up on. A remake that stopped continues only by its id.
 
     source is for a new run. Left out, it is that of the run that cannot continue, or Wikinews.
     If it differs from the latest run's, a new run starts.
+
+    With remake_lesson_id, a new run makes that lesson again. level and profile are for a remake
+    only. Left out, they are the target of the lesson and the profile in use.
     """
 
     resume_run_id: str | None = None
     new_run: bool = False
     source: RunSource | None = None
     lesson_date: date | None = None  # defaults to today
+    remake_lesson_id: str | None = None
+    level: Level | None = None
+    profile: Profile | None = None
 
     @model_validator(mode="after")
     def _one_choice(self) -> Self:
+        if self.remake_lesson_id is None:
+            if self.level is not None or self.profile is not None:
+                raise ValueError("level and profile are only for a remake.")
+        elif self.new_run or self.resume_run_id is not None or self.source is not None:
+            raise ValueError("A remake is a new run and keeps the source of its lesson.")
         if self.new_run and self.resume_run_id is not None:
             raise ValueError("Use resume_run_id or new_run, not both.")
         if self.source is not None and self.resume_run_id is not None:

@@ -14,6 +14,7 @@ Everything is under `llm` in `config.yaml` (D41):
 - At startup the app rejects unknown steps, models and thinking levels, a model that does not belong to its provider, and a provider whose key is missing.
 - The graph, prompts, retry rules and limits are the same in both profiles.
 - A run stores the model of each step. It can be resumed only while the same models are configured, or were its fallback, so that one lesson never mixes them.
+- A remake keeps the profile it was started with: `lite` goes on with `lite`, and `main` with `main`, each with its own key, whatever profile is in use when it is resumed.
 - Every `llm_calls` row and Langfuse trace records the profile. Lessons made with `lite` carry `generated_in_dev_mode = true` and a "Lite" label in the UI.
 - `digest eval` ignores the configured profile. It uses one model for every step, the default of `lite` unless `--model` names another, and every report names its model. A model of `lite` runs as `lite`, on the free key and not counted. Any other runs as `main`, on the paid key and counted, also one that `lite` uses for a single step: its few free requests are for lessons.
 

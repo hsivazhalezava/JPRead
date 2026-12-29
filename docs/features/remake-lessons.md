@@ -52,8 +52,8 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 
 - [x] 1. Table `remakes`, and a run that starts from a saved lesson, without effect on the catalog. `digest run --remake <lesson id> --level N2 --profile main`
 - [x] 2. Deleting one version, also in the dialog that is there now
-- [ ] 3. Pausing and resuming a remake, also with the other profile, without effect on "Make today's lesson" or the scheduler
-- [ ] 4. API: `POST /api/runs` takes the lesson, the level and the profile. A run says which lesson it remakes, and a lesson whether it is a remake and which newer one it has. The models of both profiles, and whether each can be used
+- [x] 3. Pausing and resuming a remake, also with the other profile, without effect on "Make today's lesson" or the scheduler
+- [x] 4. API: `POST /api/runs` takes the lesson, the level and the profile. Runs and lessons say whether they are a remake, a run which lesson it was started from, and a lesson which newer one it has. `GET /api/lessons/{id}/remake` has the models of the lesson and of both profiles, and whether each can be used
 - [ ] 5. "Remake lesson" in the lesson, the badge, the outdated label and table, progress on Today, stopped remakes in the Library
 
 ## Acceptance criteria
@@ -69,8 +69,8 @@ Areas: [pipeline](../areas/pipeline.md), [llm](../areas/llm.md) (D41), [api-data
 - [x] A test: of three versions, deleting the middle one leaves the first outdated
 - [x] A test: after a failed remake, the old lesson and the catalog are unchanged
 - [x] A test: remaking part 1 of a longer text does not change which part comes next
-- [ ] A test: a paused remake can be resumed, also before its first checkpoint, and also while the other profile is active
-- [ ] A test: "Make today's lesson" and the scheduler leave a paused remake alone
+- [x] A test: a paused remake can be resumed, also before its first checkpoint, and also while the other profile is active
+- [x] A test: "Make today's lesson" and the scheduler leave a paused remake alone
 - [x] A test: a Tadoku lesson and an outdated lesson cannot be remade
 - [ ] Tests: "Remake lesson" works by keyboard, and shows the old and the new models
 - [x] Made by the owner: a real N3 lesson remade at N2 (2026-12-29)

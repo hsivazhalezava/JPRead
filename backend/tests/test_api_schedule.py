@@ -221,7 +221,7 @@ def test_schedule_is_off_by_default_so_starting_the_server_starts_no_run(
     with TestClient(app):  # runs the app's startup and shutdown
         pass
     assert setup_runs == [True]  # the downloads still run on start
-    assert db.latest_run_for_date(conn, "2026-12-17") is None
+    assert db.runs_for_date(conn, "2026-12-17") == []
 
 
 def test_schedule_waits_for_setup(client: ApiClient) -> None:

@@ -4,7 +4,7 @@ Code: `digest/api/`, and `db.py`, `db_articles.py` and `db_lessons.py` in `diges
 
 ## Stored data
 
-Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_words` (words the learner knows), `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `settings`.
+Tables: `articles`, `lessons`, `runs`, `tadoku_books`, `catalog_items` (with used/failed status), `coach_feedback` (learner translations and the coach's comments), `saved_words`, `known_words` (words the learner knows), `known_grammar` (patterns the learner knows), `lesson_ratings`, `lesson_progress` (last step, started, finished), `part_failures` (failed parts of longer texts), `llm_calls`, `llm_costs`, `run_models` (the model of each step of a run), `remakes` (which runs are remakes, and the lesson each was started from), `settings`.
 
 A saved word keeps its dictionary form, reading and English meaning. The meaning is the one from the lesson glossary, or from JMdict if the word is not in it. Saving the same word twice keeps one entry. There is no spaced review in the app.
 
@@ -16,13 +16,16 @@ Only words of the lesson can be saved or marked as known. The spelling and readi
 
 A word that is all katakana has its reading in katakana, any other word in hiragana, also 消しゴム and サボる.
 
-**Deleting.** Deleting a lesson deletes its whole text (`digest/delete.py`): the lessons of all its parts, its stopped runs, and their checkpoints and files.
+**Deleting.** A lesson is one adaptation of a part of a text. Deleting it deletes that adaptation completely (`digest/delete.py`): the lesson with its progress, rating, translations and feedback, its run, checkpoint and files, and the unfinished remakes started from it.
+
+- If the part has another version (a remake, or the lesson it was started from), nothing else is deleted. The other version has its own copy of the source text, and the text stays used.
+- If it is the only version of its part, the whole text is deleted: the lessons of all its parts, in all versions, and its stopped runs.
 
 - LLM requests and their cost stay, because the limits count them. So does the Langfuse trace, which is on another server.
-- Audio files are named by their content, so lessons with the same sentence share them. One that a lesson of another text uses stays.
+- Audio files are named by their content, so lessons with the same sentence share them. One that another lesson uses stays.
 - A run stores its article only when its lesson is ready, so the text of a stopped run comes from its checkpoint.
 - The database rows go first, in one transaction, then the checkpoints and the files. If the app stops in between, only unused files are left, not a broken lesson.
-- The text can be offered again, from its first part, and is checked again for the topics left out (D38). Otherwise a pasted text is erased, and the entry of any other text stays, marked as used, because the next import would offer the text again.
+- A text that is deleted as a whole can be offered again, from its first part, and is checked again for the topics left out (D38). Otherwise a pasted text is erased, and the entry of any other text stays, marked as used, because the next import would offer the text again.
 - It takes the lock of a run. Code that changes a saved lesson without that lock uses `update_lesson`, not `save_lesson`, which would bring back a lesson deleted in the meantime.
 
 **Sync.** `digest sync` brings saved lessons up to date after a change to the tokens, the furigana or the word list (`digest/sync.py`). There is no button and no automatic start, because that is rare.
@@ -39,14 +42,15 @@ The CSV export is UTF-8 with the columns `word`, `reading`, `meaning`, named in 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/status` | Missing data (word list, dump, JMdict), LLM key, profile, tracing |
-| GET | `/api/lessons/today` | Today's lesson, and the latest run for today |
-| GET | `/api/lessons` and `/api/lessons/{id}` | History and detail |
-| DELETE | `/api/lessons/{id}` | Delete the text of a lesson and everything made from it. `offer_again=true` keeps the text for new lessons. 409 while a lesson is being made |
+| GET | `/api/lessons/today` | Today's lesson, and the latest run for today. A remake that stopped is left out, and is only in `/api/runs/unfinished` |
+| GET | `/api/lessons` and `/api/lessons/{id}` | History and detail. `is_remake` marks a remake, and `newer_id` is the lesson that replaced an outdated one |
+| GET | `/api/lessons/{id}/remake` | What a remake can use: levels, and the models of both profiles with the reason if one cannot be used. Also the models the lesson was made with. 409 if it cannot be remade |
+| DELETE | `/api/lessons/{id}` | Delete a lesson, and its whole text if its part has no other version. `offer_again=true` then keeps the text for new lessons. 409 while a lesson is being made |
 | POST | `/api/lessons/{id}/audio` | Generate missing audio |
 | GET | `/api/audio/{file}` | A sentence's audio |
 | GET | `/api/lessons/{id}/book.pdf` and `book.mp3` | The files of a Tadoku lesson, unchanged |
 | GET | `/api/meanings` | JMdict meaning of a word that is not in the lesson's glossary |
-| POST | `/api/runs` | Start or resume generation. A new run can name its source |
+| POST | `/api/runs` | Start or resume generation. A new run can name its source. With `remake_lesson_id` it makes that lesson again, with an optional `level` and `profile` |
 | GET | `/api/runs/unfinished` | Paused and interrupted runs of any day, and runs that failed in the last 2 days |
 | GET | `/api/runs/{id}` | Run status |
 | GET | `/api/runs/{id}/events` | Progress as server-sent events: steps starting and ending, messages, status |

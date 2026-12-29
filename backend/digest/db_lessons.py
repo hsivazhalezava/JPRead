@@ -151,8 +151,36 @@ def lesson_source(conn: sqlite3.Connection, lesson_id: str) -> str | None:
     return row["source"] if row else None
 
 
+def newer_lessons(conn: sqlite3.Connection, lesson_id: str | None = None) -> dict[str, str]:
+    """The outdated lessons, each with the newest lesson made after it from the same part of the
+    same text.
+
+    Args:
+        conn: Database connection.
+        lesson_id: Only this lesson.
+
+    Returns:
+        Id of the newest version by id of the outdated lesson. Lessons that are not outdated are
+        absent.
+    """
+    # created_at has whole seconds, so rowid decides between lessons of the same second.
+    only = "WHERE old.id = :id" if lesson_id else ""
+    rows = conn.execute(
+        f"""
+        SELECT old.id AS old_id, newer.id AS newer_id FROM lessons old JOIN lessons newer
+            ON newer.article_id = old.article_id AND newer.part = old.part
+            AND (newer.created_at, newer.rowid) > (old.created_at, old.rowid)
+        {only}
+        ORDER BY newer.created_at, newer.rowid
+        """,
+        {"id": lesson_id},
+    ).fetchall()
+    # The last row of a lesson has its newest version.
+    return {r["old_id"]: r["newer_id"] for r in rows}
+
+
 def newer_lesson(conn: sqlite3.Connection, lesson_id: str) -> str | None:
-    """The newest lesson made from the same part of the same text after this one.
+    """The lesson that replaced this one, as in newer_lessons.
 
     Args:
         conn: Database connection.
@@ -161,18 +189,7 @@ def newer_lesson(conn: sqlite3.Connection, lesson_id: str) -> str | None:
     Returns:
         Its id, or None if this lesson is not outdated.
     """
-    # created_at has whole seconds, so rowid decides between lessons of the same second.
-    row = conn.execute(
-        """
-        SELECT newer.id FROM lessons old JOIN lessons newer
-            ON newer.article_id = old.article_id AND newer.part = old.part
-            AND (newer.created_at, newer.rowid) > (old.created_at, old.rowid)
-        WHERE old.id = ?
-        ORDER BY newer.created_at DESC, newer.rowid DESC LIMIT 1
-        """,
-        (lesson_id,),
-    ).fetchone()
-    return row["id"] if row else None
+    return newer_lessons(conn, lesson_id).get(lesson_id)
 
 
 def save_progress(

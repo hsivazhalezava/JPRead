@@ -78,6 +78,8 @@ def lesson_out(conn: sqlite3.Connection, lesson: Lesson) -> LessonOut:
         progress=db_lessons.lessons_progress(conn, lesson.id).get(lesson.id, Progress()),
         rating=db_lessons.lesson_rating(conn, lesson.id),
         feedback=db_lessons.lesson_feedback(conn, lesson.id),
+        is_remake=db.get_remake(conn, lesson.id) is not None,
+        newer_id=db_lessons.newer_lesson(conn, lesson.id),
     )
 
 

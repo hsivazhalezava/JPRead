@@ -26,6 +26,8 @@ flowchart TD
   P --> S
 ```
 
+A remake of a saved lesson starts after the split, with the source part of that lesson.
+
 | Node | Type | Responsibility |
 |---|---|---|
 | Pick book | Code | Tadoku only: the next unread book, easiest first. |

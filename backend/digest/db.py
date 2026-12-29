@@ -327,24 +327,25 @@ def get_run(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
 
 
-def latest_run_for_date(conn: sqlite3.Connection, lesson_date: str) -> sqlite3.Row | None:
-    """The run for a lesson date that changed last. A resumed run can be older than others.
+def runs_for_date(conn: sqlite3.Connection, lesson_date: str) -> list[sqlite3.Row]:
+    """The runs for a lesson date, most recently updated first. That is not the order they were
+    started in: resuming a run updates it.
 
     Args:
         conn: Database connection.
         lesson_date: ISO date.
 
     Returns:
-        The run row, or None if no run has that date.
+        The run rows.
     """
     return conn.execute(
-        "SELECT * FROM runs WHERE lesson_date = ? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
+        "SELECT * FROM runs WHERE lesson_date = ? ORDER BY updated_at DESC, rowid DESC",
         (lesson_date,),
-    ).fetchone()
+    ).fetchall()
 
 
 def unfinished_runs(conn: sqlite3.Connection, *, failed_since: str) -> list[sqlite3.Row]:
-    """Runs without a lesson, the one that changed last first.
+    """Runs without a lesson, most recently updated first.
 
     Args:
         conn: Database connection.
@@ -375,6 +376,31 @@ def runs_of_source(conn: sqlite3.Connection, source: str) -> list[sqlite3.Row]:
         The run rows.
     """
     return conn.execute("SELECT * FROM runs WHERE source = ?", (source,)).fetchall()
+
+
+def get_remake(conn: sqlite3.Connection, run_id: str) -> sqlite3.Row | None:
+    """The remakes row of a run.
+
+    Args:
+        conn: Database connection.
+        run_id: Run id.
+
+    Returns:
+        The row, or None if the run is not a remake.
+    """
+    return conn.execute("SELECT * FROM remakes WHERE run_id = ?", (run_id,)).fetchone()
+
+
+def remake_ids(conn: sqlite3.Connection) -> set[str]:
+    """Runs that are remakes.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The run ids, which are also the ids of the lessons they made.
+    """
+    return {row["run_id"] for row in conn.execute("SELECT run_id FROM remakes")}
 
 
 def unfinished_remakes(conn: sqlite3.Connection, lesson_ids: Iterable[str]) -> set[str]:

@@ -8,7 +8,7 @@
 - On first start the backend downloads and imports the pinned Wikinews dump, the SCP dataset and JMdict if they are missing, and the Today screen shows that progress. The JLPT word list is added by hand (D5, [level.md](level.md)).
 
 ## Scheduling
-Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. What it still lacks is in [scheduler](../features/scheduler.md). The rest of this paragraph describes the scheduler when it is on. The computer may be asleep at any fixed time. So: when the app starts, and then hourly, create today's lesson if it is missing: start a run when today has none, and resume an interrupted run, or one paused at a limit once that limit has reset, also from an earlier day. A resumed run becomes the lesson of the day it is resumed. A failed run is left for the learner to retry from the Today screen, so a broken article or an outage does not use up the day's requests. Also provide a command, `digest run --date YYYY-MM-DD --source wikinews` (or `scp_jp`, `tadoku`). A lock prevents duplicate runs.
+Off for now (`app.schedule: false` in `config.yaml`): the learner starts and resumes lessons from the Today screen or the CLI. What it still lacks is in [scheduler](../features/scheduler.md). There is also a command, `digest run --date YYYY-MM-DD --source wikinews` (or `scp_jp`, `tadoku`). A lock prevents duplicate runs.
 
 ## Langfuse
 
