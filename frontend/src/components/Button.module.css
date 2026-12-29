@@ -15,7 +15,8 @@
   flex: none;
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   color: var(--muted);
   cursor: not-allowed;
 }
@@ -112,7 +113,8 @@
   width: 1.125rem;
 }
 
-.link:disabled {
+.link:disabled,
+.link[aria-disabled='true'] {
   text-decoration: none;
 }
 

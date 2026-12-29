@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
@@ -138,6 +138,30 @@ it('keeps the last word in the list after removing it, so that it can be brought
   expect(await screen.findByText('0 saved words')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
   expect(screen.queryByRole('link', { name: /Export/ })).not.toBeInTheDocument();
+});
+
+it('keeps the focus while a word is being removed, and ignores more presses', async () => {
+  answer('/words', [makeWord()]);
+  const removed: string[] = [];
+  const response = Promise.withResolvers<undefined>();
+  server.use(
+    http.delete('*/api/words/:id', async ({ params }) => {
+      removed.push(String(params.id));
+      await response.promise;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderAt(<WordsPage />);
+  const button = await screen.findByRole('button', { name: 'Remove 発表' });
+  await userEvent.click(button);
+  await waitFor(() => expect(removed).toHaveLength(1));
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  expect(button).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+
+  response.resolve(undefined);
+  expect(await screen.findByRole('button', { name: 'Undo' })).toHaveFocus();
+  expect(removed).toHaveLength(1);
 });
 
 it('says how to save words when there are none', async () => {

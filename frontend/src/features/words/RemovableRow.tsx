@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { classNames } from '../../utils/classNames';
 import type { RemovableRows } from './useRemovable';
@@ -25,54 +25,34 @@ export const RemovableRow = <T extends { id: number }>({
 }: RemovableRowProps<T>) => {
   const { busy, isRemoved, onRemove, onUndo } = rows;
   const messageId = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const pressed = useRef(false);
-  // The pressed button is gone or was disabled. Not before busy ends: until then the new one is
-  // disabled too.
-  useEffect(() => {
-    if (!pressed.current || busy) return;
-    pressed.current = false;
-    button.current?.focus();
-  }, [busy]);
-  const press = (action: (item: T) => void) => {
-    pressed.current = true;
-    action(item);
+  const removed = isRemoved(item);
+  const press = () => {
+    if (busy) return;
+    if (removed) onUndo(item);
+    else onRemove(item);
   };
 
-  if (isRemoved(item)) {
-    return (
-      <tr className={classNames(styles.row, styles.removed)}>
+  return (
+    <tr className={classNames(styles.row, removed && styles.removed)}>
+      {removed ? (
         <td colSpan={columns - 1}>
           <span id={messageId}>
             Removed <span lang="ja">{name}</span>.
           </span>
         </td>
-        <td>
-          <Button
-            ref={button}
-            variant="link"
-            aria-describedby={messageId}
-            disabled={busy}
-            onClick={() => press(onUndo)}
-          >
-            Undo
-          </Button>
-        </td>
-      </tr>
-    );
-  }
-  return (
-    <tr className={styles.row}>
-      {children}
+      ) : (
+        children
+      )}
       <td>
+        {/* The same button for both, and not `disabled` while busy, so that it keeps the focus. */}
         <Button
-          ref={button}
           variant="link"
-          aria-label={`Remove ${name}`}
-          disabled={busy}
-          onClick={() => press(onRemove)}
+          aria-label={removed ? undefined : `Remove ${name}`}
+          aria-describedby={removed ? messageId : undefined}
+          aria-disabled={busy || undefined}
+          onClick={press}
         >
-          Remove
+          {removed ? 'Undo' : 'Remove'}
         </Button>
       </td>
     </tr>

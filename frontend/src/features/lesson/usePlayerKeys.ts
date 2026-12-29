@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useRef } from 'react';
+import { useWindowEvent } from '../../hooks/useWindowEvent';
 
 export const SPEEDS = [0.75, 1, 1.25];
 
@@ -44,10 +45,10 @@ export const usePlayerKeys = (actions: PlayerActions): void => {
   const belongsToButton = ({ key, target }: KeyboardEvent) =>
     key === ' ' && tabbing.current && within(target, USES_SPACE);
 
-  const onPointerDown = useEffectEvent(() => {
+  const onPointerDown = () => {
     tabbing.current = false;
-  });
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Tab') tabbing.current = true;
     const action = KEY_ACTIONS[event.key];
     if (!action || isShortcut(event) || within(event.target, TYPING)) return;
@@ -55,15 +56,9 @@ export const usePlayerKeys = (actions: PlayerActions): void => {
     actions[action]();
     event.preventDefault();
     event.stopPropagation();
-  });
+  };
 
-  useEffect(() => {
-    // Capture: before the focused word or the position slider handles the key itself.
-    window.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, []);
+  // Capture: before the focused word or the position slider handles the key itself.
+  useWindowEvent('pointerdown', onPointerDown, true);
+  useWindowEvent('keydown', onKeyDown, true);
 };

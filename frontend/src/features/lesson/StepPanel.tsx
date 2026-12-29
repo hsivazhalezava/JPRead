@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { focusElement } from '../../utils/focusElement';
 import styles from './StepPanel.module.css';
 
 /** Passed by LessonFrame to every step except Listen. */
@@ -22,16 +23,17 @@ interface StepPanelProps {
 
 export const StepPanel = ({ frame, toolbar, aside, asideLabel, children }: StepPanelProps) => {
   const { next, footer, focusOnOpen } = frame;
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (focusOnOpen) panel.current?.focus();
-  }, [focusOnOpen]);
 
   return (
     <div className={styles.step}>
       <div className={styles.main}>
         {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
-        <div ref={panel} tabIndex={-1} data-step-panel="" className={styles.panel}>
+        <div
+          ref={focusOnOpen ? focusElement : undefined}
+          tabIndex={-1}
+          data-step-panel=""
+          className={styles.panel}
+        >
           {children}
           {next}
           {footer}

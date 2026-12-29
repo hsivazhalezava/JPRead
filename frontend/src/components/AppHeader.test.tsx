@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
+import indexHtml from '../../index.html?raw';
 import '../styles/base.css';
 import { renderAt, setSystemTheme } from '../test/helpers';
 import { AppHeader } from './AppHeader';
@@ -8,6 +9,15 @@ import { AppHeader } from './AppHeader';
 /** What the CSS makes of the choice: 'light dark' leaves it to the system. */
 const colorScheme = () => getComputedStyle(document.documentElement).colorScheme;
 const forgetPage = () => delete document.documentElement.dataset.theme;
+
+/** Runs the script in index.html, which applies the stored theme. */
+const loadPage = () => {
+  const page = new DOMParser().parseFromString(indexHtml, 'text/html');
+  const script = document.createElement('script'); // a parsed one does not run
+  script.textContent = page.querySelector('script:not([src])')?.textContent ?? '';
+  document.head.append(script);
+  script.remove();
+};
 
 afterEach(forgetPage);
 
@@ -31,6 +41,7 @@ it('follows the system until the theme is switched', async () => {
 
   unmount();
   forgetPage();
+  loadPage();
   renderAt(<AppHeader />, '/');
   expect(screen.getByRole('button', { name: 'Dark theme' })).toBeVisible();
   expect(colorScheme()).toBe('light');

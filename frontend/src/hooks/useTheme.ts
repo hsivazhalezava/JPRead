@@ -1,8 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-const KEY = 'theme'; // also read in index.html
+const KEY = 'theme'; // index.html reads it and applies the theme when the page loads
 
 const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -17,6 +17,16 @@ const storedTheme = (): Theme | null => {
   return stored === 'light' || stored === 'dark' ? stored : null;
 };
 
+const applyTheme = (chosen: Theme | null) => {
+  if (chosen) {
+    document.documentElement.dataset.theme = chosen;
+    localStorage.setItem(KEY, chosen);
+  } else {
+    delete document.documentElement.dataset.theme;
+    localStorage.removeItem(KEY);
+  }
+};
+
 /** The system's theme, until the user switches. Switching back to it follows the system again. */
 export const useTheme = () => {
   const system: Theme = useSyncExternalStore(onSystemChange, () => systemDark().matches)
@@ -25,19 +35,11 @@ export const useTheme = () => {
   const [chosen, setChosen] = useState(storedTheme);
   const theme = chosen ?? system;
 
-  useEffect(() => {
-    if (chosen) {
-      document.documentElement.dataset.theme = chosen;
-      localStorage.setItem(KEY, chosen);
-    } else {
-      delete document.documentElement.dataset.theme;
-      localStorage.removeItem(KEY);
-    }
-  }, [chosen]);
-
   const toggle = () => {
     const other: Theme = theme === 'dark' ? 'light' : 'dark';
-    setChosen(other === system ? null : other);
+    const next = other === system ? null : other;
+    setChosen(next);
+    applyTheme(next);
   };
   return { theme, toggle };
 };

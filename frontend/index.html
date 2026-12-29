@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Japanese Daily Digest</title>
     <script>
-      // Before the first paint, or a reload flashes the system's theme. useTheme handles the rest.
+      // Before the first paint, or a reload flashes the system's theme. useTheme only changes it later.
       document.documentElement.dataset.theme = localStorage.getItem('theme') ?? '';
     </script>
   </head>

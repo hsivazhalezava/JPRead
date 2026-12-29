@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { BookLesson } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { IconButton } from '../../components/IconButton';
 import { LoadState } from '../../components/LoadState';
+import { useWindowEvent } from '../../hooks/useWindowEvent';
 import { BookPages } from './BookPages';
 import styles from './BookReader.module.css';
 import { ExitFullScreenIcon, FullScreenIcon } from './PlayerIcons';
@@ -143,7 +144,7 @@ const pansSideways = (target: Element): boolean => {
 /** Page Up and Page Down always turn the pages. Left and Right do so only while the focus is in the
  *  book, because the player uses them everywhere else. */
 const usePageKeys = (back: () => void, forward: () => void): void => {
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+  useWindowEvent('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof HTMLSelectElement) return; // these keys change its value
     const { key, target } = event;
@@ -154,10 +155,6 @@ const usePageKeys = (back: () => void, forward: () => void): void => {
     else return;
     event.preventDefault(); // or a focused position slider would move too
   });
-  useEffect(() => {
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 };
 
 interface ZoomButtonsProps {
@@ -198,11 +195,11 @@ interface FinishBookProps {
 
 const FinishBook = ({ progress }: FinishBookProps) => {
   const { done, busy } = progress;
-  const { target, finish } = useFocusWhenDone<HTMLParagraphElement>(progress);
+  const { targetRef, finish } = useFocusWhenDone(progress);
 
   if (done) {
     return (
-      <p ref={target} tabIndex={-1} className={styles.done}>
+      <p ref={targetRef} tabIndex={-1} className={styles.done}>
         <strong>
           <span aria-hidden="true">✓ </span>Finished.
         </strong>{' '}

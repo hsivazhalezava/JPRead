@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useWindowEvent } from '../../hooks/useWindowEvent';
 
 interface OpenCard {
   id: string;
@@ -20,21 +21,13 @@ export interface OpenCardState {
 export const useOpenCard = (): OpenCardState => {
   const [card, setCard] = useState<OpenCard | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCard(null);
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      const inside = event.target instanceof Element && event.target.closest('[data-card-open]');
-      if (!inside) setCard(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, []);
+  useWindowEvent('keydown', (event) => {
+    if (event.key === 'Escape') setCard(null);
+  });
+  useWindowEvent('pointerdown', (event) => {
+    const inside = event.target instanceof Element && event.target.closest('[data-card-open]');
+    if (!inside) setCard(null);
+  });
 
   return {
     id: card?.id ?? null,

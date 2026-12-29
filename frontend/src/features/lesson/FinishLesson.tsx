@@ -22,7 +22,7 @@ interface FinishLessonProps {
 export const FinishLesson = ({ lesson, progress, summary, children }: FinishLessonProps) => {
   const { part, parts_total: total, source } = lesson;
   const { done, busy } = progress;
-  const { target, finish } = useFocusWhenDone<HTMLHeadingElement>(progress);
+  const { targetRef, finish } = useFocusWhenDone(progress);
   const titleId = useId();
   const nextPart = part < total && (
     <p>{`The next lesson from ${sourceLabel(source)} continues this text with part ${part + 1} of ${total}.`}</p>
@@ -31,7 +31,7 @@ export const FinishLesson = ({ lesson, progress, summary, children }: FinishLess
   return (
     <section aria-labelledby={titleId} className={styles.finish}>
       <div>
-        <h2 id={titleId} ref={target} tabIndex={-1}>
+        <h2 id={titleId} ref={targetRef} tabIndex={-1}>
           {done && (
             <span aria-hidden="true" className={styles.check}>
               ✓{' '}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { useWindowEvent } from '../hooks/useWindowEvent';
 import { Button } from './Button';
 import { CloseIcon } from './CloseIcon';
 import { IconButton } from './IconButton';
@@ -24,23 +25,14 @@ export const Popover = ({ text, label, children }: PopoverProps) => {
     button.current?.focus();
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    const onElsewhere = (event: Event) => {
-      if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('pointerdown', onElsewhere);
-    window.addEventListener('focusin', onElsewhere);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('pointerdown', onElsewhere);
-      window.removeEventListener('focusin', onElsewhere);
-    };
-  }, [open]);
+  const onElsewhere = (event: Event) => {
+    if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false);
+  };
+  useWindowEvent('keydown', (event) => {
+    if (event.key === 'Escape') setOpen(false);
+  });
+  useWindowEvent('pointerdown', onElsewhere);
+  useWindowEvent('focusin', onElsewhere);
 
   return (
     <span ref={anchor} className={styles.anchor}>
