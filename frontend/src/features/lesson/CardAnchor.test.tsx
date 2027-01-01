@@ -6,25 +6,23 @@ import { CardAnchor } from './CardAnchor';
 import styles from './CardAnchor.module.css';
 import { useOpenCard } from './useOpenCard';
 
-interface TextProps {
-  canLineBreak?: boolean;
-}
-
-const Text = ({ canLineBreak = false }: TextProps) => {
+const Text = () => {
   const openCard = useOpenCard();
   const triggerRef = useRef<HTMLSpanElement>(null);
   return (
     <div data-step-panel="">
-      <CardAnchor
-        cardId="1"
-        openCard={openCard}
-        triggerRef={triggerRef}
-        getTriggerClassName={() => undefined}
-        triggerContent="word"
-        canLineBreak={canLineBreak}
-      >
-        meaning
-      </CardAnchor>
+      <p>
+        <CardAnchor
+          cardId="1"
+          openCard={openCard}
+          triggerRef={triggerRef}
+          getTriggerClassName={() => undefined}
+          triggerContent="word"
+        >
+          meaning <button type="button">save</button>
+        </CardAnchor>
+        <button type="button">next</button>
+      </p>
     </div>
   );
 };
@@ -37,7 +35,7 @@ afterEach(() => {
 it('knows where the card goes before it draws it', async () => {
   // jsdom loads no tokens and lays nothing out: a word at the right end of a panel.
   document.documentElement.style.cssText =
-    'font-size: 16px; --card-width-large: 18.75rem; --card-max-height-large: 17rem; --space-4: 1rem';
+    'font-size: 16px; --card-width-large: 18.75rem; --card-max-height: 17rem; --space-4: 1rem';
   const drawnWhenMeasured: boolean[] = [];
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     drawnWhenMeasured.push(screen.queryByRole('status') !== null);
@@ -52,14 +50,37 @@ it('knows where the card goes before it draws it', async () => {
   expect(drawnWhenMeasured).toEqual([false, false]);
 });
 
-// The fix itself is CSS for Firefox, which jsdom does not lay out.
-it('puts a line break after an open word only if a line could break there', async () => {
-  const { container, rerender } = render(<Text />);
+// jsdom does not lay out text, so this compares what is in it.
+it('adds nothing to the text when a card opens', async () => {
+  render(<Text />);
+  const button = screen.getByRole('button', { name: 'word' });
+  const text = button.closest('p');
+  const closed = text?.querySelectorAll('*').length;
+  await userEvent.hover(button);
+  expect(text).not.toContainElement(screen.getByRole('status'));
+  expect(text?.querySelectorAll('*')).toHaveLength(closed ?? 0);
+});
+
+it('stays open while the pointer is on the card', async () => {
+  render(<Text />);
   await userEvent.hover(screen.getByRole('button', { name: 'word' }));
-  const lineBreak = () => container.querySelector(`.${String(styles.lineBreak)}`);
-  expect(lineBreak()).toBeNull();
-  rerender(<Text canLineBreak />);
-  expect(lineBreak()).toBeInTheDocument();
-  await userEvent.unhover(screen.getByRole('button', { name: 'word' }));
-  expect(lineBreak()).toBeNull();
+  await userEvent.hover(screen.getByRole('status'));
+  expect(screen.getByRole('status')).toBeVisible();
+  await userEvent.unhover(screen.getByRole('status'));
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+it('goes with Tab from the word through its card to the next word, and back', async () => {
+  render(<Text />);
+  const focused = () => document.activeElement?.textContent;
+  await userEvent.tab();
+  expect(focused()).toBe('word');
+  await userEvent.tab();
+  expect(focused()).toBe('save');
+  await userEvent.tab({ shift: true });
+  expect(focused()).toBe('word');
+  await userEvent.tab();
+  await userEvent.tab();
+  expect(focused()).toBe('next');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

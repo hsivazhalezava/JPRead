@@ -32,6 +32,8 @@ uv run digest run --remake <lesson id> --level N2 --profile main   # both option
 uv run digest show <run id> --drafts
 uv run digest speech <lesson id>    # missing audio, or after editing data/readings.yaml
 uv run digest sync --dry-run        # words of saved lessons, after a change to the tokens or word list; no LLM
+uv run digest forms                 # names the word forms in the saved lessons; no LLM
+uv run digest forms "<sentence>"    # the same for one sentence, without reading the lessons
 uv run digest budget
 uv run digest eval --set fidelity   # or --set simplifier, simplifier_scp, coach; the default model of lite unless --model names another; docs/areas/evaluation.md
 uv run digest serve                 # API on 127.0.0.1:8000; schedule is opt-in (config.yaml app)

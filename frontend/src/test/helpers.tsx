@@ -134,6 +134,9 @@ export const token = (surface: string, reading: string | null, level: string | n
     level,
     is_content_word: level !== null,
     part_of_speech: null,
+    forms: [],
+    endings: 0,
+    is_potential_verb: false,
     ruby: [{ text: surface, reading }],
   };
 };

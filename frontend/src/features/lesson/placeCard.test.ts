@@ -24,3 +24,8 @@ it('takes the side with more room when the card fits on neither', () => {
   expect(placeCard(word(100, 220), low, card).above).toBe(false);
   expect(placeCard(word(100, 440), low, card).above).toBe(true);
 });
+
+it('goes over the word if there is room up to the top of the window, past the panel', () => {
+  const low = { ...panel, bottom: 560 };
+  expect(placeCard(word(100, 320), low, card).above).toBe(true); // 210 below, 120 in the panel
+});

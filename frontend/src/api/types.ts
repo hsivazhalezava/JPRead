@@ -23,6 +23,9 @@ export interface Token {
   level: string | null;
   is_content_word: boolean; // false for particles, names and numbers
   part_of_speech: string | null; // null for punctuation and symbols
+  forms: string[]; // of the word that starts here, such as passive, past
+  endings: number; // how many of the next tokens belong to that word
+  is_potential_verb: boolean; // the dictionary form is itself a potential: 読める
   ruby: RubySpan[];
 }
 

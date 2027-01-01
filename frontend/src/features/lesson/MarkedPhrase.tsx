@@ -11,7 +11,7 @@ interface MarkedPhraseProps {
   furigana: boolean;
 }
 
-/** A short Japanese text with the phrase of a grammar pattern marked, as in Read. */
+/** A short Japanese text with the phrase of a grammar pattern marked, in the colour of Read. */
 export const MarkedPhrase = ({ text, phrase, furigana }: MarkedPhraseProps) => {
   return (
     <FuriganaText furigana={furigana} className={notesStyles.marked}>

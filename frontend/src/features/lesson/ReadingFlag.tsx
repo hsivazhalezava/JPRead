@@ -34,7 +34,6 @@ export const ReadingFlag = ({
         cardId={cardId}
         openCard={openCard}
         triggerRef={triggerRef}
-        canLineBreak // a new sentence can always start a line
         triggerAriaLabel={`Sentence ${sentenceNumber}: the voice may differ from the furigana`}
         getTriggerClassName={(isOpen) =>
           classNames(styles.flag, afterPunctuation && styles.afterGap, isOpen && styles.open)

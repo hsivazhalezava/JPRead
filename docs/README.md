@@ -18,7 +18,7 @@ Read only the area files that the work touches:
 | Area | Contents | Decisions |
 |---|---|---|
 | [sources](areas/sources.md) | Wikinews, SCP, Tadoku, pasted text, licences of the texts, topics left out | D3, D4, D29, D30, D36, D38 |
-| [level](areas/level.md) | Length, parts, level grader, JLPT word list, JMdict and glossary | D5, D13, D14, D17, D18, D19, D20, D23, D37, D44 |
+| [level](areas/level.md) | Length, parts, level grader, JLPT word list, JMdict and glossary, word forms | D5, D13, D14, D17, D18, D19, D20, D23, D37, D44, D46 |
 | [pipeline](areas/pipeline.md) | Graph, retries, remakes, fact and fidelity checks, untrusted text, grammar notes, coach | D21, D24, D34, D35, D43 |
 | [llm](areas/llm.md) | Models, profiles, request and spending limits, errors | D1, D2, D6, D7, D8, D12, D31, D33, D41 |
 | [speech](areas/speech.md) | VOICEVOX, readings | D22, D45 |
@@ -52,4 +52,4 @@ Areas: links to the area files it touches.
 - Each fact has one place. Link to it from elsewhere.
 - Leave out what the code or `config.yaml` already says, unless the reason is not obvious.
 - When a decision changes, rewrite its entry. Do not keep the old version beside it.
-- Code and docs refer to decisions by number, so numbers are never reused. The next free one is D46. An entry with two numbers is a merge.
+- Code and docs refer to decisions by number, so numbers are never reused. The next free one is D47. An entry with two numbers is a merge.

@@ -59,9 +59,8 @@
   --width-page-wide: 105rem;
   --side-column: 30rem; /* in Read and Translate */
   --card-width: 18.75rem; /* a word card */
-  --card-max-height: 17rem;
   --card-width-large: 24rem; /* with a lot in it. Also read by placeCard.ts */
-  --card-max-height-large: 24rem;
+  --card-max-height: 24rem; /* also read by placeCard.ts */
   --control-height: 2.75rem;
   --icon-button: 2rem; /* Save word and I know this, on cards and glossary rows */
   --toast-width: 35rem; /* error popup when a word action fails */

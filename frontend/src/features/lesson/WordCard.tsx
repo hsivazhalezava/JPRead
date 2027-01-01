@@ -7,9 +7,11 @@ import { classNames } from '../../utils/classNames';
 import { isAbove } from '../../utils/levels';
 import { CloseIcon } from '../../components/CloseIcon';
 import type { WordLists } from './useWordLists';
+import { explainForms } from './wordForms';
 import styles from './WordCard.module.css';
 import { WordToggles } from './WordToggles';
 
+const GRAMMAR_PARTS_OF_SPEECH = ['particle', 'auxiliary', 'copula'];
 /** In characters. A longer meaning does not fit in the regular card. */
 const LONG_MEANING = 100;
 /** In characters. A longer word gets a smaller font. */
@@ -20,6 +22,8 @@ const countsAsHard = ({ level, is_content_word }: Token, target: string): boolea
   level === null ? is_content_word : isAbove(level, target);
 
 interface WordCardProps {
+  /** As written in the text, with its endings. */
+  surface: string;
   token: Token;
   targetLevel: string;
   glossaryItem: GlossaryItem | undefined;
@@ -31,6 +35,7 @@ interface WordCardProps {
 }
 
 export const WordCard = ({
+  surface,
   token,
   targetLevel,
   glossaryItem,
@@ -40,7 +45,7 @@ export const WordCard = ({
   onClose,
 }: WordCardProps) => {
   const { dictionary_form: word, reading, level, part_of_speech: partOfSpeech } = token;
-  const isGrammarWord = partOfSpeech === 'particle' || partOfSpeech === 'auxiliary';
+  const isGrammarWord = partOfSpeech !== null && GRAMMAR_PARTS_OF_SPEECH.includes(partOfSpeech);
   const hard = countsAsHard(token, targetLevel);
   const levelText = !isGrammarWord && (level ? `about ${level}` : hard && 'not in the word list');
   const meaning = glossaryItem ? (
@@ -48,8 +53,8 @@ export const WordCard = ({
   ) : (
     <DictionaryMeaning word={word} reading={reading} />
   );
-  // Without a level or a note, the meaning takes their place beside the buttons.
-  const hasFacts = Boolean(levelText) || grammarNotes.length > 0;
+  // Without a level, a note or forms, the meaning takes their place beside the buttons.
+  const hasFacts = Boolean(levelText) || grammarNotes.length > 0 || token.forms.length > 0;
   const listError = wordLists.saved.error ?? wordLists.known.error;
   return (
     <span className={styles.card} data-large-card={grammarNotes.length > 0 || undefined}>
@@ -82,6 +87,23 @@ export const WordCard = ({
         )}
       </span>
       {hasFacts && meaning}
+      {token.forms.length > 0 && (
+        <span className={styles.forms}>
+          <span>
+            {surface !== word && (
+              <span lang="ja" className={styles.surface}>
+                {surface}
+              </span>
+            )}
+            {token.forms.join(', ')}
+          </span>
+          {explainForms(token).map((line) => (
+            <span key={line} className={styles.explanation}>
+              {line}
+            </span>
+          ))}
+        </span>
+      )}
       <span className={styles.foot}>
         <span className={styles.facts}>
           {!hasFacts && meaning}

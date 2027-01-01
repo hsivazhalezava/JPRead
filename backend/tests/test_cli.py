@@ -143,6 +143,15 @@ def saved_lesson(settings: Settings) -> str:
     return lesson.id
 
 
+@pytest.mark.usefixtures("saved_lesson")
+def test_forms_command_goes_through_the_saved_lessons() -> None:
+    result = CliRunner().invoke(cli.app, ["forms"])
+    assert result.exit_code == 0, result.exception
+    assert "来た (来る): past" in result.stdout
+    assert "駅は静か" not in result.stdout  # nothing to show
+    assert "Words with every ending named: 1 of 1" in result.stdout
+
+
 def test_a_remake_takes_the_level_of_its_lesson_and_can_use_another_profile(
     make_settings: Callable[..., Settings],
     conn: sqlite3.Connection,

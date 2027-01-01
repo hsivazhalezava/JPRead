@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
-import type { TextLesson } from '../../api/types';
+import type { TextLesson, Token } from '../../api/types';
 import {
   accept,
   answer,
@@ -252,7 +252,7 @@ it('shows the part of speech after the reading', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('ぎゃくてん · noun');
 });
 
-it.each(['particle', 'auxiliary'])(
+it.each(['particle', 'auxiliary', 'copula'])(
   'shows no reading, level or word buttons for a %s, but its grammar note',
   async (partOfSpeech) => {
     // A level and another reading, so that their absence shows.
@@ -567,4 +567,109 @@ it('hides the furigana of the notes with that of the text', async () => {
   show({}, 0, false);
   const details = await openGrammar();
   expect(details?.querySelector('rt')).not.toBeVisible();
+});
+
+/** A sentence whose first word is made of the given tokens. */
+const showWord = (tokens: Token[], changes: Partial<TextLesson> = {}) => {
+  const ja = tokens.map(({ surface }) => surface).join('');
+  show({
+    sentences: makeSentences().map((s) => (s.index === 1 ? { ...s, ja, tokens } : s)),
+    glossary: [],
+    grammar_notes: [],
+    ...changes,
+  });
+};
+
+const tsukurareta = [
+  {
+    ...token('作ら', null, 'N2'),
+    dictionary_form: '作る',
+    reading: 'つくる',
+    part_of_speech: 'verb',
+    forms: ['passive', 'past'],
+    endings: 2,
+    ruby: [
+      { text: '作', reading: 'つく' },
+      { text: 'ら', reading: null },
+    ],
+  },
+  token('れ', null, null),
+  token('た', null, null),
+];
+const make = { word: '作る', reading: 'つくる', meaning: 'to make', meaning_source: 'jmdict' };
+
+it('has one card for a word with its endings, with the buttons of its dictionary form', async () => {
+  answer('/meanings', make);
+  const saved = accept('post', '/words', makeWord({ id: 7, word: '作る' }), 201);
+  showWord(tsukurareta);
+  expect(screen.queryByRole('button', { name: 'た' })).not.toBeInTheDocument();
+
+  await userEvent.click(word('られた'));
+  const card = within(screen.getByRole('status'));
+  expect(screen.getByRole('status')).toHaveTextContent('作るつくる · verb');
+  expect(screen.getByRole('status')).not.toHaveTextContent('つくられた');
+  expect(await card.findByText('to make')).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '作られたpassive, pastpassive: is done by someone',
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('about N2');
+  expect(card.getByRole('button', { name: 'I know this: 作る' })).toBeVisible();
+  const save = card.getByRole('button', { name: 'Save word: 作る' });
+  await expect.poll(() => save.hasAttribute('disabled')).toBe(false);
+  await userEvent.click(save);
+  expect(saved).toEqual([{ lesson_id: 'run1', word: '作る', reading: 'つくる' }]);
+});
+
+it('opens the note of a phrase that begins inside a word', async () => {
+  answer('/meanings', make);
+  const grammar_notes = makeLesson().grammar_notes.map((note) => ({
+    ...note,
+    sentence: 1,
+    phrase: 'れた',
+    pattern: '〜れる',
+  }));
+  showWord(tsukurareta, { grammar_notes });
+  expect(word('られた').closest(`.${styles.grammar}`)).not.toBeNull();
+  await userEvent.click(word('られた'));
+  await userEvent.click(screen.getByRole('button', { name: 'Grammar: 〜れる' }));
+  expect(screen.getByRole('tabpanel', { name: /Grammar/ })).toHaveTextContent('〜れる');
+});
+
+it('leaves a word split if one of its endings has no name', async () => {
+  answer('/meanings', { ...make, word: '行く', reading: 'いく' });
+  const verb = { ...token('行こ', 'いこ', 'N5'), dictionary_form: '行く', reading: 'いく' };
+  showWord([verb, token('う', null, null)]);
+  expect(word('う')).toBeVisible();
+  await userEvent.click(word('行こ'));
+  expect(within(screen.getByRole('status')).getByText('行く')).toBeVisible();
+});
+
+it('says that a potential verb is a word of its own', async () => {
+  answer('/meanings', {
+    ...make,
+    word: '読める',
+    reading: 'よめる',
+    meaning: 'to be able to read',
+  });
+  const verb = {
+    ...token('読める', 'よめる', 'N3'),
+    forms: ['potential'],
+    is_potential_verb: true,
+  };
+  showWord([verb]);
+  await userEvent.click(word('読める'));
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'potentialcan do; 読める is a word of its own',
+  );
+});
+
+it('names the past of the copula, without a reading or buttons', async () => {
+  answer('/meanings', { ...make, word: 'だ', reading: 'だ', meaning: 'be, is' });
+  const copula = { ...token('だっ', null, null), dictionary_form: 'だ', part_of_speech: 'copula' };
+  showWord([{ ...copula, forms: ['past'], endings: 1 }, token('た', null, null)]);
+  await userEvent.click(word('だった'));
+  const card = within(screen.getByRole('status'));
+  expect(await card.findByText('be, is')).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent(/^だcopula.*だったpast$/);
+  expect(card.queryByRole('button', { name: /^Save word/ })).not.toBeInTheDocument();
 });

@@ -128,6 +128,9 @@ def test_only_a_word_in_katakana_has_a_katakana_reading(
         ("本を読みます。", "ます", "auxiliary"),
         ("雨が降りそうです。", "そう", "auxiliary"),
         ("読めるようだ。", "よう", "auxiliary"),
+        ("雨だ。", "だ", "copula"),
+        ("雨でした。", "でし", "copula"),
+        ("本を読んだ。", "だ", "auxiliary"),  # the past ending
         ("お茶", "お", "prefix"),
         ("新しさ", "さ", "suffix"),
         ("雨だ。", "。", None),

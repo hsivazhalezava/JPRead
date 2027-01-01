@@ -47,6 +47,24 @@
   font-size: var(--text-sm);
 }
 
+.forms {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-2);
+}
+
+.surface {
+  margin-right: var(--space-2);
+  font-weight: 600;
+}
+
+.explanation {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .grammar {
   align-self: flex-start;
   text-align: left;

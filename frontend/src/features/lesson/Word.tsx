@@ -12,27 +12,31 @@ interface WordProps {
   /** Unique among all cards of the text. */
   cardId: string;
   openCard: OpenCardState;
+  /** As written in the text, with its endings. */
+  surface: string;
+  /** The first part, which has the dictionary form and the forms. */
   token: Token;
+  parts: Token[];
   targetLevel: string;
   glossaryItem: GlossaryItem | undefined;
   /** Notes on a phrase that contains this word. */
   grammarNotes: GrammarNote[];
   onOpenNote: (note: GrammarNote) => void;
   wordLists: WordLists;
-  canLineBreak: boolean;
 }
 
 /** A word in the text, with its card. */
 export const Word = ({
   cardId,
   openCard,
+  surface,
   token,
+  parts,
   targetLevel,
   glossaryItem,
   grammarNotes,
   onOpenNote,
   wordLists,
-  canLineBreak,
 }: WordProps) => {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const close = () => {
@@ -44,11 +48,11 @@ export const Word = ({
       cardId={cardId}
       openCard={openCard}
       triggerRef={triggerRef}
-      canLineBreak={canLineBreak}
       getTriggerClassName={(isOpen) => classNames(styles.text, isOpen && styles.open)}
-      triggerContent={<RubyText spans={token.ruby} />}
+      triggerContent={<RubyText spans={parts.flatMap((part) => part.ruby)} />}
     >
       <WordCard
+        surface={surface}
         token={token}
         targetLevel={targetLevel}
         glossaryItem={glossaryItem}

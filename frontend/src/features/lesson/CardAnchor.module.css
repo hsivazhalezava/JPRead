@@ -1,49 +1,47 @@
 /* nowrap: the card is placed from the box of the word, which is of no use if a line breaks it. */
 .anchor {
-  position: relative;
   white-space: nowrap;
 }
 
-/* The padding is between the word and the card, so that the pointer does not leave the word on
-   its way to the card. */
+/* Only one card is open at a time. */
+.anchor[data-card-open] > [role='button'] {
+  anchor-name: --open-word;
+}
+
+/* Fixed, so that the panel that scrolls does not cut the card off. 100% is the room between the word and the edge of the window. The padding is between the word and
+   the card, so that the pointer does not leave the word on its way to the card. */
 .card {
-  position: absolute;
-  top: 100%;
-  left: 0;
+  display: flex;
+  position: fixed;
+  position-anchor: --open-word;
+  position-area: bottom span-right;
+  position-visibility: anchors-visible;
+  flex-direction: column;
   z-index: 2;
   box-sizing: border-box;
   padding-top: var(--space-2);
   width: var(--card-width);
+  max-height: 100%;
   font-size: var(--text-md);
-  letter-spacing: normal; /* the text around it has some */
   line-height: var(--leading-tight);
-  white-space: normal;
 }
 
 /* The card and its children read these. */
 .card:has([data-large-card]) {
   --card-width: var(--card-width-large);
-  --card-max-height: var(--card-max-height-large);
 }
 
 /* More room than below, for the furigana of the word. */
 .above {
-  top: auto;
-  bottom: 100%;
+  position-area: top span-right;
   padding-top: 0;
   padding-bottom: var(--space-4);
 }
 
 .alignRight {
-  left: auto;
-  right: 0;
+  position-area: bottom span-left;
 }
 
-/* Firefox takes away the line break after a word while its card is there. The word then moves to
-   the next line, from under the pointer, and the card closes and opens without end. This puts the
-   break back. Not for the others: Chrome rewraps with it. */
-@supports (-moz-appearance: none) {
-  .lineBreak::before {
-    content: '\200B';
-  }
+.above.alignRight {
+  position-area: top span-left;
 }

@@ -40,8 +40,11 @@ Use a Japanese-capable font stack, `<ruby>` for furigana, and full keyboard cont
 **Words in Read.** The word card and the glossary have two icon buttons: Save word and "I know this". If one fails, a popup over the text names the word and offers to try again.
 
 - "I know this" is only on words that count as hard: above the lesson's target level, or without a level. Particles, names and numbers have no level either, and do not get it. So at N1 only words without a level have it, although the glossary has N1 words too.
-- The card names the part of speech, from Sudachi (`tokeniser.py`), so it can differ from a textbook: 必要 is a noun. そう and よう count as auxiliaries.
-- A particle or auxiliary is grammar, not a word to learn. Its card has no level and no buttons, and no reading, because the word already shows it (owner, 2026-12-28).
+- A word and its endings are one button: 作られました. Its card is like a dictionary entry: the dictionary form with its reading and meaning, and under a line the word as written and its forms. It has only one reading, because the text shows that of the written word. The rules are in [D46](level.md#d46-word-forms).
+- The card floats over the page (CSS anchor positioning), so the window limits its size, not the text panel. The open card is outside the text, because inside it could change where the lines break. It opens below the word if the largest card fits above the player, and otherwise on the side with more room.
+- A grammar phrase that begins or ends inside such a word marks the whole word in the text. In the grammar notes the mark fits the phrase more closely, because nothing is clicked there.
+- The card names the part of speech, from Sudachi (`tokeniser.py`), so it can differ from a textbook: 必要 is a noun, except in 必要な. そう and よう count as auxiliaries, and だ and です are the copula.
+- A particle, auxiliary or copula is grammar, not a word to learn. Its card has no level and no buttons, and no reading, because the word already shows it (owner, 2026-12-28).
 - The card belongs to the word and reading in the text. A glossary entry with the same spelling but another reading is not used.
 - Lessons that exist already do not change when a word is marked (D44).
 

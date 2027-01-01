@@ -5,7 +5,7 @@ import pytest
 from digest.grading.counters import number_reading
 from digest.grading.furigana import annotate, ruby
 from digest.grading.wordlist import WordList
-from digest.models import RubySpan
+from digest.models import LessonToken, RubySpan
 
 
 def spans(surface: str, reading: str) -> list[tuple[str, str | None]]:
@@ -114,3 +114,70 @@ def test_content_words_are_marked() -> None:
 def test_words_have_their_part_of_speech() -> None:
     tokens = annotate("魚を食べた。", WordList.from_entries([]))
     assert [t.part_of_speech for t in tokens] == ["noun", "particle", "verb", "auxiliary", None]
+
+
+def forms_of(sentence: str) -> list[tuple[str, int, list[str]]]:
+    """The tokens that start a word with forms: surface, number of endings, forms."""
+    tokens = annotate(sentence, WordList.from_entries([]))
+    return [(t.surface, t.endings, t.forms) for t in tokens if t.forms]
+
+
+def test_the_first_token_of_a_word_has_its_forms() -> None:
+    assert forms_of("急いで本を作られました。") == [
+        ("急い", 1, ["te-form"]),
+        ("作ら", 3, ["passive", "polite", "past"]),
+    ]
+
+
+def test_a_potential_verb_is_one_token_with_a_form() -> None:
+    [verb] = [t for t in annotate("本が読める。", WordList.from_entries([])) if t.forms]
+    assert (verb.dictionary_form, verb.endings, verb.forms) == ("読める", 0, ["potential"])
+    assert verb.is_potential_verb
+
+
+def test_a_word_with_an_ending_without_a_name_stays_split() -> None:
+    assert forms_of("駅へ行こう。") == []
+    assert forms_of("本をあげたかった。") == []
+
+
+@pytest.mark.parametrize(
+    ("sentence", "surface", "word", "reading", "part_of_speech"),
+    [
+        ("必要な本。", "必要", "必要", "ひつよう", "na-adjective"),
+        ("本が必要だ。", "必要", "必要", "ひつよう", "noun"),
+        ("学生ではない。", "で", "だ", "だ", "copula"),
+        ("学生である。", "で", "である", "である", "copula"),
+        ("学校で会う。", "で", "で", "で", "particle"),
+    ],
+)
+def test_the_part_of_speech_is_that_of_the_whole_word(
+    sentence: str, surface: str, word: str, reading: str, part_of_speech: str
+) -> None:
+    token = next(t for t in annotate(sentence, WordList.from_entries([])) if t.surface == surface)
+    assert (token.dictionary_form, token.reading, token.part_of_speech) == (
+        word,
+        reading,
+        part_of_speech,
+    )
+
+
+def test_forms_do_not_change_the_levels() -> None:
+    words = WordList.from_entries([("作る", "つくる", "N5"), ("静か", "しずか", "N4")])
+    tokens = annotate("静かに作られました。", words)
+    assert [(t.surface, t.level, t.is_content_word) for t in tokens] == [
+        ("静か", "N4", True),
+        ("に", None, False),
+        ("作ら", "N5", True),
+        ("れ", None, False),
+        ("まし", None, False),
+        ("た", None, False),
+        ("。", None, False),
+    ]
+
+
+def test_tokens_from_before_the_forms_still_load() -> None:
+    old = annotate("本を読んだ。", WordList.from_entries([]))[2].model_dump()
+    for name in ("forms", "endings", "is_potential_verb"):
+        del old[name]
+    token = LessonToken.model_validate(old)
+    assert (token.forms, token.endings, token.is_potential_verb) == ([], 0, False)

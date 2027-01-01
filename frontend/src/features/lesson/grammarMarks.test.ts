@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GrammarNote, Sentence } from '../../api/types';
-import { clauseOf, grammarRuns } from './grammarMarks';
+import { clauseOf, grammarRuns, phraseRuns } from './grammarMarks';
 
 const makeSentence = (...words: string[]): Sentence => ({
   index: 3,
@@ -12,6 +12,9 @@ const makeSentence = (...words: string[]): Sentence => ({
     level: null,
     is_content_word: false,
     part_of_speech: null,
+    forms: [],
+    endings: 0,
+    is_potential_verb: false,
     ruby: [{ text: surface, reading: null }],
   })),
   en: null,
@@ -31,7 +34,7 @@ const note = (phrase: string, sentence = 3): GrammarNote => ({
 /** Each run as its text and the phrases of its notes. */
 const runs = (sentence: Sentence, notes: GrammarNote[]) => {
   return grammarRuns(sentence, notes).map((run) => [
-    run.tokens.map(({ token }) => token.surface).join(''),
+    run.words.map(({ surface }) => surface).join(''),
     ...run.notes.map((n) => n.phrase),
   ]);
 };
@@ -57,6 +60,40 @@ it('takes a whole word if the phrase begins or ends inside it', () => {
     ['雨'],
     ['かもしれない', 'かもしれ'],
     ['。'],
+  ]);
+});
+
+/** 急いで as two tokens that are shown as one word. */
+const withForm = (...words: string[]): Sentence => {
+  const sentence = makeSentence(...words);
+  const tokens = sentence.tokens.map((t) =>
+    t.surface === '急い' ? { ...t, forms: ['te-form'], endings: 1 } : t,
+  );
+  return { ...sentence, tokens };
+};
+
+it('joins a word with its endings', () => {
+  const [run] = grammarRuns(withForm('急い', 'で', '食べる'), []);
+  expect(run?.words.map(({ surface, position }) => [surface, position])).toEqual([
+    ['急いで', 0],
+    ['食べる', 2],
+  ]);
+});
+
+it('takes the word with its endings if a phrase begins or ends inside it', () => {
+  const sentence = withForm('昨日', '急い', 'で', 'いる');
+  expect(runs(sentence, [note('でいる')])).toEqual([['昨日'], ['急いでいる', 'でいる']]);
+  expect(runs(sentence, [note('昨日急い')])).toEqual([['昨日急いで', '昨日急い'], ['いる']]);
+});
+
+it('marks only the part of a word that is in the phrase of a short text', () => {
+  const marks = phraseRuns(withForm('急い', 'で', 'いる'), 'でいる').map(({ marked, tokens }) => [
+    marked,
+    tokens.map(({ surface }) => surface).join(''),
+  ]);
+  expect(marks).toEqual([
+    [false, '急い'],
+    [true, 'でいる'],
   ]);
 });
 

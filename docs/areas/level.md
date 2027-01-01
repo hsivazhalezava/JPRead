@@ -110,3 +110,24 @@ Long sentences and hard kanji are reported, but do not fail a draft and are not 
 - JMdict is parsed once into an SQLite index, because reading the whole file took over a second, twice per run. Loading the word list builds it, so a bad download fails before any LLM request.
 - Meanings come from the translator, which knows the context. JMdict fills the gaps. A compound it does not have is explained by its parts (容疑 + 者), but only if every part has a meaning. Otherwise the word is listed without one.
 - Grammar notes that do not match the text are dropped, not repaired.
+
+### D46. Word forms
+
+A verb or adjective is shown as one word with its endings, and its card names the forms: 作られました is passive, polite, past. Fixed rules in `digest/grading/forms.py`, no model. The harder forms are in [more word forms](../features/word-forms-more.md).
+
+- A form is not a new word. Level, glossary, known words, Save word and the grader use the separate tokens and the dictionary form, so no lesson is graded differently. The first token of a word has its forms and the number of tokens that follow.
+- A word with an ending that has no name yet stays split. The app never shows only some of the forms of a word. `digest forms` shows such an ending as "?".
+- 故障して is 故障 and して, so that 故障 keeps its own level and meaning. Nothing joins after て: 読んでいる is 読んで and いる.
+- だ and です after a noun or na-adjective are words of their own. だった, じゃない and ではない are forms of だ. である is a dictionary form of its own, as in JMdict.
+- A na-adjective joins only な and に, also where Sudachi has a noun: 必要な. In 必要に応じて the に is a particle and does not join.
+- 読める is a word of its own, with the form "potential". Sudachi has 読む as its normalized form, but that can also be another spelling (見つける, 見付ける), so the readings are compared. いける in kana is left out, because it is nearly always いけない, "must not".
+- れる after a godan verb or する is "passive". られる is "passive or potential", because code cannot know which, but only "passive" after a causative.
+- Phrases such as について get no form, or ついて would be the te-form of つく. Before いる, ある and おる the verb is literal and gets one: 体についている.
+
+Known mistakes:
+
+- Sudachi reads commands such as 黙れ as 黙れる without an ending. They get no name, and neither does a real 読め、 in the middle of a sentence.
+- 行かされる is called the passive of 行かす, a verb that hardly exists.
+- ではない is recognised by its words, so a literal "not at" (ここではない) is also taken for the negative of だ.
+- The 少なく of 少なくとも (at least) is called "adverbial".
+- A literal verb in kana that looks like a skipped phrase gets no form: 興味をもって.

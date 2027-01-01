@@ -1,4 +1,5 @@
-"""Command line: digest import | run | serve | speech | sync | budget | show | eval | wordlist."""
+"""Command line: digest import | run | serve | speech | sync | forms | budget | show | eval |
+wordlist."""
 
 from __future__ import annotations
 
@@ -16,8 +17,10 @@ from digest.config import STEPS, ConfigError, Profile, Settings, load_settings
 from digest.evals.report import report_path
 from digest.evals.run import KEEP_REQUESTS, eval_settings, run_set
 from digest.evals.sets import SetName
+from digest.grading.forms import WordForms, word_forms
 from digest.grading.jmdict import WordDataMissing
 from digest.grading.levels import LENGTH_BANDS
+from digest.grading.tokeniser import Token, tokenize
 from digest.grading.wordlist import WordList
 from digest.graph.history import draft_records
 from digest.graph.nodes.speech import regenerate_audio
@@ -448,6 +451,55 @@ def sync(
     typer.echo(f"Lessons {'that would change' if dry_run else 'updated'}: {changed}")
     if failed:
         _fail(f"Lessons that failed and are unchanged: {failed}", 1)
+
+
+def _print_forms(sentence: str, tokens: list[Token], words: list[WordForms]) -> None:
+    typer.echo(sentence)
+    for word in words:
+        written = "".join(t.surface for t in tokens[word.start : word.end])
+        names = ", ".join(form or "?" for form in word.forms) or "dictionary form"  # である
+        typer.echo(f"  {written} ({word.dictionary_form}): {names}")
+
+
+@app.command()
+def forms(
+    sentence: Annotated[
+        str | None, typer.Argument(help="Japanese text. Without it, the saved lessons")
+    ] = None,
+) -> None:
+    """Name the word forms of a sentence, or of the saved lessons, to check the rules. "?" is an
+    ending without a name yet.
+    \f
+
+    Args:
+        sentence: Text to look at instead of the saved lessons.
+
+    Raises:
+        typer.Exit: If the configuration is invalid.
+    """
+    if sentence is not None:
+        tokens = tokenize(sentence)
+        _print_forms(sentence, tokens, word_forms(tokens))
+        return
+    settings = _settings()
+    names: Counter[str] = Counter()
+    complete = total = 0
+    with closing(db.connect(settings.db_path)) as conn:
+        for lesson_id in db_lessons.lesson_ids(conn):
+            lesson = db_lessons.get_lesson(conn, lesson_id)
+            if lesson is None or not lesson.sentences:
+                continue
+            typer.secho(f"\n{lesson.title} ({lesson_id})", bold=True)
+            for s in lesson.sentences:
+                tokens = tokenize(s.ja)
+                words = word_forms(tokens)
+                if words:
+                    _print_forms(s.ja, tokens, words)
+                total += len(words)
+                complete += sum(w.is_complete for w in words)
+                names.update(form or "?" for w in words for form in w.forms)
+    typer.echo(f"\nWords with every ending named: {complete} of {total}")
+    typer.echo(", ".join(f"{name} {n}" for name, n in names.most_common()))
 
 
 @app.command()

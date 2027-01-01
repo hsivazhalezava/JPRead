@@ -98,6 +98,11 @@ class LessonToken(BaseModel):
     # False for particles, names and numbers, which get no level.
     is_content_word: bool = False
     part_of_speech: str | None = None  # None for punctuation and symbols
+    # Names from grading/forms.py, in order. Empty if the word is in the dictionary form, or has an
+    # ending without a name.
+    forms: list[str] = Field(default_factory=list)
+    endings: int = 0  # how many of the next tokens are shown with this one as one word
+    is_potential_verb: bool = False  # the dictionary form is itself a potential: 読める
     ruby: list[RubySpan]
 
 

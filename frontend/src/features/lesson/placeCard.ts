@@ -6,7 +6,8 @@ export interface CardSize {
 type Box = Pick<DOMRect, 'left' | 'top' | 'bottom' | 'right'>;
 
 export interface CardPlacement {
-  /** Over the word, where the player bar is too near under it. */
+  /** Over the word, where the player bar is too near under it. It can cover what is above the panel,
+   *  but should not cover the player. */
   above: boolean;
   /** Its right edge is at the end of the word, so that it goes to the left. For words in the right
    *  half, and where it would not fit. */
@@ -26,16 +27,16 @@ const remToken = (name: string): number => {
 export const cardSize = (): CardSize => {
   return {
     width: remToken('--card-width-large'),
-    height: remToken('--card-max-height-large') + remToken('--space-4'),
+    height: remToken('--card-max-height') + remToken('--space-4'),
   };
 };
 
-/** Where the card of a word fits inside the panel that scrolls. */
-export const placeCard = (word: Box, panel: Box, card: CardSize): CardPlacement => {
+/** The best side for the card of a word. The boxes are measured from the top left of the window. */
+export const placeCard = (word: Box, panel: Omit<Box, 'top'>, card: CardSize): CardPlacement => {
   const below = panel.bottom - word.bottom;
   const inRightHalf = word.left + word.right > panel.left + panel.right;
   return {
-    above: below < card.height && word.top - panel.top > below,
+    above: below < card.height && word.top > below,
     alignRight: inRightHalf || word.left + card.width > panel.right,
   };
 };

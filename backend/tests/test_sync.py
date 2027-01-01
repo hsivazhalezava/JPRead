@@ -27,13 +27,15 @@ EXAMPLE = "ヘリコプターが町に来た。"
 
 
 def old_tokens(ja: str, words: WordList) -> list[LessonToken]:
-    """Tokens as older lessons have them: katakana words read in hiragana, and no part of speech
-    or content words."""
+    """Tokens as older lessons have them: katakana words read in hiragana, and no part of speech,
+    content words or forms."""
     return [
         t.model_copy(
             update={
                 "part_of_speech": None,
                 "is_content_word": False,
+                "forms": [],
+                "endings": 0,
                 "reading": "へりこぷたー" if t.surface == "ヘリコプター" else t.reading,
             }
         )
@@ -131,6 +133,7 @@ def test_words_of_sentences_and_grammar_examples_are_worked_out_again(
     assert example.tokens[0].part_of_speech == "noun" and example.tokens[0].is_content_word
     assert example.tokens[0].reading == "ヘリコプター"
     assert result.changes["reading"] == 1 and result.changes["part_of_speech"] > 0
+    assert result.changes["forms"] == result.changes["endings"] == 2  # 達成した and 来た
 
 
 def test_a_changed_level_reaches_the_words_and_the_glossary(

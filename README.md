@@ -77,6 +77,7 @@ Run these from `backend/`. With the Docker app, put `docker compose exec backend
 | `uv run digest run` | Makes a lesson in the terminal, with progress messages. `--source scp_jp` for a story, `--source tadoku` for a book |
 | `uv run digest run --resume <run id>` | Continues a paused, failed or interrupted run |
 | `uv run digest speech <lesson id>` | Makes missing audio |
+| `uv run digest forms "<sentence>"` | Names the word forms of a sentence, such as past or te-form, without an LLM. Without a sentence it goes through the saved lessons |
 | `uv run digest sync` | Updates the words of saved lessons after a change to the code or the word list, without an LLM. `--dry-run` only says what would change |
 | `uv run digest budget` | LLM requests used and left today, and what this month cost |
 

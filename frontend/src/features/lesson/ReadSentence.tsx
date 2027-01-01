@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import type { GlossaryItem, GrammarNote, Sentence, Token } from '../../api/types';
 import { RubyText } from '../../components/RubyText';
-import { grammarRuns, type MarkedToken } from './grammarMarks';
+import { grammarRuns, type TextWord } from './grammarMarks';
 import { ReadingFlag } from './ReadingFlag';
 import styles from './ReadStep.module.css';
 import type { OpenCardState } from './useOpenCard';
@@ -9,9 +9,6 @@ import type { WordLists } from './useWordLists';
 import { Word } from './Word';
 
 const HAS_LETTERS = /\p{L}/u; // not punctuation, digits or spaces
-// Japanese that can begin a line: not punctuation, small kana or the long vowel mark.
-const CAN_START_LINE =
-  /^(?![ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮー])[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
 // These marks fill only the left half of their width, which leaves a gap after them.
 const ENDS_IN_GAP = /[。、」』）】〉》]\s*$/u;
 
@@ -45,19 +42,20 @@ export const ReadSentence = ({
     const item = glossary.get(token.dictionary_form);
     return item?.reading === token.reading ? item : undefined;
   };
-  const showToken = ({ token, position }: MarkedToken, notes: GrammarNote[]) =>
+  const showWord = ({ surface, token, parts, position }: TextWord, notes: GrammarNote[]) =>
     HAS_LETTERS.test(token.surface) ? (
       <Word
         key={position}
         cardId={`${sentence.index}-${position}`}
         openCard={openCard}
+        surface={surface}
         token={token}
+        parts={parts}
         targetLevel={targetLevel}
         glossaryItem={glossaryItem(token)}
         grammarNotes={notes}
         onOpenNote={onOpenNote}
         wordLists={wordLists}
-        canLineBreak={CAN_START_LINE.test(sentence.tokens[position + 1]?.surface ?? '')}
       />
     ) : (
       <RubyText key={position} spans={token.ruby} />
@@ -70,13 +68,13 @@ export const ReadSentence = ({
         aria-current={isCurrent || undefined}
       >
         {sentence.tokens.length === 0 && sentence.ja}
-        {grammarRuns(sentence, grammarNotes).map(({ notes, tokens }) => (
+        {grammarRuns(sentence, grammarNotes).map(({ notes, words }) => (
           // Kept without the highlight too: removing the span would remount its words.
           <span
-            key={tokens[0]?.position}
+            key={words[0]?.position}
             className={highlightGrammar && notes.length > 0 ? styles.grammar : undefined}
           >
-            {tokens.map((token) => showToken(token, notes))}
+            {words.map((word) => showWord(word, notes))}
           </span>
         ))}
       </span>

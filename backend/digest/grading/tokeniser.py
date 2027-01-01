@@ -80,6 +80,8 @@ class Token:
         Returns:
             The label, or None for punctuation, symbols and spaces.
         """
+        if self.pos[0] == "助動詞" and self.normalized_form in ("だ", "です"):
+            return "copula"
         return _LABELS_BY_SECOND_LEVEL.get(self.pos[1]) or _LABELS.get(self.pos[0])
 
     @property

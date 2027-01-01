@@ -7,6 +7,7 @@ import unicodedata
 from itertools import groupby
 
 from digest.grading.counters import counter_reading, number_reading, word_reading
+from digest.grading.forms import WordForms, word_forms
 from digest.grading.numbers import parse_number
 from digest.grading.rules import token_levels
 from digest.grading.tokeniser import Token, katakana_to_hiragana, shown_reading, tokenize
@@ -126,8 +127,21 @@ def _token_ruby(token: Token, fixed: str | None) -> list[RubySpan]:
     return ruby(token.surface, fixed or token.surface_reading)
 
 
+def _with_forms(token: LessonToken, word: WordForms) -> LessonToken:
+    """The first token of a word, with the forms of the whole word."""
+    update = {
+        "forms": list(word.forms),
+        "endings": word.end - word.start - 1,
+        "is_potential_verb": word.is_potential_verb,
+        "part_of_speech": word.part_of_speech or token.part_of_speech,
+    }
+    if word.dictionary_form != token.dictionary_form:  # で in ではない and である
+        update |= {"dictionary_form": word.dictionary_form, "reading": word.dictionary_form}
+    return token.model_copy(update=update)
+
+
 def annotate(sentence: str, words: WordList) -> list[LessonToken]:
-    """Tokenise a sentence and add readings, levels and furigana.
+    """Tokenise a sentence and add readings, levels, furigana and word forms.
 
     Args:
         sentence: Japanese sentence.
@@ -139,7 +153,7 @@ def annotate(sentence: str, words: WordList) -> list[LessonToken]:
     tokens = tokenize(sentence)
     levels = {id(token): level for token, level in token_levels(tokens, words)}
     fixed = _counter_readings(tokens)
-    return [
+    lesson_tokens = [
         LessonToken(
             surface=t.surface,
             dictionary_form=t.dictionary_form,
@@ -151,3 +165,7 @@ def annotate(sentence: str, words: WordList) -> list[LessonToken]:
         )
         for i, t in enumerate(tokens)
     ]
+    for word in word_forms(tokens):
+        if word.is_complete:
+            lesson_tokens[word.start] = _with_forms(lesson_tokens[word.start], word)
+    return lesson_tokens
